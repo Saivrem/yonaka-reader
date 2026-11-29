@@ -8,6 +8,7 @@ import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.direction.ReadingMode;
+import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ThemeMode;
@@ -42,6 +43,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.text.ParseException;
+import org.dustyroom.be.models.state.BookState;
+
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -69,6 +72,8 @@ public class ViewerController implements SettingsHost, ViewerView {
     private ViewerFrame displayedFrame;
     private ThumbnailPanel thumbnailPanel;
     private LibraryController libraryController;
+    private List<Bookmark> bookmarks = List.of();
+    private BookmarkPanel bookmarkPanel;
     private boolean thumbnailsVisible;
     private boolean groupRecentByFolder;
     private String lastDirectory;
@@ -120,6 +125,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         readerSurface.setRecentHandlers(openRecent, session::removeRecentBooks);
         if (menuBar instanceof MenuBar menu) {
             menu.setRecentHandlers(openRecent, session::refreshRecentBooks);
+            session.libraryTask(ReaderStore::bookmarks, this::showBookmarks, this::showPersistenceWarning);
         }
         readerSurface.setRecentGrouping(groupRecentByFolder, grouped -> {
             groupRecentByFolder = grouped;
@@ -267,6 +273,55 @@ public class ViewerController implements SettingsHost, ViewerView {
             graphicsDevice.setFullScreenWindow(frame);
         }
         frame.requestFocus();
+    }
+
+    public void addBookmark() {
+        if (displayedFrame == null) {
+            return;
+        }
+        ViewerFrame selected = displayedFrame;
+        BookState state = selected.bookState();
+        session.libraryTask(store -> store.bookmarkWork(state.getSourceId()), work -> {
+            if (displayedFrame != selected) {
+                return;
+            }
+            String name = (String) JOptionPane.showInputDialog(frame, I18n.text("bookmarks.name"),
+                    I18n.text("bookmarks.add"), JOptionPane.PLAIN_MESSAGE, null, null,
+                    work.defaultName(state.getPageNumber()));
+            if (name != null && !name.isBlank()) {
+                changeBookmarks(store -> store.addBookmark(name.strip(), work, state));
+            }
+        }, this::showPersistenceWarning);
+    }
+
+    private void changeBookmarks(Consumer<ReaderStore> change) {
+        session.changeBookmarks(change, this::showBookmarks, this::showPersistenceWarning);
+    }
+
+    private void deleteBookmark(long id) {
+        changeBookmarks(store -> store.deleteBookmark(id));
+    }
+
+    private void showBookmarks(List<Bookmark> entries) {
+        bookmarks = entries;
+        if (menuBar instanceof MenuBar menu) {
+            menu.showBookmarks(entries, bookmark -> {
+                imageComponent.setAnimationPaused(true);
+                session.openBookmark(bookmark.state());
+            });
+        }
+        if (bookmarkPanel != null) {
+            bookmarkPanel.showBookmarks(entries, this::deleteBookmark);
+        }
+    }
+
+    public void manageBookmarks() {
+        bookmarkPanel = new BookmarkPanel(this::deleteBookmark, () -> changeBookmarks(ReaderStore::clearBookmarks), bookmarks);
+        try {
+            JOptionPane.showMessageDialog(frame, bookmarkPanel, I18n.text("bookmarks.manage"), JOptionPane.PLAIN_MESSAGE);
+        } finally {
+            bookmarkPanel = null;
+        }
     }
 
     public void choosePage() {

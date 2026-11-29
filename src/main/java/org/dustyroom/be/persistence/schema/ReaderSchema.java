@@ -18,7 +18,11 @@ public class ReaderSchema {
         try (Statement sql = connection.createStatement(); ResultSet rows = sql.executeQuery(ReaderSql.HAS_SHIFTED_PAIRING)) {
             hasPairing = rows.next();
         }
-        if (version == VERSION && libraryVersion == LibrarySchema.VERSION && hasPairing) {
+        boolean hasBookmarks;
+        try (Statement sql = connection.createStatement(); ResultSet rows = sql.executeQuery(ReaderSql.HAS_BOOKMARKS)) {
+            hasBookmarks = rows.next();
+        }
+        if (version == VERSION && libraryVersion == LibrarySchema.VERSION && hasPairing && hasBookmarks) {
             return;
         }
         SqliteUtils.inTransaction(connection, () -> {
@@ -33,6 +37,9 @@ public class ReaderSchema {
                     sql.execute(ReaderSql.ADD_RECENT_HIDDEN);
                     sql.execute(ReaderSql.CREATE_RECENT_INDEX);
                     sql.execute(SqlitePragmas.schemaVersion(2));
+                }
+                if (!hasBookmarks) {
+                    sql.execute(ReaderSql.CREATE_BOOKMARKS);
                 }
                 if (!hasPairing) {
                     sql.execute(ReaderSql.ADD_SHIFTED_PAIRING);

@@ -147,6 +147,12 @@ public record ReaderIcon(ReaderIconKind kind, int size) implements Icon {
                     line(g, 4, 16, 20, 16);
                     line(g, 16, 12, 20, 16, 16, 20);
                 }
+                case ADD_BOOKMARK -> {
+                    line(g, 12, 3, 3, 3, 3, 21, 8.5, 17, 14, 21, 14, 12);
+                    g.setStroke(new BasicStroke(2.6f));
+                    line(g, 18, 2, 18, 10);
+                    line(g, 14, 6, 22, 6);
+                }
                 case PAGE_GRID -> {
                     for (int row = 0; row < 3; row++) {
                         for (int column = 0; column < 3; column++) {

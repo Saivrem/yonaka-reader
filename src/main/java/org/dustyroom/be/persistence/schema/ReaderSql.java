@@ -4,6 +4,14 @@ import lombok.experimental.UtilityClass;
 
 @UtilityClass
 public class ReaderSql {
+    public static final String HAS_BOOKMARKS = "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='bookmarks'";
+    public static final String CREATE_BOOKMARKS = """
+            CREATE TABLE bookmarks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, work_path TEXT NOT NULL,
+                work_title TEXT NOT NULL, source_id TEXT NOT NULL, page_id TEXT NOT NULL,
+                page_number INTEGER NOT NULL, page_count INTEGER NOT NULL, two_page INTEGER NOT NULL,
+                reading_mode TEXT NOT NULL, shifted_pairing INTEGER NOT NULL)
+            """;
     public static final String ENABLE_WAL = "PRAGMA journal_mode=WAL";
     public static final String CREATE_SETTINGS = "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)";
     public static final String CREATE_BOOKS = """

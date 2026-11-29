@@ -92,6 +92,28 @@ class AsyncViewerSessionTest {
     }
 
     @Test
+    void opensBookmarkByPageIdWithSavedPresentationInsteadOfLatestHistory() {
+        FakeImageIterator source = FakeImageIterator.portraits("source", "one", "two", "three", "four");
+        ManualTaskExecutor tasks = new ManualTaskExecutor();
+        RecordingView view = new RecordingView();
+        MemoryStore store = new MemoryStore();
+        store.saveBook(new BookState("source", "four", 4, 4, true, ReadingMode.MANGA));
+        BookState bookmark = new BookState("source", "two", 1, 3, false, ReadingMode.COMICS)
+                .setShiftedPairing(true);
+        try (AsyncViewerSession session = new AsyncViewerSession(view, _ -> source, tasks, Runnable::run,
+                cache(12), new SpreadPlanner(), new SpreadRenderer(), store)) {
+            session.openBookmark(bookmark);
+            tasks.runAll();
+            ViewerFrame restored = lastFrame(view);
+            assertEquals(2, restored.getFirstPage());
+            assertEquals(ReadingMode.COMICS, restored.getReadingMode());
+            assertFalse(restored.isTwoPageMode());
+            assertTrue(restored.isShiftedPairing());
+        }
+        tasks.runAll();
+    }
+
+    @Test
     void unloadFlushesProgressClosesSourceAndAllowsReopening() {
         FakeImageIterator source = FakeImageIterator.portraits("source", "one", "two", "three");
         FakeImageIterator reopened = FakeImageIterator.portraits("source", "one", "two", "three");

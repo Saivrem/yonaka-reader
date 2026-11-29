@@ -4,6 +4,7 @@ import org.dustyroom.ui.i18n.UiText;
 import org.dustyroom.ui.utils.PlatformUi;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.ThemeMode;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.actions.ViewerActions;
@@ -19,6 +20,9 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public class MenuBar extends JMenuBar {
+    private final JMenu bookmarks = menu("bookmarks.title", KeyEvent.VK_B);
+    private final ViewerActions actions;
+    private final JMenuItem noBookmarks = new JMenuItem();
     private final JMenu recentMenu = menu("ui.open_recent", KeyEvent.VK_R);
     private final JMenuItem home;
     private final Map<ThemeMode, JRadioButtonMenuItem> themeItems = new EnumMap<>(ThemeMode.class);
@@ -28,6 +32,10 @@ public class MenuBar extends JMenuBar {
     private List<RecentBook> recentBooks = List.of();
 
     public MenuBar(ViewerActions actions, ThemeMode initialTheme, Predicate<ThemeMode> selectTheme) {
+        this.actions = actions;
+        UiText.text(noBookmarks, "bookmarks.empty");
+        noBookmarks.setEnabled(false);
+        showBookmarks(List.of(), _ -> {});
         selectedTheme = initialTheme;
         home = new JMenuItem(actions.home());
         home.setMnemonic(KeyEvent.VK_H);
@@ -80,9 +88,40 @@ public class MenuBar extends JMenuBar {
         add(fileMenu);
         add(viewMenu);
         add(navigationMenu);
+        add(bookmarks);
         add(optionsMenu);
         add(helpMenu);
         UiText.bind(this, "recents", MenuBar::refreshLanguage);
+    }
+
+    public void showBookmarks(List<Bookmark> entries, Consumer<Bookmark> open) {
+        bookmarks.removeAll();
+        JMenuItem add = item(new JMenuItem(actions.addBookmark()));
+        add.setIcon(new ReaderIcon(ReaderIconKind.ADD_BOOKMARK, 16));
+        bookmarks.add(add);
+        bookmarks.addSeparator();
+        JMenu group = null;
+        String previous = null;
+        for (Bookmark bookmark : entries) {
+            if (!bookmark.workPath().equals(previous)) {
+                previous = bookmark.workPath();
+                group = new JMenu();
+                group.putClientProperty("html.disable", true);
+                group.setText(bookmark.workTitle());
+                group.setToolTipText(previous);
+                bookmarks.add(group);
+            }
+            JMenuItem entry = new JMenuItem();
+            entry.putClientProperty("html.disable", true);
+            entry.setText(bookmark.name());
+            entry.addActionListener(_ -> open.accept(bookmark));
+            group.add(entry);
+        }
+        if (entries.isEmpty()) {
+            bookmarks.add(noBookmarks);
+        }
+        bookmarks.addSeparator();
+        addActions(bookmarks, actions.manageBookmarks());
     }
 
     private void refreshLanguage() {

@@ -1,6 +1,8 @@
 package org.dustyroom.persistence;
 
 import org.dustyroom.be.models.direction.ReadingMode;
+import org.dustyroom.be.models.state.Bookmark;
+import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
@@ -13,12 +15,42 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import static org.dustyroom.persistence.PersistenceSql.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SqliteReaderStoreTest extends BasePersistenceTest {
+
+    @Test
+    void restoresNamedSnapshotsIndependentlyOfHistoryAndDeletesById() throws Exception {
+        Path work = directory.resolve("Love Hina");
+        Path chapter = Files.createDirectories(work.resolve("Chapter 3"));
+        BookState state = new BookState(chapter.toString(), "02.png", 2, 8, true, ReadingMode.COMICS)
+                .setShiftedPairing(true);
+        try (ReaderStore store = openStore()) {
+            BookmarkWork group = store.bookmarkWork(chapter.toString());
+            assertEquals(work.toString(), group.path());
+            assertEquals("Love Hina-Chapter 3-2", group.defaultName(2));
+            assertEquals(chapter.resolveSibling("Standalone").toString(),
+                    store.bookmarkWork(chapter.resolveSibling("Standalone").toString()).path());
+            store.addBookmark("A", group, state);
+            store.addBookmark("A", group, state);
+            store.saveBook(state);
+            store.removeRecent(List.of(chapter.toString()));
+        }
+
+        try (ReaderStore store = openStore()) {
+            List<Bookmark> entries = store.bookmarks();
+            assertEquals(2, entries.size());
+            assertEquals(state, entries.getFirst().state());
+            store.deleteBookmark(entries.getFirst().id());
+            assertEquals(List.of(entries.getLast()), store.bookmarks());
+            store.clearBookmarks();
+            assertTrue(store.bookmarks().isEmpty());
+        }
+    }
 
     @Test
     void persistsSettingsAndIndependentBooksAcrossReopen() {

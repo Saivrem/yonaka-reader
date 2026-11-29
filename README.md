@@ -10,7 +10,7 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.23.2 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.24.0 include Java. Building from source requires JDK 25.
 The standalone JAR runs on Java 25.
 
 Download the installer or portable package from the [latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
@@ -46,15 +46,26 @@ The bottom toolbar has three groups. Within each group, the buttons appear in th
 | <img src="docs/images/controls/library.png" width="24" height="24" alt=""> Library (`Cmd/Ctrl+Shift+L`) | <img src="docs/images/controls/previous.png" width="24" height="24" alt=""> Previous page or spread | <img src="docs/images/controls/fit-width.png" width="24" height="24" alt=""> Fit page width |
 | <img src="docs/images/controls/open.png" width="24" height="24" alt=""> Open a book | **24 / 180** · Jump to a page | <img src="docs/images/controls/fit-height.png" width="24" height="24" alt=""> Fit page height |
 | <img src="docs/images/controls/page-grid.png" width="24" height="24" alt=""> Browse the page grid | <img src="docs/images/controls/next.png" width="24" height="24" alt=""> Next page or spread | <img src="docs/images/controls/zoom-out.png" width="24" height="24" alt=""> Zoom out |
-| <img src="docs/images/controls/fullscreen.png" width="24" height="24" alt=""> Toggle fullscreen | <img src="docs/images/controls/last.png" width="24" height="24" alt=""> Last page | <img src="docs/images/controls/zoom-in.png" width="24" height="24" alt=""> Zoom in |
-| <img src="docs/images/controls/previous-volume.png" width="24" height="24" alt=""> Previous volume |  | <img src="docs/images/controls/read-right-to-left.png" width="24" height="24" alt=""> Read right to left |
-| <img src="docs/images/controls/next-volume.png" width="24" height="24" alt=""> Next volume |  | <img src="docs/images/controls/read-left-to-right.png" width="24" height="24" alt=""> Read left to right |
-|  |  | <img src="docs/images/controls/spread.png" width="24" height="24" alt=""> Toggle two-page spreads |
+| <img src="docs/images/controls/add-bookmark.png" width="24" height="24" alt=""> Add bookmark | <img src="docs/images/controls/last.png" width="24" height="24" alt=""> Last page | <img src="docs/images/controls/zoom-in.png" width="24" height="24" alt=""> Zoom in |
+| <img src="docs/images/controls/fullscreen.png" width="24" height="24" alt=""> Toggle fullscreen |  | <img src="docs/images/controls/read-right-to-left.png" width="24" height="24" alt=""> Read right to left |
+| <img src="docs/images/controls/previous-volume.png" width="24" height="24" alt=""> Previous volume |  | <img src="docs/images/controls/read-left-to-right.png" width="24" height="24" alt=""> Read left to right |
+| <img src="docs/images/controls/next-volume.png" width="24" height="24" alt=""> Next volume |  | <img src="docs/images/controls/spread.png" width="24" height="24" alt=""> Toggle two-page spreads |
 
 Open a book with `Cmd+O` on macOS or `Ctrl+O` on Windows and Linux. On macOS, use the system fullscreen command in **View**, the green window button, or the reader shortcut (default `Ctrl+Cmd+F`). On Windows and Linux, choose **View → Full Screen** or press `F11`.
 While reading, use `←` / `→` or `Page Up` / `Page Down` to turn pages and `W` / `H` / `S` to fit width, height or the whole page.
 Use the wheel or trackpad to pan a magnified page. Toolbar zoom keeps the center in view, and Ctrl/Command+wheel zooms around the pointer.
 Text fields keep their typing and editing keys. See [Keyboard shortcuts](docs/reading.md#keyboard-shortcuts) for the full list or change them in **Settings → Shortcuts**.
+
+## Bookmarks
+
+Choose **Bookmarks → Add bookmark…** or click the ribbon with a plus beside the page grid.
+Press Enter to keep the suggested name, or type your own. Open **Bookmarks → work → bookmark**
+to restore the saved page, reading direction, spread mode and pairing. Bookmarks remain available
+from Home and Library. **Manage bookmarks…** lets you delete one entry or confirm deletion of all bookmarks in the profile.
+
+Library chapters use their work on the shelf. Outside the library, a chapter such as
+`Love Hina/Chapter 3` or `Love Hina/03.cbz` groups under `Love Hina`. A standalone image folder
+or file with an ambiguous name has its own group.
 
 ## Pick up where you left off
 

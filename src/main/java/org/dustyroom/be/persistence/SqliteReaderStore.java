@@ -7,6 +7,8 @@ import org.apache.commons.lang3.EnumUtils;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.state.Bookmark;
+import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.persistence.schema.LibrarySchema;
@@ -136,6 +138,71 @@ public final class SqliteReaderStore implements ReaderStore {
                     state.isTwoPageMode() ? 1 : 0,
                     state.getReadingMode().name(),
                     System.currentTimeMillis(), state.isShiftedPairing());
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
+    public BookmarkWork bookmarkWork(String sourceId) {
+        String query = """
+                SELECT w.root, w.title, c.title FROM library_chapters c
+                JOIN library_works w ON w.id = c.work_id WHERE c.source_path = ? AND w.active = 1
+                """;
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, sourceId);
+             ResultSet row = sql.executeQuery()) {
+            if (row.next()) {
+                return new BookmarkWork(row.getString(1), row.getString(2), row.getString(3));
+            }
+            return BookmarkWork.fromSource(sourceId, Files.isDirectory(Path.of(sourceId)));
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
+    public List<Bookmark> bookmarks() {
+        List<Bookmark> entries = new ArrayList<>();
+        try (Statement sql = connection.createStatement();
+             ResultSet row = sql.executeQuery("SELECT * FROM bookmarks ORDER BY work_path, id")) {
+            while (row.next()) {
+                entries.add(new Bookmark(row.getLong("id"), row.getString("name"), row.getString("work_path"),
+                        row.getString("work_title"), readBook(row, row.getString("source_id"))));
+            }
+            return List.copyOf(entries);
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
+    public void addBookmark(String name, BookmarkWork work, BookState state) {
+        String insert = """
+                INSERT INTO bookmarks(name, work_path, work_title, source_id, page_id, page_number, page_count,
+                    two_page, reading_mode, shifted_pairing) VALUES(?,?,?,?,?,?,?,?,?,?)
+                """;
+        try {
+            SqliteUtils.update(connection, insert, name, work.path(), work.title(), state.getSourceId(),
+                    state.getPageId(), state.getPageNumber(), state.getPageCount(), state.isTwoPageMode(),
+                    state.getReadingMode().name(), state.isShiftedPairing());
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
+    public void deleteBookmark(long id) {
+        try {
+            SqliteUtils.update(connection, "DELETE FROM bookmarks WHERE id = ?", id);
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
+    public void clearBookmarks() {
+        try {
+            SqliteUtils.update(connection, "DELETE FROM bookmarks");
         } catch (SQLException exception) {
             throw failure(exception);
         }
