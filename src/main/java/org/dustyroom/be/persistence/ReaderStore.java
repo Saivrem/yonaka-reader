@@ -1,8 +1,12 @@
 package org.dustyroom.be.persistence;
 
 import org.dustyroom.be.library.LibraryStore;
+import org.dustyroom.be.models.state.Bookmark;
+import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
+
+import org.dustyroom.be.i18n.I18n;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -36,6 +40,26 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
     }
 
     default void showRecent(String sourceId) {
+    }
+
+    default List<Bookmark> bookmarks() {
+        return List.of();
+    }
+
+    default BookmarkWork bookmarkWork(String sourceId) {
+        throw new IllegalStateException(I18n.text("settings.storageUnavailable"));
+    }
+
+    default void addBookmark(String name, BookmarkWork work, BookState state) {
+        throw new IllegalStateException(I18n.text("settings.storageUnavailable"));
+    }
+
+    default void deleteBookmark(long id) {
+        throw new IllegalStateException(I18n.text("settings.storageUnavailable"));
+    }
+
+    default void clearBookmarks() {
+        throw new IllegalStateException(I18n.text("settings.storageUnavailable"));
     }
 
     void reset();

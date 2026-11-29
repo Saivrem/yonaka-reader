@@ -62,11 +62,11 @@ class MenuBarTest {
         NoOpViewerActions actions = new NoOpViewerActions();
         MenuBar menuBar = new MenuBar(actions, ThemeMode.SYSTEM, _ -> true);
 
-        assertEquals(5, menuBar.getMenuCount());
+        assertEquals(6, menuBar.getMenuCount());
         assertFalse(allMenuLabels(menuBar).anyMatch("Color scheme"::equals));
         assertFalse(allMenuLabels(menuBar).anyMatch(label -> label.endsWith(" theme")));
 
-        JMenu themeMenu = (JMenu) menuBar.getMenu(3).getItem(3);
+        JMenu themeMenu = (JMenu) menuBar.getMenu(4).getItem(3);
         assertEquals("Theme", themeMenu.getText());
         assertEquals(3, themeMenu.getItemCount());
         assertTrue(themeMenu.getItem(0).isSelected());
@@ -89,7 +89,7 @@ class MenuBarTest {
             requested.set(theme);
             return accept.get();
         });
-        JMenu themes = (JMenu) menuBar.getMenu(3).getItem(3);
+        JMenu themes = (JMenu) menuBar.getMenu(4).getItem(3);
         JMenuItem light = themes.getItem(1);
         JMenuItem dark = themes.getItem(2);
 
@@ -128,6 +128,16 @@ class MenuBarTest {
         private NoOpViewerActions() {
             action.putValue(Action.ACCELERATOR_KEY,
                     KeyStroke.getKeyStroke(KeyEvent.VK_T, InputEvent.CTRL_DOWN_MASK));
+        }
+
+        @Override
+        public Action addBookmark() {
+            return action;
+        }
+
+        @Override
+        public Action manageBookmarks() {
+            return action;
         }
 
         @Override

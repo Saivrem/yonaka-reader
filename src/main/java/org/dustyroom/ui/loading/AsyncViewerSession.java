@@ -12,6 +12,7 @@ import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.direction.Direction;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.VolumeBoundary;
@@ -137,13 +138,21 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     public void open(File file) {
+        open(file, null);
+    }
+
+    public void openBookmark(BookState state) {
+        open(new File(state.getSourceId()), state);
+    }
+
+    private void open(File file, BookState bookmark) {
         if (closed.get()) {
             return;
         }
         long targetGeneration = generation.incrementAndGet();
         long requestId = nextRequest();
         postLoading(targetGeneration, requestId);
-        tasks.execute(INTERACTIVE, () -> openOnWorker(file, targetGeneration, requestId, false));
+        tasks.execute(INTERACTIVE, () -> openOnWorker(file, targetGeneration, requestId, false, bookmark));
     }
 
     public void unload() {
@@ -184,13 +193,30 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
     }
 
+    public void changeBookmarks(Consumer<ReaderStore> change, Consumer<List<Bookmark>> success, Consumer<String> failure) {
+        if (closed.get()) {
+            return;
+        }
+        tasks.execute(INTERACTIVE, () -> {
+            try {
+                change.accept(store);
+                List<Bookmark> entries = store.bookmarks();
+                uiExecutor.execute(() -> {
+                    if (!closed.get()) {
+                        success.accept(entries);
+                    }
+                });
+            } catch (RuntimeException exception) {
+                uiExecutor.execute(() -> failure.accept(exception.getMessage()));
+            }
+        });
+    }
+
     public void remember(ViewerFrame frame) {
         if (closed.get() || frame.getPageKey() == null) {
             return;
         }
-        BookState state = new BookState(frame.getPageKey().sourceId(), frame.getPageKey().pageId(),
-                frame.getFirstPage(), frame.getPageCount(), frame.isTwoPageMode(), frame.getReadingMode())
-                .setShiftedPairing(frame.isShiftedPairing());
+        BookState state = frame.bookState();
         tasks.execute(INTERACTIVE, () -> {
             if (state.getSourceId().equals(removedActiveSource)) {
                 return;
@@ -570,7 +596,7 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
     }
 
-    private void openOnWorker(File file, long targetGeneration, long requestId, boolean fromEnd) {
+    private void openOnWorker(File file, long targetGeneration, long requestId, boolean fromEnd, BookState bookmark) {
         if (!isActive(targetGeneration)) {
             return;
         }
@@ -591,9 +617,9 @@ public final class AsyncViewerSession implements AutoCloseable {
             if (candidateIndex < 0 || candidateIndex >= candidatePages.size()) {
                 throw new IllegalStateException(I18n.text("ui.image_source_has_an_invalid_initial_page"));
             }
-            Optional<BookState> saved = savedBook(sourceIdOf(candidatePages));
+            Optional<BookState> saved = bookmark == null ? savedBook(sourceIdOf(candidatePages)) : Optional.of(bookmark);
             // An explicitly selected image takes precedence over the saved position of its folder.
-            if (saved.isPresent() && !FileUtils.isImage.test(file)) {
+            if (saved.isPresent() && (bookmark != null || !FileUtils.isImage.test(file))) {
                 candidateIndex = restoredIndex(saved.get(), candidatePages);
             }
             PageRef initialPage = candidatePages.get(candidateIndex);
@@ -738,7 +764,7 @@ public final class AsyncViewerSession implements AutoCloseable {
                     File adjacent = source.adjacentVolume(direction);
                     if (adjacent != null) {
                         postLoading(targetGeneration, requestId);
-                        openOnWorker(adjacent, targetGeneration, requestId, direction == Direction.PREV);
+                        openOnWorker(adjacent, targetGeneration, requestId, direction == Direction.PREV, null);
                         return;
                     }
                 }

@@ -14,13 +14,14 @@ public class NavigationPanel extends JPanel {
     private boolean loading;
 
     public NavigationPanel(ViewerActions actions) {
-        setLayout(new BorderLayout(12, 0));
+        setLayout(new BorderLayout(8, 0));
         setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
         JPanel files = group();
         files.add(button(actions.home(), ReaderIconKind.HOME));
         files.add(button(actions.library(), ReaderIconKind.LIBRARY));
         files.add(button(actions.openFile(), ReaderIconKind.OPEN));
         files.add(button(actions.openPageGrid(), ReaderIconKind.PAGE_GRID));
+        files.add(button(actions.addBookmark(), ReaderIconKind.ADD_BOOKMARK));
         files.add(toggle(actions.toggleFullscreen(), ReaderIconKind.FULLSCREEN));
         files.add(button(actions.prevVolume(), ReaderIconKind.PREVIOUS_VOLUME));
         files.add(button(actions.nextVolume(), ReaderIconKind.NEXT_VOLUME));
@@ -32,7 +33,7 @@ public class NavigationPanel extends JPanel {
         position = new JButton(actions.goToPage());
         position.setRequestFocusEnabled(false);
         refreshPosition();
-        position.setPreferredSize(new Dimension(116, 36));
+        position.setPreferredSize(new Dimension(106, 36));
 
         UiText.accessible(position, "ui.page_position_activate_to_go_to_a_page");
         pages.add(position);
@@ -82,7 +83,7 @@ public class NavigationPanel extends JPanel {
         button.setHideActionText(true);
         button.setRequestFocusEnabled(false);
         button.setIcon(new ReaderIcon(icon));
-        button.setPreferredSize(new Dimension(36, 36));
+        button.setPreferredSize(new Dimension(34, 36));
         button.putClientProperty("JButton.buttonType", "toolBarButton");
         button.getAccessibleContext().setAccessibleName((String) button.getAction().getValue(Action.NAME));
     }

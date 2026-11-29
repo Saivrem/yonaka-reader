@@ -17,6 +17,8 @@ import java.awt.event.KeyEvent;
 @Getter
 @Accessors(fluent = true)
 public class DefaultViewerActions implements ViewerActions {
+    private final Action addBookmark;
+    private final Action manageBookmarks;
     private final Action openPageGrid;
     private final Action toggleThumbnails;
     private final Action openFile;
@@ -46,6 +48,8 @@ public class DefaultViewerActions implements ViewerActions {
     private final Action exitFullscreen;
 
     public DefaultViewerActions(ViewerController controller) {
+        this.addBookmark = action("addBookmark", "bookmarks.add", "bookmarks.add", null, controller::addBookmark);
+        this.manageBookmarks = action("manageBookmarks", "bookmarks.manage", "bookmarks.manage", null, controller::manageBookmarks);
         this.openPageGrid = action("openPageGrid", "ui.grid", "ui.open_page_grid", KeyStroke.getKeyStroke(KeyEvent.VK_G, InputEvent.SHIFT_DOWN_MASK), controller::openPageGrid);
         this.toggleThumbnails = action("toggleThumbnails", "ui.thumbnails", "ui.show_or_hide_page_thumbnails",
                 key(KeyEvent.VK_T), controller::toggleThumbnails);

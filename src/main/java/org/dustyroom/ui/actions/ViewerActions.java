@@ -3,6 +3,10 @@ package org.dustyroom.ui.actions;
 import javax.swing.*;
 
 public interface ViewerActions {
+    Action addBookmark();
+
+    Action manageBookmarks();
+
     Action openPageGrid();
 
     Action toggleThumbnails();

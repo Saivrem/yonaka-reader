@@ -105,6 +105,7 @@ class ReaderUiTest {
                     actions.library(), ReaderIconKind.LIBRARY,
                     actions.openFile(), ReaderIconKind.OPEN,
                     actions.openPageGrid(), ReaderIconKind.PAGE_GRID,
+                    actions.addBookmark(), ReaderIconKind.ADD_BOOKMARK,
                     actions.toggleFullscreen(), ReaderIconKind.FULLSCREEN);
             shortcuts.forEach((action, icon) -> {
                 AbstractButton button = children(panel)
