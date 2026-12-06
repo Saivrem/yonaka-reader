@@ -75,6 +75,8 @@
     "ui.appearance_reading_defaults_library_and_data": "Оформление, чтение, библиотека и данные",
     "ui.reset_comic_database": "Сбросить базу книг…",
     "ui.reset_settings_library_and_reading_history": "Сбросить настройки, библиотеку и историю чтения",
+    "ui.report_issue": "Сообщить о проблеме",
+    "ui.report_issue_hint": "Открыть форму создания обращения на GitHub",
     "ui.about_yonaka_reader": "О Yonaka Reader",
     "ui.show_application_information": "Показать сведения о приложении",
     "ui.open_recent": "Открыть недавнее",

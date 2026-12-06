@@ -27,6 +27,16 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ReaderUiTest {
+    @Test
+    void helpMenuExposesTheReportIssueAction() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ViewerActions actions = actions();
+            MenuBar bar = new MenuBar(actions, ThemeMode.SYSTEM, _ -> true);
+            JMenu help = bar.getMenu(bar.getMenuCount() - 1);
+            assertSame(actions.reportIssue(), help.getItem(1).getAction());
+        });
+    }
+
     @ParameterizedTest
     @CsvSource({"1, 1, 1 / 10", "2, 3, 2–3 / 10"})
     void completedLoadingRestoresPagePositionAcrossLanguageChanges(int first, int last, String label) throws Exception {

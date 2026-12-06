@@ -10,7 +10,7 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.24.0 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.25.0 include Java. Building from source requires JDK 25.
 The standalone JAR runs on Java 25.
 
 Download the installer or portable package from the [latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
@@ -35,6 +35,8 @@ for platform details, local builds and uninstall instructions.
   manga (right to left) or comics (left to right) on the toolbar. Press **Shift+P** to shift the pairing by one page.
 - Use **G** to jump to a page number or **Shift+G** to pick
   a page from the thumbnail grid.
+
+Choose **Help → Report an issue** to open the new issue form for Yonaka Reader in your browser.
 
 ## Toolbar controls
 

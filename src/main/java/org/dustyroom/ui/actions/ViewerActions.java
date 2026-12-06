@@ -60,4 +60,6 @@ public interface ViewerActions {
     Action resetComicDatabase();
 
     Action showAbout();
+
+    Action reportIssue();
 }

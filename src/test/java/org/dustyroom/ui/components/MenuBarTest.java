@@ -269,6 +269,11 @@ class MenuBarTest {
         }
 
         @Override
+        public Action reportIssue() {
+            return action;
+        }
+
+        @Override
         public Action showAbout() {
             return action;
         }

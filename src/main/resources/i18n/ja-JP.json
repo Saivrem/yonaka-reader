@@ -75,6 +75,8 @@
     "ui.appearance_reading_defaults_library_and_data": "外観、読書の既定値、ライブラリ、データ",
     "ui.reset_comic_database": "読書データをリセット…",
     "ui.reset_settings_library_and_reading_history": "設定、ライブラリ、読書履歴をリセットする",
+    "ui.report_issue": "問題を報告",
+    "ui.report_issue_hint": "GitHub で新しい Issue の作成画面を開く",
     "ui.about_yonaka_reader": "Yonaka Readerについて",
     "ui.show_application_information": "アプリの情報を表示する",
     "ui.open_recent": "最近開いた本",

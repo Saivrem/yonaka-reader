@@ -75,6 +75,8 @@
     "ui.appearance_reading_defaults_library_and_data": "Appearance, reading defaults, library and data",
     "ui.reset_comic_database": "Reset comic database…",
     "ui.reset_settings_library_and_reading_history": "Reset settings, library and reading history",
+    "ui.report_issue": "Report an issue",
+    "ui.report_issue_hint": "Open the new issue form on GitHub",
     "ui.about_yonaka_reader": "About Yonaka Reader",
     "ui.show_application_information": "Show application information",
     "ui.open_recent": "Open Recent",

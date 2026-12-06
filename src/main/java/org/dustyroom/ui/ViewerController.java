@@ -471,6 +471,10 @@ public class ViewerController implements SettingsHost, ViewerView {
         return true;
     }
 
+    public void reportIssue() {
+        DialogUtils.reportIssue(frame);
+    }
+
     public void showAboutDialog() {
         showAbout(frame);
     }
