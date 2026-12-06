@@ -28,12 +28,12 @@ public final class KeyBindings {
 
     public KeyBindings(ViewerActions viewer) {
         applicationActions = Set.of(viewer.openFile(), viewer.exit(), viewer.home(), viewer.library(),
-                viewer.manageBookmarks(), viewer.settings(), viewer.showAbout(), viewer.resetComicDatabase(), viewer.toggleFullscreen(), viewer.exitFullscreen());
+                viewer.manageBookmarks(), viewer.settings(), viewer.showAbout(), viewer.reportIssue(), viewer.resetComicDatabase(), viewer.toggleFullscreen(), viewer.exitFullscreen());
         List<Action> commands = List.of(viewer.openFile(), viewer.home(), viewer.library(), viewer.addBookmark(), viewer.manageBookmarks(), viewer.openPageGrid(), viewer.toggleThumbnails(),
                 viewer.nextImage(), viewer.prevImage(), viewer.firstImage(), viewer.lastImage(), viewer.nextVolume(), viewer.prevVolume(),
                 viewer.goToPage(), viewer.toggleTwoPageMode(), viewer.shiftPairing(), viewer.setMangaReadingMode(), viewer.setComicsReadingMode(),
                 viewer.fitScreen(), viewer.fitWidth(), viewer.fitHeight(), viewer.zoomIn(), viewer.zoomOut(), viewer.toggleFullscreen(),
-                viewer.exitFullscreen(), viewer.settings(), viewer.showAbout(), viewer.resetComicDatabase(), viewer.exit());
+                viewer.exitFullscreen(), viewer.settings(), viewer.showAbout(), viewer.reportIssue(), viewer.resetComicDatabase(), viewer.exit());
         for (Action action : commands) {
             String id = (String) action.getValue(Action.ACTION_COMMAND_KEY);
             actions.put(id, action);

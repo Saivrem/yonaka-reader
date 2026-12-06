@@ -5,6 +5,8 @@ import lombok.experimental.UtilityClass;
 
 import javax.swing.*;
 import java.awt.*;
+import java.io.IOException;
+import java.net.URI;
 import java.util.ResourceBundle;
 
 @UtilityClass
@@ -19,6 +21,19 @@ public class DialogUtils {
                 aboutText(),
                 I18n.text("ui.about_yonaka_reader"), JOptionPane.INFORMATION_MESSAGE,
                 BrandAssets.aboutIcon());
+    }
+
+    public static void reportIssue(Component parent) {
+        URI form = URI.create("https://github.com/Saivrem/yonaka-reader/issues/new");
+        try {
+            Desktop.getDesktop().browse(form);
+        } catch (IOException | UnsupportedOperationException | SecurityException failure) {
+            JTextField address = new JTextField(form.toString());
+            address.setEditable(false);
+            String title = I18n.text("ui.report_issue");
+            address.getAccessibleContext().setAccessibleName(title);
+            JOptionPane.showMessageDialog(parent, address, title, JOptionPane.INFORMATION_MESSAGE);
+        }
     }
 
     public static void showError(Component parent, String message) {

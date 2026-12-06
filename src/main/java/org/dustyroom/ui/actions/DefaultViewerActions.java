@@ -42,6 +42,7 @@ public class DefaultViewerActions implements ViewerActions {
     private final Action setComicsReadingMode;
     private final Action setMangaReadingMode;
     private final Action showAbout;
+    private final Action reportIssue;
     private final Action resetComicDatabase;
     private final Action settings;
     private final Action goToPage;
@@ -103,6 +104,8 @@ public class DefaultViewerActions implements ViewerActions {
                 menuShortcut(KeyEvent.VK_COMMA), controller::showSettings);
         this.resetComicDatabase = action("resetComicDatabase", "ui.reset_comic_database",
                 "ui.reset_settings_library_and_reading_history", null, controller::resetComicDatabase);
+        this.reportIssue = action("reportIssue", "ui.report_issue", "ui.report_issue_hint",
+                null, controller::reportIssue);
         this.showAbout = action("showAbout", "ui.about_yonaka_reader", "ui.show_application_information",
                 null, controller::showAboutDialog);
     }
