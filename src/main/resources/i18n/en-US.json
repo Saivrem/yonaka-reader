@@ -319,7 +319,7 @@
     "swing.FileChooser.acceptAllFileFilterText": "All files",
     "swing.FileChooser.openButtonToolTipText": "Open selected file",
     "swing.FileChooser.cancelButtonToolTipText": "Close dialog",
-    "brand.name": "Yonaka Reader",
+    "brand.name": "Yonaka Reader ・ 夜中",
     "brand.slogan": "もう少し読んでいましょう。",
     "pdf.password": "%1$s requires a password. Open an unlocked copy to read it.",
     "pdf.open": "Could not open PDF: %1$s",
