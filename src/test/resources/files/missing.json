@@ -1,0 +1,22 @@
+[
+  [
+    "null",
+    null
+  ],
+  [
+    "empty",
+    ""
+  ],
+  [
+    "space",
+    " "
+  ],
+  [
+    "relative",
+    "relative"
+  ],
+  [
+    "invalid",
+    "invalid\u0000path"
+  ]
+]

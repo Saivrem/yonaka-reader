@@ -1,21 +1,14 @@
 package org.dustyroom.be.utils;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class OSUtilsTest {
-    @Test
-    void detectsMacOsNames() {
-        assertTrue(OSUtils.isMac("Mac OS X"));
-        assertTrue(OSUtils.isMac("Darwin"));
-    }
-
-    @Test
-    void doesNotTreatWindowsOrLinuxAsMacOs() {
-        assertFalse(OSUtils.isMac("Windows 11"));
-        assertFalse(OSUtils.isMac("Linux"));
-        assertFalse(OSUtils.isMac(""));
+    @ParameterizedTest(name = "[{index}] {0}")
+    @CsvFileSource(resources = "/files/mac.csv")
+    void recognizesMacSystemNames(String name, boolean expected) {
+        assertEquals(expected, OSUtils.isMac(name));
     }
 }

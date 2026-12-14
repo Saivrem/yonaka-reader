@@ -1,0 +1,12 @@
+en-US,Mac OS X,,,home/Library/Application Support/YonakaReader
+en-US,Windows 11,APPDATA,appdata,appdata/YonakaReader
+en-US,Linux,XDG_DATA_HOME,xdg,xdg/yonaka-reader
+en-US,Linux,XDG_DATA_HOME,relative,home/.local/share/yonaka-reader
+ru-RU,Mac OS X,,,home/Library/Application Support/YonakaReader
+ru-RU,Windows 11,APPDATA,appdata,appdata/YonakaReader
+ru-RU,Linux,XDG_DATA_HOME,xdg,xdg/yonaka-reader
+ru-RU,Linux,XDG_DATA_HOME,relative,home/.local/share/yonaka-reader
+ja-JP,Mac OS X,,,home/Library/Application Support/YonakaReader
+ja-JP,Windows 11,APPDATA,appdata,appdata/YonakaReader
+ja-JP,Linux,XDG_DATA_HOME,xdg,xdg/yonaka-reader
+ja-JP,Linux,XDG_DATA_HOME,relative,home/.local/share/yonaka-reader

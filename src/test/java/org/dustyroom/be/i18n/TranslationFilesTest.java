@@ -1,11 +1,10 @@
 package org.dustyroom.be.i18n;
 
 import org.dustyroom.be.models.i18n.Language;
-import org.junit.jupiter.api.AfterEach;
+import org.dustyroom.support.language.CatalogFixture;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
@@ -14,82 +13,62 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.dustyroom.support.language.Messages.parse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class TranslationFilesTest {
-    @TempDir Path profile;
-
-    @AfterEach
-    void restoreBundledCatalogs() {
-        I18n.loadProfile(List.of(), "en-US");
-    }
-
+class TranslationFilesTest extends CatalogFixture {
     @Test
     void localSaveOverridesBundledEnglishImmediatelyAndAfterRestart() throws IOException {
-        TranslationFiles files = new TranslationFiles(profile);
-        Language bundled = I18n.english();
-        String key = "ui.open_a_book";
         assertTrue(files.load().isEmpty());
-        assertFalse(Files.exists(profile.resolve("translations")));
+        assertFalse(Files.exists(translations));
 
-        Language edited = new Language("en-US", bundled.getName(), Map.of(key, "Read something"));
-        I18n.install(files.save(edited, true));
-        assertEquals("Read something", I18n.text(key));
-        assertEquals("Open a book", bundled.getMessages().get(key));
-        I18n.loadProfile(files.load(), "en");
-        assertEquals("Read something", I18n.text(key));
-        assertEquals(bundled.getMessages().get("ui.cancel"), I18n.text("ui.cancel"));
-        assertEquals(1, I18n.languages().stream().filter(language -> language.getId().equals("en-US")).count());
+        install("override.json");
+        assertSingleOverride("Read something");
+        reload("en");
+        assertSingleOverride("Read something");
 
-        files.save(new Language("en-US", bundled.getName(), Map.of(key, "Open it")), true);
-        assertEquals("Open it", files.load().getFirst().getMessages().get(key));
+        install("updated.json");
+        assertEquals(List.of(parse("updated.json")), files.load());
     }
 
     @Test
     void importsExportsAndReopensRenamedCatalogs() throws IOException {
-        TranslationFiles files = new TranslationFiles(profile);
-        Path incoming = profile.resolve("en-us.json");
-        Language translation = new Language("en-US", "Custom English", Map.of("reading.progress", "%1$d\n%2$d"));
-        TranslationFiles.write(incoming, translation, false);
-        Language imported = TranslationFiles.read(incoming);
-        assertEquals("en-US", imported.getId());
+        Language imported = TranslationFiles.read(input("en-us.json"));
+        assertEquals(parse("en-us.json"), imported);
         files.save(imported, false);
         assertThrows(FileAlreadyExistsException.class, () -> files.save(imported, false));
 
         String name = "Вася-перевод";
         Language renamed = files.save(new Language(name, name, imported.getMessages()), false);
-        I18n.loadProfile(files.load(), name);
+        reload(name);
         assertEquals(renamed, I18n.language());
         assertEquals("2\n9", I18n.text("reading.progress", 2, 9));
-        Path exported = profile.resolve(name + ".json");
-        TranslationFiles.write(exported, renamed, false);
-        assertEquals(renamed, TranslationFiles.read(exported));
-        assertEquals(-1L, Files.mismatch(exported, profile.resolve("translations").resolve(name + ".json")));
-        assertEquals(imported, TranslationFiles.read(profile.resolve("translations/en-US.json")));
+        checkExport(renamed);
+        assertEquals(imported, TranslationFiles.read(translations.resolve("en-US.json")));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {
-            "{\"id\":7,\"name\":\"Test\",\"messages\":{}}",
-            "{\"id\":\"test\",\"name\":true,\"messages\":{}}",
-            "{\"id\":\"test\",\"name\":\"Test\",\"messages\":[[\"key\",\"value\"]]}",
-            "{\"id\":\"test\",\"name\":\"Test\",\"messages\":{\"key\":null}}"
-    })
-    void rejectsMalformedCatalogFields(String json) throws IOException {
-        Path file = Files.writeString(profile.resolve("import.json"), json);
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/translations/malformed.csv")
+    void rejectsMalformedCatalogFields(String example) throws IOException {
+        Path file = input(example);
         assertThrows(IOException.class, () -> TranslationFiles.read(file));
     }
 
     @Test
-    void malformedFilesAndUnsafeNamesDoNotReplaceCatalogs() throws IOException {
-        TranslationFiles files = new TranslationFiles(profile);
-        Language valid = I18n.english();
-        files.save(valid, false);
-        Path invalid = profile.resolve("translations/broken.json");
-        Files.writeString(invalid, "{}");
+    void malformedFilesDoNotReplaceValidCatalogs() throws IOException {
+        Language valid = files.save(I18n.english(), false);
+        Path invalid = Files.copy(input("empty.json"), translations.resolve("broken.json"));
         assertThrows(IOException.class, () -> TranslationFiles.read(invalid));
         assertEquals(List.of(valid), files.load());
-        assertThrows(IOException.class, () -> files.save(new Language("../outside", "Unsafe", Map.of()), false));
+    }
+
+    @Test
+    void unsafeNamesCannotEscapeTheTranslationsDirectory() throws IOException {
+        Language unsafe = new Language("../outside", "Unsafe", Map.of());
+        assertThrows(IOException.class, () -> files.save(unsafe, false));
         assertFalse(Files.exists(profile.resolve("outside.json")));
     }
 }

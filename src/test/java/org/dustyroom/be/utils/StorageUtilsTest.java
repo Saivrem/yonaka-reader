@@ -1,38 +1,32 @@
 package org.dustyroom.be.utils;
 
 import org.dustyroom.be.i18n.I18n;
-import org.junit.jupiter.api.AfterEach;
+import org.dustyroom.support.LanguageFixture;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.nio.file.Path;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class StorageUtilsTest {
-    @AfterEach
-    void restoreLanguage() {
-        I18n.select("en-US");
+class StorageUtilsTest extends LanguageFixture {
+    private final Path root = Path.of("build", "path-fixtures").toAbsolutePath();
+    private final String home = root.resolve("home").toString();
+
+    @ParameterizedTest(name = "{0} on {1} ({3})")
+    @CsvFileSource(resources = "/files/paths.csv")
+    void resolvesPlatformDirectoriesWithoutAccessingThem(String language, String os, String variable,
+                                                         String value, String expected) {
+        I18n.select(language);
+        assertEquals(root.resolve(expected), StorageUtils.directory(os, home, environment(variable, value)));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"en-US", "ru-RU", "ja-JP"})
-    void resolvesPlatformDirectoriesWithoutAccessingThem(String language) {
-        I18n.select(language);
-        // Use host-native absolute paths so the same cases also run on Windows.
-        Path root = Path.of("build", "path-fixtures").toAbsolutePath();
-        String home = root.resolve("home").toString();
-        String appData = root.resolve("appdata").toString();
-        String xdg = root.resolve("xdg").toString();
-
-        assertEquals(Path.of(home, "Library", "Application Support", "YonakaReader"),
-                StorageUtils.directory("Mac OS X", home, Map.of()));
-        assertEquals(Path.of(appData, "YonakaReader"),
-                StorageUtils.directory("Windows 11", home, Map.of("APPDATA", appData)));
-        assertEquals(Path.of(xdg, "yonaka-reader"),
-                StorageUtils.directory("Linux", home, Map.of("XDG_DATA_HOME", xdg)));
-        assertEquals(Path.of(home, ".local", "share", "yonaka-reader"),
-                StorageUtils.directory("Linux", home, Map.of("XDG_DATA_HOME", "relative")));
+    private Map<String, String> environment(String variable, String value) {
+        if (variable == null) {
+            return Map.of();
+        }
+        String path = value.equals("relative") ? value : root.resolve(value).toString();
+        return Map.of(variable, path);
     }
 }
