@@ -1,6 +1,8 @@
 {
   "viewport": {"width": 600, "height": 400},
   "pages": {
+    "miniature": {"width": 4, "height": 8},
+    "doubleSize": {"width": 8, "height": 16},
     "small": {"width": 100, "height": 200},
     "tall": {"width": 400, "height": 1200},
     "wide": {"width": 1200, "height": 1000},
@@ -27,7 +29,16 @@
     {"factor":100,"scale":20},
     {"factor":0.00001,"scale":0.05}
   ],
-  "pan": {"x":148,"y":196},
+  "manualResize": {"factor":1.5,"scale":1.5,"size":{"width":500,"height":300},"preferred":{"width":2100,"height":1500}},
+  "beforeReplacement": {"x":11,"y":90},
+  "pageZoom": {"factor":1.1,"scale":20,"size":{"width":800,"height":600}},
+  "pan": [
+    {"time":1000,"rotation":1,"position":{"x":100,"y":148}},
+    {"time":1000,"rotation":1,"position":{"x":100,"y":196}},
+    {"time":1000,"rotation":1,"horizontal":true,"position":{"x":148,"y":196}}
+  ],
+  "center": {"factor":2,"scale":2,"position":{"x":296,"y":392}},
+  "bottomSwipe": {"time":1000,"rotation":2},
   "drag": [
     {"rotation":0.25,"pointer":{"x":100,"y":100},"position":{"x":0,"y":12}},
     {"pointer":{"x":70,"y":70},"position":{"x":30,"y":42}}

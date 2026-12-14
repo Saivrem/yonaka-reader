@@ -26,13 +26,13 @@ class KeyBindingsTest extends ShortcutFixture {
     void editingSuspendsMenuAndWindowShortcutsAndReadingRestoresThem() {
         bindCommands();
         applyTypingShortcuts(READING);
-        checkTypingShortcuts(true, true);
+        checkTypingShortcuts(READING);
         applyTypingShortcuts(EDITING);
-        checkTypingShortcuts(false, false);
+        checkTypingShortcuts(EDITING);
         applyTypingShortcuts(BROWSING);
-        checkTypingShortcuts(false, true);
+        checkTypingShortcuts(BROWSING);
         applyTypingShortcuts(READING);
-        checkTypingShortcuts(true, true);
+        checkTypingShortcuts(READING);
     }
 
     @Test

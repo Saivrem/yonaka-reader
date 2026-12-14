@@ -5,6 +5,32 @@
   "conflict": {"openFile": "shift pressed P"},
   "typing": {"nextImage": "ctrl shift pressed LEFT", "exit": "pressed Q"},
   "custom": {"nextImage": "", "shiftPairing": "shift pressed J"},
+  "bindings": {
+    "defaults": {"ctrl O":"openFile", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "custom": {"ctrl O":"openFile", "shift J":"shiftPairing", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "library": {"ctrl O":"openFile", "ctrl L":"library", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "saved": {"shift P":"openFile", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "restored": {"ctrl O":"openFile", "shift P":"shiftPairing", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "READING": {"ctrl O":"openFile", "ctrl shift LEFT":"nextImage", "Q":"exit", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "EDITING": {"ctrl O":"openFile"},
+    "BROWSING": {"ctrl O":"openFile", "Q":"exit"}
+  },
+  "topLevel": ["File", "View", "Navigation", "Bookmarks", "Options", "Help"],
+  "menus": {
+    "File": ["openFile", "Open Recent", "home", "library", null, "exit"],
+    "Open Recent": ["No recently read books"],
+    "View": ["toggleThumbnails", "openPageGrid", "shiftPairing", null, "fitHeight", "fitWidth", "fitScreen", null, "zoomIn", "zoomOut"],
+    "Navigation": ["nextImage", "prevImage", "firstImage", "lastImage", "prevVolume", "nextVolume", "goToPage"],
+    "Bookmarks": ["addBookmark", null, "No bookmarks yet", null, "manageBookmarks"],
+    "Options": ["settings", null, "Reading Mode", "Theme"],
+    "Reading Mode": ["setComicsReadingMode", "setMangaReadingMode", "toggleTwoPageMode"],
+    "Help": ["showAbout", "reportIssue", null, "resetComicDatabase"]
+  },
+  "fullscreenItems": [null, "toggleFullscreen"],
+  "fullscreenKey": "F9",
+  "openTitle": "Test Action",
+  "openKey": "ctrl pressed O",
+  "openInvocations": ["openFile"],
   "themes": ["System", "Ayu Light", "Ayu Dark"],
   "libraryInvocations": ["library", "library", "library"]
 }

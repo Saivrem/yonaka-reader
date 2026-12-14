@@ -2,7 +2,7 @@ package org.dustyroom.ui.support.library;
 
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.view.RecentBook;
-import org.dustyroom.support.LanguageFixture;
+import org.dustyroom.ui.support.SwingFixture;
 import org.dustyroom.ui.components.RecentBooksPanel;
 import org.dustyroom.ui.support.Components;
 import org.dustyroom.ui.support.Edt;
@@ -19,10 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public abstract class RecentFixture extends LanguageFixture {
+public abstract class RecentFixture extends SwingFixture {
     private final RecentData data = json("/ui/recent.json", RecentData.class);
     private final List<String> opened = new ArrayList<>();
-    private final List<String> removed = new ArrayList<>();
+    private final List<List<String>> removed = new ArrayList<>();
     private RecentBooksPanel panel;
     private JButton title;
 
@@ -30,7 +30,7 @@ public abstract class RecentFixture extends LanguageFixture {
     final void createRecentPanel() {
         Edt.run(() -> {
             panel = new RecentBooksPanel();
-            panel.setHandlers(opened::add, removed::addAll);
+            panel.setHandlers(opened::add, removed::add);
         });
     }
 
@@ -63,6 +63,8 @@ public abstract class RecentFixture extends LanguageFixture {
         Edt.run(() -> {
             panel.showBooks(List.of());
             assertTrue(Components.find(panel, JButton.class).findAny().isEmpty());
+            assertEquals(data.getBookIds(), opened);
+            assertEquals(List.of(data.getBookIds()), removed);
         });
     }
 
@@ -91,7 +93,7 @@ public abstract class RecentFixture extends LanguageFixture {
                 .orElseThrow(() -> new AssertionError(label));
         assertEquals(label, trash.getAccessibleContext().getAccessibleName());
         trash.doClick(0);
-        assertEquals(expected, removed);
+        assertEquals(List.of(expected), removed);
         assertTrue(opened.isEmpty(), opened::toString);
     }
 }

@@ -123,6 +123,7 @@ public abstract class MotionFixture {
         Edt.run(() -> {
             MotionStep step = data.getPinchAfterShift();
             magnify.accept(step.getFactor());
+            zoomed = true;
             checkView(step);
         });
     }
@@ -167,7 +168,7 @@ public abstract class MotionFixture {
         Point point = Objects.requireNonNullElse(step.getPointer(), data.getPointer());
         double rotation = step.getRotation();
         for (int i = 0; i < step.getCount(); i++) {
-            PageEvents.wheel(scroll, point, System.currentTimeMillis(), modifiers, rotation);
+            PageEvents.wheel(scroll, point, step.getTime() + i, modifiers, rotation);
             if (modifiers == InputEvent.CTRL_DOWN_MASK || modifiers == InputEvent.META_DOWN_MASK) {
                 zoomed = true;
             }

@@ -3,5 +3,6 @@
   "still": "#FF0000",
   "animated": "#0000FF",
   "replacement": "#00FF00",
-  "frameDurationMillis": 5000
+  "frameDurationMillis": 60000,
+  "frames": 32
 }

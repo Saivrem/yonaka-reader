@@ -8,13 +8,14 @@ class AnimationRenderingTest {
     private final AnimationFixture animation = new AnimationFixture();
 
     @AfterEach
-    void stopPlayback() {
+    void stopPlayback() throws InterruptedException {
         animation.close();
     }
 
     @Test
     void unchangedFramesDoNotFloodTheEventThreadAndPauseClosesTheSource() throws InterruptedException {
-        animation.play();
+        animation.showImage();
+        animation.playSpread();
         animation.checkStableFrame();
         animation.pause();
         animation.checkReleased();
@@ -23,8 +24,17 @@ class AnimationRenderingTest {
 
     @Test
     void pausedComponentDoesNotStartDecodingWhileAnotherFileIsLoading() throws InterruptedException {
+        animation.showImage();
         animation.pause();
         animation.queueWhilePaused();
+        animation.resume();
+    }
+
+    @Test
+    void queuedClipIsResolvedOnlyWhenPlaybackResumes() throws InterruptedException {
+        animation.showImage();
+        animation.pause();
+        animation.updateClipWhilePaused();
         animation.resume();
     }
 }

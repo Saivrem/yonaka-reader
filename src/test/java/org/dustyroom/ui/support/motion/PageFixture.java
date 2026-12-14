@@ -29,13 +29,8 @@ public abstract class PageFixture {
     private ImageComponent image;
     private Point centered;
 
-    private BufferedImage page(String name) {
-        Dimension size = data.getPages().get(name);
-        return new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
-    }
-
     protected void showPage(String name, FitMode fit) {
-        BufferedImage page = page(name);
+        BufferedImage page = data.page(name);
         Edt.run(() -> {
             image = new ImageComponent();
             scroll = new JScrollPane(image);
@@ -47,7 +42,7 @@ public abstract class PageFixture {
     }
 
     protected void resizeMixedSpread() {
-        BufferedImage spread = new SpreadRenderer().compose(page("first"), page("second"), true);
+        BufferedImage spread = new SpreadRenderer().compose(data.page("first"), data.page("second"), true);
         Edt.run(() -> {
             image = new ImageComponent();
             scroll = new JScrollPane(image);
@@ -63,10 +58,12 @@ public abstract class PageFixture {
 
     protected void checkManualScaleSurvivesResize() {
         Edt.run(() -> {
-            image.restoreView(FitMode.ORIGINAL, 1.5);
-            scroll.getViewport().setSize(500, 300);
+            MotionStep step = data.getManualResize();
+            image.restoreView(FitMode.ORIGINAL, step.getFactor());
+            scroll.getViewport().setSize(step.getSize());
             image.updateScale();
-            assertEquals(1.5, image.getScale());
+            assertEquals(step.getScale(), image.getScale());
+            assertEquals(step.getPreferred(), image.getPreferredSize());
         });
     }
 
@@ -80,9 +77,9 @@ public abstract class PageFixture {
     }
 
     protected void replaceScrolledPage() {
-        BufferedImage replacement = page("replacement");
+        BufferedImage replacement = data.page("replacement");
         Edt.run(() -> {
-            scroll.getViewport().setViewPosition(new Point(11, 90));
+            scroll.getViewport().setViewPosition(data.getBeforeReplacement());
             image.setImageAndCenter(replacement, scroll);
             centered = new Point((replacement.getWidth() - scroll.getViewport().getWidth()) / 2, 0);
             assertEquals(centered, scroll.getViewport().getViewPosition());
@@ -109,13 +106,17 @@ public abstract class PageFixture {
     protected void panAndZoomAtCenter() {
         Edt.run(() -> {
             scroll.getViewport().setViewPosition(data.getPointer());
-            PageEvents.wheel(scroll, data.getPointer(), 1000, 0, 1);
-            PageEvents.wheel(scroll, data.getPointer(), 1000, 0, 1);
-            PageEvents.wheel(scroll, data.getPointer(), 1000, InputEvent.SHIFT_DOWN_MASK, 1);
-            assertEquals(data.getPan(), scroll.getViewport().getViewPosition());
+            for (MotionStep step : data.getPan()) {
+                int modifiers = step.isHorizontal() ? InputEvent.SHIFT_DOWN_MASK : 0;
+                PageEvents.wheel(scroll, data.getPointer(), step.getTime(), modifiers, step.getRotation());
+                assertEquals(step.getPosition(), scroll.getViewport().getViewPosition());
+            }
+            MotionStep zoom = data.getCenter();
             Dimension extent = scroll.getViewport().getExtentSize();
-            Point expected = new Point(296 + extent.width / 2, 392 + extent.height / 2);
-            image.zoomAtCenter(2, scroll);
+            Point expected = new Point(zoom.getPosition());
+            expected.translate(extent.width / 2, extent.height / 2);
+            image.zoomAtCenter(zoom.getFactor(), scroll);
+            assertEquals(zoom.getScale(), image.getScale());
             assertEquals(expected, scroll.getViewport().getViewPosition());
             assertTrue(turns.isEmpty(), turns::toString);
         });
@@ -125,7 +126,8 @@ public abstract class PageFixture {
         Edt.run(() -> {
             scroll.getVerticalScrollBar().setValue(scroll.getVerticalScrollBar().getMaximum());
             Point bottom = scroll.getViewport().getViewPosition();
-            PageEvents.wheel(scroll, data.getPointer(), 1000, InputEvent.SHIFT_DOWN_MASK, 2);
+            MotionStep swipe = data.getBottomSwipe();
+            PageEvents.wheel(scroll, data.getPointer(), swipe.getTime(), InputEvent.SHIFT_DOWN_MASK, swipe.getRotation());
             assertEquals(bottom, scroll.getViewport().getViewPosition());
             assertTrue(turns.isEmpty(), turns::toString);
         });
@@ -153,20 +155,24 @@ public abstract class PageFixture {
     }
 
     public static void checkManualZoomAcrossPages() {
+        PageData data = json("/motion/pages.json", PageData.class);
+        MotionStep zoom = data.getPageZoom();
+        BufferedImage small = data.page("miniature");
+        BufferedImage large = data.page("doubleSize");
         Edt.run(() -> {
             ImageComponent component = new ImageComponent();
             JScrollPane scroller = new JScrollPane(component);
-            scroller.getViewport().setSize(800, 600);
+            scroller.setSize(zoom.getSize());
             component.setFitMode(FitMode.FIT_WIDTH);
-            component.setImageAndCenter(new BufferedImage(4, 8, BufferedImage.TYPE_INT_RGB), scroller);
-            component.zoomAtCenter(1.1, scroller);
+            component.setImageAndCenter(small, scroller);
+            component.zoomAtCenter(zoom.getFactor(), scroller);
             assertEquals(FitMode.ORIGINAL, component.getFitMode());
             component.restorePageFit();
-            component.setImageAndCenter(new BufferedImage(8, 16, BufferedImage.TYPE_INT_RGB), scroller);
+            component.setImageAndCenter(large, scroller);
             assertEquals(FitMode.FIT_WIDTH, component.getFitMode());
             component.setFitMode(FitMode.FIT_SCREEN);
-            component.zoomAtCenter(1 / 1.1, scroller);
-            assertTrue(component.getScale() <= 20);
+            component.zoomAtCenter(1 / zoom.getFactor(), scroller);
+            assertEquals(zoom.getScale(), component.getScale());
             assertDoesNotThrow(() -> new ReaderSettings(ViewerTheme.DARK, component.getFitMode(), component.getScale()));
         });
     }

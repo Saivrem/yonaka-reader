@@ -19,6 +19,10 @@ final class ThumbnailData {
     private List<Integer> initial;
     private List<Integer> afterSecond;
     private int margin;
+    private List<Integer> prefetch;
+    private int middlePage;
+    private int fullscreenPage;
+    private int partialScroll;
     private int unitIncrement;
     private int enterIndex;
     private List<Integer> afterEnter;

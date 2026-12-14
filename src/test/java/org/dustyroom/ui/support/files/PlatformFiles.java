@@ -1,6 +1,7 @@
 package org.dustyroom.ui.support.files;
 
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.utils.Constants;
 import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.utils.PlatformUi;
 
@@ -10,11 +11,13 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
 import java.util.stream.Stream;
 import javax.swing.SwingUtilities;
 
+import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @UtilityClass
@@ -36,7 +39,16 @@ public class PlatformFiles {
         });
     }
 
-    public static List<String> macAssociations() throws IOException {
+    public static void checkMacAssociations() throws IOException {
+        List<String> expected = List.of(json("/ui/extensions.json", String[].class));
+        List<String> supported = Arrays.stream(Constants.SUPPORTED_FORMATS)
+                .sorted()
+                .toList();
+        assertEquals(expected, supported, "Supported formats");
+        assertEquals(expected, macAssociations(), "macOS file associations");
+    }
+
+    private static List<String> macAssociations() throws IOException {
         List<String> extensions = new ArrayList<>();
         try (Stream<Path> paths = Files.list(Path.of("packaging/macos/associations"))) {
             for (Path path : paths.toList()) {

@@ -1,5 +1,7 @@
 {
   "availableWidth": 920,
+  "welcome": "JPG · PNG · GIF · ZIP · CBZ · PDF",
+  "opening": "Opening your book…",
   "icons": {
     "home": "HOME", "library": "LIBRARY", "openFile": "OPEN", "openPageGrid": "PAGE_GRID",
     "addBookmark": "ADD_BOOKMARK", "toggleFullscreen": "FULLSCREEN", "prevVolume": "PREVIOUS_VOLUME",

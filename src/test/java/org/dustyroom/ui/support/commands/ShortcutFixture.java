@@ -11,6 +11,7 @@ import java.awt.event.KeyEvent;
 import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.Action;
+import javax.swing.InputMap;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JMenuItem;
@@ -19,6 +20,7 @@ import javax.swing.KeyStroke;
 
 import static org.dustyroom.ui.components.KeyBindings.Context.READING;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -54,6 +56,7 @@ public abstract class ShortcutFixture extends CommandFixture {
             AbstractButton toolbar = button(new NavigationPanel(viewer), viewer.library());
             bindings.apply(root, commands.getLibrary(), READING);
 
+            checkMappings("library");
             KeyStroke shortcut = stroke("ctrl pressed L");
             assertSame(viewer.library(), item.getAction());
             assertEquals(shortcut, item.getAccelerator());
@@ -70,16 +73,19 @@ public abstract class ShortcutFixture extends CommandFixture {
         Edt.run(() -> bindings.apply(root, commands.getTyping(), context));
     }
 
-    protected void checkTypingShortcuts(boolean canTurn, boolean canQuit) {
+    protected void checkTypingShortcuts(KeyBindings.Context context) {
         Edt.run(() -> {
-            checkBinding(next, "ctrl shift pressed LEFT", canTurn ? "nextImage" : null);
-            checkBinding(quit, "pressed Q", canQuit ? "exit" : null);
-            assertMapped(stroke("ctrl pressed O"), "openFile");
+            String state = context.name();
+            checkMappings(state);
+            Map<String, String> expected = commands.getBindings().get(state);
+            checkBinding(next, "ctrl shift LEFT", expected.get("ctrl shift LEFT"));
+            checkBinding(quit, "Q", expected.get("Q"));
         });
     }
 
     protected void checkConflictWinner(boolean savedShortcut) {
         Edt.run(() -> {
+            checkMappings(savedShortcut ? "saved" : "restored");
             KeyStroke chord = stroke("shift pressed P");
             assertMapped(chord, savedShortcut ? "openFile" : "shiftPairing");
             assertEquals(savedShortcut ? null : chord, shift.getAccelerator());
@@ -96,7 +102,7 @@ public abstract class ShortcutFixture extends CommandFixture {
 
     protected void checkDefaultShortcuts() {
         Edt.run(() -> {
-            assertMapped(stroke("ctrl pressed O"), "openFile");
+            checkMappings("defaults");
             assertNull(mapping(stroke("O")));
             assertNull(mapping(stroke("Q")));
             checkBinding(shift, "shift pressed J", null);
@@ -108,6 +114,7 @@ public abstract class ShortcutFixture extends CommandFixture {
 
     protected void checkCustomizedShortcuts() {
         Edt.run(() -> {
+            checkMappings("custom");
             checkBinding(shift, "shift pressed J", "shiftPairing");
             assertEquals(hint("shiftPairing", stroke("shift pressed J")), pairing.getToolTipText());
             assertNull(mapping(stroke("RIGHT")));
@@ -126,6 +133,13 @@ public abstract class ShortcutFixture extends CommandFixture {
         assertEquals(key, item.getAccelerator());
     }
 
+    private void checkMappings(String state) {
+        InputMap inputs = root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        Map<String, String> expected = commands.getBindings().get(state);
+        assertEquals(expected.size(), inputs.size(), state + " active shortcuts");
+        expected.forEach((key, id) -> assertMapped(stroke(key), id));
+    }
+
     private Action assertMapped(KeyStroke key, String id) {
         assertEquals(id, mapping(key), key.toString());
         Action mapped = root.getActionMap().get(id);
@@ -138,7 +152,9 @@ public abstract class ShortcutFixture extends CommandFixture {
     }
 
     private static KeyStroke stroke(String text) {
-        return KeyStroke.getKeyStroke(text);
+        KeyStroke key = KeyStroke.getKeyStroke(text);
+        assertNotNull(key, text);
+        return key;
     }
 
     private static String hint(String name, KeyStroke key) {

@@ -1,6 +1,5 @@
 package org.dustyroom.ui.support.paint;
 
-import org.dustyroom.be.animation.AnimationDecoder;
 import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.animation.AnimationFrame;
@@ -10,99 +9,134 @@ import org.dustyroom.ui.support.Edt;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JScrollPane;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class AnimationFixture implements AutoCloseable {
     private final AnimationData data = json("/ui/animation.json", AnimationData.class);
-    private final BufferedImage animation = data.solid(data.getAnimated());
-    private final CountDownLatch opened = new CountDownLatch(1);
-    private final CountDownLatch closed = new CountDownLatch(1);
+    private final int size = data.getSize();
+    private final BufferedImage animated = data.solid(data.getAnimated());
+    private final AnimationFrame longFrame = new AnimationFrame(animated, data.getFrameDurationMillis());
+    private final AnimationFrame nextFrame = new AnimationFrame(data.solid(data.getReplacement()), 0);
+    private final AnimationFrame pulse = new AnimationFrame(animated, 0);
+    private final HeldFrameDecoder left = new HeldFrameDecoder(longFrame, nextFrame);
+    private final HeldFrameDecoder right = new HeldFrameDecoder(pulse, pulse);
+    private final List<HeldFrameDecoder> opened = new CopyOnWriteArrayList<>();
     private final VisiblePage component = Edt.call(VisiblePage::new);
     private final JScrollPane scroll = Edt.call(() -> new JScrollPane(component));
-    private final AnimatedPage page = new AnimatedPage(new AnimationClip(this::openDecoder),
-            0, 0, data.getSize(), data.getSize(), false);
-    private CountDownLatch painted;
 
-    private AnimationDecoder openDecoder() {
-        opened.countDown();
-        return new HeldFrameDecoder(animation, data.getFrameDurationMillis(), closed);
+    private AnimatedPage page(HeldFrameDecoder decoder, int x, int width) {
+        return new AnimatedPage(new AnimationClip(() -> {
+            opened.add(decoder);
+            return decoder;
+        }), x, 0, width, size, false);
     }
 
-    public void play() {
+    public void showImage() {
         BufferedImage still = data.solid(data.getStill());
         Edt.run(() -> {
             component.setBackground(Color.BLACK);
-            scroll.setSize(data.getSize() * 2, data.getSize() * 2);
+            scroll.setSize(size * 2, size * 2);
             scroll.doLayout();
             component.setImageAndCenter(still, scroll);
             component.restoreView(FitMode.ORIGINAL, 1);
-            component.setSize(data.getSize(), data.getSize());
-            component.setAnimations(List.of(page));
-            painted = component.nextRepaint();
+            component.setSize(size, size);
+            checkImage(data.getStill());
+        });
+    }
+
+    public void playSpread() {
+        Edt.run(() -> {
+            component.setAnimations(List.of(page(left, 0, size / 2), page(right, size / 2, size / 2)));
+            component.resetRepaints();
         });
     }
 
     public void checkStableFrame() throws InterruptedException {
-        assertTrue(painted.await(3, TimeUnit.SECONDS), "The animation must request a repaint");
-        CountDownLatch extraPaint = Edt.call(() -> {
-            checkPixel(data.getAnimated());
-            return component.nextRepaint();
+        left.awaitFirstFrame("Long frame");
+        right.awaitFirstFrame("Repeated frame");
+        CountDownLatch sample = Edt.call(() -> {
+            assertTrue(component.getRepaints() > 0, "The first frame must request a repaint");
+            checkImage(data.getAnimated());
+            component.resetRepaints();
+            // Only real timer ticks release queue slots on the right. Its decoder
+            // repeats the very same zero-delay object while the left holds a long frame.
+            return right.countFrames(data.getFrames());
         });
-        // Hold one frame across multiple timer ticks. A new repaint fails immediately.
-        assertFalse(extraPaint.await(150, TimeUnit.MILLISECONDS), "Unchanged GIF requested a repaint");
-        Edt.run(() -> assertEquals(1, extraPaint.getCount()));
+        assertTrue(sample.await(3, TimeUnit.SECONDS),
+                () -> "Timer stopped with " + sample.getCount() + " frames left to decode");
+        Edt.run(() -> {
+            assertEquals(0, component.getRepaints(), "Unchanged GIF requested a repaint");
+            checkImage(data.getAnimated());
+        });
     }
 
     public void pause() {
         Edt.run(() -> component.setAnimationPaused(true));
     }
 
-    public void queueWhilePaused() throws InterruptedException {
-        Edt.run(() -> component.setAnimations(List.of(page)));
-        assertFalse(opened.await(150, TimeUnit.MILLISECONDS), "Decoder opened while paused");
-        Edt.run(() -> assertEquals(1, opened.getCount()));
+    public void queueWhilePaused() {
+        Edt.run(() -> component.setAnimations(List.of(page(left, 0, size))));
+        Edt.run(() -> {
+            assertTrue(opened.isEmpty(), "Decoder opened while paused");
+            checkImage(data.getStill());
+            component.resetRepaints();
+        });
+    }
+
+    public void updateClipWhilePaused() {
+        Edt.run(() -> {
+            AnimatedPage queued = page(right, 0, size);
+            component.setAnimations(List.of(queued));
+            // A prematurely created player has already captured the old clip,
+            // even if the worker hasn't had a chance to open it yet.
+            queued.setClip(page(left, 0, size).getClip());
+            component.resetRepaints();
+        });
     }
 
     public void resume() throws InterruptedException {
         Edt.run(() -> component.setAnimationPaused(false));
-        assertTrue(opened.await(3, TimeUnit.SECONDS), "Resuming the same clip must open the decoder");
+        left.awaitFirstFrame("Resuming the same clip");
+        Edt.run(() -> {
+            assertEquals(List.of(left), opened, "Only the queued clip should open");
+            assertEquals(1, component.getRepaints(), "Resuming must repaint the first frame once");
+            checkImage(data.getAnimated());
+        });
     }
 
     public void checkReleased() throws InterruptedException {
-        assertTrue(closed.await(3, TimeUnit.SECONDS), "Decoder must close");
+        left.awaitRelease();
+        right.awaitRelease();
+        assertEquals(2, opened.size(), "Each page must be decoded once");
+        Edt.run(() -> checkImage(data.getStill()));
     }
 
     public void replaceImage() {
         BufferedImage replacement = data.solid(data.getReplacement());
         Edt.run(() -> {
             component.setImageAndCenter(replacement, scroll);
-            checkPixel(data.getReplacement());
+            component.setSize(size, size);
+            checkImage(data.getReplacement());
         });
     }
 
-    private void checkPixel(String expected) {
-        int center = data.getSize() / 2;
-        BufferedImage canvas = PaintFixture.paint(data.getSize(), data.getSize(), component::paint);
-        assertEquals(Color.decode(expected).getRGB(), canvas.getRGB(center, center));
+    private void checkImage(String expected) {
+        BufferedImage canvas = PaintFixture.paint(size, size, component::paint);
+        PaintFixture.checkSolidColor(canvas, Color.decode(expected));
     }
 
     @Override
-    public void close() {
+    public void close() throws InterruptedException {
         Edt.run(() -> component.setAnimations(List.of()));
-        if (opened.getCount() == 0) {
-            try {
-                checkReleased();
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new AssertionError("Interrupted while closing the decoder", interrupted);
-            }
+        for (HeldFrameDecoder decoder : opened) {
+            decoder.awaitRelease();
         }
     }
 }

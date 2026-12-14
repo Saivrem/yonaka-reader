@@ -20,13 +20,14 @@ public final class DropCase {
     private String name;
     private List<String> files;
     private String text;
+    private boolean accepted;
     private List<String> expectedOpen;
     private List<String> expectedErrors;
 
     public void dropAndCheck() {
         List<File> opened = new ArrayList<>();
         List<String> errors = new ArrayList<>();
-        boolean accepted = Edt.call(() -> {
+        boolean imported = Edt.call(() -> {
             FileDropHandler handler = new FileDropHandler(opened::add, errors::add);
             Transferable payload = text == null ? new FileListTransfer(paths(files)) : new StringSelection(text);
             boolean result = handler.importData(new TransferHandler.TransferSupport(new JPanel(), payload));
@@ -35,7 +36,7 @@ public final class DropCase {
         });
 
         Edt.run(() -> {
-            assertEquals(!expectedOpen.isEmpty(), accepted, name);
+            assertEquals(accepted, imported, name);
             assertEquals(paths(expectedOpen), opened, name);
             assertEquals(expectedErrors, errors, name);
         });

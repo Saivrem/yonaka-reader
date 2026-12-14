@@ -1,11 +1,11 @@
 package org.dustyroom.ui.support.paint;
 
+import lombok.Getter;
 import org.dustyroom.ui.components.ImageComponent;
 
-import java.util.concurrent.CountDownLatch;
-
 final class VisiblePage extends ImageComponent {
-    private CountDownLatch nextPaint;
+    @Getter
+    private int repaints;
 
     @Override
     public boolean isShowing() {
@@ -14,13 +14,10 @@ final class VisiblePage extends ImageComponent {
 
     @Override
     public void repaint() {
-        if (nextPaint != null) {
-            nextPaint.countDown();
-        }
+        repaints++;
     }
 
-    CountDownLatch nextRepaint() {
-        nextPaint = new CountDownLatch(1);
-        return nextPaint;
+    void resetRepaints() {
+        repaints = 0;
     }
 }

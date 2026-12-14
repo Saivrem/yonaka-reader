@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class ThumbnailFixture {
@@ -128,16 +129,15 @@ public abstract class ThumbnailFixture {
     }
 
     protected void moveToMiddleAndCheckVisibleFirst() {
-        panel.showSpread(101, 102);
+        panel.showSpread(data.getMiddlePage(), data.getMiddlePage() + 1);
         int first = list.getFirstVisibleIndex();
         int last = list.getLastVisibleIndex();
         completeWindow();
-        assertEquals(indices(first, last), requested.subList(0, last - first + 1));
-        List<Integer> loaded = requested
-                .stream()
-                .sorted()
-                .toList();
-        assertEquals(indices(first - data.getMargin(), last + data.getMargin()), loaded);
+        List<Integer> expected = new ArrayList<>(indices(first, last));
+        for (int offset : data.getPrefetch()) {
+            expected.add(offset > 0 ? last + offset : first + offset);
+        }
+        assertEquals(expected, requested, "Visible pages then the next and previous margins");
         requested.clear();
     }
 
@@ -152,7 +152,7 @@ public abstract class ThumbnailFixture {
     }
 
     private void completeWindow() {
-        int limit = 100;
+        int limit = data.getPageCount();
         while (!pending.isEmpty()) {
             assertTrue(limit-- > 0, "Loading must stop at the cache window boundary");
             pending.removeFirst().getReply().accept(preview);
@@ -194,7 +194,7 @@ public abstract class ThumbnailFixture {
     }
 
     protected void closeFullscreenGrid() {
-        panel.showSpread(20, 21);
+        panel.showSpread(data.getFullscreenPage(), data.getFullscreenPage() + 1);
         expandGrid();
         panel.setGridMode(false);
         assertFalse(panel.isGridMode());
@@ -207,7 +207,7 @@ public abstract class ThumbnailFixture {
     protected void checkGridScrolling() {
         Rectangle viewport = list.getVisibleRect();
         assertEquals(data.getUnitIncrement(), list.getScrollableUnitIncrement(viewport, SwingConstants.VERTICAL, 1));
-        viewport.translate(0, 12);
+        viewport.translate(0, data.getPartialScroll());
         assertEquals(data.getUnitIncrement(), list.getScrollableUnitIncrement(viewport, SwingConstants.VERTICAL, -1));
         assertTrue(list.getLastVisibleIndex() > 2);
     }
@@ -229,6 +229,15 @@ public abstract class ThumbnailFixture {
         panel.setGridMode(true);
         panel.showPages(data.pages("another"));
         assertFalse(panel.isGridMode(), "Changing books must restore the reading workspace");
+    }
+
+    protected void abortWhileLoading() {
+        AssertionError failure = new AssertionError("Abort with pending previews");
+        AssertionError reported = assertThrows(AssertionError.class, () -> inSidebar(() -> {
+            checkFirstTwoRequests();
+            throw failure;
+        }));
+        assertSame(failure, reported);
     }
 
     protected void checkDetached() {

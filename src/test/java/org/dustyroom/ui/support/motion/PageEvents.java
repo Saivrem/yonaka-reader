@@ -26,7 +26,7 @@ class PageEvents {
         boolean buttonEvent = id == MouseEvent.MOUSE_PRESSED || id == MouseEvent.MOUSE_RELEASED;
         int modifiers = down ? InputEvent.BUTTON1_DOWN_MASK : 0;
         int button = buttonEvent ? MouseEvent.BUTTON1 : MouseEvent.NOBUTTON;
-        image.dispatchEvent(new MouseEvent(image, id, System.currentTimeMillis(), modifiers,
+        image.dispatchEvent(new MouseEvent(image, id, 0, modifiers,
                 point.x, point.y, screen.x, screen.y, 0, false, button));
     }
 }

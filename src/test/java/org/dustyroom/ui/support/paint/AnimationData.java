@@ -12,6 +12,7 @@ final class AnimationData {
     private String animated;
     private String replacement;
     private int frameDurationMillis;
+    private int frames;
 
     BufferedImage solid(String color) {
         return PaintFixture.paint(size, size, graphics -> {

@@ -5,8 +5,11 @@ import org.dustyroom.ui.components.MenuBar;
 import org.dustyroom.ui.support.Edt;
 import org.junit.jupiter.api.BeforeEach;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.Action;
@@ -39,19 +42,63 @@ public abstract class MenuFixture extends CommandFixture {
 
     protected void checkFullscreenShortcut() {
         Edt.run(() -> {
+            checkStructure(true);
             JMenu view = bar.getMenu(1);
             JMenuItem fullscreen = view.getItem(view.getItemCount() - 1);
             assertInstanceOf(JCheckBoxMenuItem.class, fullscreen);
             assertSame(viewer.toggleFullscreen(), fullscreen.getAction());
-            KeyStroke shortcut = KeyStroke.getKeyStroke("F9");
+            KeyStroke shortcut = KeyStroke.getKeyStroke(commands.getFullscreenKey());
             viewer.toggleFullscreen().putValue(Action.ACCELERATOR_KEY, shortcut);
             assertEquals(shortcut, fullscreen.getAccelerator());
         });
     }
 
     protected void checkSystemFullscreen() {
-        Edt.run(() -> assertFalse(items().anyMatch(item ->
-                item.getAction() == viewer.toggleFullscreen() || "Fullscreen".equals(item.getText()))));
+        Edt.run(() -> {
+            checkStructure(false);
+            assertFalse(items().anyMatch(item ->
+                    item.getAction() == viewer.toggleFullscreen() || "Fullscreen".equals(item.getText())));
+        });
+    }
+
+    private void checkStructure(boolean withFullscreen) {
+        Map<String, List<String>> expected = new LinkedHashMap<>(commands.getMenus());
+        expected.put("Theme", commands.getThemes());
+        if (withFullscreen) {
+            List<String> view = new ArrayList<>(expected.get("View"));
+            view.addAll(commands.getFullscreenItems());
+            expected.put("View", view);
+        }
+
+        List<String> headings = new ArrayList<>();
+        Map<String, List<String>> actual = new LinkedHashMap<>();
+        for (int i = 0; i < bar.getMenuCount(); i++) {
+            JMenu menu = bar.getMenu(i);
+            headings.add(menu.getText());
+            collectItems(menu, actual);
+        }
+        assertEquals(commands.getTopLevel(), headings);
+        assertEquals(expected, actual, "Menu actions and separators");
+    }
+
+    private void collectItems(JMenu menu, Map<String, List<String>> snapshot) {
+        List<String> entries = new ArrayList<>();
+        snapshot.put(menu.getText(), entries);
+        for (int index = 0; index < menu.getItemCount(); index++) {
+            JMenuItem item = menu.getItem(index);
+            if (item == null) {
+                entries.add(null);
+            } else if (item.getAction() != null) {
+                String id = (String) item.getAction().getValue(Action.ACTION_COMMAND_KEY);
+                assertSame(action(id), item.getAction(), id);
+                entries.add(id);
+            } else {
+                entries.add(item.getText());
+                if (item instanceof JMenu submenu) {
+                    collectItems(submenu, snapshot);
+                }
+            }
+        }
     }
 
     private Stream<JMenuItem> items() {
@@ -79,10 +126,10 @@ public abstract class MenuFixture extends CommandFixture {
         Edt.run(() -> {
             JMenuItem open = bar.getMenu(0).getItem(0);
             assertSame(viewer.openFile(), open.getAction());
-            assertEquals("Test Action", open.getText());
-            assertEquals(KeyStroke.getKeyStroke("ctrl pressed O"), open.getAccelerator());
+            assertEquals(commands.getOpenTitle(), open.getText());
+            assertEquals(KeyStroke.getKeyStroke(commands.getOpenKey()), open.getAccelerator());
             open.doClick(0);
-            assertEquals(List.of("openFile"), invoked);
+            assertEquals(commands.getOpenInvocations(), invoked);
         });
     }
 

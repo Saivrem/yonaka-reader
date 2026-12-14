@@ -3,9 +3,6 @@ package org.dustyroom.ui.components;
 import org.dustyroom.ui.support.thumbnails.ThumbnailFixture;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
 class ThumbnailPanelTest extends ThumbnailFixture {
     @Test
     void loadsVisiblePagesFirstTwoAtATimeAndStopsWhenHidden() {
@@ -68,12 +65,7 @@ class ThumbnailPanelTest extends ThumbnailFixture {
 
     @Test
     void failingStepCancelsOutstandingRequestsAndDetachesPanel() {
-        AssertionError failure = new AssertionError("Abort with pending previews");
-        AssertionError reported = assertThrows(AssertionError.class, () -> inSidebar(() -> {
-            checkFirstTwoRequests();
-            throw failure;
-        }));
-        assertSame(failure, reported);
+        abortWhileLoading();
         checkDetached();
     }
 }

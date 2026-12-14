@@ -175,20 +175,24 @@ public abstract class ReaderFixture extends CommandFixture {
             surface.showWelcome();
             assertFalse(library.isVisible());
             assertFalse(reader.isVisible());
-            checkStatus("JPG · PNG · GIF · ZIP · CBZ · PDF");
+            checkStatus(toolbar.getWelcome());
         });
     }
 
     protected void loadFromWelcomeAndShowReader() {
         Edt.run(() -> {
             surface.setLoading(true);
-            checkStatus("Opening your book…");
+            checkStatus(toolbar.getOpening());
             surface.showReading();
             assertTrue(reader.isVisible());
         });
     }
 
     private void checkStatus(String expected) {
-        assertTrue(Components.find(surface, JLabel.class).anyMatch(label -> expected.equals(label.getText())), expected);
+        List<String> status = Components.find(surface, JLabel.class)
+                .map(JLabel::getText)
+                .filter(text -> toolbar.getOpening().equals(text) || toolbar.getWelcome().equals(text))
+                .toList();
+        assertEquals(List.of(expected), status, "Reader status");
     }
 }
