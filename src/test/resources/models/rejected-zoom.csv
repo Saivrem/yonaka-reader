@@ -1,0 +1,6 @@
+not a number,NaN
+below minimum,0.049
+above maximum,20.001
+zero,0
+positive infinity,Infinity
+negative infinity,-Infinity

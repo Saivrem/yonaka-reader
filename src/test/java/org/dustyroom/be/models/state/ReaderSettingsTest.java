@@ -1,23 +1,41 @@
 package org.dustyroom.be.models.state;
 
-import org.junit.jupiter.api.Test;
+import org.dustyroom.support.models.SettingsUpdate;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ReaderSettingsTest {
-    @Test
-    void settingsRetainValidationAndNormalizationAfterChainedUpdates() {
-        ReaderSettings settings = ReaderSettings.defaults();
-        assertSame(settings, settings.setTheme(ViewerTheme.LIGHT).setFitMode(FitMode.FIT_WIDTH).setZoom(2));
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("org.dustyroom.support.models.SettingsUpdate#changes")
+    void settingsRetainValidationAfterChainedUpdates(SettingsUpdate change) {
+        ReaderSettings settings = change.applyToDefaults();
+
         assertThrows(IllegalArgumentException.class, () -> settings.setZoom(Double.NaN));
-        assertEquals(2, settings.getZoom());
+        change.check(settings);
         assertThrows(IllegalArgumentException.class, () -> settings.setTheme(null));
-        assertEquals(ViewerTheme.LIGHT, settings.getTheme());
+        change.check(settings);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("org.dustyroom.support.models.SettingsUpdate#changes")
+    void clearingLastDirectoryPreservesOtherSettings(SettingsUpdate change) {
+        ReaderSettings settings = change.applyToDefaults();
+        settings.setLastDirectory(change.getDirectory());
+        assertEquals(change.getDirectory(), settings.getLastDirectory());
+
         settings.setLastDirectory(null);
-        assertEquals("", settings.getLastDirectory());
-        assertThrows(IllegalArgumentException.class, () -> ReaderSettings.builder()
-                .theme(ViewerTheme.DARK).fitMode(FitMode.FIT_SCREEN).zoom(0).build());
+        change.check(settings);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/models/rejected-zoom.csv")
+    void builderRejectsInvalidZoom(String name, double zoom) {
+        ReaderSettings settings = ReaderSettings.defaults();
+
+        assertThrows(IllegalArgumentException.class, () -> settings.toBuilder().zoom(zoom).build());
     }
 }

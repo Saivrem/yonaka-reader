@@ -1,9 +1,10 @@
 package org.dustyroom.be.utils;
 
+import org.dustyroom.support.files.SortCase;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,11 +12,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NaturalOrderComparatorTest {
     @ParameterizedTest(name = "{0}")
-    @CsvFileSource(resources = "/files/sorting.csv")
-    void sortsInNaturalOrder(String name, String input, String expected) {
-        List<String> values = new ArrayList<>(List.of(input.split(" ")));
-        values.sort(NaturalOrderComparator.INSTANCE);
-        assertEquals(List.of(expected.split(" ")), values, name);
+    @MethodSource("org.dustyroom.support.files.SortCase#examples")
+    void sortsInNaturalOrder(SortCase example) {
+        List<String> names = example.getInput();
+        names.sort(NaturalOrderComparator.INSTANCE);
+
+        assertEquals(example.getExpected(), names, example.getName());
     }
 
     @ParameterizedTest(name = "{0} before {1}")

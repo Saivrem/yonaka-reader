@@ -1,0 +1,11 @@
+{
+  "root": "root",
+  "title": "Work",
+  "sources": [
+    {
+      "path": "book.zip",
+      "title": "Book",
+      "directory": false
+    }
+  ]
+}

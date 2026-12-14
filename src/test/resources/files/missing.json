@@ -1,22 +1,22 @@
 [
-  [
-    "null",
-    null
-  ],
-  [
-    "empty",
-    ""
-  ],
-  [
-    "space",
-    " "
-  ],
-  [
-    "relative",
-    "relative"
-  ],
-  [
-    "invalid",
-    "invalid\u0000path"
-  ]
+  {
+    "name": "null",
+    "path": null
+  },
+  {
+    "name": "empty",
+    "path": ""
+  },
+  {
+    "name": "space",
+    "path": " "
+  },
+  {
+    "name": "relative",
+    "path": "relative"
+  },
+  {
+    "name": "invalid",
+    "path": "invalid\u0000path"
+  }
 ]

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "fit to width",
+    "directory": "日本語 books",
+    "theme": "LIGHT",
+    "mode": "FIT_WIDTH",
+    "zoom": 2.0,
+    "expected": "updated-settings"
+  },
+  {
+    "name": "minimum zoom",
+    "directory": "日本語 books",
+    "theme": "DARK",
+    "mode": "FIT_SCREEN",
+    "zoom": 0.05,
+    "expected": "minimum-zoom"
+  },
+  {
+    "name": "maximum zoom",
+    "directory": "日本語 books",
+    "theme": "LIGHT",
+    "mode": "FIT_WIDTH",
+    "zoom": 20.0,
+    "expected": "maximum-zoom"
+  }
+]

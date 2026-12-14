@@ -1,24 +1,25 @@
 package org.dustyroom.support.files;
 
+import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.support.TestResources;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.provider.Arguments;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public abstract class PathFixture {
+    private final Locations locations = TestResources.json("/files/locations.json", Locations.class);
+
     @TempDir
     protected Path directory;
 
-    protected static Stream<Arguments> missingPaths() {
-        return Arrays.stream(TestResources.json("/files/missing.json", String[][].class))
-                     .map(pair -> Arguments.of(pair[0], pair[1]));
+    protected static MissingPath[] missingPaths() {
+        return TestResources.json("/files/missing.json", MissingPath[].class);
     }
 
     protected File entry(String name, boolean folder) throws IOException {
@@ -27,6 +28,29 @@ public abstract class PathFixture {
             return Files.createDirectory(path).toFile();
         }
         return Files.createFile(path).toFile();
+    }
+
+    protected File notesFolder() throws IOException {
+        entry(locations.getNotes(), false);
+        return directory.toFile();
+    }
+
+    protected File savedFolder() throws IOException {
+        return entry(locations.getSaved(), true);
+    }
+
+    protected File archive() throws IOException {
+        return entry(locations.getArchive(), false);
+    }
+
+    protected File deletedFolder() throws IOException {
+        File folder = entry(locations.getDeleted(), true);
+        Files.delete(folder.toPath());
+        return folder;
+    }
+
+    protected void assertFallsBack(String path) {
+        assertEquals(directory.toFile(), FileUtils.resolve(path, directory.toString()));
     }
 
     protected void createFiles() throws IOException {
