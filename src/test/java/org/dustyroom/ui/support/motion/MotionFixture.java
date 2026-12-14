@@ -166,9 +166,8 @@ public abstract class MotionFixture {
 
     private void wheel(MotionStep step, int modifiers) {
         Point point = Objects.requireNonNullElse(step.getPointer(), data.getPointer());
-        double rotation = step.getRotation();
         for (int i = 0; i < step.getCount(); i++) {
-            PageEvents.wheel(scroll, point, step.getTime() + i, modifiers, rotation);
+            PageEvents.wheel(scroll, point, step.getTime() + i, modifiers, step);
             if (modifiers == InputEvent.CTRL_DOWN_MASK || modifiers == InputEvent.META_DOWN_MASK) {
                 zoomed = true;
             }

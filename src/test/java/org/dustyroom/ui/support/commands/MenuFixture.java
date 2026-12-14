@@ -62,16 +62,15 @@ public abstract class MenuFixture extends CommandFixture {
     }
 
     private void checkStructure(boolean withFullscreen) {
-        Map<String, List<String>> expected = new LinkedHashMap<>(commands.getMenus());
-        expected.put("Theme", commands.getThemes());
+        Map<String, List<MenuEntry>> expected = new LinkedHashMap<>(commands.getMenus());
         if (withFullscreen) {
-            List<String> view = new ArrayList<>(expected.get("View"));
+            List<MenuEntry> view = new ArrayList<>(expected.get("View"));
             view.addAll(commands.getFullscreenItems());
             expected.put("View", view);
         }
 
         List<String> headings = new ArrayList<>();
-        Map<String, List<String>> actual = new LinkedHashMap<>();
+        Map<String, List<MenuEntry>> actual = new LinkedHashMap<>();
         for (int i = 0; i < bar.getMenuCount(); i++) {
             JMenu menu = bar.getMenu(i);
             headings.add(menu.getText());
@@ -81,8 +80,8 @@ public abstract class MenuFixture extends CommandFixture {
         assertEquals(expected, actual, "Menu actions and separators");
     }
 
-    private void collectItems(JMenu menu, Map<String, List<String>> snapshot) {
-        List<String> entries = new ArrayList<>();
+    private void collectItems(JMenu menu, Map<String, List<MenuEntry>> snapshot) {
+        List<MenuEntry> entries = new ArrayList<>();
         snapshot.put(menu.getText(), entries);
         for (int index = 0; index < menu.getItemCount(); index++) {
             JMenuItem item = menu.getItem(index);
@@ -91,9 +90,9 @@ public abstract class MenuFixture extends CommandFixture {
             } else if (item.getAction() != null) {
                 String id = (String) item.getAction().getValue(Action.ACTION_COMMAND_KEY);
                 assertSame(action(id), item.getAction(), id);
-                entries.add(id);
+                entries.add(new MenuEntry(id, null));
             } else {
-                entries.add(item.getText());
+                entries.add(new MenuEntry(null, item.getText()));
                 if (item instanceof JMenu submenu) {
                     collectItems(submenu, snapshot);
                 }
@@ -131,10 +130,14 @@ public abstract class MenuFixture extends CommandFixture {
     }
 
     protected void checkSelected(ThemeMode expected) {
-        Edt.run(() -> assertEquals(List.of(commands.getThemes().get(expected.ordinal())), IntStream.range(0, themes.getItemCount())
-                .mapToObj(themes::getItem)
-                .filter(JMenuItem::isSelected)
-                .map(JMenuItem::getText)
-                .toList()));
+        String label = commands.getMenus().get("Theme").get(expected.ordinal()).getText();
+        Edt.run(() -> {
+            List<String> selected = IntStream.range(0, themes.getItemCount())
+                                             .mapToObj(themes::getItem)
+                                             .filter(JMenuItem::isSelected)
+                                             .map(JMenuItem::getText)
+                                             .toList();
+            assertEquals(List.of(label), selected);
+        });
     }
 }

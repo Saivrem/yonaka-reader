@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class ReaderFixture extends CommandFixture {
     private final ToolbarData toolbar = json("/ui/toolbar.json", ToolbarData.class);
+    private final WidgetLabels[] labels = json("/ui/widgets.json", WidgetLabels[].class);
     private NavigationPanel panel;
     private JScrollPane reader;
     private ReaderSurface surface;
@@ -41,7 +42,6 @@ public abstract class ReaderFixture extends CommandFixture {
     }
 
     protected void checkPositionAcrossLanguages(int first, int last, int total, String position) {
-        WidgetLabels[] labels = json("/ui/widgets.json", WidgetLabels[].class);
         Edt.run(() -> {
             AbstractButton button = button(panel, viewer.goToPage());
             ViewerFrame frame = ViewerFrame.builder()
@@ -161,6 +161,17 @@ public abstract class ReaderFixture extends CommandFixture {
         });
     }
 
+    protected void checkWelcomeAcrossLanguages() {
+        Edt.run(() -> {
+            for (WidgetLabels expected : labels) {
+                selectLanguage(expected.getLanguage());
+                AbstractButton open = button(surface, viewer.openFile());
+                assertEquals(expected.getTexts().getFirst(), open.getText(), expected.getLanguage());
+                checkStatus(toolbar.getWelcome());
+            }
+        });
+    }
+
     protected void loadFromWelcomeAndShowReader() {
         Edt.run(() -> {
             button(surface, viewer.openFile()).doClick(0);
@@ -174,6 +185,7 @@ public abstract class ReaderFixture extends CommandFixture {
 
     private void checkStatus(String expected) {
         List<String> status = Components.find(surface, JLabel.class)
+                .filter(CommandFixture::visible)
                 .map(JLabel::getText)
                 .filter(text -> toolbar.getOpening().equals(text) || toolbar.getWelcome().equals(text))
                 .toList();

@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.thumbnails;
 
+import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.ui.components.ReaderWorkspace;
 import org.dustyroom.ui.components.ThumbnailPanel;
 import org.dustyroom.ui.support.Components;
@@ -33,6 +34,7 @@ public abstract class ThumbnailFixture {
     private final List<Integer> requested = new ArrayList<>();
     private final List<Integer> opened = new ArrayList<>();
     private final BufferedImage preview = new BufferedImage(2, 4, BufferedImage.TYPE_INT_ARGB);
+    private List<PageRef> pages = List.of();
     private ThumbnailPanel panel;
     private JList<?> list;
     private ReaderWorkspace workspace;
@@ -60,7 +62,9 @@ public abstract class ThumbnailFixture {
     }
 
     private void createPanel() {
-        panel = new ThumbnailPanel((index, _, wanted, reply) -> {
+        panel = new ThumbnailPanel((index, page, wanted, reply) -> {
+            assertEquals(pages.get(index), page, "Requested thumbnail " + index);
+            assertTrue(wanted.getAsBoolean(), "New request already cancelled for page " + index);
             requested.add(index);
             pending.add(new ThumbnailRequest(index, wanted, reply));
         }, page -> {
@@ -85,17 +89,22 @@ public abstract class ThumbnailFixture {
         }
     }
 
+    private void showPages(String source) {
+        pages = data.pages(source);
+        panel.showPages(pages);
+    }
+
     protected void openBook() {
-        panel.showPages(data.pages("book"));
+        showPages("book");
         panel.showSpread(1, 1);
         Components.layout(workspace == null ? panel : workspace);
     }
 
     protected void checkFirstTwoRequests() {
-        panel.showPages(data.pages("book"));
+        showPages("book");
         panel.showSpread(1, 2);
         assertEquals(data.getInitial(), requested);
-        pending.remove(1).getReply().accept(preview);
+        deliver(pending.remove(1));
         assertEquals(data.getAfterSecond(), requested);
     }
 
@@ -108,7 +117,7 @@ public abstract class ThumbnailFixture {
     }
 
     protected void switchBookWhileHidden() {
-        panel.showPages(data.pages("another"));
+        showPages("another");
         assertEquals(data.getAfterSecond(), requested);
     }
 
@@ -151,11 +160,16 @@ public abstract class ThumbnailFixture {
                 .toList();
     }
 
+    private void deliver(ThumbnailRequest request) {
+        assertTrue(request.getWanted().getAsBoolean(), "Premature cancellation for page " + request.getIndex());
+        request.getReply().accept(preview);
+    }
+
     private void completeWindow() {
         int limit = data.getPageCount();
         while (!pending.isEmpty()) {
             assertTrue(limit-- > 0, "Loading must stop at the cache window boundary");
-            pending.removeFirst().getReply().accept(preview);
+            deliver(pending.removeFirst());
         }
     }
 
@@ -227,7 +241,7 @@ public abstract class ThumbnailFixture {
 
     protected void switchBookFromGrid() {
         panel.setGridMode(true);
-        panel.showPages(data.pages("another"));
+        showPages("another");
         assertFalse(panel.isGridMode(), "Changing books must restore the reading workspace");
     }
 

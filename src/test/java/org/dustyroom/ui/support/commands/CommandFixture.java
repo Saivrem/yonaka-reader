@@ -5,7 +5,10 @@ import org.dustyroom.ui.actions.ViewerActions;
 import org.dustyroom.ui.support.Components;
 import org.dustyroom.ui.support.SwingFixture;
 
+import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,7 +23,7 @@ import static org.dustyroom.support.TestResources.json;
 public abstract class CommandFixture extends SwingFixture {
     final CommandData commands = json("/ui/commands.json", CommandData.class);
     final List<String> invoked = new ArrayList<>();
-    private final Map<String, Action> actions = new HashMap<>();
+    final Map<String, Action> actions = new HashMap<>();
     final ViewerActions viewer = (ViewerActions) Proxy.newProxyInstance(ViewerActions.class.getClassLoader(),
             new Class<?>[]{ViewerActions.class}, (_, method, _) -> action(method.getName()));
 
@@ -42,7 +45,23 @@ public abstract class CommandFixture extends SwingFixture {
     final AbstractButton button(Container panel, Action command) {
         return Components.find(panel, AbstractButton.class)
                 .filter(item -> item.getAction() == command)
+                .filter(CommandFixture::visible)
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("Missing button for " + command.getValue(Action.ACTION_COMMAND_KEY)));
+                .orElseThrow(() -> new AssertionError("Missing visible button for " + command.getValue(Action.ACTION_COMMAND_KEY)));
+    }
+
+    static boolean visible(Component component) {
+        // A headless component tree has no native window for isShowing().
+        for (Component current = component; current != null; current = current.getParent()) {
+            if (!current.isVisible()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static String hint(String name, KeyStroke key) {
+        return "%s (%s+%s)".formatted(name, InputEvent.getModifiersExText(key.getModifiers()),
+                KeyEvent.getKeyText(key.getKeyCode()));
     }
 }

@@ -1,18 +1,21 @@
 package org.dustyroom.ui.support.commands;
 
-import org.dustyroom.ui.support.SwingFixture;
+import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.ui.components.KeyBindings;
+import org.dustyroom.ui.components.NavigationPanel;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import javax.swing.AbstractButton;
 import javax.swing.Action;
+import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-public abstract class ActionFixture extends SwingFixture {
-    private final List<String> invoked = new ArrayList<>();
+public abstract class ActionFixture extends CommandFixture {
+    protected final LocalizedCommand library = commands.getLibraryCommand();
 
     protected Runnable callback(String id) {
         return () -> invoked.add(id);
@@ -38,5 +41,21 @@ public abstract class ActionFixture extends SwingFixture {
         assertEquals(List.of(), invoked, "Creating the action must not invoke its callback");
         action.actionPerformed(null);
         assertEquals(List.of(expected), invoked);
+    }
+
+    protected void checkLibraryHintAcrossLanguages(Action command) {
+        actions.put(library.getId(), command);
+        AbstractButton button = button(new NavigationPanel(viewer), command);
+        KeyBindings bindings = new KeyBindings(viewer);
+        bindings.apply(new JRootPane(), commands.getLibrary(), KeyBindings.Context.READING);
+
+        KeyStroke shortcut = accelerator(library.getExpectedKey());
+        assertEquals(shortcut, command.getValue(Action.ACCELERATOR_KEY));
+        library.getHints().forEach((language, description) -> {
+            if (!language.equals(I18n.language().getId())) {
+                selectLanguage(language);
+            }
+            assertEquals(hint(description, shortcut), button.getToolTipText(), language);
+        });
     }
 }

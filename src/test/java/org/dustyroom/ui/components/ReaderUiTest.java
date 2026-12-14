@@ -34,6 +34,7 @@ class ReaderUiTest extends ReaderFixture {
         showWelcome();
         showLibrary();
         loadFromReaderAndReturnHome();
+        checkWelcomeAcrossLanguages();
     }
 
     @Test

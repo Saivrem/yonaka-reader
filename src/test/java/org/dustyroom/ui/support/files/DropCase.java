@@ -27,17 +27,19 @@ public final class DropCase {
     public void dropAndCheck() {
         List<File> opened = new ArrayList<>();
         List<String> errors = new ArrayList<>();
-        boolean imported = Edt.call(() -> {
+        List<File> expected = paths(expectedOpen);
+        Edt.run(() -> {
             FileDropHandler handler = new FileDropHandler(opened::add, errors::add);
             Transferable payload = text == null ? new FileListTransfer(paths(files)) : new StringSelection(text);
-            boolean result = handler.importData(new TransferHandler.TransferSupport(new JPanel(), payload));
+            boolean imported = handler.importData(new TransferHandler.TransferSupport(new JPanel(), payload));
+
+            assertEquals(accepted, imported, name);
+            assertEquals(expected, opened, "Files handed off before the drop returns");
             assertTrue(errors.isEmpty(), "Drop feedback should follow the native handshake");
-            return result;
         });
 
         Edt.run(() -> {
-            assertEquals(accepted, imported, name);
-            assertEquals(paths(expectedOpen), opened, name);
+            assertEquals(expected, opened, "Files after deferred feedback");
             assertEquals(expectedErrors, errors, name);
         });
     }

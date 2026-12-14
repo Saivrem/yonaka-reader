@@ -1,7 +1,8 @@
 {
   "size": 20,
   "still": "#FF0000",
-  "animated": "#0000FF",
+  "left": "#0000FF",
+  "right": "#FFFF00",
   "replacement": "#00FF00",
   "frameDurationMillis": 60000,
   "frames": 32

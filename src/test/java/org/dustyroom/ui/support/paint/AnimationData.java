@@ -9,7 +9,8 @@ import java.awt.image.BufferedImage;
 final class AnimationData {
     private int size;
     private String still;
-    private String animated;
+    private String left;
+    private String right;
     private String replacement;
     private int frameDurationMillis;
     private int frames;

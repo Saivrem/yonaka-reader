@@ -12,10 +12,10 @@ import javax.swing.SwingUtilities;
 
 @UtilityClass
 class PageEvents {
-    static void wheel(JScrollPane scroll, Point point, long time, int modifiers, double rotation) {
+    static void wheel(JScrollPane scroll, Point point, long time, int modifiers, MotionStep step) {
         scroll.dispatchEvent(new MouseWheelEvent(scroll, MouseEvent.MOUSE_WHEEL, time,
                 modifiers, point.x, point.y, point.x, point.y, 0, false,
-                MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, (int) rotation, rotation));
+                MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, step.getWheelRotation(), step.getRotation()));
     }
 
     static void mouse(ImageComponent image, JScrollPane scroll, int id, Point pointer) {

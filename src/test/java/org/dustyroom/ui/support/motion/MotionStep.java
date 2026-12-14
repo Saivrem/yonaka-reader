@@ -12,9 +12,14 @@ final class MotionStep {
     private long time;
     private Point pointer;
     private double rotation;
+    private Integer wheelRotation;
     private int count = 1;
     private boolean horizontal;
     private Point position;
     private double scale = 1;
     private double factor;
+
+    public int getWheelRotation() {
+        return wheelRotation == null ? (int) rotation : wheelRotation;
+    }
 }

@@ -27,7 +27,8 @@ public final class TranslationDraft {
                 .filter(JTextArea::isEditable)
                 .findFirst()
                 .orElseThrow();
-        select(title);
+        assertEquals(0, labels.getSelectedIndex(), "Initial selection");
+        assertEquals(title, labels.getSelectedValue());
         assertEquals(unchanged.getMessages().get("bookmarks.title"), value.getText());
         value.setText(replacement);
     }

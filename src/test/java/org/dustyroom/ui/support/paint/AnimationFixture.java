@@ -21,10 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class AnimationFixture implements AutoCloseable {
     private final AnimationData data = json("/ui/animation.json", AnimationData.class);
     private final int size = data.getSize();
-    private final BufferedImage animated = data.solid(data.getAnimated());
-    private final AnimationFrame longFrame = new AnimationFrame(animated, data.getFrameDurationMillis());
+    private final AnimationFrame longFrame = new AnimationFrame(data.solid(data.getLeft()), data.getFrameDurationMillis());
     private final AnimationFrame nextFrame = new AnimationFrame(data.solid(data.getReplacement()), 0);
-    private final AnimationFrame pulse = new AnimationFrame(animated, 0);
+    private final AnimationFrame pulse = new AnimationFrame(data.solid(data.getRight()), 0);
     private final HeldFrameDecoder left = new HeldFrameDecoder(longFrame, nextFrame);
     private final HeldFrameDecoder right = new HeldFrameDecoder(pulse, pulse);
     private final List<HeldFrameDecoder> opened = new CopyOnWriteArrayList<>();
@@ -63,7 +62,7 @@ public final class AnimationFixture implements AutoCloseable {
         right.awaitFirstFrame("Repeated frame");
         CountDownLatch sample = Edt.call(() -> {
             assertTrue(component.getRepaints() > 0, "The first frame must request a repaint");
-            checkImage(data.getAnimated());
+            checkSpread();
             component.resetRepaints();
             // Only real timer ticks release queue slots on the right. Its decoder
             // repeats the very same zero-delay object while the left holds a long frame.
@@ -73,7 +72,7 @@ public final class AnimationFixture implements AutoCloseable {
                 () -> "Timer stopped with " + sample.getCount() + " frames left to decode");
         Edt.run(() -> {
             assertEquals(0, component.getRepaints(), "Unchanged GIF requested a repaint");
-            checkImage(data.getAnimated());
+            checkSpread();
         });
     }
 
@@ -107,7 +106,7 @@ public final class AnimationFixture implements AutoCloseable {
         Edt.run(() -> {
             assertEquals(List.of(left), opened, "Only the queued clip should open");
             assertEquals(1, component.getRepaints(), "Resuming must repaint the first frame once");
-            checkImage(data.getAnimated());
+            checkImage(data.getLeft());
         });
     }
 
@@ -125,6 +124,13 @@ public final class AnimationFixture implements AutoCloseable {
             component.setSize(size, size);
             checkImage(data.getReplacement());
         });
+    }
+
+    private void checkSpread() {
+        BufferedImage canvas = PaintFixture.paint(size, size, component::paint);
+        int half = size / 2;
+        PaintFixture.checkSolidColor(canvas.getSubimage(0, 0, half, size), Color.decode(data.getLeft()));
+        PaintFixture.checkSolidColor(canvas.getSubimage(half, 0, half, size), Color.decode(data.getRight()));
     }
 
     private void checkImage(String expected) {

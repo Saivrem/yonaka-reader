@@ -6,8 +6,6 @@ import org.dustyroom.ui.components.MenuBar;
 import org.dustyroom.ui.components.NavigationPanel;
 import org.dustyroom.ui.support.Edt;
 
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
 import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.Action;
@@ -153,10 +151,5 @@ public abstract class ShortcutFixture extends CommandFixture {
         KeyStroke key = KeyStroke.getKeyStroke(text);
         assertNotNull(key, text);
         return key;
-    }
-
-    private static String hint(String name, KeyStroke key) {
-        return "%s (%s+%s)".formatted(name, InputEvent.getModifiersExText(key.getModifiers()),
-                KeyEvent.getKeyText(key.getKeyCode()));
     }
 }

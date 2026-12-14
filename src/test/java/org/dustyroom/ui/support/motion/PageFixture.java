@@ -70,7 +70,7 @@ public abstract class PageFixture {
     protected void swipeInBursts() {
         Edt.run(() -> {
             for (MotionStep step : data.getSwipes()) {
-                PageEvents.wheel(scroll, data.getPointer(), step.getTime(), InputEvent.SHIFT_DOWN_MASK, step.getRotation());
+                PageEvents.wheel(scroll, data.getPointer(), step.getTime(), InputEvent.SHIFT_DOWN_MASK, step);
             }
             assertEquals(data.getTurns(), turns);
         });
@@ -108,7 +108,7 @@ public abstract class PageFixture {
             scroll.getViewport().setViewPosition(data.getPointer());
             for (MotionStep step : data.getPan()) {
                 int modifiers = step.isHorizontal() ? InputEvent.SHIFT_DOWN_MASK : 0;
-                PageEvents.wheel(scroll, data.getPointer(), step.getTime(), modifiers, step.getRotation());
+                PageEvents.wheel(scroll, data.getPointer(), step.getTime(), modifiers, step);
                 assertEquals(step.getPosition(), scroll.getViewport().getViewPosition());
             }
             MotionStep zoom = data.getCenter();
@@ -127,7 +127,7 @@ public abstract class PageFixture {
             scroll.getVerticalScrollBar().setValue(scroll.getVerticalScrollBar().getMaximum());
             Point bottom = scroll.getViewport().getViewPosition();
             MotionStep swipe = data.getBottomSwipe();
-            PageEvents.wheel(scroll, data.getPointer(), swipe.getTime(), InputEvent.SHIFT_DOWN_MASK, swipe.getRotation());
+            PageEvents.wheel(scroll, data.getPointer(), swipe.getTime(), InputEvent.SHIFT_DOWN_MASK, swipe);
             assertEquals(bottom, scroll.getViewport().getViewPosition());
             assertTrue(turns.isEmpty(), turns::toString);
         });
@@ -138,7 +138,7 @@ public abstract class PageFixture {
             MotionStep start = data.getDrag().getFirst();
             MotionStep end = data.getDrag().getLast();
             Point initial = scroll.getViewport().getViewPosition();
-            PageEvents.wheel(scroll, start.getPointer(), 0, 0, start.getRotation());
+            PageEvents.wheel(scroll, start.getPointer(), start.getTime(), 0, start);
             assertOffset(initial, start);
             PageEvents.mouse(image, scroll, MouseEvent.MOUSE_PRESSED, start.getPointer());
             PageEvents.mouse(image, scroll, MouseEvent.MOUSE_DRAGGED, end.getPointer());
