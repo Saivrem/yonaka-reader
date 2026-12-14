@@ -46,7 +46,27 @@
     "first": {"firstPage":1, "lastPage":1, "twoPageMode":false, "shiftedPairing":false, "readingMode":"MANGA"},
     "second": {"firstPage":2, "lastPage":2, "twoPageMode":false, "shiftedPairing":false, "readingMode":"MANGA"},
     "comicsPair": {"firstPage":2, "lastPage":3, "twoPageMode":true, "shiftedPairing":false, "readingMode":"COMICS"},
+    "animationEnd": {"firstPage":3,"lastPage":3,"twoPageMode":true,"shiftedPairing":false,"readingMode":"COMICS"},
+    "shiftedCover": {"firstPage":1,"lastPage":1,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"},
+    "shiftedLandscape": {"firstPage":2,"lastPage":2,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"},
+    "afterLandscape": {"firstPage":3,"lastPage":3,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"},
     "comicsEnd": {"firstPage":4, "lastPage":4, "twoPageMode":true, "shiftedPairing":false, "readingMode":"COMICS"}
+  },
+  "decodes": {
+    "rapidTurn": [1,0,1],
+    "failedPreview": [1,1,1],
+    "single": [1],
+    "pairPrefetched": [1,1],
+    "reloaded": [2,1],
+    "stalePrefetch": [1,1,0],
+    "currentPrefetch": [1,1,1],
+    "landscapeOnly": [1,0],
+    "originalCached": [1,0]
+  },
+  "callbacks": {
+    "beforeCleanup": [],
+    "afterCleanup": ["first","second"],
+    "alreadyClosed": ["first","second","third"]
   },
   "messages": {
     "first": ["First page"],

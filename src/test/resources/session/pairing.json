@@ -1,6 +1,50 @@
 [
-  {"name":"Manga with four pages", "book":"four", "mode":"MANGA", "lastPair":[4,4]},
-  {"name":"Comics with four pages", "book":"four", "mode":"COMICS", "lastPair":[4,4]},
-  {"name":"Manga with five pages", "book":"five", "mode":"MANGA", "lastPair":[4,5]},
-  {"name":"Comics with five pages", "book":"five", "mode":"COMICS", "lastPair":[4,5]}
+  {
+    "name": "Manga with four pages",
+    "book": "four",
+    "mode": "MANGA",
+    "expected": {
+      "opening": {"firstPage":1,"lastPage":2,"twoPageMode":true,"shiftedPairing":false,"readingMode":"MANGA"},
+      "next": {"firstPage":3,"lastPage":4,"twoPageMode":true,"shiftedPairing":false,"readingMode":"MANGA"},
+      "shifted": {"firstPage":2,"lastPage":3,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"},
+      "cover": {"firstPage":1,"lastPage":1,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"},
+      "last": {"firstPage":4,"lastPage":4,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"}
+    }
+  },
+  {
+    "name": "Comics with four pages",
+    "book": "four",
+    "mode": "COMICS",
+    "expected": {
+      "opening": {"firstPage":1,"lastPage":2,"twoPageMode":true,"shiftedPairing":false,"readingMode":"COMICS"},
+      "next": {"firstPage":3,"lastPage":4,"twoPageMode":true,"shiftedPairing":false,"readingMode":"COMICS"},
+      "shifted": {"firstPage":2,"lastPage":3,"twoPageMode":true,"shiftedPairing":true,"readingMode":"COMICS"},
+      "cover": {"firstPage":1,"lastPage":1,"twoPageMode":true,"shiftedPairing":true,"readingMode":"COMICS"},
+      "last": {"firstPage":4,"lastPage":4,"twoPageMode":true,"shiftedPairing":true,"readingMode":"COMICS"}
+    }
+  },
+  {
+    "name": "Manga with five pages",
+    "book": "five",
+    "mode": "MANGA",
+    "expected": {
+      "opening": {"firstPage":1,"lastPage":2,"twoPageMode":true,"shiftedPairing":false,"readingMode":"MANGA"},
+      "next": {"firstPage":3,"lastPage":4,"twoPageMode":true,"shiftedPairing":false,"readingMode":"MANGA"},
+      "shifted": {"firstPage":2,"lastPage":3,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"},
+      "cover": {"firstPage":1,"lastPage":1,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"},
+      "last": {"firstPage":4,"lastPage":5,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"}
+    }
+  },
+  {
+    "name": "Comics with five pages",
+    "book": "five",
+    "mode": "COMICS",
+    "expected": {
+      "opening": {"firstPage":1,"lastPage":2,"twoPageMode":true,"shiftedPairing":false,"readingMode":"COMICS"},
+      "next": {"firstPage":3,"lastPage":4,"twoPageMode":true,"shiftedPairing":false,"readingMode":"COMICS"},
+      "shifted": {"firstPage":2,"lastPage":3,"twoPageMode":true,"shiftedPairing":true,"readingMode":"COMICS"},
+      "cover": {"firstPage":1,"lastPage":1,"twoPageMode":true,"shiftedPairing":true,"readingMode":"COMICS"},
+      "last": {"firstPage":4,"lastPage":5,"twoPageMode":true,"shiftedPairing":true,"readingMode":"COMICS"}
+    }
+  }
 ]

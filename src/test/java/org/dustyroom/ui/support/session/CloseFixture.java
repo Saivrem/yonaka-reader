@@ -25,8 +25,8 @@ public abstract class CloseFixture extends SessionFixture {
         reader.close(() -> callbacks.add(name));
     }
 
-    protected void expectCallbacks(String... registered) {
-        assertEquals(List.of(registered), callbacks);
+    protected void expectCallbacks(String step) {
+        assertEquals(data.getCallbacks().get(step), callbacks, step);
     }
 
     protected void requestCloseDuringDecode() {

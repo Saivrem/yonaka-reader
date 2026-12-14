@@ -11,14 +11,10 @@ class AsyncViewerSessionTest extends SessionFixture {
         reader.next();
         reader.next();
 
-        runInteractive();
-        runInteractive();
-        runInteractive();
+        runOpenAndTwoTurns();
         expectFrames(1);
         expectTitle("latest");
-        expectLoads(1, 1);
-        expectLoads(2, 0);
-        expectLoads(3, 1);
+        expectDecodes("rapidTurn");
 
         runPrefetch();
     }
@@ -27,8 +23,7 @@ class AsyncViewerSessionTest extends SessionFixture {
     void queuedUiCallbacksFromAnOlderRequestAreIgnored() {
         deferCallbacks();
         prepare("pair");
-        openBook();
-        runInteractive();
+        openAndDecode();
         reader.next();
 
         deliverCallbacks();

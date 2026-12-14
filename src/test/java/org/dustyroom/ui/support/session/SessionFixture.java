@@ -89,6 +89,31 @@ public abstract class SessionFixture extends LanguageFixture {
         reader.open(source.getVolumeRoot());
     }
 
+    protected void openAndDecode() {
+        openBook();
+        runInteractive();
+    }
+
+    protected void replaceAndDecode() {
+        openReplacement();
+        runInteractive();
+    }
+
+    protected void turnForward() {
+        reader.next();
+        runInteractive();
+    }
+
+    protected void turnBack() {
+        reader.previous();
+        runInteractive();
+    }
+
+    protected void showFirst() {
+        reader.first();
+        runInteractive();
+    }
+
     protected void openReplacement() {
         reader.open(replacement.getVolumeRoot());
     }
@@ -107,6 +132,12 @@ public abstract class SessionFixture extends LanguageFixture {
 
     protected void runInteractive() {
         assertEquals(TaskPriority.INTERACTIVE, tasks.runNext());
+    }
+
+    protected void runOpenAndTwoTurns() {
+        runInteractive();
+        runInteractive();
+        runInteractive();
     }
 
     protected void runPrefetch() {
@@ -131,8 +162,12 @@ public abstract class SessionFixture extends LanguageFixture {
     }
 
     protected void expectSpread(String name) {
+        expectSpread(name, data.getSpreads().get(name));
+    }
+
+    final void expectSpread(String name, SpreadSnapshot expected) {
         finishRequests();
-        assertEquals(data.getSpreads().get(name), SpreadSnapshot.from(frame()), name);
+        assertEquals(expected, SpreadSnapshot.from(frame()), name);
     }
 
     protected void expectTitle(String name) {
@@ -151,8 +186,8 @@ public abstract class SessionFixture extends LanguageFixture {
         assertEquals(List.of(), view.errors);
     }
 
-    protected void expectLoads(int page, int count) {
-        assertEquals(count, source.loads(page), "Decodes for page " + page);
+    protected void expectDecodes(String step) {
+        assertEquals(data.getDecodes().get(step), source.loadCounts(), "Page decodes at " + step);
     }
 
     protected void expectCloses(int count) {

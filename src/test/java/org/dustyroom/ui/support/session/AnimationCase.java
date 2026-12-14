@@ -12,7 +12,10 @@ final class AnimationCase {
     private int loops;
     private boolean blocked;
     private String decodeError;
-    private List<Integer> ticks;
-    private List<Integer> expected;
+    private int buffered;
+    private List<AnimationTick> ticks;
+    private int finishedAt;
+    private AnimationTick retained;
+    private int passes;
     private List<String> errors;
 }

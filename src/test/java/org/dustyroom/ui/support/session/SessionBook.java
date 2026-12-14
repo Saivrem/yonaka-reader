@@ -57,8 +57,11 @@ final class SessionBook implements ImageIterator {
         return pages.get(page - 1).getKey();
     }
 
-    int loads(int page) {
-        return loads.getOrDefault(key(page).pageId(), 0);
+    List<Integer> loadCounts() {
+        return pages
+                .stream()
+                .map(page -> loads.getOrDefault(page.getKey().pageId(), 0))
+                .toList();
     }
 
     @Override

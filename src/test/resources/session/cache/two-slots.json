@@ -1,5 +1,6 @@
 {
   "capacity":2, "limit":1048576,
+  "initial":["first","second"],
   "images":{
     "first":{"width":2,"height":2},
     "second":{"width":2,"height":2},

@@ -1,5 +1,6 @@
 {
   "capacity":3, "limit":20,
+  "initial":["retained"],
   "images":{
     "retained":{"width":2,"height":2},
     "oversized":{"width":3,"height":3}

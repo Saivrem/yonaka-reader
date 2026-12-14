@@ -1,5 +1,6 @@
 {
   "capacity":3, "limit":1048576,
+  "initial":["page"],
   "images":{
     "page":{"width":2,"height":2},
     "larger":{"width":3,"height":2}

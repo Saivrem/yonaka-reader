@@ -31,6 +31,7 @@ public abstract class AnimationFixture {
     private final List<String> errors = new CopyOnWriteArrayList<>();
     private AnimationCase clip;
     private BufferedAnimation player;
+    private volatile Thread decoder;
 
     protected void play(String name) {
         clip = Arrays.stream(json("/session/animations.json", AnimationCase[].class))
@@ -42,6 +43,7 @@ public abstract class AnimationFixture {
     }
 
     private AnimationDecoder openPass() {
+        decoder = Thread.currentThread();
         opens.incrementAndGet();
         return new TestDecoder(clip, entered, reads::incrementAndGet, closes::incrementAndGet);
     }
@@ -50,45 +52,50 @@ public abstract class AnimationFixture {
         assertTrue(entered.await(5, TimeUnit.SECONDS), "Decoder did not start");
     }
 
-    protected void awaitBuffer(int minimum) {
-        await("buffered animation frames")
-                .pollInterval(Duration.ofMillis(5))
-                .atMost(Duration.ofSeconds(5))
-                .until(() -> player.bufferedFrames() >= minimum);
-    }
+    protected void checkTimeline() {
+        for (AnimationTick tick : clip.getTicks()) {
+            await("buffered frames at " + tick.getMillis() + " ms")
+                    .pollInterval(Duration.ofMillis(5))
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> player.bufferedFrames() >= clip.getBuffered());
 
-    protected void expectTick(int index) {
-        int millis = clip.getTicks().get(index);
-        AnimationFrame frame = Edt.call(() -> player.advance(TimeUnit.MILLISECONDS.toNanos(millis)));
-        assertNotNull(frame, "Missing frame at " + millis + " ms");
-        assertEquals(clip.getExpected().get(index), frame.getImage().getRGB(0, 0) & 255, "Tick at " + millis + " ms");
-        assertSame(frame, Edt.call(player::currentFrame), "Painting should not advance playback");
-    }
-
-    protected void playLoops() {
-        for (int index = 0; index < clip.getTicks().size() - 1; index++) {
-            awaitBuffer(1);
-            expectTick(index);
+            if (tick.getReadsBefore() != null) {
+                assertEquals(tick.getReadsBefore(), reads.get(), "Decoded before " + tick.getMillis() + " ms");
+            }
+            checkFrame(tick);
+            if (tick.getReadsAfter() != null) {
+                assertEquals(tick.getReadsAfter(), reads.get(), "Decoded after " + tick.getMillis() + " ms");
+            }
         }
     }
 
-    protected void expectReads(int count) {
-        assertEquals(count, reads.get(), "Frames decoded");
+    protected void expectRetainedFrame() {
+        checkFrame(clip.getRetained());
     }
 
-    protected void expectFinished(int millis) {
+    private void checkFrame(AnimationTick tick) {
+        int millis = tick.getMillis();
+        AnimationFrame frame = Edt.call(() -> player.advance(TimeUnit.MILLISECONDS.toNanos(millis)));
+        assertNotNull(frame, "Missing frame at " + millis + " ms");
+        assertEquals(0xff000000 | tick.getFrame(), frame.getImage().getRGB(0, 0), "Tick at " + millis + " ms");
+        assertEquals(clip.getDelayMillis(), frame.getDelayMillis(), "Delay at " + millis + " ms");
+        assertSame(frame, Edt.call(player::currentFrame), "Painting should not advance playback");
+    }
+
+    protected void expectFinished() {
+        expectFinished(clip.getFinishedAt());
+    }
+
+    private void expectFinished(int millis) {
         long now = TimeUnit.MILLISECONDS.toNanos(millis);
         await("animation completion")
                 .pollInterval(Duration.ofMillis(5))
                 .atMost(Duration.ofSeconds(5))
-                .until(() -> Edt.call(() -> player.finished(now)));
-        assertEquals(clip.getErrors(), errors, "Decoder errors");
-        assertEquals(opens.get(), closes.get(), "All decoder passes closed");
-    }
+                .until(() -> Edt.call(() -> player.finished(now)) && decoder != null && !decoder.isAlive());
 
-    protected void expectPasses(int count) {
-        assertEquals(count, opens.get(), "Decoder passes");
-        assertEquals(count, closes.get(), "Closed decoders");
+        assertEquals(clip.getErrors(), errors, "Decoder errors");
+        assertEquals(clip.getPasses(), opens.get(), "Decoder passes");
+        assertEquals(clip.getPasses(), closes.get(), "Closed decoders");
     }
 
     protected void expectNoFrame() {

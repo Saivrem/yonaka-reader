@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public abstract class NavigationFixture extends SessionFixture {
     @TempDir
     Path directory;
+    private SpreadCase pairing;
 
     protected static Stream<Named<SpreadCase>> pairings() {
         return Arrays.stream(json("/session/pairing.json", SpreadCase[].class))
@@ -29,6 +30,7 @@ public abstract class NavigationFixture extends SessionFixture {
     }
 
     protected void preparePairs(SpreadCase pairing) {
+        this.pairing = pairing;
         prepare(pairing.getBook());
         ReaderSettings settings = ReaderSettings.defaults()
                                                 .setDefaultReadingMode(pairing.getMode())
@@ -70,13 +72,13 @@ public abstract class NavigationFixture extends SessionFixture {
         assertEquals(count, frame().getPageCount(), "Book size");
     }
 
-    protected void expectRange(int first, int last) {
-        expectRange(List.of(first, last));
+    protected void expectPair(String step) {
+        expectSpread(step, pairing.getExpected().get(step));
     }
 
-    protected void expectRange(List<Integer> expected) {
-        finishRequests();
-        assertEquals(expected, List.of(frame().getFirstPage(), frame().getLastPage()), "Visible spread");
+    protected void enableSpread() {
+        reader.toggleTwoPageMode();
+        runInteractive();
     }
 
     protected void expectAnimation(String layout) {

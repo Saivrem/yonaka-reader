@@ -7,10 +7,8 @@ class SessionOpeningTest extends SessionFixture {
     @Test
     void replacingSourceClosesTheOldSourceAndUsesTheNewGeneration() throws InterruptedException {
         prepareReplacement("pair", "single");
-        openBook();
-        runInteractive();
-        openReplacement();
-        runInteractive();
+        openAndDecode();
+        replaceAndDecode();
 
         expectCloses(1);
         expectReplacementCloses(0);
@@ -23,14 +21,11 @@ class SessionOpeningTest extends SessionFixture {
     @Test
     void reopeningTheSameFactoryInstanceDoesNotCloseTheActiveSource() throws InterruptedException {
         prepare("pair");
-        openBook();
-        runInteractive();
-        openBook();
-        runInteractive();
+        openAndDecode();
+        openAndDecode();
 
         expectCloses(0);
-        reader.next();
-        runInteractive();
+        turnForward();
         expectTitle("pairSecond");
 
         closeSession();
@@ -40,16 +35,13 @@ class SessionOpeningTest extends SessionFixture {
     @Test
     void failedReopenOfTheSameFactoryInstanceLeavesItUsable() throws InterruptedException {
         prepare("pair");
-        openBook();
-        runInteractive();
+        openAndDecode();
         breakPage(1);
-        openBook();
-        runInteractive();
+        openAndDecode();
 
         expectCloses(0);
         expectErrors("reopen");
-        reader.next();
-        runInteractive();
+        turnForward();
         expectTitle("pairSecond");
 
         closeSession();
@@ -60,21 +52,17 @@ class SessionOpeningTest extends SessionFixture {
     void failedInitialDecodeKeepsThePreviousSourceAndCacheUsable() throws InterruptedException {
         prepareReplacement("pair", "broken");
         breakReplacement();
-        openBook();
-        runInteractive();
-        openReplacement();
-        runInteractive();
+        openAndDecode();
+        replaceAndDecode();
 
         expectCloses(0);
         expectReplacementCloses(1);
         expectErrors("replacement");
         expectTitle("pairFirst");
 
-        reader.first();
-        runInteractive();
-        expectLoads(1, 1);
-        reader.next();
-        runInteractive();
+        showFirst();
+        expectDecodes("originalCached");
+        turnForward();
         expectTitle("pairSecond");
 
         closeSession();

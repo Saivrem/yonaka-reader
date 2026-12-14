@@ -22,6 +22,7 @@ public abstract class ImageCacheFixture {
     protected void prepareCache(String name) {
         example = json("/session/cache/" + name + ".json", CacheCase.class);
         cache = new BoundedImageCache(example.getCapacity(), example.getLimit());
+        example.getInitial().forEach(this::put);
     }
 
     protected void put(String name) {

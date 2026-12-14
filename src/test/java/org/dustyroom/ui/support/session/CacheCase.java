@@ -11,6 +11,7 @@ final class CacheCase {
     private int capacity;
     private long limit;
     private Map<String, Dimension> images;
+    private List<String> initial = List.of();
     private List<String> retained;
     private long bytes;
 }

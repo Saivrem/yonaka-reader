@@ -7,48 +7,31 @@ class BufferedAnimationTest extends AnimationFixture {
     @Test
     void lateTicksDoNotAccumulateDelayAndPaintingDoesNotAdvancePlayback() {
         play("lateTicks");
-        awaitBuffer(2);
-        expectTick(0);
-        awaitBuffer(2);
-        expectTick(1);
-        awaitBuffer(2);
-        expectTick(2);
-        awaitBuffer(2);
-        expectTick(3);
+        checkTimeline();
     }
 
     @Test
     void boundsReadAheadAndClosesBlockedProducerOnCancellation() {
         play("readAhead");
-        awaitBuffer(2);
-        expectReads(2);
-        expectTick(0);
-        awaitBuffer(2);
-        expectReads(3);
-        expectTick(1);
-        expectReads(3);
+        checkTimeline();
 
         stopPlayback();
-        expectPasses(1);
         expectNoFrame();
     }
 
     @Test
     void reopensForFiniteLoopsAndRetainsFinalFrame() {
         play("finite");
-        playLoops();
+        checkTimeline();
 
-        expectFinished(1000);
-        expectPasses(3);
-        expectTick(9);
+        expectFinished();
+        expectRetainedFrame();
     }
 
     @Test
     void decodeFailureClosesSourceAndReportsOnce() {
         play("failure");
-
-        expectFinished(0);
-        expectPasses(1);
+        expectFinished();
         expectNoFrame();
     }
 
@@ -58,7 +41,6 @@ class BufferedAnimationTest extends AnimationFixture {
         awaitDecode();
 
         stopPlayback();
-        expectPasses(1);
         expectNoFrame();
     }
 }

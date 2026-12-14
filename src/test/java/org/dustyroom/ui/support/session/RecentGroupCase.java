@@ -1,7 +1,6 @@
 package org.dustyroom.ui.support.session;
 
 import lombok.Getter;
-import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.BookState;
 import org.junit.jupiter.api.Named;
 
@@ -39,13 +38,12 @@ public final class RecentGroupCase {
     }
 
     private static List<BookState> chapterList(List<String> chapters) {
+        BookState position = json("/session/recent.json", RecentData.class).getPosition();
         return chapters
                 .stream()
-                .map(RecentGroupCase::book)
+                .map(path -> new BookState(Path.of(path).toString(), position.getPageId(), position.getPageNumber(),
+                        position.getPageCount(), position.isTwoPageMode(), position.getReadingMode())
+                        .setShiftedPairing(position.isShiftedPairing()))
                 .toList();
-    }
-
-    private static BookState book(String path) {
-        return new BookState(Path.of(path).toString(), "page", 2, 10, false, ReadingMode.MANGA);
     }
 }

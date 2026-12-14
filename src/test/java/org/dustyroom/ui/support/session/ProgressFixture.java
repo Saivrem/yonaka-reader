@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 
+import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -77,7 +78,7 @@ public abstract class ProgressFixture extends SessionFixture {
     }
 
     protected void expectProgress(String name) {
-        BookState expected = data.getPositions().get(name);
+        BookState expected = json("/session/viewer.json", SessionData.class).getPositions().get(name);
         assertEquals(Map.of(expected.getSourceId(), expected), store.books, name);
     }
 

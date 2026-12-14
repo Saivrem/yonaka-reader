@@ -17,6 +17,8 @@ final class SessionData {
     private Map<String, List<Rectangle>> animations;
     private Map<String, BookState> positions;
     private Map<String, SpreadSnapshot> spreads;
+    private Map<String, List<Integer>> decodes;
+    private Map<String, List<String>> callbacks;
     private Map<String, List<String>> messages;
     private Map<String, String> titles;
     private List<String> volumes;

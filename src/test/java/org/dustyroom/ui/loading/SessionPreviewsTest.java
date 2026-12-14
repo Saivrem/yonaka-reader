@@ -11,8 +11,7 @@ class SessionPreviewsTest extends PreviewFixture {
         expectSpread("first");
         blockThumbnail(4);
 
-        reader.next();
-        runInteractive();
+        turnForward();
         expectSpread("second");
         expectPendingThumbnail();
 
@@ -37,7 +36,7 @@ class SessionPreviewsTest extends PreviewFixture {
         openReplacement();
         runWorker();
         expectThumbnail(false);
-        expectLoads(3, 1);
+        expectDecodes("failedPreview");
         expectNoErrors();
     }
 
@@ -45,10 +44,9 @@ class SessionPreviewsTest extends PreviewFixture {
     void openingPageLargerThanCacheDecodesItOnce() {
         limitCacheToOneByte();
         prepare("single");
-        openBook();
-        runInteractive();
+        openAndDecode();
 
-        expectLoads(1, 1);
+        expectDecodes("single");
         expectSpread("first");
         expectCached(1, false);
     }
@@ -57,25 +55,21 @@ class SessionPreviewsTest extends PreviewFixture {
     void evictionReloadsAReferencedPageWithoutKeepingImagesInHistory() {
         limitCacheToOnePage();
         prepare("pair");
-        openBook();
-        runInteractive();
+        openAndDecode();
         runPrefetch();
-        expectLoads(1, 1);
+        expectDecodes("pairPrefetched");
         expectCached(1, false);
 
-        reader.next();
-        runInteractive();
-        reader.previous();
-        runInteractive();
-        expectLoads(1, 2);
+        turnForward();
+        turnBack();
+        expectDecodes("reloaded");
         expectTitle("pairFirst");
     }
 
     @Test
     void prefetchWarmsCacheWithoutPublishingAFrame() {
         prepare("pair");
-        openBook();
-        runInteractive();
+        openAndDecode();
         expectFrames(1);
         expectCached(2, false);
 
@@ -87,16 +81,13 @@ class SessionPreviewsTest extends PreviewFixture {
     @Test
     void stalePrefetchDoesNotLoadAnOldAnchorTarget() {
         prepare("trilogy");
-        openBook();
-        runInteractive();
-        reader.next();
-        runInteractive();
+        openAndDecode();
+        turnForward();
 
         runPrefetch();
-        expectLoads(2, 1);
-        expectLoads(3, 0);
+        expectDecodes("stalePrefetch");
 
         runPrefetch();
-        expectLoads(3, 1);
+        expectDecodes("currentPrefetch");
     }
 }

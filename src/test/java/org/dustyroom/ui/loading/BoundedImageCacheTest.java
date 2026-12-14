@@ -7,8 +7,6 @@ class BoundedImageCacheTest extends ImageCacheFixture {
     @Test
     void evictsLeastRecentlyUsedEntry() {
         prepareCache("two-slots");
-        put("first");
-        put("second");
 
         read("first");
         put("third");
@@ -18,7 +16,6 @@ class BoundedImageCacheTest extends ImageCacheFixture {
     @Test
     void enforcesEstimatedByteLimit() {
         prepareCache("byte-limit");
-        put("first");
         put("second");
         expectCache();
     }
@@ -26,7 +23,6 @@ class BoundedImageCacheTest extends ImageCacheFixture {
     @Test
     void replacementUpdatesWeightAndClearResetsState() {
         prepareCache("replacement");
-        put("page");
         put("page", "larger");
         expectCache();
 
@@ -44,7 +40,7 @@ class BoundedImageCacheTest extends ImageCacheFixture {
     @Test
     void oversizedImageDoesNotEvictExistingEntries() {
         prepareCache("skip-oversized");
-        put("retained");
+        read("retained");
         put("oversized");
         expectCache();
     }

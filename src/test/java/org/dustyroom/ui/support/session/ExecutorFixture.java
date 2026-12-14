@@ -10,6 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,7 +43,7 @@ public abstract class ExecutorFixture {
     }
 
     protected void expectInteractiveFirst() {
-        assertEquals(List.of(TaskPriority.INTERACTIVE, TaskPriority.PREFETCH), sequence);
+        assertEquals(List.of(json("/session/priority.json", TaskPriority[].class)), sequence);
     }
 
     protected void expectSubmissionRejected() {

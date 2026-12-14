@@ -62,7 +62,7 @@ class SessionNavigationTest extends NavigationFixture {
         runWorker();
         expectAnimations(3);
         reader.goToPage(3);
-        expectRange(3, 3);
+        expectSpread("animationEnd");
         expectAnimations(3);
     }
 
@@ -94,27 +94,27 @@ class SessionNavigationTest extends NavigationFixture {
     void shiftedSpreadsNavigateInBothDirections(SpreadCase pairing) {
         preparePairs(pairing);
         openBook();
-        expectRange(1, 2);
+        expectPair("opening");
         reader.next();
-        expectRange(3, 4);
+        expectPair("next");
 
         reader.shiftPairing();
-        expectRange(2, 3);
+        expectPair("shifted");
         reader.previous();
-        expectRange(1, 1);
+        expectPair("cover");
         reader.previous();
-        expectRange(1, 1);
+        expectPair("cover");
 
         reader.next();
-        expectRange(2, 3);
+        expectPair("shifted");
         reader.next();
-        expectRange(pairing.getLastPair());
+        expectPair("last");
         reader.next();
-        expectRange(pairing.getLastPair());
+        expectPair("last");
         reader.previous();
-        expectRange(2, 3);
+        expectPair("shifted");
         reader.shiftPairing();
-        expectRange(1, 2);
+        expectPair("opening");
     }
 
     @Test
@@ -123,44 +123,37 @@ class SessionNavigationTest extends NavigationFixture {
         openBook();
         reader.toggleTwoPageMode();
         reader.shiftPairing();
-        expectRange(1, 1);
+        expectSpread("shiftedCover");
         reader.next();
-        expectRange(2, 2);
+        expectSpread("shiftedLandscape");
         reader.next();
-        expectRange(3, 3);
+        expectSpread("afterLandscape");
         reader.previous();
-        expectRange(2, 2);
+        expectSpread("shiftedLandscape");
     }
 
     @Test
     void portraitSpreadAdvancesByTwoAndPreviousRestoresItsAnchor() {
         prepare("trilogy");
-        openBook();
-        runInteractive();
-        reader.toggleTwoPageMode();
-        runInteractive();
+        openAndDecode();
+        enableSpread();
         expectTitle("portraits");
 
-        reader.next();
-        runInteractive();
+        turnForward();
         expectTitle("latest");
-        reader.previous();
-        runInteractive();
+        turnBack();
         expectTitle("portraits");
     }
 
     @Test
     void landscapePageRemainsSingleInTwoPageMode() {
         prepare("landscape");
-        openBook();
-        runInteractive();
-        reader.toggleTwoPageMode();
-        runInteractive();
-        expectLoads(2, 0);
+        openAndDecode();
+        enableSpread();
+        expectDecodes("landscapeOnly");
         expectTitle("wide");
 
-        reader.next();
-        runInteractive();
+        turnForward();
         expectTitle("portrait");
     }
 
@@ -168,18 +161,15 @@ class SessionNavigationTest extends NavigationFixture {
     void decodingFailureKeepsTheLastGoodFrameAndRollsBackNavigation() {
         prepare("damaged");
         breakPage(2);
-        openBook();
-        runInteractive();
+        openAndDecode();
         expectFrames(1);
 
-        reader.next();
-        runInteractive();
+        turnForward();
         expectFrames(1);
         expectErrors("navigation");
         expectTitle("lastGood");
 
-        reader.first();
-        runInteractive();
+        showFirst();
         expectFrames(2);
         expectTitle("lastGood");
     }

@@ -22,8 +22,7 @@ class SessionCloseTest extends CloseFixture {
     void closeIsQueuedAfterWorkAndClosesSourceExactlyOnce() {
         deferCallbacks();
         prepare("single");
-        openBook();
-        runInteractive();
+        openAndDecode();
 
         reader.close();
         reader.close();
@@ -35,19 +34,18 @@ class SessionCloseTest extends CloseFixture {
     @Test
     void multipleCloseCallbacksRunInRegistrationOrderAfterCleanup() {
         prepare("single");
-        openBook();
-        runInteractive();
+        openAndDecode();
 
         requestClose("first");
         requestClose("second");
-        expectCallbacks();
+        expectCallbacks("beforeCleanup");
         expectCloses(0);
 
         runInteractive();
         expectCloses(1);
-        expectCallbacks("first", "second");
+        expectCallbacks("afterCleanup");
 
         requestClose("third");
-        expectCallbacks("first", "second", "third");
+        expectCallbacks("alreadyClosed");
     }
 }
