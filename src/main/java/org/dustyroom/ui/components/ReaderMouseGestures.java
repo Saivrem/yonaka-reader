@@ -2,8 +2,14 @@ package org.dustyroom.ui.components;
 
 import lombok.RequiredArgsConstructor;
 
-import javax.swing.*;
-import java.awt.*;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
+import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Point;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
@@ -41,19 +47,22 @@ final class ReaderMouseGestures extends MouseAdapter {
         save.restart();
     }
 
-    private Point trackPointer(MouseEvent event) {
+    private void trackPointer(MouseEvent event) {
         pointerOnScreen = event.getLocationOnScreen();
+    }
+
+    private Point viewportPoint(MouseEvent event) {
         return SwingUtilities.convertPoint(event.getComponent(), event.getPoint(), scroll.getViewport());
     }
 
     @Override
     public void mouseEntered(MouseEvent event) {
-        pointerOnScreen = event.getLocationOnScreen();
+        trackPointer(event);
     }
 
     @Override
     public void mouseMoved(MouseEvent event) {
-        pointerOnScreen = event.getLocationOnScreen();
+        trackPointer(event);
     }
 
     @Override
@@ -63,42 +72,48 @@ final class ReaderMouseGestures extends MouseAdapter {
 
     @Override
     public void mouseWheelMoved(MouseWheelEvent event) {
+        trackPointer(event);
         if (event.isControlDown() || event.isMetaDown()) {
-            zoomAt(Math.exp(-event.getPreciseWheelRotation() * 0.12), trackPointer(event));
+            zoomAt(Math.exp(-event.getPreciseWheelRotation() * 0.12), viewportPoint(event));
         } else {
-            boolean horizontal = event.isShiftDown();
-            JScrollBar bar = horizontal ? scroll.getHorizontalScrollBar() : scroll.getVerticalScrollBar();
-            boolean block = event.getScrollType() == MouseWheelEvent.WHEEL_BLOCK_SCROLL;
-            double units = event.getPreciseWheelRotation();
-            if (!block) {
-                units *= Math.max(1, event.getScrollAmount());
-            }
-            if (horizontal && pageFits()) {
-                if (event.getWhen() - lastWheel > 300) {
-                    swipeDistance = 0;
-                    wheelTurned = false;
-                }
-                lastWheel = event.getWhen();
-                // Swipe sensitivity is independent of the wheel's panning speed.
-                swipeDistance += units * (block ? bar.getBlockIncrement() : 48);
-                if (!wheelTurned && Math.abs(swipeDistance) >= SWIPE_DISTANCE) {
-                    wheelTurned = true;
-                    swipe.accept(swipeDistance > 0);
-                }
-                event.consume();
-                return;
-            }
-            double delta = units * (block ? bar.getBlockIncrement() : bar.getUnitIncrement());
-            double total = delta + (horizontal ? horizontalRemainder : verticalRemainder);
-            int pixels = (int) total;
-            if (horizontal) {
-                horizontalRemainder = total - pixels;
-            } else {
-                verticalRemainder = total - pixels;
-            }
-            bar.setValue(bar.getValue() + pixels);
+            panOrSwipe(event);
         }
         event.consume();
+    }
+
+    private void panOrSwipe(MouseWheelEvent event) {
+        boolean horizontal = event.isShiftDown();
+        JScrollBar bar = horizontal ? scroll.getHorizontalScrollBar() : scroll.getVerticalScrollBar();
+        boolean block = event.getScrollType() == MouseWheelEvent.WHEEL_BLOCK_SCROLL;
+        double units = event.getPreciseWheelRotation();
+        if (!block) {
+            units *= Math.max(1, event.getScrollAmount());
+        }
+
+        if (horizontal && pageFits()) {
+            if (event.getWhen() - lastWheel > 300) {
+                swipeDistance = 0;
+                wheelTurned = false;
+            }
+            lastWheel = event.getWhen();
+            // Swipe sensitivity is independent of the wheel's panning speed.
+            swipeDistance += units * (block ? bar.getBlockIncrement() : 48);
+            if (!wheelTurned && Math.abs(swipeDistance) >= SWIPE_DISTANCE) {
+                wheelTurned = true;
+                swipe.accept(swipeDistance > 0);
+            }
+            return;
+        }
+
+        double delta = units * (block ? bar.getBlockIncrement() : bar.getUnitIncrement());
+        double total = delta + (horizontal ? horizontalRemainder : verticalRemainder);
+        int pixels = (int) total;
+        if (horizontal) {
+            horizontalRemainder = total - pixels;
+        } else {
+            verticalRemainder = total - pixels;
+        }
+        bar.setValue(bar.getValue() + pixels);
     }
 
     private boolean pageFits() {
@@ -114,7 +129,8 @@ final class ReaderMouseGestures extends MouseAdapter {
             return;
         }
         dragCanTurn = SwingUtilities.isLeftMouseButton(event) && pageFits();
-        pressed = trackPointer(event);
+        trackPointer(event);
+        pressed = viewportPoint(event);
         origin = scroll.getViewport().getViewPosition();
         image.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
     }
@@ -124,7 +140,8 @@ final class ReaderMouseGestures extends MouseAdapter {
         if (pressed == null) {
             return;
         }
-        Point now = trackPointer(event);
+        trackPointer(event);
+        Point now = viewportPoint(event);
         JViewport viewport = scroll.getViewport();
         int x = origin.x + pressed.x - now.x;
         int y = origin.y + pressed.y - now.y;
@@ -133,8 +150,9 @@ final class ReaderMouseGestures extends MouseAdapter {
 
     @Override
     public void mouseReleased(MouseEvent event) {
-        Point end = trackPointer(event);
+        trackPointer(event);
         if (pressed != null && dragCanTurn && pageFits()) {
+            Point end = viewportPoint(event);
             int dx = end.x - pressed.x;
             int dy = end.y - pressed.y;
             if (Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) > 2 * Math.abs(dy)) {
@@ -144,5 +162,4 @@ final class ReaderMouseGestures extends MouseAdapter {
         pressed = origin = null;
         image.setCursor(Cursor.getDefaultCursor());
     }
-
 }

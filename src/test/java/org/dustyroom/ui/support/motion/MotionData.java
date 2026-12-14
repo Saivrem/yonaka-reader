@@ -14,6 +14,9 @@ final class MotionData {
     private Point pointer;
     private Map<String, List<MotionStep>> zoom;
     private List<MotionStep> pinch;
+    private MotionStep wheelBeforeShift;
+    private Point viewportShift;
+    private MotionStep pinchAfterShift;
     private MotionStep beforeScroll;
     private MotionStep scroll;
     private MotionStep afterScroll;

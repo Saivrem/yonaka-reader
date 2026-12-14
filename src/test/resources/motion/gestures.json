@@ -17,6 +17,9 @@
     {"pointer": {"x": 410, "y": 138}, "factor": 2, "position": {"x": 886, "y": 502}, "scale": 2.2549937031587514},
     {"factor": 0.5, "position": {"x": 293, "y": 151}, "scale": 1.1274968515793757}
   ],
+  "wheelBeforeShift": {"rotation": 1, "position": {"x": 200, "y": 198}},
+  "viewportShift": {"x": 50, "y": 0},
+  "pinchAfterShift": {"factor": 2, "position": {"x": 450, "y": 496}, "scale": 2},
   "beforeScroll": {"rotation": -1, "position": {"x": 238, "y": 182}, "scale": 1.1274968515793757},
   "scroll": {"count": 2, "position": {"x": 238, "y": 214}, "scale": 1.1274968515793757},
   "afterScroll": {"rotation": 1, "position": {"x": 200, "y": 179}, "scale": 1},

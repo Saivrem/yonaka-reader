@@ -7,7 +7,6 @@ import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.ui.components.ImageComponent;
 import org.dustyroom.ui.components.ReaderGestures;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.params.provider.Arguments;
 
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import javax.swing.JScrollBar;
@@ -26,8 +25,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.ObjDoubleConsumer;
-import java.util.stream.Stream;
+import java.util.Set;
+import java.util.function.DoubleConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -36,6 +35,7 @@ public abstract class MotionFixture {
     private MotionData data;
     private ImageComponent image;
     private JScrollPane scroll;
+    private MouseMotionListener[] mouseHandlers;
     private MotionStep expected;
 
     @BeforeEach
@@ -55,6 +55,7 @@ public abstract class MotionFixture {
             scroll.setViewportBorder(null);
             scroll.setSize(data.getViewport());
             ReaderGestures.install(image, scroll, _ -> fail("Unexpected page turn"), () -> {});
+            mouseHandlers = image.getMouseMotionListeners();
             image.restoreView(FitMode.ORIGINAL, 1);
             image.setImageAndCenter(page, scroll);
             scroll.getViewport().setViewPosition(data.getStart());
@@ -71,24 +72,25 @@ public abstract class MotionFixture {
         }
     }
 
-    protected static Stream<Arguments> wheelZooms() throws IOException {
-        return gestures().getZoom().entrySet()
-                         .stream()
-                         .map(entry -> Arguments.of(entry.getKey(), entry.getValue()));
+    protected static Set<String> wheelZooms() throws IOException {
+        return gestures().getZoom().keySet();
     }
 
-    protected void zoomWithWheel(List<MotionStep> steps) throws Exception {
+    protected void zoomWithWheel(String scenario) throws Exception {
+        List<MotionStep> steps = data.getZoom().get(scenario);
         SwingUtilities.invokeAndWait(() -> steps.forEach(step -> wheel(step, InputEvent.CTRL_DOWN_MASK)));
     }
 
-    protected <T extends MouseMotionListener> void pinchAcrossPage(Class<T> type, ObjDoubleConsumer<T> magnify)
-            throws Exception {
+    protected <T extends MouseMotionListener> T mouseHandler(Class<T> type) {
+        return Arrays.stream(mouseHandlers)
+                     .filter(type::isInstance)
+                     .map(type::cast)
+                     .findFirst()
+                     .orElseThrow();
+    }
+
+    protected void pinchAcrossPage(DoubleConsumer magnify) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            T handler = Arrays.stream(image.getMouseMotionListeners())
-                              .filter(type::isInstance)
-                              .map(type::cast)
-                              .findFirst()
-                              .orElseThrow();
             int event = MouseEvent.MOUSE_ENTERED;
             for (MotionStep step : data.getPinch()) {
                 if (step.getPointer() == null) {
@@ -98,10 +100,25 @@ public abstract class MotionFixture {
                     event = MouseEvent.MOUSE_MOVED;
                 }
                 for (int i = 0; i < step.getCount(); i++) {
-                    magnify.accept(handler, step.getFactor());
+                    magnify.accept(step.getFactor());
                 }
                 checkView(step);
             }
+        });
+    }
+
+    protected void scrollAndShiftViewport() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            wheel(data.getWheelBeforeShift(), 0);
+            scroll.setLocation(data.getViewportShift());
+        });
+    }
+
+    protected void pinchWithoutMovingPointer(DoubleConsumer magnify) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            MotionStep step = data.getPinchAfterShift();
+            magnify.accept(step.getFactor());
+            checkView(step);
         });
     }
 

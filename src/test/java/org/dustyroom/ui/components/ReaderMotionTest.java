@@ -1,24 +1,28 @@
 package org.dustyroom.ui.components;
 
 import org.dustyroom.ui.support.motion.MotionFixture;
-import org.dustyroom.ui.support.motion.MotionStep;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.util.List;
-
 class ReaderMotionTest extends MotionFixture {
     @ParameterizedTest(name = "{0}")
     @MethodSource("wheelZooms")
-    void wheelZoomUsesTheCurrentPointer(String name, List<MotionStep> steps) throws Exception {
-        zoomWithWheel(steps);
+    void wheelZoomUsesTheCurrentPointer(String scenario) throws Exception {
+        zoomWithWheel(scenario);
         assertStillOnNextTurn();
     }
 
     @Test
     void pinchTracksThePointerAndReturnsToCenterAfterExit() throws Exception {
-        pinchAcrossPage(ReaderMouseGestures.class, ReaderMouseGestures::magnify);
+        pinchAcrossPage(mouseHandler(ReaderMouseGestures.class)::magnify);
+        assertStillOnNextTurn();
+    }
+
+    @Test
+    void pinchKeepsTheWheelPointerWhenTheSidebarMoves() throws Exception {
+        scrollAndShiftViewport();
+        pinchWithoutMovingPointer(mouseHandler(ReaderMouseGestures.class)::magnify);
         assertStillOnNextTurn();
     }
 
@@ -35,7 +39,7 @@ class ReaderMotionTest extends MotionFixture {
     }
 
     @Test
-    void keyboardZoomPreservesTheViewportCenter() throws Exception {
+    void centeredZoomKeepsTheSameDetailInView() throws Exception {
         zoomAtCenterAndBack();
         assertStillOnNextTurn();
     }

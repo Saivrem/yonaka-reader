@@ -1,13 +1,17 @@
 package org.dustyroom.ui.components;
 
-import org.dustyroom.be.utils.OSUtils;
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.utils.OSUtils;
 
-import javax.swing.*;
+import javax.swing.JComponent;
+import javax.swing.JScrollPane;
+import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.util.function.DoubleConsumer;
 import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
 import java.util.logging.Logger;
 
 /**

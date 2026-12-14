@@ -1,14 +1,22 @@
 package org.dustyroom.ui.components;
 
 import lombok.Getter;
-
 import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.animation.AnimationFrame;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.ui.loading.BufferedAnimation;
 
-import javax.swing.*;
-import java.awt.*;
+import javax.swing.JComponent;
+import javax.swing.JScrollPane;
+import javax.swing.JViewport;
+import javax.swing.Timer;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Toolkit;
 import java.awt.geom.Area;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
@@ -144,31 +152,31 @@ public class ImageComponent extends JComponent {
         animations = List.of();
         animationPaused = false;
         this.image = image;
-        updateScale();
-        revalidate();
-        repaint();
+        refreshView();
     }
 
     public void setFitMode(FitMode mode) {
         this.fitMode = mode;
         pageFit = mode;
-        updateScale();
-        revalidate();
-        repaint();
+        refreshView();
     }
 
     public void restoreView(FitMode mode, double zoom) {
         fitMode = mode;
         pageFit = mode == FitMode.ORIGINAL && zoom != 1.0 ? FitMode.FIT_SCREEN : mode;
         scale = zoom;
+        refreshView();
+    }
+
+    private void refreshView() {
+        zoomAnchor = null;
         updateScale();
         revalidate();
         repaint();
     }
 
     public void updateScale() {
-        zoomAnchor = null;
-        if (image == null) {
+        if (image == null || fitMode == FitMode.ORIGINAL) {
             return;
         }
 
@@ -186,7 +194,6 @@ public class ImageComponent extends JComponent {
                     parentSize.getWidth() / image.getWidth(),
                     parentSize.getHeight() / image.getHeight()
             );
-            case ORIGINAL -> { /* Zoom is set by the caller. */ }
         }
     }
 
