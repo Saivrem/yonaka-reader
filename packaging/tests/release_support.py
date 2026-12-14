@@ -36,8 +36,16 @@ class ReleaseChecks:
         self.cases = load("cases")
         self.maxDiff = None
 
+    def scenario(self, name):
+        return self._isolate(name, self.cases["individual"][name])
+
+    def examples(self, group):
+        defaults = self.cases["failed-verification"] if group == "corrupt-uploads" else {}
+        for name, case in self.cases[group].items():
+            yield self._isolate(name, {**defaults, **case})
+
     @contextmanager
-    def scenario(self, name, case):
+    def _isolate(self, name, case):
         with self.subTest(case=name), tempfile.TemporaryDirectory() as root, \
                 patch.object(release, "subprocess", spec_set=["run"]) as process:
             self.source = Path(root) / "input"
@@ -51,6 +59,7 @@ class ReleaseChecks:
             self._write_packages(case.get("files", {}))
             self.runner = process.run
             self._simulate_github(case)
+            self.expected_calls = self._requests(case.get("requests", []))
             yield
 
     def _write_packages(self, changes):
@@ -103,7 +112,7 @@ class ReleaseChecks:
         manifest = (FIXTURES / "SHA256SUMS").read_text(encoding="ascii")
         self.assertEqual(manifest, (self.output / "SHA256SUMS").read_text(encoding="ascii"))
 
-    def assert_requests(self, *names):
+    def _requests(self, names):
         requests = load("requests")
         expected = []
         for name in names:
@@ -111,9 +120,17 @@ class ReleaseChecks:
             args = request["args"].copy()
             if name == "upload":
                 args.extend(map(str, self.assets))
-            payload = json.dumps(request["payload"]) if "payload" in request else None
-            expected.append(call(args, input=payload, text=True, capture_output=True))
-        self.assertEqual(expected, self.runner.call_args_list)
+            expected.append(call(args, input=request.get("payload"), text=True, capture_output=True))
+        return expected
+
+    def assert_requests(self):
+        actual = []
+        for invocation in self.runner.call_args_list:
+            options = invocation.kwargs.copy()
+            if options.get("input") is not None:
+                options["input"] = json.loads(options["input"])
+            actual.append(call(*invocation.args, **options))
+        self.assertEqual(self.expected_calls, actual)
 
     def assert_no_output(self):
         self.assertFalse(self.output.exists())
