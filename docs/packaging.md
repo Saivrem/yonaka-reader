@@ -46,7 +46,8 @@ The original crescent icon is preserved alongside it as `yonaka-original.png`.
 
 ## Windows packages
 
-Build on Windows x64 with JDK 25. MSI packaging also requires **WiX Toolset 3.x**
+Build on Windows x64 with JDK 25, PowerShell 7 and the Windows SDK (`mt.exe`).
+MSI packaging also requires **WiX Toolset 3.x**
 (`candle.exe` and `light.exe` on `PATH`; WiX 4/5 alone are not compatible with this
 JDK 25 packaging setup).
 
@@ -56,10 +57,21 @@ JDK 25 packaging setup).
 
 Outputs are under `build/desktop-packages/windows/msi/` and
 `build/desktop-packages/windows/portable/`. The MSI installs for the current user,
-adds Start Menu/desktop shortcuts and file associations, and can be removed through
-Windows Settings → Apps. A stable upgrade UUID identifies future MSI upgrades.
+adds Start Menu and desktop shortcuts, and can be removed through Windows Settings → Apps.
+A stable upgrade UUID and stable file handler IDs identify Reader across upgrades.
+
+Setup lists Reader under **Open with** for ZIP, CBZ, PDF, JPG, JPEG, PNG and GIF.
+All seven boxes on the **Default apps** page start unchecked. Select individual
+formats or **Select all** to review them after installation. **Finish** opens
+Windows Settings only if you selected at least one format. Recent Windows 11
+versions can open Reader's page directly. On Windows 10, use the general
+**Default apps** page. Windows applies changes only when you confirm them.
+Silent installation leaves the current defaults in place and skips Settings.
+
 The portable ZIP contains `Yonaka Reader.exe` and its Java runtime; extract the
 whole directory before launching. Portable builds do not register file associations.
+Both packages use a UTF-8 launcher manifest to preserve names such as `日本語.zip`
+when opening a file from Explorer on Windows 10 version 1903 or later.
 Deleting a portable directory removes the app. Both forms preserve user settings
 and reading history; use **Help → Reset comic database…** to clear them explicitly.
 
@@ -90,7 +102,10 @@ All package tasks appear under Gradle's **distribution** group and must run on t
 target OS. CI tests the embedded runtime before packaging, then extracts each MSI/DEB
 and repeats the SQLite smoke test with the extracted runtime. On disposable GitHub-hosted
 runners it also installs and uninstalls MSI/DEB, checks that binaries are removed and
-that sentinel user data/books remain. Windows checks the uninstall registration too.
+that sentinel user data/books remain. Windows checks the uninstall registration,
+default handlers and the list of options for no selection, a subset and all formats.
+It runs the installed and portable EXEs against real ZIP books, checks the displayed
+page title and closes each window.
 The lifecycle script refuses to run on developer workstations. Installer UI and desktop
 integration still require manual platform checks.
 

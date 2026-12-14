@@ -69,10 +69,18 @@ tasks.register('compileDesktopSmoke', JavaCompile) {
                          '--jlink-options', '--strip-debug --no-man-pages --no-header-files'])
         }
     }
+    if (windows) {
+        tasks.register('configureWindowsLauncher', Exec) {
+            dependsOn tasks.named('packageWindowsApp')
+            commandLine 'pwsh', '-NoProfile', '-File', 'packaging/windows/launcher.ps1',
+                    '-Launcher', image.get().file("${appName}.exe").asFile.absolutePath,
+                    '-WorkDir', directory.get().asFile.absolutePath
+        }
+    }
     tasks.register("verify${platform}App", Exec) {
         group = 'verification'
         description = "Test SQLite with the bundled ${platform} Java and packaged JAR."
-        dependsOn tasks.named("package${platform}App"), tasks.named('compileDesktopSmoke')
+        dependsOn tasks.named(windows ? 'configureWindowsLauncher' : 'packageLinuxApp'), tasks.named('compileDesktopSmoke')
         doFirst {
             requireHost()
             def temp = directory.get().dir('smoke-temp').asFile
@@ -100,12 +108,14 @@ tasks.register('compileDesktopSmoke', JavaCompile) {
                              '--app-image', image.get().asFile.absolutePath,
                              '--dest', directory.get().dir(format).asFile.absolutePath,
                              '--temp', directory.get().dir('installer-temp').asFile.absolutePath]
-            arguments.addAll(associations())
             if (windows) {
+                // Use the WiX options page for Open With. jpackage associations replace extension defaults.
                 arguments.addAll(['--win-per-user-install', '--win-dir-chooser', '--win-menu',
-                                  '--win-menu-group', appName, '--win-shortcut',
+                                  '--win-menu-group', appName, '--win-shortcut', '--win-shortcut-prompt',
+                                  '--resource-dir', file('packaging/windows').absolutePath,
                                   '--win-upgrade-uuid', '889b5499-ece2-4e0e-b39d-181256664276'])
             } else {
+                arguments.addAll(associations())
                 arguments.addAll(['--linux-package-name', 'yonaka-reader', '--linux-shortcut',
                                   '--linux-menu-group', 'Graphics', '--linux-app-category', 'graphics',
                                   '--install-dir', '/opt'])

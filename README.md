@@ -10,7 +10,7 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.25.1 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.25.2 include Java. Building from source requires JDK 25.
 The standalone JAR runs on Java 25.
 
 Download the installer or portable package from the [latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
@@ -21,6 +21,11 @@ Native packages include Java; extract portable archives completely before launch
 | macOS · Apple Silicon | DMG | Open the DMG and drag **Yonaka Reader.app** into Applications. |
 | Windows · x64 | MSI or ZIP | Run the MSI, or extract the portable ZIP and launch **Yonaka Reader.exe**. |
 | Ubuntu · x64 | DEB or TAR.GZ | Install the DEB with `sudo apt install ./YonakaReader-*-linux-x64.deb`, or extract the portable archive. |
+
+The Windows MSI adds Reader to **Open with** and keeps your existing defaults.
+To review default apps, check ZIP, CBZ, PDF, JPG, JPEG, PNG or GIF during setup,
+or use **Select all**. Click **Finish** and confirm any changes in Windows Settings.
+Leave all boxes unchecked to skip Settings.
 
 Each release also includes the standalone JAR and `SHA256SUMS`. The macOS build is
 ad-hoc signed and the Windows build is unsigned. See the [packaging guide](docs/packaging.md)

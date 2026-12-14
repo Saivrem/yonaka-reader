@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?define Formats="ZIP;CBZ;PDF;JPG;JPEG;PNG;GIF" ?>
+  <?define Selected="READER_ZIP OR READER_CBZ OR READER_PDF OR READER_JPG OR READER_JPEG OR READER_PNG OR READER_GIF" ?>
+  <?define Capabilities="Software\Dustyroom\Yonaka Reader\Capabilities" ?>
+
+  <!-- jpackage supplies navigation for this page between InstallDirDlg and VerifyReadyDlg. -->
+  <Fragment>
+    <UI>
+      <Dialog Id="ShortcutPromptDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
+        <Control Id="Heading" Type="Text" X="15" Y="7" Width="275" Height="15" Transparent="yes"
+                 Text="{\WixUI_Font_Title}Default apps" />
+        <Control Id="Subtitle" Type="Text" X="25" Y="24" Width="280" Height="15" Transparent="yes"
+                 Text="Choose which file types to review in Windows Settings." />
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" Text="WixUI_Bmp_Banner" />
+        <Control Id="Line" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Hint" Type="Text" X="22" Y="60" Width="325" Height="28"
+                 Text="Setup keeps your current defaults. Yonaka Reader will be available in Open with for all seven file types." />
+
+        <Control Id="Zip" Type="CheckBox" X="22" Y="96" Width="66" Height="17" Property="READER_ZIP" CheckBoxValue="1" Text="ZIP" />
+        <Control Id="Cbz" Type="CheckBox" X="104" Y="96" Width="66" Height="17" Property="READER_CBZ" CheckBoxValue="1" Text="CBZ" />
+        <Control Id="Pdf" Type="CheckBox" X="186" Y="96" Width="66" Height="17" Property="READER_PDF" CheckBoxValue="1" Text="PDF" />
+        <Control Id="Jpg" Type="CheckBox" X="22" Y="121" Width="66" Height="17" Property="READER_JPG" CheckBoxValue="1" Text="JPG" />
+        <Control Id="Jpeg" Type="CheckBox" X="104" Y="121" Width="66" Height="17" Property="READER_JPEG" CheckBoxValue="1" Text="JPEG" />
+        <Control Id="Png" Type="CheckBox" X="186" Y="121" Width="66" Height="17" Property="READER_PNG" CheckBoxValue="1" Text="PNG" />
+        <Control Id="Gif" Type="CheckBox" X="268" Y="121" Width="66" Height="17" Property="READER_GIF" CheckBoxValue="1" Text="GIF" />
+
+        <Control Id="SelectAll" Type="PushButton" X="22" Y="150" Width="70" Height="18" Text="Select &amp;all">
+          <?foreach Ext in $(var.Formats) ?>
+            <Publish Property="READER_$(var.Ext)" Value="1">1</Publish>
+          <?endforeach?>
+          <Publish Event="NewDialog" Value="ShortcutPromptDlg">1</Publish>
+        </Control>
+        <Control Id="Instructions" Type="Text" X="22" Y="185" Width="325" Height="36"
+                 Text="If you select any file types, Windows Settings will open when you click Finish. Confirm your choices there to change your defaults." />
+        <Control Id="Footer" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenDefaultApps" Order="1">
+        NOT Installed AND ($(var.Selected))
+      </Publish>
+    </UI>
+
+    <CustomAction Id="OpenDefaultApps" Directory="INSTALLDIR" Execute="immediate" Return="asyncNoWait"
+                  ExeCommand="&quot;[WindowsFolder]explorer.exe&quot; &quot;ms-settings:defaultapps?registeredAppUser=Yonaka%20Reader&quot;" />
+
+    <!-- Keep the ProgIDs shipped by jpackage so existing user choices still resolve after upgrades. -->
+    <Property Id="HandlerZIP" Value="progidcf85e385e7353937879dbf7064092114" />
+    <Property Id="HandlerCBZ" Value="progidcac9be95094933ee9a409bf4c1d03250" />
+    <Property Id="HandlerPDF" Value="progid7c0de2959782383588177591e0b2c77e" />
+    <Property Id="HandlerJPG" Value="progid659913e592be3ec8b84bb1ca6933721e" />
+    <Property Id="HandlerJPEG" Value="progid8d3a3cda52223609b469c31dedf2b097" />
+    <Property Id="HandlerPNG" Value="progid1f5947334de6360dbd31e27a39f4a63d" />
+    <Property Id="HandlerGIF" Value="progid1529f7b3c1cd3396a8851ae6931b2008" />
+
+    <?foreach Ext in $(var.Formats) ?>
+      <Property Id="READER_$(var.Ext)" Secure="yes" />
+    <?endforeach?>
+
+    <FeatureRef Id="DefaultFeature">
+      <Component Id="ReaderCapabilities" Directory="INSTALLDIR" Guid="*">
+        <Condition>$(var.Selected)</Condition>
+        <RegistryValue Root="HKCU" Key="Software\RegisteredApplications" Name="Yonaka Reader"
+                       Type="string" Value="$(var.Capabilities)" KeyPath="yes" />
+        <RegistryKey Root="HKCU" Key="$(var.Capabilities)">
+          <RegistryValue Name="ApplicationName" Type="string" Value="Yonaka Reader" />
+          <RegistryValue Name="ApplicationDescription" Type="string" Value="Read comics, image archives and PDFs." />
+          <RegistryValue Name="ApplicationIcon" Type="string" Value="[INSTALLDIR]Yonaka Reader.exe,0" />
+        </RegistryKey>
+      </Component>
+      <?foreach Ext in $(var.Formats) ?>
+        <Component Id="OpenWith$(var.Ext)" Directory="INSTALLDIR" Guid="*">
+          <RegistryValue Root="HKCU" Key="Software\Classes\.$(var.Ext)\OpenWithProgids"
+                         Name="[Handler$(var.Ext)]" Type="string" Value="" KeyPath="yes" />
+          <RegistryKey Root="HKCU" Key="Software\Classes\[Handler$(var.Ext)]">
+            <RegistryValue Type="string" Value="Yonaka Reader $(var.Ext) document" />
+            <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Yonaka Reader.exe&quot; &quot;%1&quot;" />
+          </RegistryKey>
+        </Component>
+        <Component Id="DefaultOption$(var.Ext)" Directory="INSTALLDIR" Guid="*">
+          <Condition>READER_$(var.Ext)</Condition>
+          <RegistryValue Root="HKCU" Key="$(var.Capabilities)\FileAssociations" Name=".$(var.Ext)"
+                         Type="string" Value="[Handler$(var.Ext)]" KeyPath="yes" />
+        </Component>
+      <?endforeach?>
+    </FeatureRef>
+  </Fragment>
+</Wix>
