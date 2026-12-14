@@ -1,0 +1,72 @@
+package org.dustyroom.ui.support.session;
+
+import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.persistence.ReaderStore;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+final class SessionStore implements ReaderStore {
+    final Map<String, BookState> books = new LinkedHashMap<>();
+    boolean unavailable;
+    boolean resetLocked;
+    boolean closed;
+
+    @Override
+    public List<BookState> recentBooks(int limit) {
+        assertFalse(closed, "Read history after closing store");
+        return books.values()
+                    .stream()
+                    .limit(limit)
+                    .toList();
+    }
+
+    @Override
+    public void removeRecent(List<String> ids) {
+        ids.forEach(books::remove);
+    }
+
+    @Override
+    public ReaderSettings settings() {
+        return ReaderSettings.defaults();
+    }
+
+    @Override
+    public void saveSettings(ReaderSettings settings) {
+    }
+
+    @Override
+    public Optional<BookState> book(String id) {
+        if (unavailable) {
+            throw new IllegalStateException("unavailable");
+        }
+        return Optional.ofNullable(books.get(id));
+    }
+
+    @Override
+    public void saveBook(BookState state) {
+        assertFalse(closed, "Saved progress after closing store");
+        if (unavailable) {
+            throw new IllegalStateException("read only");
+        }
+        books.put(state.getSourceId(), state);
+    }
+
+    @Override
+    public void reset() {
+        if (resetLocked) {
+            throw new IllegalStateException("locked");
+        }
+        books.clear();
+    }
+
+    @Override
+    public void close() {
+        closed = true;
+    }
+}

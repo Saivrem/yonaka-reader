@@ -1,0 +1,9 @@
+{
+  "capacity":2, "limit":1048576,
+  "images":{
+    "first":{"width":2,"height":2},
+    "second":{"width":2,"height":2},
+    "third":{"width":2,"height":2}
+  },
+  "retained":["first","third"], "bytes":32
+}

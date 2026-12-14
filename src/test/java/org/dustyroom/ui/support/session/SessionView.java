@@ -1,0 +1,56 @@
+package org.dustyroom.ui.support.session;
+
+import org.dustyroom.be.models.animation.AnimatedPage;
+import org.dustyroom.be.models.book.PageKey;
+import org.dustyroom.be.models.view.RecentBook;
+import org.dustyroom.be.models.view.ViewerFrame;
+import org.dustyroom.ui.loading.ViewerView;
+
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+
+final class SessionView implements ViewerView {
+    final List<ViewerFrame> frames = new CopyOnWriteArrayList<>();
+    final List<String> errors = new CopyOnWriteArrayList<>();
+    final List<String> hints = new CopyOnWriteArrayList<>();
+    final List<String> warnings = new CopyOnWriteArrayList<>();
+    final List<List<AnimatedPage>> animations = new CopyOnWriteArrayList<>();
+    final List<List<RecentBook>> recent = new CopyOnWriteArrayList<>();
+    final AtomicInteger loading = new AtomicInteger();
+
+    @Override
+    public void showLoading() {
+        loading.incrementAndGet();
+    }
+
+    @Override
+    public void showFrame(ViewerFrame frame) {
+        frames.add(frame);
+    }
+
+    @Override
+    public void showBoundaryHint(String message) {
+        hints.add(message);
+    }
+
+    @Override
+    public void showAnimations(PageKey page, List<AnimatedPage> pages) {
+        animations.add(pages);
+    }
+
+    @Override
+    public void showError(String message) {
+        errors.add(message);
+    }
+
+    @Override
+    public void showPersistenceWarning(String message) {
+        warnings.add(message);
+    }
+
+    @Override
+    public void showRecentBooks(List<RecentBook> books) {
+        recent.add(books);
+    }
+}

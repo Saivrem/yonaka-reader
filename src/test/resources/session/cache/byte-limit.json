@@ -1,0 +1,8 @@
+{
+  "capacity":10, "limit":20,
+  "images":{
+    "first":{"width":2,"height":2},
+    "second":{"width":2,"height":2}
+  },
+  "retained":["second"], "bytes":16
+}

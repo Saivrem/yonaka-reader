@@ -1,0 +1,206 @@
+package org.dustyroom.ui.support.session;
+
+import org.dustyroom.be.iterators.ImageIterator;
+import org.dustyroom.be.iterators.ImageIteratorException;
+import org.dustyroom.be.models.view.ViewerFrame;
+import org.dustyroom.support.LanguageFixture;
+import org.dustyroom.support.storage.SpreadSnapshot;
+import org.dustyroom.ui.loading.AsyncViewerSession;
+import org.dustyroom.ui.loading.BoundedImageCache;
+import org.dustyroom.ui.loading.SerialPriorityExecutor;
+import org.dustyroom.ui.loading.TaskPriority;
+import org.dustyroom.ui.loading.ViewerTaskExecutor;
+import org.dustyroom.ui.navigation.SpreadPlanner;
+import org.dustyroom.ui.rendering.SpreadRenderer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.function.Executable;
+
+import java.io.File;
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+
+import static org.dustyroom.support.TestResources.json;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public abstract class SessionFixture extends LanguageFixture {
+    final SessionData data = json("/session/viewer.json", SessionData.class);
+    final SessionView view = new SessionView();
+    final SessionStore store = new SessionStore();
+    final ManualTasks tasks = new ManualTasks();
+    private final Queue<Runnable> callbacks = new ConcurrentLinkedQueue<>();
+    private Executor ui = Runnable::run;
+    private ViewerTaskExecutor worker = tasks;
+    BoundedImageCache cache = new BoundedImageCache(12, 1024 * 1024);
+    SessionBook source;
+    SessionBook replacement;
+    protected AsyncViewerSession reader;
+
+    protected void prepare(String book) {
+        source = new SessionBook(data, book);
+        start(_ -> source);
+    }
+
+    protected void prepareReplacement(String first, String second) {
+        source = new SessionBook(data, first);
+        replacement = new SessionBook(data, second);
+        start(file -> {
+            if (source.getVolumeRoot().equals(file)) {
+                return source;
+            }
+            assertEquals(replacement.getVolumeRoot(), file);
+            return replacement;
+        });
+    }
+
+    protected void prepareUnreadableSource() {
+        source = new SessionBook(data, "broken");
+        start(file -> {
+            throw new ImageIteratorException("Broken source", file);
+        });
+    }
+
+    final void start(Function<File, ImageIterator> factory) {
+        reader = new AsyncViewerSession(view, factory, worker, ui, cache,
+                new SpreadPlanner(), new SpreadRenderer(), store);
+    }
+
+    protected void deferCallbacks() {
+        ui = callbacks::add;
+    }
+
+    protected void prepareBlockedDecode() throws InterruptedException {
+        worker = new SerialPriorityExecutor();
+        prepare("single");
+        source.blockOn(1);
+        openBook();
+        source.gate.awaitEntry();
+    }
+
+    protected void openBook() {
+        reader.open(source.getVolumeRoot());
+    }
+
+    protected void openReplacement() {
+        reader.open(replacement.getVolumeRoot());
+    }
+
+    protected void breakPage(int number) {
+        source.failOn(number);
+    }
+
+    protected void breakReplacement() {
+        replacement.failOn(1);
+    }
+
+    protected void runWorker() {
+        tasks.drain();
+    }
+
+    protected void runInteractive() {
+        assertEquals(TaskPriority.INTERACTIVE, tasks.runNext());
+    }
+
+    protected void runPrefetch() {
+        assertEquals(TaskPriority.PREFETCH, tasks.runNext());
+    }
+
+    protected void deliverCallbacks() {
+        Runnable callback;
+        while ((callback = callbacks.poll()) != null) {
+            callback.run();
+        }
+    }
+
+    protected void finishRequests() {
+        runWorker();
+        deliverCallbacks();
+    }
+
+    final ViewerFrame frame() {
+        assertFalse(view.frames.isEmpty(), () -> "No frame published, errors " + view.errors);
+        return view.frames.getLast();
+    }
+
+    protected void expectSpread(String name) {
+        finishRequests();
+        assertEquals(data.getSpreads().get(name), SpreadSnapshot.from(frame()), name);
+    }
+
+    protected void expectTitle(String name) {
+        assertEquals(data.getTitles().get(name), frame().getTitle(), name);
+    }
+
+    protected void expectFrames(int count) {
+        assertEquals(count, view.frames.size(), "Published frames");
+    }
+
+    protected void expectErrors(String name) {
+        assertEquals(data.getMessages().get(name), view.errors, name);
+    }
+
+    protected void expectNoErrors() {
+        assertEquals(List.of(), view.errors);
+    }
+
+    protected void expectLoads(int page, int count) {
+        assertEquals(count, source.loads(page), "Decodes for page " + page);
+    }
+
+    protected void expectCloses(int count) {
+        assertEquals(count, source.closes.get(), "Original source closes");
+    }
+
+    protected void expectReplacementCloses(int count) {
+        assertEquals(count, replacement.closes.get(), "Replacement closes");
+    }
+
+    protected void releaseDecode() {
+        source.gate.release();
+    }
+
+    protected void expectCleanupAfterFailure(Executable step) {
+        AssertionError interruption = new AssertionError("Interrupted scenario");
+        AssertionError propagated = assertThrows(AssertionError.class, () -> {
+            try {
+                step.execute();
+                throw interruption;
+            } finally {
+                closeSession();
+            }
+        });
+
+        assertSame(interruption, propagated, "Cleanup must preserve the initial failure");
+        expectCloses(1);
+        assertTrue(store.closed);
+        assertEquals(0, cache.size());
+    }
+
+    @AfterEach
+    protected final void closeSession() throws InterruptedException {
+        if (source != null) {
+            releaseDecode();
+        }
+        if (reader == null) {
+            worker.close();
+            return;
+        }
+
+        CountDownLatch closed = new CountDownLatch(1);
+        reader.close(closed::countDown);
+        finishRequests();
+        assertTrue(closed.await(5, TimeUnit.SECONDS), "Session cleanup did not complete");
+        assertTrue(store.closed, "Session did not close its store");
+        if (source != null) {
+            source.gate.assertCompleted();
+        }
+    }
+}
