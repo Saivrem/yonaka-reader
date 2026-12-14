@@ -1,0 +1,13 @@
+{
+  "source": "volume.ZIP",
+  "archives": {
+    "volume.ZIP": {
+      "page10.PNG": "blue.png",
+      "page2.jpg": "blue.png",
+      "page1.png": "blue.png",
+      "nested.zip": "broken.txt",
+      "__MACOSX/junk.jpg": "blue.png",
+      "notes.txt": "broken.txt"
+    }
+  }
+}

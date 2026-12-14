@@ -1,0 +1,3 @@
+chapter/page.PNG,org.dustyroom.be.iterators.FileImageIterator
+chapter,org.dustyroom.be.iterators.FileImageIterator
+volume.ZIP,org.dustyroom.be.iterators.ZipIterator

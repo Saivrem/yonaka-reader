@@ -1,0 +1,13 @@
+{
+  "source": "pages/page2.PNG",
+  "folders": {
+    "pages": [
+      "page1.png",
+      "page2.PNG",
+      "page10.png"
+    ]
+  },
+  "damaged": [
+    "pages/volume.zip"
+  ]
+}

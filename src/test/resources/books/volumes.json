@@ -1,0 +1,72 @@
+[
+  {
+    "name": "Directories opened at the first image",
+    "archives": false,
+    "source": "volume1/page1.png",
+    "volumes": [
+      "volume1",
+      "volume2"
+    ],
+    "pages": [
+      "page1.png",
+      "page2.png"
+    ],
+    "expected": [
+      [
+        "volume1",
+        "page1.png"
+      ],
+      [
+        "volume2",
+        "page1.png"
+      ],
+      [
+        "volume2",
+        "page2.png"
+      ],
+      [
+        "volume1",
+        "page1.png"
+      ],
+      [
+        "volume1",
+        "page2.png"
+      ]
+    ]
+  },
+  {
+    "name": "ZIP opened at the first archive",
+    "archives": true,
+    "source": "volume1.zip",
+    "volumes": [
+      "volume1.zip",
+      "volume2.zip"
+    ],
+    "pages": [
+      "page1.png",
+      "page2.png"
+    ],
+    "expected": [
+      [
+        "volume1.zip",
+        "page1.png"
+      ],
+      [
+        "volume2.zip",
+        "page1.png"
+      ],
+      [
+        "volume2.zip",
+        "page2.png"
+      ],
+      [
+        "volume1.zip",
+        "page1.png"
+      ],
+      [
+        "volume1.zip",
+        "page2.png"
+      ]
+    ]
+  }
+]

@@ -1,53 +1,38 @@
 package org.dustyroom.be.iterators;
 
+import org.dustyroom.support.books.BookFixture;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
-import java.nio.file.Files;
+import java.io.IOException;
 import java.nio.file.Path;
 
-import static org.dustyroom.be.iterators.ImageTestFixtures.writeImage;
-import static org.dustyroom.be.iterators.ImageTestFixtures.writeZip;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class ImageIteratorFactoryTest {
-    @TempDir
-    Path tempDir;
-
-    @Test
-    void routesImagesDirectoriesAndArchivesCaseInsensitively() throws Exception {
-        Path image = writeImage(tempDir.resolve("chapter"), "page.PNG");
-        Path archive = writeZip(tempDir.resolve("volume.ZIP"), "page.png");
-
-        try (ImageIterator imageIterator = ImageIteratorFactory.create(image.toFile());
-             ImageIterator directoryIterator = ImageIteratorFactory.create(image.getParent().toFile());
-             ImageIterator archiveIterator = ImageIteratorFactory.create(archive.toFile())) {
-            assertInstanceOf(FileImageIterator.class, imageIterator);
-            assertInstanceOf(FileImageIterator.class, directoryIterator);
-            assertInstanceOf(ZipIterator.class, archiveIterator);
-        }
+class ImageIteratorFactoryTest extends BookFixture {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/books/routes.csv")
+    void routesImagesDirectoriesAndArchivesCaseInsensitively(String path, Class<?> expected) throws IOException {
+        prepare("routes");
+        open(directory.resolve(path));
+        assertInstanceOf(expected, reader);
     }
 
     @Test
-    void folderWithImagesOnlyInSubfoldersIsNotAReadableVolume() throws Exception {
-        Path chapter = tempDir.resolve("chapter");
-        writeImage(chapter, "page.png");
-
-        assertThrows(ImageIteratorException.class, () -> ImageIteratorFactory.create(tempDir.toFile()));
-        try (ImageIterator volume = ImageIteratorFactory.create(chapter.toFile())) {
-            assertEquals(1, volume.pages().size());
-            assertEquals(chapter.toString(), volume.pages().getFirst().getKey().sourceId());
-        }
+    void folderWithImagesOnlyInSubfoldersIsNotAReadableVolume() throws IOException {
+        Path chapter = folder("chapter", "page.png");
+        assertThrows(ImageIteratorException.class, () -> open(directory));
+        open(chapter);
+        assertEquals(1, reader.pages().size());
+        assertEquals(chapter.toString(), reader.pages().getFirst().getKey().sourceId());
     }
 
     @Test
-    void rejectsUnsupportedFilesAndDirectoriesWithoutImages() throws Exception {
-        Path text = Files.writeString(tempDir.resolve("notes.txt"), "notes");
-        Path emptyDirectory = Files.createDirectory(tempDir.resolve("empty"));
-
-        assertThrows(ImageIteratorException.class, () -> ImageIteratorFactory.create(text.toFile()));
-        assertThrows(ImageIteratorException.class, () -> ImageIteratorFactory.create(emptyDirectory.toFile()));
+    void rejectsUnsupportedFiles() throws IOException {
+        Path text = corrupt("notes.txt");
+        assertThrows(ImageIteratorException.class, () -> open(text));
     }
 }

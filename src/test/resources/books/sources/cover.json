@@ -1,0 +1,9 @@
+{
+  "source": "日本語 book.zip",
+  "archives": {
+    "日本語 book.zip": {
+      "02.png": "second.png",
+      "01.png": "cover.png"
+    }
+  }
+}

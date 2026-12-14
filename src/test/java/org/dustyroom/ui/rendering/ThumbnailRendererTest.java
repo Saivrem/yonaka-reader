@@ -1,33 +1,32 @@
 package org.dustyroom.ui.rendering;
 
+import org.dustyroom.support.books.RenderFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.awt.image.BufferedImage;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class ThumbnailRendererTest {
+class ThumbnailRendererTest extends RenderFixture {
     @Test
     void averagesFineScreentonesInsteadOfDroppingThem() {
-        BufferedImage page = new BufferedImage(3456, 4608, BufferedImage.TYPE_INT_RGB);
-        for (int y = 0; y < page.getHeight(); y++) {
-            for (int x = 0; x < page.getWidth(); x++) page.setRGB(x, y, ((x + y) % 2 == 0) ? 0 : 0xffffff);
-        }
-        BufferedImage preview = ThumbnailRenderer.render(page);
+        BufferedImage preview = ThumbnailRenderer.render(screentone());
         int gray = preview.getRGB(preview.getWidth() / 2, preview.getHeight() / 2) & 255;
         assertTrue(gray >= 120 && gray <= 136, "Fine screentone should average to gray: " + gray);
     }
 
-    @Test
-    void boundsPortraitLandscapeAndVeryThinPagesWithoutUpscaling() {
-        for (int[] size : new int[][]{{1000, 2000}, {2000, 1000}, {1, 2000}, {20, 30}}) {
-            BufferedImage image = new BufferedImage(size[0], size[1], BufferedImage.TYPE_INT_ARGB);
-            BufferedImage preview = ThumbnailRenderer.render(image);
-            assertTrue(preview.getWidth() > 0 && preview.getWidth() <= 432);
-            assertTrue(preview.getHeight() > 0 && preview.getHeight() <= 576);
-            assertTrue(preview.getWidth() <= size[0] && preview.getHeight() <= size[1]);
-            assertNotSame(image, preview);
-        }
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/books/thumbnails.csv")
+    void boundsPagesWithoutUpscaling(String name, int width, int height, int expectedWidth, int expectedHeight) {
+        BufferedImage page = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage preview = ThumbnailRenderer.render(page);
+
+        assertEquals(expectedWidth, preview.getWidth(), name);
+        assertEquals(expectedHeight, preview.getHeight(), name);
+        assertNotSame(page, preview);
     }
 }

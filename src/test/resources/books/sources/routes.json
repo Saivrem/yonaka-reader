@@ -1,0 +1,13 @@
+{
+  "source": "chapter",
+  "folders": {
+    "chapter": [
+      "page.PNG"
+    ]
+  },
+  "archives": {
+    "volume.ZIP": {
+      "page.png": "blue.png"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "source": "volume2/page.png",
+  "folders": {
+    "volume1": [
+      "page.png"
+    ],
+    "volume2": [
+      "page.png"
+    ],
+    "volume10": [
+      "page.png"
+    ],
+    "volume3-empty": []
+  }
+}

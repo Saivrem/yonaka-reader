@@ -1,0 +1,9 @@
+{
+  "source": "日本語 book.CBZ",
+  "archives": {
+    "日本語 book.CBZ": {
+      "02.png": "second.png",
+      "01.png": "cover.png"
+    }
+  }
+}
