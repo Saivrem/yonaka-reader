@@ -1,0 +1,22 @@
+{
+  "values": {
+    "theme": "LIGHT",
+    "fit_mode": "FIT_WIDTH"
+  },
+  "expected": {
+    "language": "en-US",
+    "theme": "LIGHT",
+    "fitMode": "FIT_WIDTH",
+    "zoom": 1,
+    "lastDirectory": "",
+    "thumbnailsVisible": true,
+    "groupRecentByFolder": true,
+    "shortcuts": {},
+    "volumeBoundary": "STOP",
+    "themeMode": "LIGHT",
+    "defaultReadingMode": "MANGA",
+    "defaultTwoPageMode": false,
+    "defaultFitMode": "FIT_WIDTH",
+    "libraryDirectory": ""
+  }
+}

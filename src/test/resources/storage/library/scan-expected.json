@@ -1,0 +1,22 @@
+[
+  {
+    "root":"2.zip", "title":"2.zip",
+    "sources":[{"path":"2.zip", "title":"2.zip", "directory":false}]
+  },
+  {
+    "root":"10.zip", "title":"10.zip",
+    "sources":[{"path":"10.zip", "title":"10.zip", "directory":false}]
+  },
+  {
+    "root":"nested", "title":"nested",
+    "sources":[
+      {"path":"nested", "title":"nested", "directory":true},
+      {"path":"nested/1.zip", "title":"1.zip", "directory":false},
+      {"path":"nested/10.CBZ", "title":"10.CBZ", "directory":false}
+    ]
+  },
+  {
+    "root":"", "title":"source",
+    "sources":[{"path":"", "title":"source", "directory":true}]
+  }
+]

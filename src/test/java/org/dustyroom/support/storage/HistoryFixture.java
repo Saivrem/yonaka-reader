@@ -1,0 +1,64 @@
+package org.dustyroom.support.storage;
+
+import org.dustyroom.be.models.state.BookState;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.util.List;
+
+import static org.dustyroom.support.TestResources.json;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public abstract class HistoryFixture extends BasePersistenceTest {
+    private final HistoryData data = json("/storage/history/ordered.json", HistoryData.class);
+    private Path file;
+    private List<String> selection;
+
+    protected final void saveThreeBooks() throws IOException {
+        BookState first = book("removed");
+        file = writeUserBook(first.getSourceId());
+        first.setSourceId(file.toString());
+        BookState second = book("second");
+        selection = List.of(first.getSourceId(), second.getSourceId());
+        store().saveBook(first);
+        store().saveBook(second);
+        store().saveBook(book("unrelated"));
+    }
+
+    protected final void removeSelected() {
+        store().removeRecent(selection);
+    }
+
+    protected final void assertOnlyUnrelatedBookRemains() throws IOException {
+        for (String id : selection) {
+            assertTrue(store().book(id).isEmpty(), id);
+        }
+        BookState expected = json("/storage/history/survivor.json", BookState.class);
+        assertEquals(List.of(expected), store().recentBooks(12));
+        assertBookUntouched(file);
+    }
+
+    protected final void seedOrderedHistory() throws SQLException {
+        int timestamp = 0;
+        for (BookState entry : data.getInitial()) {
+            store().saveBook(entry);
+            execute("set-timestamp", timestamp++, entry.getSourceId());
+        }
+    }
+
+    protected final void assertLimitedHistory() {
+        assertEquals(data.getExpected(), store().recentBooks(data.getLimit()));
+    }
+
+    protected final void updateOldest() {
+        store().saveBook(data.getUpdate());
+    }
+
+    protected final void assertUpdatedHistory() {
+        List<BookState> expected = data.getAfterUpdate();
+        assertEquals(expected.subList(0, data.getLimit()), store().recentBooks(data.getLimit()));
+        assertEquals(expected, store().recentBooks(100));
+    }
+}

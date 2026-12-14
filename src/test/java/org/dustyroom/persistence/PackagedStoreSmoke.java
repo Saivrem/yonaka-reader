@@ -7,11 +7,13 @@ import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 
-import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 
 /**
  * Run against the fat JAR to verify JDBC service discovery and native-library packaging.
@@ -35,7 +37,21 @@ public final class PackagedStoreSmoke {
             }
         }
         I18n.select("en-US");
-        Path database = Path.of("build", "packaged-smoke.sqlite3");
+        Path directory = Files.createTempDirectory(Path.of("build"), "packaged-smoke-");
+        try {
+            checkSettings(directory.resolve("reader.sqlite3"));
+        } finally {
+            try (Stream<Path> files = Files.list(directory)) {
+                for (Path path : files.toList()) {
+                    Files.delete(path);
+                }
+            }
+            Files.delete(directory);
+        }
+        System.out.println("Packaged SQLite and language catalogs passed");
+    }
+
+    private static void checkSettings(Path database) {
         ReaderSettings expected = new ReaderSettings(ViewerTheme.LIGHT, FitMode.FIT_WIDTH, 1);
         try (ReaderStore store = new SqliteReaderStore(database)) {
             store.saveSettings(expected);
@@ -45,6 +61,5 @@ public final class PackagedStoreSmoke {
                 throw new AssertionError("Packaged SQLite round trip failed");
             }
         }
-        System.out.println("Packaged SQLite and language catalogs passed");
     }
 }

@@ -1,0 +1,17 @@
+{
+  "title": "new.zip",
+  "root": "new.zip",
+  "chapters": [
+    {
+      "source": {
+        "path": "new.zip",
+        "title": "new.zip",
+        "directory": false
+      },
+      "finished": false,
+      "page": 0,
+      "pageCount": 0,
+      "lastRead": 0
+    }
+  ]
+}

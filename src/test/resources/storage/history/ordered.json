@@ -1,0 +1,52 @@
+{
+  "initial": [
+    {"sourceId":"book-0","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-1","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-2","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-3","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-4","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-5","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-6","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-7","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-8","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-9","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-10","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-11","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-12","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-13","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-14","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false}
+  ],
+  "limit": 12,
+  "expected": [
+    {"sourceId":"book-14","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-13","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-12","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-11","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-10","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-9","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-8","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-7","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-6","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-5","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-4","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-3","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false}
+  ],
+  "update": {"sourceId":"book-0","pageId":"page-5","pageNumber":5,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+  "afterUpdate": [
+    {"sourceId":"book-0","pageId":"page-5","pageNumber":5,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-14","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-13","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-12","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-11","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-10","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-9","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-8","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-7","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-6","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-5","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-4","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-3","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-2","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false},
+    {"sourceId":"book-1","pageId":"page-1","pageNumber":1,"pageCount":10,"twoPageMode":true,"readingMode":"COMICS","shiftedPairing":false}
+  ]
+}

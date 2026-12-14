@@ -1,0 +1,5 @@
+[
+  {"name":"dark", "output":"    AppsUseLightTheme    REG_DWORD    0x0\r\n", "expected":"DARK"},
+  {"name":"light", "output":"    AppsUseLightTheme    REG_DWORD    0x1\r\n", "expected":"LIGHT"},
+  {"name":"missing key", "output":"ERROR: The system was unable to find the registry key.", "expected":null}
+]

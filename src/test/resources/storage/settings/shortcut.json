@@ -1,0 +1,18 @@
+{
+  "language": "en-US",
+  "theme": "DARK",
+  "fitMode": "FIT_SCREEN",
+  "zoom": 1,
+  "lastDirectory": "",
+  "thumbnailsVisible": true,
+  "groupRecentByFolder": true,
+  "shortcuts": {
+    "shiftPairing": "meta pressed J"
+  },
+  "volumeBoundary": "STOP",
+  "themeMode": "DARK",
+  "defaultReadingMode": "MANGA",
+  "defaultTwoPageMode": false,
+  "defaultFitMode": "FIT_SCREEN",
+  "libraryDirectory": ""
+}
