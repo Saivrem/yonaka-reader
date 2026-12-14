@@ -1,0 +1,7 @@
+{
+  "id": "en-US",
+  "name": "English",
+  "messages": {
+    "ui.open_a_book": "Open it"
+  }
+}

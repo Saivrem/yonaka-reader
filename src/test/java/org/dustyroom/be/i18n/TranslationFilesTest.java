@@ -8,67 +8,60 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
 
-import static org.dustyroom.support.language.Messages.parse;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TranslationFilesTest extends CatalogFixture {
     @Test
     void localSaveOverridesBundledEnglishImmediatelyAndAfterRestart() throws IOException {
-        assertTrue(files.load().isEmpty());
-        assertFalse(Files.exists(translations));
+        expectEmptyProfile();
 
-        install("override.json");
-        assertSingleOverride("Read something");
+        install("override");
+        expectOverride("override");
         reload("en");
-        assertSingleOverride("Read something");
+        expectOverride("override");
 
-        install("updated.json");
-        assertEquals(List.of(parse("updated.json")), files.load());
+        install("updated");
+        expectOverride("updated");
     }
 
     @Test
     void importsExportsAndReopensRenamedCatalogs() throws IOException {
-        Language imported = TranslationFiles.read(input("en-us.json"));
-        assertEquals(parse("en-us.json"), imported);
-        files.save(imported, false);
-        assertThrows(FileAlreadyExistsException.class, () -> files.save(imported, false));
+        Language imported = importEnglish();
+        expectOriginalOnDisk();
 
-        String name = "Вася-перевод";
-        Language renamed = files.save(new Language(name, name, imported.getMessages()), false);
-        reload(name);
-        assertEquals(renamed, I18n.language());
-        assertEquals("2\n9", I18n.text("reading.progress", 2, 9));
+        Language renamed = saveUnderNewName(imported);
+        reload(renamed.getId());
+        expectRenamedCatalog();
         checkExport(renamed);
-        assertEquals(imported, TranslationFiles.read(translations.resolve("en-US.json")));
+        expectOriginalOnDisk();
+    }
+
+    @Test
+    void duplicateImportLeavesOriginalIntact() throws IOException {
+        Language imported = importEnglish();
+
+        assertThrows(FileAlreadyExistsException.class, () -> files.save(imported, false));
+        expectOriginalOnDisk();
     }
 
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/translations/malformed.csv")
     void rejectsMalformedCatalogFields(String example) throws IOException {
-        Path file = input(example);
-        assertThrows(IOException.class, () -> TranslationFiles.read(file));
+        expectInvalidFile(input(example));
     }
 
     @Test
     void malformedFilesDoNotReplaceValidCatalogs() throws IOException {
-        Language valid = files.save(I18n.english(), false);
-        Path invalid = Files.copy(input("empty.json"), translations.resolve("broken.json"));
-        assertThrows(IOException.class, () -> TranslationFiles.read(invalid));
-        assertEquals(List.of(valid), files.load());
+        saveBundledEnglish();
+        expectInvalidFile(addBrokenCatalog());
+
+        expectOnlyBundledEnglish();
     }
 
     @Test
-    void unsafeNamesCannotEscapeTheTranslationsDirectory() throws IOException {
-        Language unsafe = new Language("../outside", "Unsafe", Map.of());
-        assertThrows(IOException.class, () -> files.save(unsafe, false));
-        assertFalse(Files.exists(profile.resolve("outside.json")));
+    void unsafeNamesCannotEscapeTheTranslationsDirectory() {
+        assertThrows(IOException.class, this::saveUnsafeName);
+        expectNoEscapedFile();
     }
 }

@@ -2,40 +2,40 @@ package org.dustyroom.be.i18n;
 
 import org.dustyroom.be.models.i18n.Language;
 import org.dustyroom.support.LanguageFixture;
-import org.dustyroom.support.TestResources;
+import org.dustyroom.support.language.Formatting;
 import org.dustyroom.support.language.Messages;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.util.stream.Stream;
-
 import static org.dustyroom.support.language.Messages.parse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class I18nTest extends LanguageFixture {
-    private static Stream<String> languages() {
-        return TestResources.text("/i18n/languages.txt")
-                            .lines()
-                            .map(filename -> filename.substring(0, filename.lastIndexOf('.')));
-    }
+    private final Formatting sample = Formatting.examples();
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("languages")
+    @MethodSource("org.dustyroom.support.language.Messages#languages")
     void shippedLanguagesHaveCompleteCompatibleMessages(String id) {
         I18n.select(id);
-        assertEquals(id, I18n.language().getId());
-        Messages.checkTranslations(I18n.english(), I18n.language());
+        Messages.checkTranslations(id);
     }
 
     @Test
     void partialTranslationsFallBackAndCanReorderArguments() {
         Language language = parse("partial.json");
-        assertEquals("10 pages, current 3", I18n.format(language, "reading.progress", 3, 10));
-        assertEquals("Open a book", I18n.format(language, "ui.open_a_book"));
-        assertEquals("Continue — chapter", I18n.format(language, "recent.menuContinue", "chapter"));
+        assertEquals(sample.getReordered(),
+                I18n.format(language, "reading.progress", sample.getPage(), sample.getPages()));
+        assertEquals(sample.getOpen(), I18n.format(language, "ui.open_a_book"));
+    }
+
+    @Test
+    void invalidArgumentIndexFallsBackToEnglish() {
+        Language language = parse("partial.json");
+
+        assertEquals(sample.getResume(), I18n.format(language, "recent.menuContinue", sample.getChapter()));
     }
 
     @ParameterizedTest(name = "{0} → {1}")
@@ -50,7 +50,7 @@ class I18nTest extends LanguageFixture {
         I18n.select("ru-RU");
         I18n.select("missing");
         assertEquals("en-US", I18n.language().getId());
-        assertEquals("Open a book", I18n.text("ui.open_a_book"));
+        assertEquals(sample.getOpen(), I18n.text("ui.open_a_book"));
     }
 
     @Test

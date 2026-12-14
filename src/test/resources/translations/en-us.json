@@ -1,5 +1,5 @@
 {
-  "id": "en-US",
+  "id": "imported-id",
   "name": "Custom English",
   "messages": {
     "reading.progress": "%1$d\n%2$d"
