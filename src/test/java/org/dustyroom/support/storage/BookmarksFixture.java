@@ -84,12 +84,12 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
         assertEquals(expected, store().bookmarks());
     }
 
-    protected final void deleteFirst() {
-        store().deleteBookmark(expected.getFirst().id());
+    protected final void deleteBookmarkAt(int index) {
+        store().deleteBookmark(expected.get(index).id());
     }
 
-    protected final void assertOnlySecondRemains() {
-        assertEquals(List.of(expected.getLast()), store().bookmarks());
+    protected final void assertOnlyBookmarkRemains(int index) {
+        assertEquals(List.of(expected.get(index)), store().bookmarks());
     }
 
     protected final void assertNoBookmarks() {

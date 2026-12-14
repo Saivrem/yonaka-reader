@@ -25,7 +25,7 @@ class DatabaseRecoveryTest extends RecoveryFixture {
         unknownReaderVersion(version);
         assertOpenRejectedWithoutChanges();
 
-        resetFromFallback();
+        withFallback(RecoverableReaderStore::reset);
 
         assertFreshStartup();
     }
@@ -34,7 +34,7 @@ class DatabaseRecoveryTest extends RecoveryFixture {
     void failedResetLeavesUnreadableDatabaseUntouched() throws IOException {
         unreadableDatabase();
 
-        assertThrows(IllegalStateException.class, this::resetFromFallback);
+        withFallback(fallback -> assertThrows(IllegalStateException.class, fallback::reset));
 
         assertUntouched();
     }

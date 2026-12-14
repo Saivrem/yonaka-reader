@@ -9,6 +9,7 @@ import java.util.List;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public abstract class LibraryExamples {
     private final LibraryWork input = json("/models/library.json", LibraryWork.class);
@@ -27,6 +28,7 @@ public abstract class LibraryExamples {
     protected void checkDetachedSources(String expected, LibraryImport selection) {
         caller.clear();
         assertEquals(json("/models/" + expected + ".json", LibraryImport.class), selection);
+        assertThrows(UnsupportedOperationException.class, selection.getSources()::clear, expected);
     }
 
     protected LibraryWork buildWork() {

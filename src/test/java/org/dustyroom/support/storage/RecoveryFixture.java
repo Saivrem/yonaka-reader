@@ -13,6 +13,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -71,11 +72,11 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
         assertNoBackups();
     }
 
-    protected final void resetFromFallback() throws IOException {
+    protected final void withFallback(Consumer<RecoverableReaderStore> action) throws IOException {
         try (RecoverableReaderStore fallback = new RecoverableReaderStore(database)) {
             assertEquals(settings("defaults"), fallback.settings());
             assertUntouched();
-            fallback.reset();
+            action.accept(fallback);
         }
     }
 

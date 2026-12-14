@@ -4,6 +4,7 @@ import org.dustyroom.support.storage.BookmarkGroupCase;
 import org.dustyroom.support.storage.BookmarksFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
@@ -25,17 +26,18 @@ class BookmarkStoreTest extends BookmarksFixture {
         assertBothSnapshots();
     }
 
-    @Test
-    void deletingOneOfTwoIdenticalBookmarksPreservesTheOther() throws IOException {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/storage/books/bookmark-deletion.csv")
+    void deletingOneOfTwoIdenticalBookmarksPreservesTheOther(String name, int removed, int survivor) throws IOException {
         saveIdenticalBookmarks();
         reopen();
         assertBothSnapshots();
 
-        deleteFirst();
+        deleteBookmarkAt(removed);
 
-        assertOnlySecondRemains();
+        assertOnlyBookmarkRemains(survivor);
         reopen();
-        assertOnlySecondRemains();
+        assertOnlyBookmarkRemains(survivor);
     }
 
     @Test

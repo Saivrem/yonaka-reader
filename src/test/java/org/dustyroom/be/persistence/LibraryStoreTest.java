@@ -33,10 +33,13 @@ class LibraryStoreTest extends LibraryFixture {
         importSeries();
         assertImported();
 
-        store().reset();
+        resetLibrary();
         reopen();
-
         assertLibraryReset();
+
+        importSeries();
+        reopen();
+        assertFreshImport();
     }
 
     @Test
@@ -63,8 +66,8 @@ class LibraryStoreTest extends LibraryFixture {
 
         assertThrows(IllegalStateException.class, this::importBlockedBatch);
 
-        assertBatchRolledBack();
+        assertNoStoredWorksOrChapters();
         reopen();
-        assertBatchRolledBack();
+        assertNoStoredWorksOrChapters();
     }
 }

@@ -74,6 +74,11 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         store().removeLibrary(original.getId());
     }
 
+    protected final void resetLibrary() {
+        store().reset();
+        original = null;
+    }
+
     protected final void renameBeforeOverlap() throws SQLException {
         store().renameLibrary(original.getId(), changes.getOverlappingTitle());
         // Ensure a deterministic order even if both works are imported in the same millisecond.
@@ -103,9 +108,9 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         store().importWorks(List.of(selection(), standalone(changes.getRejectedSource())));
     }
 
-    protected final void assertBatchRolledBack() throws SQLException {
+    protected final void assertNoStoredWorksOrChapters() throws SQLException {
         assertEmptyLibrary();
-        assertEquals(0, scalar("imported-rows"));
+        assertEquals(0, scalar("imported-rows"), "Remaining works and chapters");
     }
 
     private void assertEmptyLibrary() {
@@ -158,8 +163,17 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         assertEmptyLibrary();
     }
 
-    protected final void assertLibraryReset() throws IOException {
-        assertEmptyLibrary();
+    protected final void assertLibraryReset() throws IOException, SQLException {
+        assertNoStoredWorksOrChapters();
+        assertClearedHistoryAndIntactBook();
+    }
+
+    protected final void assertFreshImport() throws IOException {
+        assertEquals(List.of(expectedWork("after-reset", original)), store().libraryWorks());
+        assertClearedHistoryAndIntactBook();
+    }
+
+    private void assertClearedHistoryAndIntactBook() throws IOException {
         assertTrue(store().recentBooks(12).isEmpty());
         assertTrue(store().book(progress.getSourceId()).isEmpty());
         assertBookUntouched(file);
