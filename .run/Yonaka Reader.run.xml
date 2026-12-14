@@ -2,7 +2,7 @@
   <configuration default="false" name="Yonaka Reader" type="Application" factoryName="Application">
     <option name="MAIN_CLASS_NAME" value="org.dustyroom.Main" />
     <module name="yonaka-reader.main" />
-    <option name="VM_PARAMETERS" value="--enable-native-access=ALL-UNNAMED" />
+    <option name="VM_PARAMETERS" value="--enable-native-access=ALL-UNNAMED --add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED" />
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
     <method v="2">
       <option name="Make" enabled="true" />

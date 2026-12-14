@@ -51,10 +51,10 @@ and native macOS pinch keep the detail under the pointer in place as far as the 
 With the pointer outside the page, zoom uses the viewport center. On Windows and Linux, trackpads
 that send Ctrl+wheel work the same way. Manual zoom ranges from 5% to 2000%. Turning the page restores the last fit mode.
 
-The packaged macOS app and executable JAR enable Java's macOS magnification API.
-When running the main class directly from an IDE, add VM option
-`--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED` to enable native pinch;
-Ctrl/Command+wheel works without it.
+On a Mac, point at the page and spread two fingers on the trackpad to zoom in, or pinch
+them together to zoom out. The app, executable JAR, Gradle `run` task and shared **Yonaka Reader**
+configuration in IntelliJ IDEA enable pinch zoom. For a separate `Main` configuration,
+see [VM options](building.md#run). Ctrl/Command+wheel works without the pinch option.
 
 ## Reader interface
 

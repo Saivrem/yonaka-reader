@@ -31,9 +31,11 @@ java -jar build/libs/yonaka-reader-0.25.1.jar
 ```
 
 For development, use `./gradlew run` or the shared **Yonaka Reader** run configuration
-in IntelliJ IDEA. Both enable native access required by SQLite on Java 25. A manually
-created classpath/Main configuration must include `--enable-native-access=ALL-UNNAMED`
-in its VM options; executable JAR and native-package launches already enable it.
+in IntelliJ IDEA. Both enable native access for SQLite on Java 25 and pinch zoom on macOS.
+If you run `Main` from the editor, add `--enable-native-access=ALL-UNNAMED` to the
+configuration's **VM options**. On macOS also add
+`--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED` for pinch zoom.
+The executable JAR and native packages already include the required options.
 `./gradlew launchSmoke` verifies SQLite access with unapproved native calls denied.
 
 Open an image, a directory of images, a PDF volume, or a ZIP/CBZ archive immediately:

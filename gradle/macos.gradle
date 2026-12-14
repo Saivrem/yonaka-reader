@@ -18,8 +18,16 @@ def bundleBuildVersion = "${parts[0].toInteger() + 1}.${parts[1]}.${parts[2]}"
 def packageRoot = layout.buildDirectory.dir('macos')
 def appBundle = packageRoot.map { it.dir("image/${appName}.app") }
 def packageJdk = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+def macOs = System.getProperty('os.name').toLowerCase(Locale.ROOT).startsWith('mac')
+def gestureExport = '--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED'
+if (macOs) {
+    tasks.named('run', JavaExec) {
+        jvmArgs gestureExport
+    }
+}
+
 def requireMac = {
-    if (!System.getProperty('os.name').toLowerCase(Locale.ROOT).startsWith('mac')) {
+    if (!macOs) {
         throw new GradleException('macOS packaging must run on macOS with a macOS JDK 25.')
     }
 }
@@ -69,8 +77,8 @@ tasks.register('packageMacApp', Exec) {
                     '--input', packageRoot.get().dir('input').asFile.absolutePath,
                     '--main-jar', tasks.named('fatJar').get().archiveFileName.get(),
                     '--main-class', 'org.dustyroom.Main',
-                         '--java-options', '--enable-native-access=ALL-UNNAMED',
-                    '--java-options', '--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED',
+                    '--java-options', '--enable-native-access=ALL-UNNAMED',
+                    '--java-options', gestureExport,
                     '--icon', packageRoot.get().file('Yonaka.icns').asFile.absolutePath,
                     '--dest', packageRoot.get().dir('image').asFile.absolutePath,
                     '--temp', packageRoot.get().dir('app-temp').asFile.absolutePath,
