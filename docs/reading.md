@@ -41,14 +41,15 @@ In two-page mode, press **Shift+P** or select **View → Shift spread by one pag
 
 Scroll vertically with the wheel or horizontally with Shift+wheel. At the usual three-unit setting,
 one wheel notch moves 48 logical pixels. Fractional trackpad movements accumulate on each axis.
-While either dimension extends outside the viewport, scrolling and dragging pan the current page,
-including at its edges. When the entire page fits, a horizontal swipe or left-button drag turns one page.
+While either dimension extends outside the viewport, use the scrollbars or drag with the left or
+middle mouse button to pan the current page. Reversing direction takes effect immediately. Scrolling
+at an edge stays on the same page. When the entire page fits, a horizontal swipe or left-button drag turns one page.
 Swipe right to advance in manga mode and left in comics mode.
 
-Toolbar and keyboard zoom keep the viewport center stable. Ctrl+wheel (or Command+wheel on macOS)
-zooms around the pointer. Native macOS pinch uses the pointer inside the viewport and otherwise
-uses its center. Windows/Linux use Ctrl+wheel, including trackpads
-that emit that gesture. Manual zoom ranges from 5% to 2000%. Turning the page restores the last fit mode.
+Toolbar and keyboard zoom keep the viewport center stable. Ctrl+wheel, Command+wheel on macOS
+and native macOS pinch keep the detail under the pointer in place as far as the page edges allow.
+With the pointer outside the page, zoom uses the viewport center. On Windows and Linux, trackpads
+that send Ctrl+wheel work the same way. Manual zoom ranges from 5% to 2000%. Turning the page restores the last fit mode.
 
 The packaged macOS app and executable JAR enable Java's macOS magnification API.
 When running the main class directly from an IDE, add VM option

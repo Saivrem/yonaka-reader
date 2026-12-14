@@ -10,6 +10,7 @@ import org.dustyroom.ui.loading.BufferedAnimation;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.Area;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.logging.Level;
@@ -17,6 +18,9 @@ import java.util.logging.Logger;
 
 public class ImageComponent extends JComponent {
     private final Timer animationTimer = new Timer(10, _ -> animate());
+    private final Timer refineTimer = new Timer(150, _ -> repaint());
+    private final Point2D.Double zoomPosition = new Point2D.Double();
+    private Point zoomAnchor;
     private BufferedImage image;
     private List<AnimatedPage> animations = List.of();
     private List<BufferedAnimation> players = List.of();
@@ -36,10 +40,12 @@ public class ImageComponent extends JComponent {
     }
 
     public ImageComponent() {
+        refineTimer.setRepeats(false);
         addHierarchyListener(_ -> {
             if (isShowing()) {
                 startAnimations();
             } else {
+                refineTimer.stop();
                 stopAnimations();
             }
         });
@@ -124,6 +130,7 @@ public class ImageComponent extends JComponent {
 
         int centerX = Math.max(0, (getWidth() - viewport.getExtentSize().width) / 2);
         viewport.setViewPosition(new Point(centerX, 0));
+        refineTimer.stop();
     }
 
     private void sizeToViewport(JViewport viewport) {
@@ -160,6 +167,7 @@ public class ImageComponent extends JComponent {
     }
 
     public void updateScale() {
+        zoomAnchor = null;
         if (image == null) {
             return;
         }
@@ -182,37 +190,79 @@ public class ImageComponent extends JComponent {
         }
     }
 
+    @Override
+    public void setBounds(int x, int y, int width, int height) {
+        // JViewport moves its view for every kind of pan, including scrollbar actions.
+        boolean moved = x != getX() || y != getY();
+        if (moved || width != getWidth() || height != getHeight()) {
+            zoomAnchor = null;
+        }
+        super.setBounds(x, y, width, height);
+        if (moved && image != null && isShowing()) {
+            refineTimer.restart();
+        }
+    }
+
     public void zoomAt(double factor, Point viewportAnchor, JScrollPane scroll) {
         if (image == null || !Double.isFinite(factor) || factor <= 0) {
             return;
         }
+        double nextScale = Math.clamp(scale * factor, 0.05, 20);
+        if (nextScale == scale && fitMode == FitMode.ORIGINAL) {
+            return;
+        }
+
         JViewport viewport = scroll.getViewport();
-        double oldScale = scale;
-        Point oldPosition = viewport.getViewPosition();
-        double imageX = (oldPosition.x + viewportAnchor.x - (getWidth() - image.getWidth() * oldScale) / 2) / oldScale;
-        double imageY = (oldPosition.y + viewportAnchor.y - (getHeight() - image.getHeight() * oldScale) / 2) / oldScale;
+        Rectangle before = imageBounds();
+        Rectangle view = viewport.getViewRect();
+        boolean centered = viewportAnchor == null || !before.intersection(view).contains(
+                view.x + viewportAnchor.x, view.y + viewportAnchor.y);
+        Point anchor = centered ? viewportCenter(viewport) : viewportAnchor;
+        // Preserve subpixel motion only while zooming the same detail.
+        Point2D position = anchor.equals(zoomAnchor) ? zoomPosition : view.getLocation();
+        double imageX = (position.getX() + anchor.x - before.x) / before.width;
+        double imageY = (position.getY() + anchor.y - before.y) / before.height;
+
         fitMode = FitMode.ORIGINAL;
-        scale = Math.clamp(scale * factor, 0.05, 20);
+        scale = nextScale;
         revalidate();
         scroll.doLayout();
         viewport.doLayout();
         sizeToViewport(viewport);
 
-        int x = (int) Math.round(imageX * scale + (getWidth() - image.getWidth() * scale) / 2 - viewportAnchor.x);
-        int y = (int) Math.round(imageY * scale + (getHeight() - image.getHeight() * scale) / 2 - viewportAnchor.y);
+        Rectangle after = imageBounds();
+        if (centered) {
+            anchor = viewportCenter(viewport);
+        }
+        double x = after.x + imageX * after.width - anchor.x;
+        double y = after.y + imageY * after.height - anchor.y;
         setViewportPosition(viewport, x, y);
-    }
-
-    void setViewportPosition(JViewport viewport, int x, int y) {
-        int maxX = Math.max(0, getWidth() - viewport.getWidth());
-        int maxY = Math.max(0, getHeight() - viewport.getHeight());
-        viewport.setViewPosition(new Point(Math.clamp(x, 0, maxX), Math.clamp(y, 0, maxY)));
+        zoomAnchor = new Point(anchor);
+        if (isShowing()) {
+            refineTimer.restart();
+        }
         repaint();
     }
 
+    void setViewportPosition(JViewport viewport, double x, double y) {
+        int maxX = Math.max(0, getWidth() - viewport.getWidth());
+        int maxY = Math.max(0, getHeight() - viewport.getHeight());
+        zoomPosition.setLocation(Math.clamp(x, 0, maxX), Math.clamp(y, 0, maxY));
+        viewport.setViewPosition(new Point((int) Math.round(zoomPosition.x), (int) Math.round(zoomPosition.y)));
+    }
+
     public void zoomAtCenter(double factor, JScrollPane scroll) {
-        Dimension extent = scroll.getViewport().getExtentSize();
-        zoomAt(factor, new Point(extent.width / 2, extent.height / 2), scroll);
+        zoomAt(factor, null, scroll);
+    }
+
+    private static Point viewportCenter(JViewport viewport) {
+        return new Point(viewport.getWidth() / 2, viewport.getHeight() / 2);
+    }
+
+    private Rectangle imageBounds() {
+        Dimension size = getPreferredSize();
+        return new Rectangle((getWidth() - size.width) / 2, (getHeight() - size.height) / 2,
+                size.width, size.height);
     }
 
     @Override
@@ -226,17 +276,19 @@ public class ImageComponent extends JComponent {
         }
 
         Graphics2D g2d = (Graphics2D) g;
-        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-
-        int imgW = (int) (image.getWidth() * scale);
-        int imgH = (int) (image.getHeight() * scale);
-
-        int x = (getWidth() - imgW) / 2;
-        int y = (getHeight() - imgH) / 2;
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, refineTimer.isRunning()
+                ? RenderingHints.VALUE_INTERPOLATION_BILINEAR : RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        Rectangle pageBounds = imageBounds();
+        int x = pageBounds.x;
+        int y = pageBounds.y;
+        if (players.isEmpty()) {
+            g2d.drawImage(image, x, y, pageBounds.width, pageBounds.height, this);
+            return;
+        }
 
         // Do not rescale a full static image only to cover it with the animated frame.
         // In spreads retain the still page while replacing only animated page bounds.
-        Area stillArea = new Area(new Rectangle(x, y, imgW, imgH));
+        Area stillArea = new Area(pageBounds);
         for (int i = 0; i < players.size(); i++) {
             if (players.get(i).currentFrame() != null) {
                 AnimatedPage page = animations.get(i);
@@ -247,7 +299,7 @@ public class ImageComponent extends JComponent {
             Graphics2D stillGraphics = (Graphics2D) g2d.create();
             try {
                 stillGraphics.clip(stillArea);
-                stillGraphics.drawImage(image, x, y, imgW, imgH, this);
+                stillGraphics.drawImage(image, x, y, pageBounds.width, pageBounds.height, this);
             } finally {
                 stillGraphics.dispose();
             }
@@ -280,8 +332,8 @@ public class ImageComponent extends JComponent {
             return new Dimension(0, 0);
         }
         return new Dimension(
-                (int) (image.getWidth() * scale),
-                (int) (image.getHeight() * scale)
+                Math.max(1, (int) (image.getWidth() * scale)),
+                Math.max(1, (int) (image.getHeight() * scale))
         );
     }
 }

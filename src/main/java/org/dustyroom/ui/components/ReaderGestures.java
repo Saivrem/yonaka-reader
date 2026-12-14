@@ -4,7 +4,6 @@ import org.dustyroom.be.utils.OSUtils;
 import lombok.experimental.UtilityClass;
 
 import javax.swing.*;
-import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -20,6 +19,8 @@ public class ReaderGestures {
     static final int SCROLL_UNIT = 16;
 
     public static void install(ImageComponent image, JScrollPane scroll, Consumer<Boolean> swipe, Runnable changed) {
+        // Let Swing combine repaints instead of synchronously blitting each intermediate position.
+        scroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         scroll.setWheelScrollingEnabled(false);
         scroll.getVerticalScrollBar().setUnitIncrement(SCROLL_UNIT);
         scroll.getHorizontalScrollBar().setUnitIncrement(SCROLL_UNIT);
@@ -30,12 +31,7 @@ public class ReaderGestures {
         image.addMouseListener(mouse);
         image.addMouseMotionListener(mouse);
         installMacMagnification(image, factor -> {
-            Point anchor = scroll.getViewport().getMousePosition(true);
-            if (anchor == null) {
-                image.zoomAtCenter(factor, scroll);
-            } else {
-                image.zoomAt(factor, anchor, scroll);
-            }
+            image.zoomAt(factor, scroll.getViewport().getMousePosition(true), scroll);
             save.restart();
         });
     }

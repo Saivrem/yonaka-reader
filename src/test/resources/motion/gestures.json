@@ -1,0 +1,36 @@
+{
+  "viewport": {"width": 600, "height": 400},
+  "start": {"x": 200, "y": 150},
+  "pointer": {"x": 100, "y": 100},
+  "zoom": {
+    "Fine steps in both directions keep the same grid intersection under the pointer": [
+      {"count": 100, "rotation": -0.01, "position": {"x": 238, "y": 182}, "scale": 1.1274968515793757},
+      {"count": 100, "rotation": 0.01, "position": {"x": 200, "y": 150}, "scale": 1}
+    ],
+    "Moving the pointer discards rounding from its previous position": [
+      {"pointer": {"x": 380, "y": 330}, "rotation": -0.01, "position": {"x": 200, "y": 150}, "scale": 1.0012007202880864},
+      {"pointer": {"x": 100, "y": 100}, "rotation": -30, "position": {"x": 5895, "y": 4895}, "scale": 20}
+    ]
+  },
+  "beforeScroll": {"rotation": -1, "position": {"x": 238, "y": 182}, "scale": 1.1274968515793757},
+  "scroll": {"count": 2, "position": {"x": 238, "y": 214}, "scale": 1.1274968515793757},
+  "afterScroll": {"rotation": 1, "position": {"x": 200, "y": 179}, "scale": 1},
+  "pan": [
+    {"count": 100, "rotation": 0.03125, "position": {"x": 200, "y": 300}},
+    {"horizontal": true, "rotation": 1, "position": {"x": 248, "y": 300}},
+    {"horizontal": true, "rotation": -0.25, "position": {"x": 236, "y": 300}},
+    {"rotation": -1, "position": {"x": 236, "y": 252}}
+  ],
+  "drag": [
+    {"pointer": {"x": 20, "y": 10}, "position": {"x": 280, "y": 240}},
+    {"pointer": {"x": 105, "y": 160}, "position": {"x": 195, "y": 90}},
+    {"pointer": {"x": 340, "y": 305}, "position": {"x": 0, "y": 0}},
+    {"pointer": {"x": 85, "y": 95}, "position": {"x": 215, "y": 155}}
+  ],
+  "center": [
+    {"factor": 1.1, "scale": 1.1, "position": {"x": 250, "y": 185}},
+    {"factor": 0.9090909090909091, "scale": 1, "position": {"x": 200, "y": 150}}
+  ],
+  "marginScale": 0.45,
+  "margin": {"pointer": {"x": 10, "y": 60}, "rotation": -2, "scale": 0.5720621176446321, "position": {"x": 43, "y": 54}}
+}
