@@ -1,0 +1,97 @@
+package org.dustyroom.ui.support.library;
+
+import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.view.RecentBook;
+import org.dustyroom.support.LanguageFixture;
+import org.dustyroom.ui.components.RecentBooksPanel;
+import org.dustyroom.ui.support.Components;
+import org.dustyroom.ui.support.Edt;
+import org.junit.jupiter.api.BeforeEach;
+
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JButton;
+
+import static org.dustyroom.support.TestResources.json;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public abstract class RecentFixture extends LanguageFixture {
+    private final RecentData data = json("/ui/recent.json", RecentData.class);
+    private final List<String> opened = new ArrayList<>();
+    private final List<String> removed = new ArrayList<>();
+    private RecentBooksPanel panel;
+    private JButton title;
+
+    @BeforeEach
+    final void createRecentPanel() {
+        Edt.run(() -> {
+            panel = new RecentBooksPanel();
+            panel.setHandlers(opened::add, removed::addAll);
+        });
+    }
+
+    protected void showMissingBook() {
+        Edt.run(() -> {
+            panel.showBooks(List.of(new RecentBook(data.getSingle(), false, null)));
+            title = titleButton();
+            assertFalse(title.isEnabled());
+            title.doClick(0);
+            assertTrue(opened.isEmpty());
+        });
+    }
+
+    protected void removeMissingBook() {
+        Edt.run(() -> remove(data.getRemoveBook(), data.getBookIds()));
+    }
+
+    protected void replaceCoverAndOpenSameButton() {
+        BufferedImage cover = new BufferedImage(20, 30, BufferedImage.TYPE_INT_RGB);
+        Edt.run(() -> {
+            panel.showBooks(List.of(new RecentBook(data.getSingle(), true, cover)));
+            assertSame(title, titleButton());
+            assertTrue(title.isEnabled());
+            title.doClick(0);
+            assertEquals(data.getBookIds(), opened);
+        });
+    }
+
+    protected void clearPanel() {
+        Edt.run(() -> {
+            panel.showBooks(List.of());
+            assertTrue(Components.find(panel, JButton.class).findAny().isEmpty());
+        });
+    }
+
+    protected void showGroup() {
+        Edt.run(() -> {
+            List<BookState> chapters = data.getChapters();
+            panel.showBooks(List.of(new RecentBook(chapters.getFirst(), true, null, chapters)));
+        });
+    }
+
+    protected void removeAllChapters() {
+        Edt.run(() -> remove(data.getRemoveGroup(), data.getGroupIds()));
+    }
+
+    private JButton titleButton() {
+        return Components.find(panel, JButton.class)
+                .filter(button -> data.getHeading().equals(button.getText()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void remove(String label, List<String> expected) {
+        JButton trash = Components.find(panel, JButton.class)
+                .filter(button -> label.equals(button.getToolTipText()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(label));
+        assertEquals(label, trash.getAccessibleContext().getAccessibleName());
+        trash.doClick(0);
+        assertEquals(expected, removed);
+        assertTrue(opened.isEmpty(), opened::toString);
+    }
+}

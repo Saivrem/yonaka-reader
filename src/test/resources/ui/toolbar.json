@@ -1,0 +1,29 @@
+{
+  "availableWidth": 920,
+  "icons": {
+    "home": "HOME", "library": "LIBRARY", "openFile": "OPEN", "openPageGrid": "PAGE_GRID",
+    "addBookmark": "ADD_BOOKMARK", "toggleFullscreen": "FULLSCREEN", "prevVolume": "PREVIOUS_VOLUME",
+    "nextVolume": "NEXT_VOLUME", "firstImage": "FIRST", "prevImage": "PREVIOUS", "goToPage": null,
+    "nextImage": "NEXT", "lastImage": "LAST", "fitScreen": "FIT_SCREEN", "fitWidth": "FIT_WIDTH",
+    "fitHeight": "FIT_HEIGHT", "zoomOut": "ZOOM_OUT", "zoomIn": "ZOOM_IN",
+    "setMangaReadingMode": "READ_RIGHT_TO_LEFT", "setComicsReadingMode": "READ_LEFT_TO_RIGHT",
+    "toggleTwoPageMode": "SPREAD"
+  },
+  "states": {
+    "empty": {
+      "fit": "FIT_SCREEN", "position": "No book open", "selected": [],
+      "disabled": ["openPageGrid", "addBookmark", "prevVolume", "nextVolume", "firstImage", "prevImage",
+        "goToPage", "nextImage", "lastImage", "fitScreen", "fitWidth", "fitHeight", "zoomOut", "zoomIn",
+        "setMangaReadingMode", "setComicsReadingMode", "toggleTwoPageMode", "exitFullscreen"]
+    },
+    "spread": {
+      "first": 2, "last": 3, "count": 10, "twoPage": true, "reading": "COMICS", "fit": "FIT_WIDTH",
+      "fullscreen": true, "position": "2–3 / 10", "disabled": [],
+      "selected": ["toggleFullscreen", "fitWidth", "setComicsReadingMode", "toggleTwoPageMode"]
+    },
+    "last": {
+      "first": 10, "last": 10, "count": 10, "reading": "MANGA", "fit": "ORIGINAL",
+      "position": "10 / 10", "disabled": ["lastImage", "exitFullscreen"], "selected": ["setMangaReadingMode"]
+    }
+  }
+}

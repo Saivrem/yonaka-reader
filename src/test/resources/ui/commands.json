@@ -1,0 +1,10 @@
+{
+  "shortcuts": {"openFile": "ctrl pressed O", "nextImage": "RIGHT"},
+  "labels": {"openFile": "Test Action", "toggleFullscreen": "Fullscreen"},
+  "library": {"library": "ctrl pressed L"},
+  "conflict": {"openFile": "shift pressed P"},
+  "typing": {"nextImage": "ctrl shift pressed LEFT", "exit": "pressed Q"},
+  "custom": {"nextImage": "", "shiftPairing": "shift pressed J"},
+  "themes": ["System", "Ayu Light", "Ayu Dark"],
+  "libraryInvocations": ["library", "library", "library"]
+}

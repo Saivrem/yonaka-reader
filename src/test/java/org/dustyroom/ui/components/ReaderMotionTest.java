@@ -8,50 +8,50 @@ import org.junit.jupiter.params.provider.MethodSource;
 class ReaderMotionTest extends MotionFixture {
     @ParameterizedTest(name = "{0}")
     @MethodSource("wheelZooms")
-    void wheelZoomUsesTheCurrentPointer(String scenario) throws Exception {
+    void wheelZoomUsesTheCurrentPointer(String scenario) {
         zoomWithWheel(scenario);
         assertStillOnNextTurn();
     }
 
     @Test
-    void pinchTracksThePointerAndReturnsToCenterAfterExit() throws Exception {
+    void pinchTracksThePointerAndReturnsToCenterAfterExit() {
         pinchAcrossPage(mouseHandler(ReaderMouseGestures.class)::magnify);
         assertStillOnNextTurn();
     }
 
     @Test
-    void pinchKeepsTheWheelPointerWhenTheSidebarMoves() throws Exception {
+    void pinchKeepsTheWheelPointerWhenTheSidebarMoves() {
         scrollAndShiftViewport();
         pinchWithoutMovingPointer(mouseHandler(ReaderMouseGestures.class)::magnify);
         assertStillOnNextTurn();
     }
 
     @Test
-    void wheelZoomUsesTheNewPositionAfterScrollbarMovement() throws Exception {
+    void wheelZoomUsesTheNewPositionAfterScrollbarMovement() {
         scrollBetweenZooms();
         assertStillOnNextTurn();
     }
 
     @Test
-    void wheelOverMarginZoomsAroundTheViewportCenter() throws Exception {
+    void wheelOverMarginZoomsAroundTheViewportCenter() {
         zoomFromMargin();
         assertStillOnNextTurn();
     }
 
     @Test
-    void centeredZoomKeepsTheSameDetailInView() throws Exception {
+    void centeredZoomKeepsTheSameDetailInView() {
         zoomAtCenterAndBack();
         assertStillOnNextTurn();
     }
 
     @Test
-    void fractionalWheelInputChangesAxisAndDirectionImmediately() throws Exception {
+    void fractionalWheelInputChangesAxisAndDirectionImmediately() {
         panAndReverse();
         assertStillOnNextTurn();
     }
 
     @Test
-    void dragTracksThePointerAcrossReversalsAndStopsOnRelease() throws Exception {
+    void dragTracksThePointerAcrossReversalsAndStopsOnRelease() {
         dragAndRelease();
         assertStillOnNextTurn();
     }

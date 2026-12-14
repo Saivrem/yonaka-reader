@@ -1,34 +1,35 @@
 package org.dustyroom.ui.support.motion;
 
-import com.google.gson.reflect.TypeToken;
 import org.dustyroom.be.io.ImageDecoder;
-import org.dustyroom.be.io.JsonSerde;
 import org.dustyroom.be.models.state.FitMode;
+import org.dustyroom.support.TestResources;
 import org.dustyroom.ui.components.ImageComponent;
 import org.dustyroom.ui.components.ReaderGestures;
+import org.dustyroom.ui.support.Edt;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
-import javax.imageio.stream.MemoryCacheImageInputStream;
-import javax.swing.JScrollBar;
-import javax.swing.JScrollPane;
-import javax.swing.SwingUtilities;
 import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
-import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.DoubleConsumer;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class MotionFixture {
@@ -37,24 +38,26 @@ public abstract class MotionFixture {
     private JScrollPane scroll;
     private MouseMotionListener[] mouseHandlers;
     private MotionStep expected;
+    private final CountDownLatch saved = new CountDownLatch(1);
+    private boolean zoomed;
 
     @BeforeEach
-    final void openPage() throws Exception {
+    final void openPage() throws IOException {
         data = gestures();
         BufferedImage page;
-        try (InputStream input = resource("grid.png");
+        try (InputStream input = new ByteArrayInputStream(TestResources.bytes("/motion/grid.png"));
              MemoryCacheImageInputStream source = new MemoryCacheImageInputStream(input)) {
             page = Objects.requireNonNull(ImageDecoder.read(source));
         }
 
-        SwingUtilities.invokeAndWait(() -> {
+        Edt.run(() -> {
             image = new ImageComponent();
             // Fix the extent independently of platform scrollbar and border sizes.
             scroll = new JScrollPane(image, JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
             scroll.setBorder(null);
             scroll.setViewportBorder(null);
             scroll.setSize(data.getViewport());
-            ReaderGestures.install(image, scroll, _ -> fail("Unexpected page turn"), () -> {});
+            ReaderGestures.install(image, scroll, _ -> fail("Unexpected page turn"), saved::countDown);
             mouseHandlers = image.getMouseMotionListeners();
             image.restoreView(FitMode.ORIGINAL, 1);
             image.setImageAndCenter(page, scroll);
@@ -62,23 +65,24 @@ public abstract class MotionFixture {
         });
     }
 
-    private static InputStream resource(String name) {
-        return Objects.requireNonNull(MotionFixture.class.getResourceAsStream("/motion/" + name), name);
-    }
-
-    private static MotionData gestures() throws IOException {
-        try (InputStreamReader reader = new InputStreamReader(resource("gestures.json"), StandardCharsets.UTF_8)) {
-            return JsonSerde.read(reader, TypeToken.get(MotionData.class));
+    @AfterEach
+    final void awaitZoomSave() throws InterruptedException {
+        if (zoomed) {
+            assertTrue(saved.await(3, TimeUnit.SECONDS), "The deferred zoom save must finish");
         }
     }
 
-    protected static Set<String> wheelZooms() throws IOException {
+    private static MotionData gestures() {
+        return TestResources.json("/motion/gestures.json", MotionData.class);
+    }
+
+    protected static Set<String> wheelZooms() {
         return gestures().getZoom().keySet();
     }
 
-    protected void zoomWithWheel(String scenario) throws Exception {
+    protected void zoomWithWheel(String scenario) {
         List<MotionStep> steps = data.getZoom().get(scenario);
-        SwingUtilities.invokeAndWait(() -> steps.forEach(step -> wheel(step, InputEvent.CTRL_DOWN_MASK)));
+        Edt.run(() -> steps.forEach(step -> wheel(step, InputEvent.CTRL_DOWN_MASK)));
     }
 
     protected <T extends MouseMotionListener> T mouseHandler(Class<T> type) {
@@ -89,8 +93,8 @@ public abstract class MotionFixture {
                      .orElseThrow();
     }
 
-    protected void pinchAcrossPage(DoubleConsumer magnify) throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
+    protected void pinchAcrossPage(DoubleConsumer magnify) {
+        Edt.run(() -> {
             int event = MouseEvent.MOUSE_ENTERED;
             for (MotionStep step : data.getPinch()) {
                 if (step.getPointer() == null) {
@@ -101,29 +105,30 @@ public abstract class MotionFixture {
                 }
                 for (int i = 0; i < step.getCount(); i++) {
                     magnify.accept(step.getFactor());
+                    zoomed = true;
                 }
                 checkView(step);
             }
         });
     }
 
-    protected void scrollAndShiftViewport() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
+    protected void scrollAndShiftViewport() {
+        Edt.run(() -> {
             wheel(data.getWheelBeforeShift(), 0);
             scroll.setLocation(data.getViewportShift());
         });
     }
 
-    protected void pinchWithoutMovingPointer(DoubleConsumer magnify) throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
+    protected void pinchWithoutMovingPointer(DoubleConsumer magnify) {
+        Edt.run(() -> {
             MotionStep step = data.getPinchAfterShift();
             magnify.accept(step.getFactor());
             checkView(step);
         });
     }
 
-    protected void scrollBetweenZooms() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
+    protected void scrollBetweenZooms() {
+        Edt.run(() -> {
             wheel(data.getBeforeScroll(), InputEvent.CTRL_DOWN_MASK);
             JScrollBar bar = scroll.getVerticalScrollBar();
             for (int i = 0; i < data.getScroll().getCount(); i++) {
@@ -134,15 +139,15 @@ public abstract class MotionFixture {
         });
     }
 
-    protected void zoomFromMargin() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
+    protected void zoomFromMargin() {
+        Edt.run(() -> {
             image.zoomAtCenter(data.getMarginScale(), scroll);
             wheel(data.getMargin(), InputEvent.META_DOWN_MASK);
         });
     }
 
-    protected void zoomAtCenterAndBack() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
+    protected void zoomAtCenterAndBack() {
+        Edt.run(() -> {
             for (MotionStep step : data.getCenter()) {
                 image.zoomAtCenter(step.getFactor(), scroll);
                 checkView(step);
@@ -150,8 +155,8 @@ public abstract class MotionFixture {
         });
     }
 
-    protected void panAndReverse() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
+    protected void panAndReverse() {
+        Edt.run(() -> {
             for (MotionStep step : data.getPan()) {
                 wheel(step, step.isHorizontal() ? InputEvent.SHIFT_DOWN_MASK : 0);
             }
@@ -162,15 +167,16 @@ public abstract class MotionFixture {
         Point point = Objects.requireNonNullElse(step.getPointer(), data.getPointer());
         double rotation = step.getRotation();
         for (int i = 0; i < step.getCount(); i++) {
-            scroll.dispatchEvent(new MouseWheelEvent(scroll, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
-                    modifiers, point.x, point.y, point.x, point.y, 0, false,
-                    MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, (int) rotation, rotation));
+            PageEvents.wheel(scroll, point, System.currentTimeMillis(), modifiers, rotation);
+            if (modifiers == InputEvent.CTRL_DOWN_MASK || modifiers == InputEvent.META_DOWN_MASK) {
+                zoomed = true;
+            }
         }
         checkView(step);
     }
 
-    protected void dragAndRelease() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
+    protected void dragAndRelease() {
+        Edt.run(() -> {
             List<MotionStep> drag = data.getDrag();
             mouse(MouseEvent.MOUSE_PRESSED, data.getPointer());
             for (MotionStep step : drag) {
@@ -183,15 +189,7 @@ public abstract class MotionFixture {
     }
 
     private void mouse(int id, Point pointer) {
-        Point point = SwingUtilities.convertPoint(scroll.getViewport(), pointer, image);
-        Point screen = new Point(pointer);
-        SwingUtilities.convertPointToScreen(screen, scroll.getViewport());
-        boolean down = id == MouseEvent.MOUSE_PRESSED || id == MouseEvent.MOUSE_DRAGGED;
-        boolean buttonEvent = id == MouseEvent.MOUSE_PRESSED || id == MouseEvent.MOUSE_RELEASED;
-        int modifiers = down ? InputEvent.BUTTON1_DOWN_MASK : 0;
-        int button = buttonEvent ? MouseEvent.BUTTON1 : MouseEvent.NOBUTTON;
-        image.dispatchEvent(new MouseEvent(image, id, System.currentTimeMillis(), modifiers,
-                point.x, point.y, screen.x, screen.y, 0, false, button));
+        PageEvents.mouse(image, scroll, id, pointer);
     }
 
     private void checkView(MotionStep step) {
@@ -200,7 +198,7 @@ public abstract class MotionFixture {
         assertEquals(step.getScale(), image.getScale(), 1e-10, "page scale");
     }
 
-    protected void assertStillOnNextTurn() throws Exception {
-        SwingUtilities.invokeAndWait(() -> checkView(expected));
+    protected void assertStillOnNextTurn() {
+        Edt.run(() -> checkView(expected));
     }
 }

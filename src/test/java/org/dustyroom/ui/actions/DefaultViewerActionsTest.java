@@ -1,34 +1,37 @@
 package org.dustyroom.ui.actions;
 
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
+import org.dustyroom.support.LanguageFixture;
+import org.dustyroom.ui.support.Edt;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
-import javax.swing.*;
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import javax.swing.Action;
+import javax.swing.KeyStroke;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DefaultViewerActionsTest {
+class DefaultViewerActionsTest extends LanguageFixture {
+    private final List<String> invoked = new ArrayList<>();
 
-    @Test
-    void actionCarriesPresentationAndKeyboardMetadata() {
-        AtomicBoolean invoked = new AtomicBoolean();
-        KeyStroke accelerator = KeyStroke.getKeyStroke(KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK);
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/ui/open-command.csv")
+    void actionCarriesPresentationAndKeyboardMetadata(String id, String name, String description, String shortcut,
+                                                      String title, String hint) {
+        Edt.run(() -> {
+            KeyStroke key = KeyStroke.getKeyStroke(shortcut);
+            Action action = DefaultViewerActions.action(id, name, description, key, () -> invoked.add(id));
+            assertEquals(Arrays.asList(id, title, hint, null, key), presentation(action));
+            action.actionPerformed(null);
+            assertEquals(List.of(id), invoked);
+        });
+    }
 
-        Action action = DefaultViewerActions.action(
-                "openFile", "ui.open", "ui.open_an_image_zip_cbz_archive_or_folder", accelerator,
-                () -> invoked.set(true));
-
-        assertEquals("openFile", action.getValue(Action.ACTION_COMMAND_KEY));
-        assertEquals("Open…", action.getValue(Action.NAME));
-        assertEquals("Open an image, PDF, ZIP/CBZ archive or folder", action.getValue(Action.SHORT_DESCRIPTION));
-        Assertions.assertNull(action.getValue(Action.MNEMONIC_KEY));
-        assertEquals(accelerator, action.getValue(Action.ACCELERATOR_KEY));
-
-        action.actionPerformed(null);
-        assertTrue(invoked.get());
+    private List<Object> presentation(Action action) {
+        return Arrays.asList(action.getValue(Action.ACTION_COMMAND_KEY), action.getValue(Action.NAME),
+                action.getValue(Action.SHORT_DESCRIPTION), action.getValue(Action.MNEMONIC_KEY),
+                action.getValue(Action.ACCELERATOR_KEY));
     }
 }

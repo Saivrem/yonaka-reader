@@ -1,0 +1,14 @@
+{
+  "pageCount": 1000,
+  "sidebar": {"width": 164, "height": 500},
+  "workspace": {"width": 1000, "height": 700},
+  "narrow": {"width": 500, "height": 700},
+  "initial": [0, 1],
+  "afterSecond": [0, 1, 2],
+  "margin": 10,
+  "unitIncrement": 16,
+  "enterIndex": 450,
+  "afterEnter": [451],
+  "clickIndex": 4,
+  "afterClick": [5]
+}

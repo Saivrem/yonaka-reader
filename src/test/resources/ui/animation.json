@@ -1,0 +1,7 @@
+{
+  "size": 20,
+  "still": "#FF0000",
+  "animated": "#0000FF",
+  "replacement": "#00FF00",
+  "frameDurationMillis": 5000
+}

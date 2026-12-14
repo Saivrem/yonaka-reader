@@ -2,10 +2,14 @@ package org.dustyroom.ui.support.motion;
 
 import lombok.Getter;
 
+import java.awt.Dimension;
 import java.awt.Point;
 
 @Getter
 final class MotionStep {
+    private Dimension size;
+    private Dimension preferred;
+    private long time;
     private Point pointer;
     private double rotation;
     private int count = 1;
