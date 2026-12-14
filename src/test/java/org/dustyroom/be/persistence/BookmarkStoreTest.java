@@ -17,7 +17,7 @@ class BookmarkStoreTest extends BookmarksFixture {
 
     @Test
     void restoresNamedSnapshotsIndependentlyOfHistory() throws IOException {
-        saveTwoBookmarksWithSameName();
+        saveBookmarksOnDifferentPages();
 
         eraseReadingHistory();
         reopen();
@@ -26,8 +26,10 @@ class BookmarkStoreTest extends BookmarksFixture {
     }
 
     @Test
-    void deletesByIdEvenWhenNamesMatch() throws IOException {
-        saveTwoBookmarksWithSameName();
+    void deletingOneOfTwoIdenticalBookmarksPreservesTheOther() throws IOException {
+        saveIdenticalBookmarks();
+        reopen();
+        assertBothSnapshots();
 
         deleteFirst();
 
@@ -38,7 +40,7 @@ class BookmarkStoreTest extends BookmarksFixture {
 
     @Test
     void clearsAllSavedBookmarks() throws IOException {
-        saveTwoBookmarksWithSameName();
+        saveBookmarksOnDifferentPages();
 
         store().clearBookmarks();
 

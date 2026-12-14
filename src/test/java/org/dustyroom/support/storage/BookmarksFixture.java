@@ -39,9 +39,17 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
         return new BookmarkWork(directory.resolve(relative.path()).toString(), relative.title(), relative.chapter());
     }
 
-    protected final void saveTwoBookmarksWithSameName() throws IOException {
-        BookState first = chapter("bookmark");
-        BookState second = chapter("bookmark-second");
+    protected final void saveBookmarksOnDifferentPages() throws IOException {
+        saveBookmarks("bookmark", "bookmark-second");
+    }
+
+    protected final void saveIdenticalBookmarks() throws IOException {
+        saveBookmarks("bookmark", "bookmark");
+    }
+
+    private void saveBookmarks(String firstPage, String secondPage) throws IOException {
+        BookState first = chapter(firstPage);
+        BookState second = chapter(secondPage);
         Files.createDirectories(Path.of(first.getSourceId()));
         BookmarkWork group = store().bookmarkWork(first.getSourceId());
         String name = text("/storage/books/bookmark-name.txt").stripTrailing();
@@ -55,8 +63,8 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
         assertTrue(firstId < secondId, snapshots.toString());
         BookmarkWork work = expectedGroup("bookmark-group");
         expected = List.of(
-                new Bookmark(firstId, name, work.path(), work.title(), chapter("bookmark")),
-                new Bookmark(secondId, name, work.path(), work.title(), chapter("bookmark-second")));
+                new Bookmark(firstId, name, work.path(), work.title(), chapter(firstPage)),
+                new Bookmark(secondId, name, work.path(), work.title(), chapter(secondPage)));
         assertEquals(expected, snapshots);
     }
 

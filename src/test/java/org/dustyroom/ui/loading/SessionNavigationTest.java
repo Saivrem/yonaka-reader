@@ -167,6 +167,13 @@ class SessionNavigationTest extends NavigationFixture {
         turnForward();
         expectFrames(1);
         expectErrors("navigation");
+        expectDecodes("failedTurn");
+        expectTitle("lastGood");
+
+        turnForward();
+        expectDecodes("retriedTurn");
+        expectFrames(1);
+        expectErrors("retry");
         expectTitle("lastGood");
 
         showFirst();
