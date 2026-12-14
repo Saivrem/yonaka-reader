@@ -22,14 +22,49 @@ final class ReaderMouseGestures extends MouseAdapter {
     private boolean dragCanTurn;
 
     private Point pressed, origin;
+    private Point pointerOnScreen;
     private double verticalRemainder, horizontalRemainder;
+
+    // A native pointer query for every pinch update can block Swing for the whole gesture.
+    void magnify(double factor) {
+        Point pointer = null;
+        if (pointerOnScreen != null) {
+            // The viewport can move under a stationary pointer when the sidebar toggles.
+            pointer = new Point(pointerOnScreen);
+            SwingUtilities.convertPointFromScreen(pointer, scroll.getViewport());
+        }
+        zoomAt(factor, pointer);
+    }
+
+    private void zoomAt(double factor, Point pointer) {
+        image.zoomAt(factor, pointer, scroll);
+        save.restart();
+    }
+
+    private Point trackPointer(MouseEvent event) {
+        pointerOnScreen = event.getLocationOnScreen();
+        return SwingUtilities.convertPoint(event.getComponent(), event.getPoint(), scroll.getViewport());
+    }
+
+    @Override
+    public void mouseEntered(MouseEvent event) {
+        pointerOnScreen = event.getLocationOnScreen();
+    }
+
+    @Override
+    public void mouseMoved(MouseEvent event) {
+        pointerOnScreen = event.getLocationOnScreen();
+    }
+
+    @Override
+    public void mouseExited(MouseEvent event) {
+        pointerOnScreen = null;
+    }
 
     @Override
     public void mouseWheelMoved(MouseWheelEvent event) {
         if (event.isControlDown() || event.isMetaDown()) {
-            Point anchor = SwingUtilities.convertPoint(event.getComponent(), event.getPoint(), scroll.getViewport());
-            image.zoomAt(Math.exp(-event.getPreciseWheelRotation() * 0.12), anchor, scroll);
-            save.restart();
+            zoomAt(Math.exp(-event.getPreciseWheelRotation() * 0.12), trackPointer(event));
         } else {
             boolean horizontal = event.isShiftDown();
             JScrollBar bar = horizontal ? scroll.getHorizontalScrollBar() : scroll.getVerticalScrollBar();
@@ -79,7 +114,7 @@ final class ReaderMouseGestures extends MouseAdapter {
             return;
         }
         dragCanTurn = SwingUtilities.isLeftMouseButton(event) && pageFits();
-        pressed = SwingUtilities.convertPoint(image, event.getPoint(), scroll.getViewport());
+        pressed = trackPointer(event);
         origin = scroll.getViewport().getViewPosition();
         image.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
     }
@@ -89,7 +124,7 @@ final class ReaderMouseGestures extends MouseAdapter {
         if (pressed == null) {
             return;
         }
-        Point now = SwingUtilities.convertPoint(image, event.getPoint(), scroll.getViewport());
+        Point now = trackPointer(event);
         JViewport viewport = scroll.getViewport();
         int x = origin.x + pressed.x - now.x;
         int y = origin.y + pressed.y - now.y;
@@ -98,8 +133,8 @@ final class ReaderMouseGestures extends MouseAdapter {
 
     @Override
     public void mouseReleased(MouseEvent event) {
+        Point end = trackPointer(event);
         if (pressed != null && dragCanTurn && pageFits()) {
-            Point end = SwingUtilities.convertPoint(image, event.getPoint(), scroll.getViewport());
             int dx = end.x - pressed.x;
             int dy = end.y - pressed.y;
             if (Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) > 2 * Math.abs(dy)) {

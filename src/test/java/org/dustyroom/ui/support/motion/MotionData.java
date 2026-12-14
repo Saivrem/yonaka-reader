@@ -13,6 +13,7 @@ final class MotionData {
     private Point start;
     private Point pointer;
     private Map<String, List<MotionStep>> zoom;
+    private List<MotionStep> pinch;
     private MotionStep beforeScroll;
     private MotionStep scroll;
     private MotionStep afterScroll;

@@ -4,7 +4,6 @@ import org.dustyroom.be.utils.OSUtils;
 import lombok.experimental.UtilityClass;
 
 import javax.swing.*;
-import java.awt.event.MouseAdapter;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.function.DoubleConsumer;
@@ -26,14 +25,11 @@ public class ReaderGestures {
         scroll.getHorizontalScrollBar().setUnitIncrement(SCROLL_UNIT);
         Timer save = new Timer(200, _ -> changed.run());
         save.setRepeats(false);
-        MouseAdapter mouse = new ReaderMouseGestures(image, scroll, save, swipe);
+        ReaderMouseGestures mouse = new ReaderMouseGestures(image, scroll, save, swipe);
         scroll.addMouseWheelListener(mouse);
         image.addMouseListener(mouse);
         image.addMouseMotionListener(mouse);
-        installMacMagnification(image, factor -> {
-            image.zoomAt(factor, scroll.getViewport().getMousePosition(true), scroll);
-            save.restart();
-        });
+        installMacMagnification(image, mouse::magnify);
     }
 
     private static void installMacMagnification(JComponent component, DoubleConsumer zoom) {

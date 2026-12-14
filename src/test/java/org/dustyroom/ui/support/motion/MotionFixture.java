@@ -16,14 +16,17 @@ import javax.swing.SwingUtilities;
 import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionListener;
 import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.ObjDoubleConsumer;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -76,6 +79,30 @@ public abstract class MotionFixture {
 
     protected void zoomWithWheel(List<MotionStep> steps) throws Exception {
         SwingUtilities.invokeAndWait(() -> steps.forEach(step -> wheel(step, InputEvent.CTRL_DOWN_MASK)));
+    }
+
+    protected <T extends MouseMotionListener> void pinchAcrossPage(Class<T> type, ObjDoubleConsumer<T> magnify)
+            throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            T handler = Arrays.stream(image.getMouseMotionListeners())
+                              .filter(type::isInstance)
+                              .map(type::cast)
+                              .findFirst()
+                              .orElseThrow();
+            int event = MouseEvent.MOUSE_ENTERED;
+            for (MotionStep step : data.getPinch()) {
+                if (step.getPointer() == null) {
+                    mouse(MouseEvent.MOUSE_EXITED, data.getPointer());
+                } else {
+                    mouse(event, step.getPointer());
+                    event = MouseEvent.MOUSE_MOVED;
+                }
+                for (int i = 0; i < step.getCount(); i++) {
+                    magnify.accept(handler, step.getFactor());
+                }
+                checkView(step);
+            }
+        });
     }
 
     protected void scrollBetweenZooms() throws Exception {
@@ -140,10 +167,14 @@ public abstract class MotionFixture {
 
     private void mouse(int id, Point pointer) {
         Point point = SwingUtilities.convertPoint(scroll.getViewport(), pointer, image);
-        int modifiers = id == MouseEvent.MOUSE_RELEASED ? 0 : InputEvent.BUTTON1_DOWN_MASK;
-        int button = id == MouseEvent.MOUSE_DRAGGED ? MouseEvent.NOBUTTON : MouseEvent.BUTTON1;
+        Point screen = new Point(pointer);
+        SwingUtilities.convertPointToScreen(screen, scroll.getViewport());
+        boolean down = id == MouseEvent.MOUSE_PRESSED || id == MouseEvent.MOUSE_DRAGGED;
+        boolean buttonEvent = id == MouseEvent.MOUSE_PRESSED || id == MouseEvent.MOUSE_RELEASED;
+        int modifiers = down ? InputEvent.BUTTON1_DOWN_MASK : 0;
+        int button = buttonEvent ? MouseEvent.BUTTON1 : MouseEvent.NOBUTTON;
         image.dispatchEvent(new MouseEvent(image, id, System.currentTimeMillis(), modifiers,
-                point.x, point.y, 0, false, button));
+                point.x, point.y, screen.x, screen.y, 0, false, button));
     }
 
     private void checkView(MotionStep step) {

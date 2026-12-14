@@ -17,6 +17,12 @@ class ReaderMotionTest extends MotionFixture {
     }
 
     @Test
+    void pinchTracksThePointerAndReturnsToCenterAfterExit() throws Exception {
+        pinchAcrossPage(ReaderMouseGestures.class, ReaderMouseGestures::magnify);
+        assertStillOnNextTurn();
+    }
+
+    @Test
     void wheelZoomUsesTheNewPositionAfterScrollbarMovement() throws Exception {
         scrollBetweenZooms();
         assertStillOnNextTurn();
