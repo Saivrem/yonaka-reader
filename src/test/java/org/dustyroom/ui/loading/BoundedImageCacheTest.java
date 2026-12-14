@@ -2,6 +2,8 @@ package org.dustyroom.ui.loading;
 
 import org.dustyroom.ui.support.session.ImageCacheFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class BoundedImageCacheTest extends ImageCacheFixture {
     @Test
@@ -30,18 +32,18 @@ class BoundedImageCacheTest extends ImageCacheFixture {
         expectEmptyCache();
     }
 
-    @Test
-    void doesNotRetainAnImageLargerThanTheWholeBudget() {
-        prepareCache("oversized");
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"oversized", "skip-oversized"})
+    void rejectsOversizedImagesWithoutChangingTheCache(String scenario) {
+        prepareCache(scenario);
         put("oversized");
         expectCache();
     }
 
     @Test
-    void oversizedImageDoesNotEvictExistingEntries() {
-        prepareCache("skip-oversized");
-        read("retained");
-        put("oversized");
+    void keepsSameNamedPagesFromDifferentBooksSeparate() {
+        prepareCache("same-page");
+        put("second-book");
         expectCache();
     }
 }

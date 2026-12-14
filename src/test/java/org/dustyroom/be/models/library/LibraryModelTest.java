@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LibraryModelTest extends LibraryExamples {
     @Test
-    void collectionBuildersAndSettersDoNotRetainCallerOwnedLists() {
+    void importCopiesSourcesOnCreationAndReplacement() {
         LibraryImport selection = buildSelection();
         checkDetachedSources("expected-import", selection);
 
@@ -18,7 +18,7 @@ class LibraryModelTest extends LibraryExamples {
     }
 
     @Test
-    void workPreservesResumeAndCompletionSemanticsWithMutableDtos() {
+    void rejectingEmptyChaptersPreservesReadingProgress() {
         LibraryWork work = buildWork();
         checkWork(work);
 

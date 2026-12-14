@@ -61,7 +61,10 @@ public abstract class ImageCacheFixture {
         images.keySet().forEach(name -> assertNull(cache.get(key(name)), name));
     }
 
-    private static PageKey key(String name) {
+    private PageKey key(String name) {
+        if (example.getSharedPageId() != null) {
+            return new PageKey(name, example.getSharedPageId());
+        }
         return new PageKey("source", name);
     }
 }

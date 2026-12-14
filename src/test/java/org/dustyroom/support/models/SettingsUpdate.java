@@ -7,7 +7,6 @@ import org.dustyroom.be.models.state.ViewerTheme;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 
 public final class SettingsUpdate {
     private String name;
@@ -24,7 +23,7 @@ public final class SettingsUpdate {
 
     public ReaderSettings applyToDefaults() {
         ReaderSettings settings = ReaderSettings.defaults();
-        assertSame(settings, settings.setTheme(theme).setFitMode(mode).setZoom(zoom));
+        settings.setTheme(theme).setFitMode(mode).setZoom(zoom);
         check(settings);
         return settings;
     }

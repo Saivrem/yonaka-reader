@@ -1,12 +1,4 @@
 {
-  "key": {
-    "sourceId": "book",
-    "pageId": "page"
-  },
-  "other": {
-    "sourceId": "other",
-    "pageId": "page"
-  },
   "portrait": {
     "width": 100,
     "height": 200

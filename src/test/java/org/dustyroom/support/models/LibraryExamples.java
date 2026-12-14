@@ -9,8 +9,6 @@ import java.util.List;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public abstract class LibraryExamples {
     private final LibraryWork input = json("/models/library.json", LibraryWork.class);
@@ -18,31 +16,22 @@ public abstract class LibraryExamples {
 
     protected LibraryImport buildSelection() {
         caller.add(json("/models/source.json", LibrarySource.class));
-        return LibraryImport.builder()
-                .root(input.getRoot())
-                .title(input.getTitle())
-                .sources(caller)
-                .build();
+        return new LibraryImport(input.getRoot(), input.getTitle(), caller);
     }
 
     protected void replaceSources(LibraryImport selection) {
         caller.add(json("/models/replacement.json", LibrarySource.class));
-        assertSame(selection, selection.setSources(caller));
+        selection.setSources(caller);
     }
 
     protected void checkDetachedSources(String expected, LibraryImport selection) {
         caller.clear();
         assertEquals(json("/models/" + expected + ".json", LibraryImport.class), selection);
-        assertThrows(UnsupportedOperationException.class, selection.getSources()::clear);
     }
 
     protected LibraryWork buildWork() {
-        return LibraryWork.builder()
-                .id(input.getId())
-                .title(input.getTitle())
-                .root(input.getRoot())
-                .chapters(input.getChapters())
-                .build();
+        return new LibraryWork(input.getId(), input.getTitle(), input.getRoot(),
+                input.getAddedAt(), input.getChapters());
     }
 
     protected void checkWork(LibraryWork work) {

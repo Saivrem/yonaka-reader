@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class ReaderSettingsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("org.dustyroom.support.models.SettingsUpdate#changes")
-    void settingsRetainValidationAfterChainedUpdates(SettingsUpdate change) {
+    void invalidUpdatesPreservePreviousSettings(SettingsUpdate change) {
         ReaderSettings settings = change.applyToDefaults();
 
         assertThrows(IllegalArgumentException.class, () -> settings.setZoom(Double.NaN));
@@ -33,9 +33,10 @@ class ReaderSettingsTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/models/rejected-zoom.csv")
-    void builderRejectsInvalidZoom(String name, double zoom) {
+    void rejectsInvalidInitialZoom(String name, double zoom) {
         ReaderSettings settings = ReaderSettings.defaults();
 
-        assertThrows(IllegalArgumentException.class, () -> settings.toBuilder().zoom(zoom).build());
+        assertThrows(IllegalArgumentException.class,
+                () -> new ReaderSettings(settings.getTheme(), settings.getFitMode(), zoom));
     }
 }
