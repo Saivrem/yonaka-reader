@@ -1,15 +1,17 @@
 package org.dustyroom.ui.components;
 
-import org.dustyroom.be.utils.OSUtils;
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.utils.OSUtils;
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.MouseAdapter;
+import javax.swing.JComponent;
+import javax.swing.JScrollPane;
+import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.util.function.DoubleConsumer;
 import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
 import java.util.logging.Logger;
 
 /**
@@ -20,24 +22,18 @@ public class ReaderGestures {
     static final int SCROLL_UNIT = 16;
 
     public static void install(ImageComponent image, JScrollPane scroll, Consumer<Boolean> swipe, Runnable changed) {
+        // Let Swing combine repaints instead of synchronously blitting each intermediate position.
+        scroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         scroll.setWheelScrollingEnabled(false);
         scroll.getVerticalScrollBar().setUnitIncrement(SCROLL_UNIT);
         scroll.getHorizontalScrollBar().setUnitIncrement(SCROLL_UNIT);
         Timer save = new Timer(200, _ -> changed.run());
         save.setRepeats(false);
-        MouseAdapter mouse = new ReaderMouseGestures(image, scroll, save, swipe);
+        ReaderMouseGestures mouse = new ReaderMouseGestures(image, scroll, save, swipe);
         scroll.addMouseWheelListener(mouse);
         image.addMouseListener(mouse);
         image.addMouseMotionListener(mouse);
-        installMacMagnification(image, factor -> {
-            Point anchor = scroll.getViewport().getMousePosition(true);
-            if (anchor == null) {
-                image.zoomAtCenter(factor, scroll);
-            } else {
-                image.zoomAt(factor, anchor, scroll);
-            }
-            save.restart();
-        });
+        installMacMagnification(image, mouse::magnify);
     }
 
     private static void installMacMagnification(JComponent component, DoubleConsumer zoom) {
