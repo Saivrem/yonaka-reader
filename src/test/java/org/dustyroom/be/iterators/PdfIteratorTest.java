@@ -19,12 +19,12 @@ class PdfIteratorTest extends PdfFixture {
     void turnsPagesAndKeepsDetachedPreviewUsableAfterSwitchAndClose() throws IOException {
         openBook("neighbor-pdfs");
         expectNeighbors();
-        expectPages("pdf", reader.next(), reader.prev(), reader.next());
+        expectPageTurns(reader.next(), reader.prev(), reader.next());
 
         detachLastPreview();
         reader.switchToNextVolume();
         expectForeignPageRejected();
-        expectPages("pdfFirst", reader.nextVol());
+        expectFirstPage(reader.nextVol());
         reader.close();
 
         expectDetachedPreview();

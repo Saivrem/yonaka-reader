@@ -5,7 +5,7 @@
     "single": {"width":30, "height":50},
     "left": {"width":30, "height":50},
     "right": {"width":40, "height":80},
-    "screentone": {"width":3456, "height":4608}
+    "screentone": {"width":3024, "height":4032}
   },
   "colors": {
     "first": -65536, "second": -16776961, "single": -65536, "left": 0, "right": 0

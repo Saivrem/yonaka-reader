@@ -12,8 +12,8 @@
     "path": " "
   },
   {
-    "name": "relative",
-    "path": "relative"
+    "name": "existing relative directory",
+    "path": "."
   },
   {
     "name": "invalid",

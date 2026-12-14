@@ -70,7 +70,7 @@ public abstract class BookFixture extends LanguageFixture {
         for (Map.Entry<String, Map<String, String>> entry : files.getArchives().entrySet()) {
             sampleArchive(entry.getKey(), entry.getValue());
         }
-        for (Map.Entry<String, Integer> entry : files.getPdfs().entrySet()) {
+        for (Map.Entry<String, String[]> entry : files.getPdfs().entrySet()) {
             ImageTestFixtures.writePdf(directory.resolve(entry.getKey()), entry.getValue());
         }
         for (String damaged : files.getDamaged()) {

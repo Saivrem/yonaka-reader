@@ -8,9 +8,10 @@ import java.awt.image.BufferedImage;
 import java.util.List;
 
 import static org.dustyroom.support.TestResources.json;
+import static org.dustyroom.support.books.ImageTestFixtures.checkRegion;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class RenderFixture {
     private final RenderData data = json("/books/render.json", RenderData.class);
@@ -48,20 +49,31 @@ public abstract class RenderFixture {
         List<Rectangle> expected = data.getLayout().get(name);
         assertEquals(expected, bounds, name);
         for (int index = 0; index < expected.size(); index++) {
-            checkRegion(spread, expected.get(index), data.getSpreadColors().get(index));
+            checkRegion(spread, expected.get(index), data.getSpreadColors().get(index), name);
         }
     }
 
     protected void expectTransparent(BufferedImage image) {
         assertEquals(data.getTransparent(), size(image));
-        checkRegion(image, new Rectangle(data.getTransparent()), 0);
+        checkRegion(image, new Rectangle(data.getTransparent()), 0, "Transparent spread");
     }
 
     protected void expectGray(BufferedImage preview) {
         assertEquals(data.getPreview(), size(preview));
-        int gray = preview.getRGB(preview.getWidth() / 2, preview.getHeight() / 2) & 255;
-        assertTrue(gray >= data.getGrayMin() && gray <= data.getGrayMax(),
-                "Fine screentone should average to gray: " + gray);
+        for (int y = 0; y < preview.getHeight(); y++) {
+            for (int x = 0; x < preview.getWidth(); x++) {
+                Color pixel = new Color(preview.getRGB(x, y), true);
+                if (pixel.getAlpha() != 255 || !isGrayChannel(pixel.getRed())
+                        || !isGrayChannel(pixel.getGreen()) || !isGrayChannel(pixel.getBlue())) {
+                    fail("Expected opaque gray in [%d, %d] at (%d, %d), got #%08x"
+                            .formatted(data.getGrayMin(), data.getGrayMax(), x, y, pixel.getRGB()));
+                }
+            }
+        }
+    }
+
+    private boolean isGrayChannel(int channel) {
+        return channel >= data.getGrayMin() && channel <= data.getGrayMax();
     }
 
     protected void expectPreview(BufferedImage input, BufferedImage preview, int width, int height) {
@@ -71,15 +83,5 @@ public abstract class RenderFixture {
 
     private static Dimension size(BufferedImage image) {
         return new Dimension(image.getWidth(), image.getHeight());
-    }
-
-    private void checkRegion(BufferedImage image, Rectangle area, int color) {
-        for (int y = area.y; y < area.y + area.height; y++) {
-            for (int x = area.x; x < area.x + area.width; x++) {
-                if (image.getRGB(x, y) != color) {
-                    assertEquals(color, image.getRGB(x, y), "Pixel at (%d, %d)".formatted(x, y));
-                }
-            }
-        }
     }
 }

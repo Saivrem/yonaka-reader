@@ -20,6 +20,7 @@ import org.dustyroom.support.TestResources;
 import org.dustyroom.ui.loading.BookCoverLoader;
 
 import java.awt.Color;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -30,6 +31,7 @@ import java.util.function.Supplier;
 
 import static org.dustyroom.be.models.direction.Direction.NEXT;
 import static org.dustyroom.be.models.direction.Direction.PREV;
+import static org.dustyroom.support.books.ImageTestFixtures.checkRegion;
 import static org.dustyroom.support.books.ImageTestFixtures.writePdf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -55,6 +57,18 @@ public abstract class PdfFixture extends BookFixture {
         assertEquals(directory.resolve(data.getLastVolume()).toFile(), reader.adjacentVolume(NEXT));
     }
 
+    protected void expectPageTurns(Picture first, Picture second, Picture back) {
+        expectPages("pdf", first, second, back);
+        checkPageColor(first, data.getFirstPageColor());
+        checkPageColor(second, data.getSecondPageColor());
+        checkPageColor(back, data.getFirstPageColor());
+    }
+
+    protected void expectFirstPage(Picture picture) {
+        expectPages("pdfFirst", picture);
+        checkPageColor(picture, data.getFirstPageColor());
+    }
+
     protected void detachLastPreview() {
         detached = reader.pages().getLast();
         preview = reader.detachedLoad(detached, data.getPreviewWidth(), data.getPreviewHeight());
@@ -69,6 +83,13 @@ public abstract class PdfFixture extends BookFixture {
         Picture picture = preview.get();
         expectPages("pdfSecond", picture);
         checkSize(data.getPreviewSize(), picture.getImage());
+        checkPageColor(picture, data.getSecondPageColor());
+    }
+
+    private void checkPageColor(Picture picture, int color) {
+        BufferedImage image = picture.getImage();
+        checkRegion(image, new Rectangle(image.getWidth(), image.getHeight()), color,
+                "PDF page " + picture.getMetadata().getName());
     }
 
     protected void deleteBothVolumes() throws IOException {
