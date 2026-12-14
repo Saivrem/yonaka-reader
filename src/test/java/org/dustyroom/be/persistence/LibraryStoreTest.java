@@ -44,9 +44,12 @@ class LibraryStoreTest extends LibraryFixture {
         importSeries();
         saveVisibleProgress();
         markLastChapterFinished();
-        prepareOverlap();
+        renameBeforeOverlap();
+        removeSeries();
+        assertProgressRetained();
 
         importOverlappingBatch();
+        assertOverlappingImport();
         importOverlappingBatch();
 
         assertOverlappingImport();
@@ -60,8 +63,8 @@ class LibraryStoreTest extends LibraryFixture {
 
         assertThrows(IllegalStateException.class, this::importBlockedBatch);
 
-        assertEmptyLibrary();
+        assertBatchRolledBack();
         reopen();
-        assertEmptyLibrary();
+        assertBatchRolledBack();
     }
 }

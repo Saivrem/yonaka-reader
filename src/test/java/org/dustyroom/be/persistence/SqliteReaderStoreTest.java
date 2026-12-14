@@ -1,6 +1,5 @@
 package org.dustyroom.be.persistence;
 
-import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.support.storage.StoreFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -10,76 +9,62 @@ import java.io.IOException;
 import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SqliteReaderStoreTest extends StoreFixture {
-    @Test
-    void persistsSettingsAcrossReopenInNestedDirectory() {
-        selectNestedDatabase();
-        assertSettings(settings("defaults"));
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/storage/settings/round-trip.csv")
+    void persistsSettingsAcrossReopen(String name, String path, String profile) throws SQLException {
+        openFreshDatabase(path);
+        assertDefaultSettings();
 
-        store().saveSettings(nestedSettings());
+        savePreferences(profile);
+        assertCurrentSchema();
         reopen();
 
-        assertSettings(nestedSettings());
+        assertSavedPreferences();
+        assertCurrentSchema();
     }
 
     @Test
     void updatingOneBookPreservesTheOtherAcrossReopen() {
-        BookState first = book("first");
-        assertTrue(store().book(first.getSourceId()).isEmpty());
-
-        store().saveBook(first);
-        store().saveBook(book("other"));
+        assertFirstBookMissing();
+        saveIndependentBooks();
         reopen();
-        assertSaved(book("first"));
-        assertSaved(book("other"));
+        assertOriginalBooks();
 
-        store().saveBook(book("updated"));
+        updateFirstBook();
         reopen();
-        assertSaved(book("updated"));
-        assertSaved(book("other"));
-    }
-
-    @Test
-    void persistsNewPreferencesWithoutSchemaUpgrade() throws SQLException {
-        store().saveSettings(libraryPreferences());
-        assertCurrentSchema();
-
-        reopen();
-
-        assertSettings(libraryPreferences());
-        assertCurrentSchema();
+        assertOnlyFirstBookChanged();
     }
 
     @Test
     void rollsBackShortcutDeletionWhenEncodingSettingsFails() {
-        store().saveSettings(settings("shortcut"));
+        savePreferences("shortcut");
 
         assertThrows(NullPointerException.class, this::saveWithMissingBoundary);
 
-        assertSettings(settings("shortcut"));
+        assertSavedPreferences();
         reopen();
-        assertSettings(settings("shortcut"));
+        assertSavedPreferences();
     }
 
     @Test
     void persistsClearedAndReassignedShortcutsUntilDefaultsAreRestored() {
-        store().saveSettings(settings("reassigned"));
+        savePreferences("reassigned");
         reopen();
-        assertSettings(settings("reassigned"));
+        assertSavedPreferences();
 
-        store().saveSettings(settings("defaults"));
+        savePreferences("defaults");
         reopen();
-        assertSettings(settings("defaults"));
+        assertDefaultSettings();
     }
 
     @Test
     void existingSettingsWithoutLastDirectoryRemainCompatible() throws SQLException {
-        store().saveSettings(settings("fit-width"));
+        savePreferences("fit-width");
         removeLastDirectory();
 
-        assertSettings(settings("fit-width"));
+        assertSavedPreferences();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -87,7 +72,7 @@ class SqliteReaderStoreTest extends StoreFixture {
     void invalidConfigValuesFallBackWithoutLosingValidSettings(String name, String zoom) throws SQLException {
         seedInvalidPreferences(zoom);
 
-        assertSettings(settings("fallback"));
+        assertFallbackSettings();
     }
 
     @Test

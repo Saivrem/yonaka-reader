@@ -1,0 +1,8 @@
+{
+  "renamed": "Custom title",
+  "overlappingTitle": "Renamed",
+  "overlappingSources": ["10.zip", "new.zip"],
+  "rejectedSource": "bad.zip",
+  "addedAt": 1,
+  "lastRead": 11
+}

@@ -1,4 +1,6 @@
 {
+  "root": "source",
+  "page": "invalid page to catch eager decoding",
   "archives": {
     "10.zip": "p.png",
     "2.zip": "p.jpg",

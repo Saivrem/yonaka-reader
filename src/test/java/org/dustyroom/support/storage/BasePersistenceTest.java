@@ -19,7 +19,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
-import java.util.stream.Stream;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.TestResources.text;
@@ -114,16 +113,8 @@ public abstract class BasePersistenceTest {
     }
 
     protected final void assertCurrentSchema() throws SQLException {
-        assertEquals(2, scalar("reader-version"));
-        assertEquals(1, scalar("library-version"));
-    }
-
-    protected final void assertNoBackups() throws IOException {
-        try (Stream<Path> files = Files.walk(directory)) {
-            List<Path> backups = files
-                    .filter(path -> path.toString().endsWith(".bak"))
-                    .toList();
-            assertEquals(List.of(), backups);
-        }
+        DatabaseVersions expected = json("/storage/sql/current-versions.json", DatabaseVersions.class);
+        DatabaseVersions actual = new DatabaseVersions((int) scalar("reader-version"), (int) scalar("library-version"));
+        assertEquals(expected, actual);
     }
 }

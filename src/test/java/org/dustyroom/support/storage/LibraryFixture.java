@@ -18,7 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class LibraryFixture extends BasePersistenceTest {
+    private final LibraryChanges changes = json("/storage/library/changes.json", LibraryChanges.class);
     private LibraryWork original;
+    private LibraryWork standaloneWork;
     private BookState progress;
     private Path file;
 
@@ -47,7 +49,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         file = writeUserBook(progress.getSourceId());
         progress.setSourceId(file.toString());
         store().saveBook(progress);
-        execute("set-timestamp", 11, progress.getSourceId());
+        execute("set-timestamp", changes.getLastRead(), progress.getSourceId());
     }
 
     protected final void importSeries() {
@@ -65,23 +67,31 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     }
 
     protected final void renameSeries() {
-        store().renameLibrary(original.getId(), "Custom title");
+        store().renameLibrary(original.getId(), changes.getRenamed());
     }
 
     protected final void removeSeries() {
         store().removeLibrary(original.getId());
     }
 
-    protected final void prepareOverlap() throws SQLException {
-        store().renameLibrary(original.getId(), "Renamed");
+    protected final void renameBeforeOverlap() throws SQLException {
+        store().renameLibrary(original.getId(), changes.getOverlappingTitle());
         // Ensure a deterministic order even if both works are imported in the same millisecond.
-        execute("set-import-time", original.getId());
-        original = store().libraryWorks().getFirst();
-        removeSeries();
+        execute("set-import-time", changes.getAddedAt(), original.getId());
+        original.setAddedAt(changes.getAddedAt());
     }
 
     protected final void importOverlappingBatch() {
-        store().importWorks(List.of(standalone("10.zip"), standalone("new.zip")));
+        List<LibraryImport> batch = changes.getOverlappingSources()
+                                           .stream()
+                                           .map(this::standalone)
+                                           .toList();
+        store().importWorks(batch);
+        if (standaloneWork == null) {
+            standaloneWork = store().libraryWorks().getFirst();
+            assertNotEquals(original.getId(), standaloneWork.getId());
+            assertTrue(standaloneWork.getAddedAt() > original.getAddedAt());
+        }
     }
 
     protected final void blockSecondWork() throws SQLException {
@@ -90,10 +100,15 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     }
 
     protected final void importBlockedBatch() {
-        store().importWorks(List.of(selection(), standalone("bad.zip")));
+        store().importWorks(List.of(selection(), standalone(changes.getRejectedSource())));
     }
 
-    protected final void assertEmptyLibrary() {
+    protected final void assertBatchRolledBack() throws SQLException {
+        assertEmptyLibrary();
+        assertEquals(0, scalar("imported-rows"));
+    }
+
+    private void assertEmptyLibrary() {
         assertEquals(List.of(), store().libraryWorks());
     }
 
@@ -132,11 +147,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     protected final void assertOverlappingImport() throws IOException {
         assertBookUntouched(file);
         List<LibraryWork> works = store().libraryWorks();
-        assertEquals(2, works.size());
-        LibraryWork standalone = works.getFirst();
-        assertNotEquals(original.getId(), standalone.getId());
-        assertTrue(standalone.getAddedAt() > original.getAddedAt());
-        assertEquals(List.of(expectedWork("standalone", standalone), expectedWork("overlap", original)), works);
+        assertEquals(List.of(expectedWork("standalone", standaloneWork), expectedWork("overlap", original)), works);
         assertEquals(1, works.getLast().getCompleted());
         assertSaved(progress);
     }

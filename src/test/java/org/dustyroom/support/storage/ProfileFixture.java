@@ -9,11 +9,12 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class ProfileFixture {
@@ -21,10 +22,11 @@ public abstract class ProfileFixture {
     private Path root;
     protected Path standard;
     protected Path source;
-    protected Path target;
+    private Path target;
     protected Path selected;
     protected Path missing;
-    protected Path override;
+    private Path override;
+    private final ProfileLayout expected = json("/storage/profiles.json", ProfileLayout.class);
     private byte[] beforeSource;
     private byte[] beforeTarget;
 
@@ -64,11 +66,30 @@ public abstract class ProfileFixture {
         Files.move(source, selected);
     }
 
+    protected final void moveProfile() throws IOException {
+        ProfileManager.switchProfile(standard, source, target, false);
+    }
+
+    protected final void selectExistingProfile() throws IOException {
+        ProfileManager.switchProfile(standard, source, target, true);
+    }
+
     protected final Path resolve() {
         return ProfileManager.resolve(standard, null);
     }
 
-    protected final void assertStandardSettings(Path path) {
+    protected final void assertMovedProfile() throws IOException {
+        assertEquals(selected, resolve());
+        assertStandardSettings(selected);
+        assertLayout(expected.getMoved());
+    }
+
+    protected final void assertMoveRolledBack() throws IOException {
+        assertStandardSettings(source);
+        assertLayout(expected.getRolledBack());
+    }
+
+    private void assertStandardSettings(Path path) {
         assertTrue(Files.isRegularFile(path), path.toString());
         try (SqliteReaderStore store = new SqliteReaderStore(path)) {
             assertEquals(json("/storage/settings/preferences.json", ReaderSettings.class), store.settings());
@@ -76,12 +97,33 @@ public abstract class ProfileFixture {
     }
 
     protected final void assertBothUnchanged() throws IOException {
+        assertEquals(selected, resolve());
         assertArrayEquals(beforeSource, Files.readAllBytes(source));
         assertArrayEquals(beforeTarget, Files.readAllBytes(selected));
+        assertLayout(expected.getExisting());
     }
 
-    protected final void assertNoReplacement() {
-        assertFalse(Files.exists(source));
-        assertFalse(Files.exists(missing.resolve("reader.sqlite3")));
+    protected final void assertOverrideSelected() {
+        assertEquals(override.resolve("reader.sqlite3"), ProfileManager.resolve(standard, override.toString()));
+    }
+
+    protected final void assertNoReplacement() throws IOException {
+        assertLayout(expected.getMissing());
+    }
+
+    private void assertLayout(List<String> layout) throws IOException {
+        try (Stream<Path> files = Files.walk(root)) {
+            List<String> entries = files
+                    .filter(path -> !path.equals(root))
+                    .map(this::relativeName)
+                    .sorted()
+                    .toList();
+            assertEquals(layout, entries);
+        }
+    }
+
+    private String relativeName(Path path) {
+        String name = root.relativize(path).toString().replace('\\', '/');
+        return Files.isDirectory(path) ? name + "/" : name;
     }
 }

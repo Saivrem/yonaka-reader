@@ -1,65 +1,108 @@
 package org.dustyroom.persistence;
 
+import com.google.gson.reflect.TypeToken;
 import org.dustyroom.be.i18n.I18n;
-import org.dustyroom.be.models.state.FitMode;
+import org.dustyroom.be.io.JsonSerde;
 import org.dustyroom.be.models.state.ReaderSettings;
-import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 
-import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.stream.Stream;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import javax.imageio.ImageIO;
 
 /**
- * Run against the fat JAR to verify JDBC service discovery and native-library packaging.
+ * Runs with only the packaged application on the classpath, including on its bundled runtime.
  */
 public final class PackagedStoreSmoke {
+    private static final Path RESOURCES = Path.of("src/test/resources");
+
+    private List<String> formats;
+    private String scan;
+    private int width;
+    private int height;
+    private int[][] pixels;
+    private Map<String, String> openBook;
+    private String settings;
+
     static void main(String[] args) throws IOException {
-        for (String format : new String[]{"JPEG2000", "JBIG2"}) {
+        PackagedStoreSmoke sample = fixture("storage/packaged-smoke.json", PackagedStoreSmoke.class);
+        sample.checkDecoders();
+        sample.checkTranslations();
+        sample.checkDatabase();
+        System.out.println("Packaged SQLite and language catalogs passed");
+    }
+
+    private static <T> T fixture(String path, Class<T> type) throws IOException {
+        try (Reader input = Files.newBufferedReader(RESOURCES.resolve(path))) {
+            return JsonSerde.read(input, TypeToken.get(type));
+        }
+    }
+
+    private void checkDecoders() throws IOException {
+        for (String format : formats) {
             if (!ImageIO.getImageReadersByFormatName(format).hasNext()) {
                 throw new AssertionError("Packaged PDF image decoder missing: " + format);
             }
         }
-        BufferedImage scan = ImageIO.read(Path.of("src/test/resources/pdf/scan.jp2").toFile());
-        if (scan == null || scan.getWidth() != 64 || scan.getRGB(8, 32) != Color.BLACK.getRGB()
-                || scan.getRGB(56, 32) != Color.WHITE.getRGB()) {
-            throw new AssertionError("Packaged JPEG 2000 decoder returned incorrect scan pixels");
+
+        BufferedImage image = ImageIO.read(RESOURCES.resolve(scan).toFile());
+        if (image == null || image.getWidth() != width || image.getHeight() != height) {
+            throw new AssertionError("Expected %s to decode to %d x %d".formatted(scan, width, height));
         }
-        for (String id : new String[]{"en-US", "ru-RU", "ja-JP"}) {
-            I18n.select(id);
-            if (!id.equals(I18n.language().getId()) || I18n.text("ui.open_a_book").isBlank()) {
-                throw new AssertionError("Packaged translation missing: " + id);
+        for (int[] sample : pixels) {
+            int actual = image.getRGB(sample[0], sample[1]);
+            if (sample[2] != actual) {
+                throw new AssertionError("%s pixel (%d, %d) expected %08x, got %08x"
+                        .formatted(scan, sample[0], sample[1], sample[2], actual));
             }
         }
-        I18n.select("en-US");
+    }
+
+    private void checkTranslations() {
+        String previous = I18n.language().getId();
+        Map<String, String> actual = new LinkedHashMap<>();
+        try {
+            for (String id : openBook.keySet()) {
+                I18n.select(id);
+                actual.put(I18n.language().getId(), I18n.text("ui.open_a_book"));
+            }
+        } finally {
+            I18n.select(previous);
+        }
+        if (!openBook.equals(actual)) {
+            throw new AssertionError("Expected packaged translations %s, got %s".formatted(openBook, actual));
+        }
+    }
+
+    private void checkDatabase() throws IOException {
         Path directory = Files.createTempDirectory(Path.of("build"), "packaged-smoke-");
         try {
-            checkSettings(directory.resolve("reader.sqlite3"));
+            Path database = directory.resolve("reader.sqlite3");
+            try (ReaderStore store = new SqliteReaderStore(database)) {
+                store.saveSettings(fixture(settings, ReaderSettings.class));
+            }
+            try (ReaderStore store = new SqliteReaderStore(database)) {
+                ReaderSettings expected = fixture(settings, ReaderSettings.class);
+                ReaderSettings actual = store.settings();
+                if (!expected.equals(actual)) {
+                    throw new AssertionError("Expected packaged SQLite settings %s, got %s".formatted(expected, actual));
+                }
+            }
         } finally {
-            try (Stream<Path> files = Files.list(directory)) {
-                for (Path path : files.toList()) {
+            try (DirectoryStream<Path> files = Files.newDirectoryStream(directory)) {
+                for (Path path : files) {
                     Files.delete(path);
                 }
             }
             Files.delete(directory);
-        }
-        System.out.println("Packaged SQLite and language catalogs passed");
-    }
-
-    private static void checkSettings(Path database) {
-        ReaderSettings expected = new ReaderSettings(ViewerTheme.LIGHT, FitMode.FIT_WIDTH, 1);
-        try (ReaderStore store = new SqliteReaderStore(database)) {
-            store.saveSettings(expected);
-        }
-        try (ReaderStore store = new SqliteReaderStore(database)) {
-            if (!expected.equals(store.settings())) {
-                throw new AssertionError("Packaged SQLite round trip failed");
-            }
         }
     }
 }

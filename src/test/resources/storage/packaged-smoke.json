@@ -1,0 +1,13 @@
+{
+  "formats": ["JPEG2000", "JBIG2"],
+  "scan": "pdf/scan.jp2",
+  "width": 64,
+  "height": 64,
+  "pixels": [[8, 32, -16777216], [56, 32, -1]],
+  "openBook": {
+    "en-US": "Open a book",
+    "ru-RU": "Открыть книгу",
+    "ja-JP": "本を開く"
+  },
+  "settings": "storage/settings/fit-width.json"
+}

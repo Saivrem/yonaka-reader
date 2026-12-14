@@ -12,8 +12,8 @@ class SqliteQueryTest extends BatchFixture {
     void incompleteBatchRowCannotReuseValuesFromPreviousRow() throws SQLException {
         addCompleteRow();
 
-        assertThrows(SQLException.class, () -> SqliteUtils.addBatch(insert));
-        insert.executeBatch();
+        assertThrows(SQLException.class, this::addIncompleteRow);
+        saveBatch();
 
         assertOnlyCompleteRowStored();
     }

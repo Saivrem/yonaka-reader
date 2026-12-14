@@ -1,1 +1,1 @@
-UPDATE reader_components SET version=? WHERE component='library'
+UPDATE reader_components SET version=2 WHERE component='library'

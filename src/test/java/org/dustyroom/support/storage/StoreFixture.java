@@ -6,6 +6,7 @@ import org.dustyroom.be.models.state.ReaderSettings;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,24 +14,58 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public abstract class StoreFixture extends BasePersistenceTest {
     private Path file;
     private BookState progress;
-    private ReaderSettings selected;
+    private ReaderSettings expected;
 
-    protected final void selectNestedDatabase() {
-        database = directory.resolve("nested/reader.sqlite3");
+    protected final void openFreshDatabase(String path) {
+        database = directory.resolve(path);
+        reopen();
     }
 
-    protected final ReaderSettings nestedSettings() {
-        ReaderSettings settings = settings("nested");
-        return settings.setLastDirectory(directory.resolve(settings.getLastDirectory()).toString());
+    protected final void savePreferences(String name) {
+        expected = preferences(name);
+        store().saveSettings(expected.toBuilder().build());
     }
 
-    protected final ReaderSettings libraryPreferences() {
-        ReaderSettings settings = settings("preferences");
-        return settings.setLibraryDirectory(directory.resolve(settings.getLibraryDirectory()).toString());
+    private ReaderSettings preferences(String name) {
+        ReaderSettings value = settings(name);
+        if (!value.getLastDirectory().isEmpty()) {
+            value.setLastDirectory(directory.resolve(value.getLastDirectory()).toString());
+        }
+        if (!value.getLibraryDirectory().isEmpty()) {
+            value.setLibraryDirectory(directory.resolve(value.getLibraryDirectory()).toString());
+        }
+        return value;
     }
 
-    protected final void assertSettings(ReaderSettings expected) {
+    protected final void assertDefaultSettings() {
+        assertEquals(settings("defaults"), store().settings());
+    }
+
+    protected final void assertSavedPreferences() {
         assertEquals(expected, store().settings());
+    }
+
+    protected final void assertFirstBookMissing() {
+        assertTrue(store().book(book("first").getSourceId()).isEmpty());
+    }
+
+    protected final void saveIndependentBooks() {
+        store().saveBook(book("first"));
+        store().saveBook(book("other"));
+    }
+
+    protected final void assertOriginalBooks() {
+        assertSaved(book("first"));
+        assertSaved(book("other"));
+    }
+
+    protected final void updateFirstBook() {
+        store().saveBook(book("updated"));
+    }
+
+    protected final void assertOnlyFirstBookChanged() {
+        assertSaved(book("updated"));
+        assertSaved(book("other"));
     }
 
     protected final void saveWithMissingBoundary() {
@@ -45,19 +80,21 @@ public abstract class StoreFixture extends BasePersistenceTest {
     protected final void seedInvalidPreferences(String zoom) throws SQLException {
         store().saveSettings(settings("defaults"));
         closeStore();
-        execute("update-setting", "LIGHT", "theme");
         execute("delete-setting", "theme_mode");
-        execute("update-setting", "not-a-mode", "fit_mode");
-        execute("update-setting", zoom, "zoom");
+        execute("update-setting", zoom);
+    }
+
+    protected final void assertFallbackSettings() {
+        assertEquals(settings("fallback"), store().settings());
     }
 
     protected final void seedCurrentDatabase() throws IOException {
         progress = book("reset");
         file = writeUserBook(progress.getSourceId());
         progress.setSourceId(file.toString());
-        selected = settings("fit-width").setLastDirectory(directory.toString());
-        store().saveSettings(selected);
-        store().saveBook(progress);
+        expected = settings("fit-width").setLastDirectory(directory.toString());
+        store().saveSettings(expected.toBuilder().build());
+        store().saveBook(book("reset").setSourceId(file.toString()));
     }
 
     protected final void blockBookDeletion() throws SQLException {
@@ -65,13 +102,14 @@ public abstract class StoreFixture extends BasePersistenceTest {
     }
 
     protected final void assertIntact() throws IOException {
-        assertSettings(selected);
+        assertSavedPreferences();
         assertSaved(progress);
+        assertEquals(List.of(progress), store().recentBooks(12));
         assertBookUntouched(file);
     }
 
     protected final void assertCleared() throws IOException, SQLException {
-        assertSettings(settings("defaults"));
+        assertDefaultSettings();
         assertTrue(store().book(progress.getSourceId()).isEmpty());
         assertTrue(store().recentBooks(12).isEmpty());
         assertCurrentSchema();

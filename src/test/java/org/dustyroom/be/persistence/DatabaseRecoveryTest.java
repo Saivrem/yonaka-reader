@@ -8,7 +8,6 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 import java.io.IOException;
 import java.sql.SQLException;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DatabaseRecoveryTest extends RecoveryFixture {
@@ -27,16 +26,14 @@ class DatabaseRecoveryTest extends RecoveryFixture {
         assertOpenRejectedWithoutChanges();
     }
 
-    @Test
-    void explicitResetOfFutureSchemaAllowsFreshStartupWithoutCreatingCopies() throws IOException, SQLException {
-        unknownReaderVersion(99);
+    @ParameterizedTest(name = "reset {0}")
+    @CsvFileSource(resources = "/storage/sql/unrecognized.csv")
+    void explicitResetOfFutureSchemaAllowsFreshStartupWithoutCreatingCopies(String name, int version)
+            throws IOException, SQLException {
+        unknownReaderVersion(version);
         assertOpenRejectedWithoutChanges();
 
-        try (ReaderStore fallback = recovery()) {
-            assertEquals(settings("defaults"), fallback.settings());
-            assertUntouched();
-            fallback.reset();
-        }
+        resetFromFallback();
 
         assertFreshStartup();
     }
@@ -45,9 +42,7 @@ class DatabaseRecoveryTest extends RecoveryFixture {
     void failedResetLeavesUnreadableDatabaseUntouched() throws IOException {
         unreadableDatabase();
 
-        try (ReaderStore fallback = recovery()) {
-            assertThrows(IllegalStateException.class, fallback::reset);
-        }
+        assertThrows(IllegalStateException.class, this::resetFromFallback);
 
         assertUntouched();
     }

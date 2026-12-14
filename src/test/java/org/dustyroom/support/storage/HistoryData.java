@@ -9,6 +9,7 @@ import java.util.List;
 final class HistoryData {
     private List<BookState> initial;
     private int limit;
+    private int fullLimit;
     private List<BookState> expected;
     private BookState update;
     private List<BookState> afterUpdate;

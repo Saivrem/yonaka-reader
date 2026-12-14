@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public abstract class BatchFixture extends BasePersistenceTest {
     private Connection connection;
-    protected PreparedStatement insert;
+    private PreparedStatement insert;
     private String value;
 
     @BeforeEach
@@ -26,6 +26,14 @@ public abstract class BatchFixture extends BasePersistenceTest {
 
     protected final void addCompleteRow() throws SQLException {
         SqliteUtils.addBatch(insert, value);
+    }
+
+    protected final void addIncompleteRow() throws SQLException {
+        SqliteUtils.addBatch(insert);
+    }
+
+    protected final void saveBatch() throws SQLException {
+        insert.executeBatch();
     }
 
     protected final void assertOnlyCompleteRowStored() throws SQLException {

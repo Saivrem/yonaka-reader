@@ -1,0 +1,6 @@
+{
+  "moved": ["selected/", "selected/reader.sqlite3", "standard/", "standard/profile.path"],
+  "existing": ["selected/", "selected/reader.sqlite3", "standard/", "standard/profile.path", "standard/reader.sqlite3"],
+  "rolledBack": ["selected/", "standard/", "standard/profile.path/", "standard/reader.sqlite3"],
+  "missing": ["standard/", "standard/profile.path"]
+}

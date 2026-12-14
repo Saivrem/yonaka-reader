@@ -1,5 +1,6 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.persistence.RecoverableReaderStore;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.be.persistence.schema.SqlitePragmas;
@@ -11,6 +12,9 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.dustyroom.support.TestResources.bytes;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -24,11 +28,11 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
     private byte[] original;
 
     private void saveCurrentData() throws IOException {
-        String name = "book.zip";
-        bookFile = writeUserBook(name);
-        store().importLibrary(standalone(name));
+        BookState saved = book("reset");
+        bookFile = writeUserBook(saved.getSourceId());
+        store().importLibrary(standalone(saved.getSourceId()));
         assertEquals(1, store().libraryWorks().getFirst().getChapters().size());
-        store().saveBook(book("reset").setSourceId(bookFile.toString()));
+        store().saveBook(saved.setSourceId(bookFile.toString()));
         closeStore();
     }
 
@@ -43,7 +47,7 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
 
     protected final void unknownLibraryVersion() throws IOException, SQLException {
         saveCurrentData();
-        execute("set-library-version", 2);
+        execute("set-library-version");
         original = Files.readAllBytes(database);
     }
 
@@ -67,16 +71,29 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
         assertNoBackups();
     }
 
-    protected final RecoverableReaderStore recovery() {
-        return new RecoverableReaderStore(database);
+    protected final void resetFromFallback() throws IOException {
+        try (RecoverableReaderStore fallback = new RecoverableReaderStore(database)) {
+            assertEquals(settings("defaults"), fallback.settings());
+            assertUntouched();
+            fallback.reset();
+        }
     }
 
     protected final void assertFreshStartup() throws IOException, SQLException {
         assertEquals(settings("defaults"), store().settings());
         assertTrue(store().libraryWorks().isEmpty());
         assertTrue(store().recentBooks(12).isEmpty());
+        assertTrue(store().book(bookFile.toString()).isEmpty());
         assertCurrentSchema();
+        closeStore();
         assertNoBackups();
         assertBookUntouched(bookFile);
+    }
+
+    private void assertNoBackups() throws IOException {
+        Set<Path> expected = bookFile == null ? Set.of(database) : Set.of(database, bookFile);
+        try (Stream<Path> files = Files.list(directory)) {
+            assertEquals(expected, files.collect(Collectors.toSet()));
+        }
     }
 }

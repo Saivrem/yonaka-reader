@@ -1,41 +1,49 @@
 package org.dustyroom.be.persistence;
 
+import org.dustyroom.support.storage.BookmarkGroupCase;
 import org.dustyroom.support.storage.BookmarksFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.io.IOException;
 
 class BookmarkStoreTest extends BookmarksFixture {
-    @Test
-    void groupsNumberedChapterUnderParentWork() {
-        assertChapterGrouping();
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("groups")
+    void groupsBookmarksByWork(BookmarkGroupCase example) throws IOException {
+        assertGroup(example, groupFor(example));
     }
 
     @Test
-    void standaloneSourceHasItsOwnGroup() {
-        assertStandaloneGrouping();
-    }
+    void restoresNamedSnapshotsIndependentlyOfHistory() throws IOException {
+        saveTwoBookmarksWithSameName();
 
-    @Test
-    void restoresNamedSnapshotsIndependentlyOfHistory() {
-        saveNamedBookmark();
-        saveNamedBookmark();
         eraseReadingHistory();
-
         reopen();
 
         assertBothSnapshots();
     }
 
     @Test
-    void deletesByIdEvenWhenNamesMatch() {
-        saveNamedBookmark();
-        saveNamedBookmark();
-        assertBothSnapshots();
+    void deletesByIdEvenWhenNamesMatch() throws IOException {
+        saveTwoBookmarksWithSameName();
 
-        deleteFirstAndCheckRemaining();
+        deleteFirst();
+
+        assertOnlySecondRemains();
+        reopen();
+        assertOnlySecondRemains();
+    }
+
+    @Test
+    void clearsAllSavedBookmarks() throws IOException {
+        saveTwoBookmarksWithSameName();
 
         store().clearBookmarks();
-        assertTrue(store().bookmarks().isEmpty());
+
+        assertNoBookmarks();
+        reopen();
+        assertNoBookmarks();
     }
 }

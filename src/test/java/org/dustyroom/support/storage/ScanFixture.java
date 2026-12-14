@@ -6,9 +6,11 @@ import org.dustyroom.be.models.library.LibraryScan;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.books.ImageTestFixtures;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -23,13 +25,15 @@ public abstract class ScanFixture extends LanguageFixture {
     private Path root;
     private int checks;
 
+    @BeforeEach
     protected final void createLibraryTree() throws IOException {
-        root = Files.createDirectory(directory.resolve("source"));
         ScanTree tree = json("/storage/library/scan-input.json", ScanTree.class);
+        root = Files.createDirectory(directory.resolve(tree.getRoot()));
+        byte[] invalidPage = tree.getPage().getBytes(StandardCharsets.UTF_8);
         for (Map.Entry<String, String> archive : tree.getArchives().entrySet()) {
             Path target = root.resolve(archive.getKey());
             Files.createDirectories(target.getParent());
-            ImageTestFixtures.writeZip(target, Map.of(archive.getValue(), new byte[]{1}));
+            ImageTestFixtures.writeZip(target, Map.of(archive.getValue(), invalidPage));
         }
         for (Map.Entry<String, String> file : tree.getFiles().entrySet()) {
             Files.writeString(root.resolve(file.getKey()), file.getValue());
@@ -58,11 +62,7 @@ public abstract class ScanFixture extends LanguageFixture {
                                              .toList());
     }
 
-    protected final void cancelBeforeScan() throws IOException {
-        new LibraryScanner().scan(root, () -> true);
-    }
-
-    protected final void cancelDuringScan() throws IOException {
-        new LibraryScanner().scan(root, () -> ++checks > 3);
+    protected final void scanUntilCancelled(int checksBeforeCancellation) throws IOException {
+        new LibraryScanner().scan(root, () -> ++checks > checksBeforeCancellation);
     }
 }
