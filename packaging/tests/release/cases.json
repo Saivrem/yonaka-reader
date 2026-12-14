@@ -1,0 +1,79 @@
+{
+  "target": {
+    "repository": "owner/repo",
+    "version": "0.17.0",
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "tag": "v0.17.0"
+  },
+  "invalid-packages": {
+    "missing": {
+      "files": {"package-0.17.0.dmg": null},
+      "error": "Expected exactly one .dmg artifact, found 0"
+    },
+    "empty": {
+      "files": {"package-0.17.0.dmg": ""},
+      "error": "Empty artifact or incorrect version: package-0.17.0.dmg"
+    },
+    "duplicate": {
+      "files": {"other.dmg": "duplicate"},
+      "error": "Expected exactly one .dmg artifact, found 2"
+    },
+    "version absent": {
+      "files": {"package-0.17.0.dmg": null, "other.dmg": "unversioned"},
+      "error": "Empty artifact or incorrect version: other.dmg"
+    },
+    "wrong version": {
+      "files": {"package-0.17.0.dmg": null, "package-0.17.01.dmg": "wrong version"},
+      "error": "Empty artifact or incorrect version: package-0.17.01.dmg"
+    }
+  },
+  "invalid-targets": {
+    "missing patch": {"version": "0.17", "error": "Release version must be MAJOR.MINOR.PATCH"},
+    "leading zero": {"version": "01.17.0", "error": "Release version must be MAJOR.MINOR.PATCH"},
+    "branch instead of SHA": {"commit": "main", "error": "Release target must be a full commit SHA"}
+  },
+  "existing-releases": {
+    "already published": {
+      "responses": ["published"],
+      "message": "v0.17.0 is already published; no changes made"
+    },
+    "conflicting draft": {
+      "responses": ["conflicting-draft"],
+      "error": "Draft belongs to a different commit; refusing to mix builds"
+    }
+  },
+  "tags": {
+    "conflicting": {
+      "responses": ["conflicting-tag"],
+      "error": "Tag v0.17.0 belongs to a different commit; refusing to replace it"
+    },
+    "annotated": {"responses": ["annotated-tag", "tested-tag"]},
+    "missing": {"responses": ["missing-tag", "created-tag"]}
+  },
+  "successful": {
+    "new release": {
+      "message": "Published https://example.test/release",
+      "responses": ["no-release", "tested-tag", "cli-ok", "cli-ok", "uploaded", "published-url"],
+      "requests": ["list", "lookup", "create", "upload", "list", "publish"]
+    },
+    "resume draft": {
+      "message": "Published https://example.test/release",
+      "responses": ["draft", "tested-tag", "cli-ok", "uploaded", "published-url"],
+      "requests": ["list", "lookup", "upload", "list", "publish"]
+    }
+  },
+  "failed-verification": {
+    "responses": ["draft", "tested-tag", "cli-ok", "uploaded"],
+    "requests": ["list", "lookup", "upload", "list"]
+  },
+  "corrupt-uploads": {
+    "missing": {"remove": "SHA256SUMS", "error": "Draft release has missing or unexpected assets"},
+    "wrong size": {"change": {"size": 17}, "error": "Incomplete upload: YonakaReader-0.17.0-macos-arm64.dmg"},
+    "wrong digest": {
+      "change": {"digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"},
+      "error": "Upload checksum mismatch: YonakaReader-0.17.0-macos-arm64.dmg"
+    },
+    "unfinished": {"change": {"state": "starter"}, "error": "Incomplete upload: YonakaReader-0.17.0-macos-arm64.dmg"},
+    "extra": {"extra": {"name": "unexpected"}, "error": "Draft release has missing or unexpected assets"}
+  }
+}

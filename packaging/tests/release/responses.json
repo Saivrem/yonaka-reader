@@ -1,0 +1,112 @@
+{
+  "no-release": [],
+  "published": [
+    {
+      "tag_name": "v0.17.0",
+      "draft": false,
+      "id": 1,
+      "target_commitish": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "draft": [
+    {
+      "tag_name": "v0.17.0",
+      "draft": true,
+      "id": 1,
+      "target_commitish": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "conflicting-draft": [
+    {
+      "tag_name": "v0.17.0",
+      "draft": true,
+      "id": 1,
+      "target_commitish": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "conflicting-tag": {
+    "object": {
+      "type": "commit",
+      "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  "annotated-tag": {
+    "object": {
+      "type": "tag",
+      "sha": "tag-sha"
+    }
+  },
+  "tested-tag": {
+    "object": {
+      "type": "commit",
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "created-tag": {
+    "ref": "refs/tags/v0.17.0",
+    "object": {
+      "type": "commit",
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "missing-tag": {
+    "returncode": 1,
+    "stderr": "gh: Not Found (HTTP 404)"
+  },
+  "cli-ok": "",
+  "uploaded": [
+    {
+      "tag_name": "v0.17.0",
+      "draft": true,
+      "id": 1,
+      "target_commitish": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "assets": [
+        {
+          "name": "YonakaReader-0.17.0-macos-arm64.dmg",
+          "state": "uploaded",
+          "size": 16,
+          "digest": "sha256:1a442cd0c997dda3f798b31cf8a42b747a4d416057852eb12f022507083c1702"
+        },
+        {
+          "name": "YonakaReader-0.17.0-windows-x64.msi",
+          "state": "uploaded",
+          "size": 24,
+          "digest": "sha256:c03e42ecff40cc69a8a11a40baf348ec03cd2f86a8bf7f0cb974c18faf701e2b"
+        },
+        {
+          "name": "YonakaReader-0.17.0-windows-x64.zip",
+          "state": "uploaded",
+          "size": 23,
+          "digest": "sha256:f32b5d1361a7bc9826cfd6f3cff5b0d14eebfc831cad656a4e7bc1bc4d71fbcc"
+        },
+        {
+          "name": "YonakaReader-0.17.0-linux-x64.deb",
+          "state": "uploaded",
+          "size": 21,
+          "digest": "sha256:e6888f6957ffacb993ac5061e022dc82c3da05ef0e3f07db98e72904bdc0b6a0"
+        },
+        {
+          "name": "YonakaReader-0.17.0-linux-x64.tar.gz",
+          "state": "uploaded",
+          "size": 21,
+          "digest": "sha256:2c1632107f8f04a839bce14467ff0b6bcb95a474d64921bf435dbab7bf6ecf11"
+        },
+        {
+          "name": "yonaka-reader-0.17.0.jar",
+          "state": "uploaded",
+          "size": 19,
+          "digest": "sha256:9e8f97ec99a850f79e8e09da79e6b3dd62c0e53803e45fe477f811aff37030be"
+        },
+        {
+          "name": "SHA256SUMS",
+          "state": "uploaded",
+          "size": 600,
+          "digest": "sha256:9bd3700c019fa2707751c8b0570c2b14354d8703257861e768cc068f358fc314"
+        }
+      ]
+    }
+  ],
+  "published-url": {
+    "html_url": "https://example.test/release"
+  }
+}

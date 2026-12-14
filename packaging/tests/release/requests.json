@@ -1,0 +1,27 @@
+{
+  "list": {
+    "args": ["gh", "api", "repos/owner/repo/releases?per_page=100&page=1", "--method", "GET"]
+  },
+  "lookup": {
+    "args": ["gh", "api", "repos/owner/repo/git/ref/tags/v0.17.0", "--method", "GET"]
+  },
+  "resolve": {
+    "args": ["gh", "api", "repos/owner/repo/git/tags/tag-sha", "--method", "GET"]
+  },
+  "tag": {
+    "args": ["gh", "api", "repos/owner/repo/git/refs", "--method", "POST", "--input", "-"],
+    "payload": {"ref": "refs/tags/v0.17.0", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+  },
+  "create": {
+    "args": ["gh", "release", "create", "v0.17.0", "--repo", "owner/repo",
+             "--target", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "--verify-tag",
+             "--draft", "--generate-notes", "--title", "Yonaka Reader 0.17.0"]
+  },
+  "upload": {
+    "args": ["gh", "release", "upload", "v0.17.0", "--repo", "owner/repo", "--clobber"]
+  },
+  "publish": {
+    "args": ["gh", "api", "repos/owner/repo/releases/1", "--method", "PATCH", "--input", "-"],
+    "payload": {"draft": false, "make_latest": "legacy"}
+  }
+}
