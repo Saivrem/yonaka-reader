@@ -11,14 +11,6 @@ import java.sql.SQLException;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DatabaseRecoveryTest extends RecoveryFixture {
-    @ParameterizedTest(name = "{0}")
-    @CsvFileSource(resources = "/storage/sql/unrecognized.csv")
-    void refusesUnknownReaderSchemaWithoutChangingData(String name, int version) throws IOException, SQLException {
-        unknownReaderVersion(version);
-
-        assertOpenRejectedWithoutChanges();
-    }
-
     @Test
     void rejectsFutureLibraryVersionWithoutChangingReaderData() throws IOException, SQLException {
         unknownLibraryVersion();

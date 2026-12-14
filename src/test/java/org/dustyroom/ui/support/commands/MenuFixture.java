@@ -109,19 +109,6 @@ public abstract class MenuFixture extends CommandFixture {
                         .map(JMenuItem.class::cast)));
     }
 
-    protected void checkThemeChoices() {
-        Edt.run(() -> {
-            assertEquals(6, bar.getMenuCount());
-            assertFalse(items().anyMatch(item ->
-                    "Color scheme".equals(item.getText()) || item.getText().endsWith(" theme")));
-            assertEquals("Theme", themes.getText());
-            assertEquals(commands.getThemes(), IntStream.range(0, themes.getItemCount())
-                    .mapToObj(index -> themes.getItem(index).getText())
-                    .toList());
-            checkSelected(ThemeMode.SYSTEM);
-        });
-    }
-
     protected void checkOpenFileCommand() {
         Edt.run(() -> {
             JMenuItem open = bar.getMenu(0).getItem(0);

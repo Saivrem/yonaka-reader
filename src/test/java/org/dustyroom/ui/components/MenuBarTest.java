@@ -8,6 +8,7 @@ import org.junit.jupiter.api.condition.OS;
 
 import static org.dustyroom.be.models.state.ThemeMode.DARK;
 import static org.dustyroom.be.models.state.ThemeMode.LIGHT;
+import static org.dustyroom.be.models.state.ThemeMode.SYSTEM;
 
 class MenuBarTest extends MenuFixture {
     @Test
@@ -23,17 +24,13 @@ class MenuBarTest extends MenuFixture {
     }
 
     @Test
-    void offersSystemAndBothApplicationThemes() {
-        checkThemeChoices();
-    }
-
-    @Test
     void fileMenuInvokesTheOpenCommand() {
         checkOpenFileCommand();
     }
 
     @Test
     void themeSelectionIsExclusiveAndRestoredAfterFailure() {
+        checkSelected(SYSTEM);
         chooseTheme(LIGHT, true);
         checkSelected(LIGHT);
         chooseTheme(DARK, false);

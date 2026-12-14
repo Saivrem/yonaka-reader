@@ -70,9 +70,12 @@ class ZipIteratorTest extends BookFixture {
     @Test
     void closeIsIdempotentAndClosedIteratorCannotRead() throws IOException {
         openBook("one-entry");
+        expectPages("zipImage", reader.next());
+
         reader.close();
         reader.close();
         expectClosed();
+        deleteSource();
     }
 
     @Test
@@ -114,14 +117,6 @@ class ZipIteratorTest extends BookFixture {
         expectPages("zipImage", reader.next());
         expectLocked();
         expectPages("zipImage", reader.first());
-        reader.close();
-        deleteSource();
-    }
-
-    @Test
-    void closingReleasesTheArchiveForDeletion() throws IOException {
-        openBook("one-entry");
-        expectPages("zipImage", reader.next());
         reader.close();
         deleteSource();
     }

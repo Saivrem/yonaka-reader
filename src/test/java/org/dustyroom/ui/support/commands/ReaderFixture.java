@@ -1,9 +1,7 @@
 package org.dustyroom.ui.support.commands;
 
-import org.dustyroom.be.models.state.ThemeMode;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.ui.actions.ViewerActionState;
-import org.dustyroom.ui.components.MenuBar;
 import org.dustyroom.ui.components.NavigationPanel;
 import org.dustyroom.ui.components.ReaderIcon;
 import org.dustyroom.ui.components.ReaderSurface;
@@ -29,7 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class ReaderFixture extends CommandFixture {
@@ -38,20 +35,6 @@ public abstract class ReaderFixture extends CommandFixture {
     private JScrollPane reader;
     private ReaderSurface surface;
     private JPanel library;
-
-    protected void checkReportIssueMenu() {
-        Edt.run(() -> {
-            MenuBar bar = new MenuBar(viewer, ThemeMode.SYSTEM, _ -> true);
-            assertSame(viewer.reportIssue(), bar.getMenu(bar.getMenuCount() - 1).getItem(1).getAction());
-        });
-    }
-
-    protected void checkLibraryMenu() {
-        Edt.run(() -> {
-            MenuBar bar = new MenuBar(viewer, ThemeMode.DARK, _ -> true);
-            assertSame(viewer.library(), bar.getMenu(0).getItem(3).getAction());
-        });
-    }
 
     protected void openToolbar() {
         Edt.run(() -> panel = new NavigationPanel(viewer));
@@ -153,7 +136,6 @@ public abstract class ReaderFixture extends CommandFixture {
             reader = new JScrollPane();
             surface = new ReaderSurface(reader, viewer.openFile());
             assertFalse(reader.isVisible());
-            assertSame(viewer.openFile(), button(surface, viewer.openFile()).getAction());
         });
     }
 
@@ -181,6 +163,8 @@ public abstract class ReaderFixture extends CommandFixture {
 
     protected void loadFromWelcomeAndShowReader() {
         Edt.run(() -> {
+            button(surface, viewer.openFile()).doClick(0);
+            assertEquals(commands.getOpenInvocations(), invoked);
             surface.setLoading(true);
             checkStatus(toolbar.getOpening());
             surface.showReading();

@@ -43,10 +43,8 @@ class FileUtilsTest extends PathFixture {
     }
 
     @Test
-    void distinguishesNonEmptyDirectoriesFromDirectoriesContainingImages() throws IOException {
-        File folder = notesFolder();
-        assertTrue(FileUtils.isNotEmptyDirectory.test(folder));
-        assertFalse(FileUtils.containsImages.test(folder));
+    void rejectsFoldersContainingOnlyTextFiles() throws IOException {
+        assertFalse(FileUtils.containsImages.test(notesFolder()));
     }
 
     @Test

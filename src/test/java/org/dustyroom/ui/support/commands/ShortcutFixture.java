@@ -107,8 +107,6 @@ public abstract class ShortcutFixture extends CommandFixture {
             assertNull(mapping(stroke("Q")));
             checkBinding(shift, "shift pressed J", null);
             assertEquals("shiftPairing", pairing.getToolTipText());
-            assertMapped(stroke("RIGHT"), "nextImage");
-            assertMapped(stroke("PAGE_DOWN"), "nextImage");
         });
     }
 

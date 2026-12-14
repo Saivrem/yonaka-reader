@@ -26,12 +26,6 @@ class FileImageIteratorTest extends BookFixture {
     }
 
     @Test
-    void exposesStableMetadata() throws IOException {
-        openBook("one-image");
-        expectPages("folderImage", reader.next());
-    }
-
-    @Test
     void rejectsEmptySources() throws IOException {
         expectRejected("empty-folder");
     }

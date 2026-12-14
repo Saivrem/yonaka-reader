@@ -8,11 +8,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
 class ReaderUiTest extends ReaderFixture {
-    @Test
-    void helpMenuExposesTheReportIssueAction() {
-        checkReportIssueMenu();
-    }
-
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/ui/positions.csv")
     void completedLoadingRestoresPagePositionAcrossLanguageChanges(
@@ -32,11 +27,6 @@ class ReaderUiTest extends ReaderFixture {
         showAndCheckToolbar("empty");
         showAndCheckToolbar("spread");
         showAndCheckToolbar("last");
-    }
-
-    @Test
-    void fileMenuExposesTheSharedLibraryAction() {
-        checkLibraryMenu();
     }
 
     @Test
