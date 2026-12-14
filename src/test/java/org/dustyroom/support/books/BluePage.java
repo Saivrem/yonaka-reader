@@ -1,22 +1,48 @@
 package org.dustyroom.support.books;
 
-import lombok.experimental.UtilityClass;
+import org.dustyroom.be.io.ImageDecoder;
+import org.dustyroom.support.TestResources;
 
+import javax.imageio.stream.ImageInputStream;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@UtilityClass
-public class BluePage {
+public final class BluePage {
+    private int width;
+    private int height;
+    private int maxRedGreen;
+    private int minBlue;
+
+    public static void checkStreamCache(String sample) throws IOException {
+        byte[] input = TestResources.bytes("/books/samples/" + sample);
+        assertArrayEquals(decodePixels(input, -1), decodePixels(input, input.length), sample);
+    }
+
+    private static int[] decodePixels(byte[] data, long size) throws IOException {
+        try (ImageInputStream input = ImageDecoder.openStream(new ByteArrayInputStream(data), size)) {
+            BufferedImage image = ImageDecoder.read(input);
+            assertBlue(image);
+            return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+        }
+    }
+
     public static void assertBlue(BufferedImage image) {
-        assertEquals(4, image.getWidth());
-        assertEquals(6, image.getHeight());
-        for (int row = 0; row < image.getHeight(); row++) {
-            for (int column = 0; column < image.getWidth(); column++) {
+        TestResources.json("/books/blue.json", BluePage.class).check(image);
+    }
+
+    private void check(BufferedImage image) {
+        assertEquals(width, image.getWidth());
+        assertEquals(height, image.getHeight());
+        for (int row = 0; row < height; row++) {
+            for (int column = 0; column < width; column++) {
                 Color color = new Color(image.getRGB(column, row));
-                assertTrue(color.getRed() < 20 && color.getGreen() < 20 && color.getBlue() > 200,
+                assertTrue(color.getRed() <= maxRedGreen && color.getGreen() <= maxRedGreen && color.getBlue() >= minBlue,
                         "Expected blue at (%d, %d), got %s".formatted(column, row, color));
             }
         }

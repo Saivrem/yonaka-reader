@@ -5,10 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
-import java.awt.Color;
 import java.awt.image.BufferedImage;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 class SpreadRendererTest extends RenderFixture {
@@ -16,28 +14,22 @@ class SpreadRendererTest extends RenderFixture {
 
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/books/layout.csv")
-    void normalizesHeightWithoutPaddingOrChangingPageOrder(String direction, boolean rightToLeft,
-                                                          int firstX, int secondX) {
-        BufferedImage first = solid(60, 100, Color.RED);
-        BufferedImage second = solid(40, 50, Color.BLUE);
+    void normalizesHeightWithoutPaddingOrChangingPageOrder(String direction, boolean rightToLeft) {
+        BufferedImage first = solid("first");
+        BufferedImage second = solid("second");
 
         BufferedImage spread = renderer.compose(first, second, rightToLeft);
-        checkSpread(spread, renderer.layout(first, second, rightToLeft), firstX, secondX);
+        checkSpread(direction, spread, renderer.layout(first, second, rightToLeft));
     }
 
     @Test
     void leavesSinglePagesUntouched() {
-        BufferedImage page = solid(30, 50, Color.RED);
+        BufferedImage page = solid("single");
         assertSame(page, renderer.compose(page, null, true));
     }
 
     @Test
     void retainsTransparency() {
-        BufferedImage left = new BufferedImage(30, 50, BufferedImage.TYPE_INT_ARGB);
-        BufferedImage right = new BufferedImage(40, 80, BufferedImage.TYPE_INT_ARGB);
-
-        BufferedImage spread = renderer.compose(left, right, false);
-        assertEquals(0, spread.getRGB(0, 0));
-        assertEquals(0, spread.getRGB(spread.getWidth() - 1, spread.getHeight() - 1));
+        expectTransparent(renderer.compose(solid("left"), solid("right"), false));
     }
 }

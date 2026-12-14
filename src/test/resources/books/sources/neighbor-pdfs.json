@@ -1,0 +1,10 @@
+{
+  "source": "2.PDF",
+  "pdfs": {
+    "2.PDF": 2,
+    "10.pdf": 1
+  },
+  "damaged": [
+    "3.zip"
+  ]
+}

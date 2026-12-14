@@ -1,14 +1,11 @@
 package org.dustyroom.support.books;
 
 import org.dustyroom.be.models.book.Picture;
-import org.dustyroom.be.models.book.PictureMetadata;
 import org.dustyroom.support.TestResources;
 
 import java.io.IOException;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public abstract class VolumeFixture extends BookFixture {
     private VolumeCase example;
@@ -32,9 +29,7 @@ public abstract class VolumeFixture extends BookFixture {
 
     protected void checkPage(String step, Picture picture) {
         String label = example.getName() + " / " + step;
-        assertNotNull(picture, label);
-        PictureMetadata metadata = picture.getMetadata();
-        assertEquals(example.getExpected().get(position), List.of(metadata.getFileName(), metadata.getName()), label);
+        assertEquals(example.getExpected().get(position), PageMetadata.from(directory, picture), label);
         position++;
     }
 

@@ -1,28 +1,40 @@
 package org.dustyroom.support.books;
 
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.List;
 
+import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class RenderFixture {
-    protected BufferedImage solid(int width, int height, Color color) {
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    private final RenderData data = json("/books/render.json", RenderData.class);
+
+    protected BufferedImage solid(String name) {
+        Dimension size = data.getPages().get(name);
+        BufferedImage image = blank(size.width, size.height);
         Graphics2D graphics = image.createGraphics();
         try {
-            graphics.setColor(color);
-            graphics.fillRect(0, 0, width, height);
+            graphics.setColor(new Color(data.getColors().get(name), true));
+            graphics.fillRect(0, 0, size.width, size.height);
         } finally {
             graphics.dispose();
         }
         return image;
     }
 
+    protected BufferedImage blank(int width, int height) {
+        return new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    }
+
     protected BufferedImage screentone() {
-        BufferedImage image = new BufferedImage(3456, 4608, BufferedImage.TYPE_INT_RGB);
+        Dimension size = data.getPages().get("screentone");
+        BufferedImage image = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
                 image.setRGB(x, y, (x + y) % 2 == 0 ? 0 : 0xffffff);
@@ -31,21 +43,41 @@ public abstract class RenderFixture {
         return image;
     }
 
-    protected void checkSpread(BufferedImage spread, List<Rectangle> bounds, int firstX, int secondX) {
-        assertEquals(140, spread.getWidth());
-        assertEquals(100, spread.getHeight());
-        Rectangle first = new Rectangle(firstX, 0, 60, 100);
-        Rectangle second = new Rectangle(secondX, 0, 80, 100);
-        assertEquals(List.of(first, second), bounds);
-        checkRegion(spread, first, Color.RED);
-        checkRegion(spread, second, Color.BLUE);
+    protected void checkSpread(String name, BufferedImage spread, List<Rectangle> bounds) {
+        assertEquals(data.getSpread(), size(spread), name);
+        List<Rectangle> expected = data.getLayout().get(name);
+        assertEquals(expected, bounds, name);
+        for (int index = 0; index < expected.size(); index++) {
+            checkRegion(spread, expected.get(index), data.getSpreadColors().get(index));
+        }
     }
 
-    private void checkRegion(BufferedImage image, Rectangle area, Color color) {
+    protected void expectTransparent(BufferedImage image) {
+        assertEquals(data.getTransparent(), size(image));
+        checkRegion(image, new Rectangle(data.getTransparent()), 0);
+    }
+
+    protected void expectGray(BufferedImage preview) {
+        assertEquals(data.getPreview(), size(preview));
+        int gray = preview.getRGB(preview.getWidth() / 2, preview.getHeight() / 2) & 255;
+        assertTrue(gray >= data.getGrayMin() && gray <= data.getGrayMax(),
+                "Fine screentone should average to gray: " + gray);
+    }
+
+    protected void expectPreview(BufferedImage input, BufferedImage preview, int width, int height) {
+        assertEquals(new Dimension(width, height), size(preview));
+        assertNotSame(input, preview);
+    }
+
+    private static Dimension size(BufferedImage image) {
+        return new Dimension(image.getWidth(), image.getHeight());
+    }
+
+    private void checkRegion(BufferedImage image, Rectangle area, int color) {
         for (int y = area.y; y < area.y + area.height; y++) {
             for (int x = area.x; x < area.x + area.width; x++) {
-                if (image.getRGB(x, y) != color.getRGB()) {
-                    assertEquals(color.getRGB(), image.getRGB(x, y), "Pixel at (%d, %d)".formatted(x, y));
+                if (image.getRGB(x, y) != color) {
+                    assertEquals(color, image.getRGB(x, y), "Pixel at (%d, %d)".formatted(x, y));
                 }
             }
         }

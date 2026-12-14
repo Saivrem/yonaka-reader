@@ -8,7 +8,6 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 import java.io.IOException;
 import java.nio.file.Path;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -23,16 +22,14 @@ class ImageIteratorFactoryTest extends BookFixture {
 
     @Test
     void folderWithImagesOnlyInSubfoldersIsNotAReadableVolume() throws IOException {
-        Path chapter = folder("chapter", "page.png");
+        Path chapter = prepare("chapter");
         assertThrows(ImageIteratorException.class, () -> open(directory));
         open(chapter);
-        assertEquals(1, reader.pages().size());
-        assertEquals(chapter.toString(), reader.pages().getFirst().getKey().sourceId());
+        expectSinglePageFrom(chapter);
     }
 
     @Test
     void rejectsUnsupportedFiles() throws IOException {
-        Path text = corrupt("notes.txt");
-        assertThrows(ImageIteratorException.class, () -> open(text));
+        expectRejected("unsupported");
     }
 }

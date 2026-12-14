@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class GifFixture extends BookFixture {
+    private final GifExpectations expected = TestResources.json("/books/gif.json", GifExpectations.class);
     private final List<TrackedStream> streams = new ArrayList<>();
     private byte[] data;
 
@@ -47,7 +48,7 @@ public abstract class GifFixture extends BookFixture {
             assertEquals(pass, streams.size());
             assertNotNull(decoder.next());
             assertTrue(streams.getLast().getBytesRead() < data.length / 2, "Eager GIF read on pass " + pass);
-            for (int index = 2; index <= 650; index++) {
+            for (int index = 2; index <= expected.getLongFrameCount(); index++) {
                 assertNotNull(decoder.next(), "Frame " + index);
             }
             assertNull(decoder.next());
@@ -55,19 +56,17 @@ public abstract class GifFixture extends BookFixture {
         assertEquals(1, streams.getLast().getCloses());
     }
 
-    protected List<AnimationFrame> frames(AnimationClip clip) throws IOException {
+    protected void expectFrames(String name, AnimationClip clip) throws IOException {
         try (AnimationDecoder decoder = clip.getOpener().open()) {
-            List<AnimationFrame> frames = List.of(decoder.next(), decoder.next(), decoder.next());
-            assertNull(decoder.next());
-            assertEquals(3, decoder.loops());
-            return frames;
+            List<AnimationFrame> frames = new ArrayList<>();
+            for (int index = 0; index < expected.frameCount(name); index++) {
+                AnimationFrame frame = decoder.next();
+                assertNotNull(frame, name + " frame " + (index + 1));
+                frames.add(frame);
+            }
+            assertNull(decoder.next(), name);
+            assertEquals(expected.getLoops(), decoder.loops(), name);
+            expected.check(name, frames);
         }
-    }
-
-    protected void checkDelays(List<AnimationFrame> frames, List<Integer> expected) {
-        assertEquals(expected, frames
-                .stream()
-                .map(AnimationFrame::getDelayMillis)
-                .toList());
     }
 }

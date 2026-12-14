@@ -8,159 +8,121 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 import java.io.IOException;
-import java.nio.file.FileSystemException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Map;
 import java.util.function.Supplier;
 
 import static org.dustyroom.support.books.BluePage.assertBlue;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ZipIteratorTest extends BookFixture {
     @Test
     void readsOnlyImagesInNaturalCircularOrder() throws IOException {
-        open(prepare("zip"));
-        assertPage("page1.png", reader.next());
-        assertPage("page2.jpg", reader.next());
-        assertPage("page10.PNG", reader.next());
-        assertPage("page1.png", reader.next());
-        assertPage("page10.PNG", reader.prev());
-        assertPage("page1.png", reader.first());
-        assertPage("page10.PNG", reader.last());
+        openBook("zip");
+        expectPages("zip", reader.next(), reader.next(), reader.next(), reader.next(),
+                reader.prev(), reader.first(), reader.last());
     }
 
     @Test
     void detachedReadUsesOriginalVolumeAndReleasesItsArchive() throws IOException {
-        Path original = archive("first.zip", "first.png");
-        open(original);
-        Supplier<Picture> read = reader.detachedLoad(reader.pages().getFirst());
-        reader.setFile(archive("second.zip", "second.png").toFile());
+        openBook("detached");
+        Supplier<Picture> read = detachFirstPage();
+        selectReplacement();
         reader.init();
         reader.close();
 
-        assertPicture("first.zip", "first.png", read.get());
-        Files.delete(original);
+        expectPages("detached", read.get());
+        deleteSource();
     }
 
     @Test
     void initialPreviousReturnsTheLastImage() throws IOException {
-        open(archive("volume.zip", "page1.png", "page2.png"));
-        assertPage("page2.png", reader.prev());
+        openBook("two-entries");
+        expectPages("zipLast", reader.prev());
     }
 
     @Test
     void keepsNestedEntryMetadata() throws IOException {
-        open(archive("volume.zip", "chapter2/page01.png"));
-        Picture picture = reader.next();
-        assertPicture("volume.zip", "chapter2/page01.png", picture);
-        assertEquals(directory.toFile(), picture.getMetadata().getDir());
+        openBook("nested");
+        expectPages("nested", reader.next());
     }
 
     @Test
     void rejectsEmptyArchive() throws IOException {
-        Path empty = archive("empty.zip");
-        assertThrows(ImageIteratorException.class, () -> open(empty));
+        expectRejected("empty-zip");
     }
 
     @Test
     void rejectsCorruptArchive() throws IOException {
-        Path broken = corrupt("corrupt.zip");
-        assertThrows(ImageIteratorException.class, () -> open(broken));
+        expectRejected("damaged-zip");
     }
 
     @Test
     void rejectsCorruptImageEntryOnRead() throws IOException {
-        open(sampleArchive("bad-image.zip", Map.of("page.jpg", "broken.txt")));
-        assertThrows(ImageIteratorException.class, reader::next);
+        openBook("damaged-entry");
+        expectFileError(assertThrows(ImageIteratorException.class, reader::next));
     }
 
     @Test
     void decodesJfifWithConflictingAdobeColorMarkerInsideZip() throws IOException {
-        open(sampleArchive("volume.zip", Map.of("page.jpg", "conflicting-markers.jpg")));
+        openBook("archived-jpeg");
         assertBlue(reader.next().getImage());
     }
 
     @Test
     void closeIsIdempotentAndClosedIteratorCannotRead() throws IOException {
-        Path zip = archive("volume.zip", "page.png");
-        open(zip);
+        openBook("one-entry");
         reader.close();
         reader.close();
-
-        assertThrows(ImageIteratorException.class, reader::next);
-        assertThrows(ImageIteratorException.class, reader::init);
-        assertThrows(ImageIteratorException.class, reader::nextVol);
-        assertThrows(ImageIteratorException.class, () -> reader.setFile(zip.toFile()));
+        expectClosed();
     }
 
     @Test
     void failedVolumeSwitchLeavesCurrentArchiveUsable() throws IOException {
-        open(prepare("failed-switch"));
-        assertPicture("volume1.zip", "page.png", reader.next());
+        openBook("failed-switch");
+        expectPages("zipStart", reader.next());
         assertThrows(ImageIteratorException.class, reader::nextVol);
-        assertPicture("volume1.zip", "page.png", reader.next());
+        expectPages("zipStart", reader.next());
     }
 
     @Test
     void switchesVolumesCaseInsensitivelyInNaturalOrder() throws IOException {
-        open(prepare("archives"));
-        assertPicture("volume1.zip", "one.png", reader.next());
-        assertPicture("volume2.ZIP", "two.png", reader.nextVol());
-        assertPicture("volume10.zip", "ten.png", reader.nextVol());
-        assertPicture("volume1.zip", "one.png", reader.nextVol());
-        assertPicture("volume10.zip", "ten.png", reader.prevVol());
+        openBook("archives");
+        expectPages("archives", reader.next(), reader.nextVol(), reader.nextVol(), reader.nextVol(), reader.prevVol());
     }
 
     @Test
     void normalizesRelativeSourcesToStableAbsolutePaths() throws IOException {
-        Path zip = archive("volume.zip", "page.png");
-        openRelative(zip);
-        assertTrue(reader.getVolumeRoot().isAbsolute());
-        assertEquals(zip.toFile(), reader.getVolumeRoot());
-        assertEquals(directory.toFile(), reader.next().getMetadata().getDir());
+        openRelative("one-entry");
+        expectFileRoot();
+        expectPages("zipImage", reader.next());
     }
 
     @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows locks an open ZIP")
     void reportsWhenTheCurrentVolumeDisappears() throws IOException {
-        Path zip = archive("volume.zip", "page.png");
-        open(zip);
-        assertPage("page.png", reader.next());
-        Files.delete(zip);
+        openBook("one-entry");
+        expectPages("zipImage", reader.next());
+        deleteSource();
 
-        ImageIteratorException error = assertThrows(ImageIteratorException.class, reader::nextVol);
-        assertEquals("Current ZIP source is no longer available", error.getMessage());
-        assertEquals(zip.toFile(), error.getSource());
+        expectMissingArchive(assertThrows(ImageIteratorException.class, reader::nextVol));
         assertThrows(ImageIteratorException.class, reader::prevVol);
     }
 
     @Test
     @EnabledOnOs(OS.WINDOWS)
     void remainsReadableWhenWindowsRefusesToDeleteAnOpenArchive() throws IOException {
-        Path zip = archive("volume.zip", "page.png");
-        open(zip);
-        assertPage("page.png", reader.next());
-        assertThrows(FileSystemException.class, () -> Files.delete(zip));
-        assertTrue(Files.exists(zip));
-        assertPage("page.png", reader.first());
+        openBook("one-entry");
+        expectPages("zipImage", reader.next());
+        expectLocked();
+        expectPages("zipImage", reader.first());
         reader.close();
-
-        Files.delete(zip);
-        assertFalse(Files.exists(zip));
+        deleteSource();
     }
 
     @Test
     void closingReleasesTheArchiveForDeletion() throws IOException {
-        Path zip = archive("volume.zip", "page.png");
-        open(zip);
-        assertPage("page.png", reader.next());
+        openBook("one-entry");
+        expectPages("zipImage", reader.next());
         reader.close();
-
-        Files.delete(zip);
-        assertFalse(Files.exists(zip));
+        deleteSource();
     }
 }

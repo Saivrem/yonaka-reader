@@ -12,26 +12,11 @@
       "page2.png"
     ],
     "expected": [
-      [
-        "volume1",
-        "page1.png"
-      ],
-      [
-        "volume2",
-        "page1.png"
-      ],
-      [
-        "volume2",
-        "page2.png"
-      ],
-      [
-        "volume1",
-        "page1.png"
-      ],
-      [
-        "volume1",
-        "page2.png"
-      ]
+      {"volume": "volume1", "page": "page1.png", "directory": "volume1"},
+      {"volume": "volume2", "page": "page1.png", "directory": "volume2"},
+      {"volume": "volume2", "page": "page2.png", "directory": "volume2"},
+      {"volume": "volume1", "page": "page1.png", "directory": "volume1"},
+      {"volume": "volume1", "page": "page2.png", "directory": "volume1"}
     ]
   },
   {
@@ -47,26 +32,11 @@
       "page2.png"
     ],
     "expected": [
-      [
-        "volume1.zip",
-        "page1.png"
-      ],
-      [
-        "volume2.zip",
-        "page1.png"
-      ],
-      [
-        "volume2.zip",
-        "page2.png"
-      ],
-      [
-        "volume1.zip",
-        "page1.png"
-      ],
-      [
-        "volume1.zip",
-        "page2.png"
-      ]
+      {"volume": "volume1.zip", "page": "page1.png", "directory": ""},
+      {"volume": "volume2.zip", "page": "page1.png", "directory": ""},
+      {"volume": "volume2.zip", "page": "page2.png", "directory": ""},
+      {"volume": "volume1.zip", "page": "page1.png", "directory": ""},
+      {"volume": "volume1.zip", "page": "page2.png", "directory": ""}
     ]
   }
 ]

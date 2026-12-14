@@ -11,7 +11,7 @@ public final class VolumeCase {
     private String source;
     private List<String> volumes;
     private String[] pages;
-    private List<List<String>> expected;
+    private List<PageMetadata> expected;
 
     @Override
     public String toString() {

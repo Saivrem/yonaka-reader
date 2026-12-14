@@ -1,0 +1,8 @@
+{
+  "source": "bad-image.zip",
+  "archives": {
+    "bad-image.zip": {
+      "page.jpg": "broken.txt"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "scanSize": 64,
+  "scanPixels": [[8, 32, -16777216], [56, 32, -1]],
+  "lastVolume": "10.pdf",
+  "previewWidth": 60,
+  "previewHeight": 75,
+  "previewSize": [50, 75],
+  "pageWidth": 3000,
+  "pageHeight": 6000,
+  "rotation": 90,
+  "pixelLimit": 8388608,
+  "coverSize": [960, 480],
+  "unlocked": "1.pdf",
+  "locked": "2.pdf",
+  "passwordWarning": "2.pdf requires a password. Open an unlocked copy to read it."
+}
