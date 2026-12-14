@@ -35,7 +35,16 @@ if (!$codePage) {
 }
 $codePage.InnerText = 'UTF-8'
 $manifest.Save($path)
-Invoke-ManifestTool -manifest $path "-outputresource:$Launcher;#1"
+
+# jpackage can mark the finished launcher read-only.
+$file = Get-Item -LiteralPath $Launcher
+$readOnly = $file.IsReadOnly
+try {
+    $file.IsReadOnly = $false
+    Invoke-ManifestTool -manifest $path "-outputresource:$Launcher;#1"
+} finally {
+    $file.IsReadOnly = $readOnly
+}
 
 # Verify the embedded resource, including jpackage's existing high-DPI support.
 Invoke-ManifestTool "-inputresource:$Launcher;#1" "-out:$path"
