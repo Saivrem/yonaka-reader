@@ -102,12 +102,14 @@ All package tasks appear under Gradle's **distribution** group and must run on t
 target OS. CI tests the embedded runtime before packaging, then extracts each MSI/DEB
 and repeats the SQLite smoke test with the extracted runtime. On disposable GitHub-hosted
 runners it also installs and uninstalls MSI/DEB, checks that binaries are removed and
-that sentinel user data/books remain. Windows checks the uninstall registration,
+that sentinel user data/books remain. Windows CI opens the MSI wizard, clicks
+**Select all**, changes individual choices, checks navigation and cancels setup.
+It also checks the executable display name, uninstall registration,
 default handlers and the list of options for no selection, a subset and all formats.
 It runs the installed and portable EXEs against real ZIP books, checks the displayed
 page title and closes each window.
-The lifecycle script refuses to run on developer workstations. Installer UI and desktop
-integration still require manual platform checks.
+The lifecycle script refuses to run on developer workstations. The handoff to
+Settings and opening files from Explorer still require manual platform checks.
 
 ## Automatic releases
 

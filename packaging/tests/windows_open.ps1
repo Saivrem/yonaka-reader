@@ -5,6 +5,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Launcher)
+if ($info.FileDescription -cne 'Yonaka Reader' -or $info.ProductName -cne 'Yonaka Reader') {
+    throw "Unexpected Windows name: '$($info.FileDescription)' / '$($info.ProductName)'"
+}
+
 $book = Join-Path $WorkDir $BookName
 [void] [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($book))
 Compress-Archive -LiteralPath 'src/test/resources/motion/grid.png' -DestinationPath $book

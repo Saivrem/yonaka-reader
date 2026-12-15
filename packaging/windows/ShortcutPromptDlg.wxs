@@ -29,7 +29,6 @@
           <?foreach Ext in $(var.Formats) ?>
             <Publish Property="READER_$(var.Ext)" Value="1">1</Publish>
           <?endforeach?>
-          <Publish Event="NewDialog" Value="ShortcutPromptDlg">1</Publish>
         </Control>
         <Control Id="Instructions" Type="Text" X="22" Y="185" Width="325" Height="36"
                  Text="If you select any file types, Windows Settings will open when you click Finish. Confirm your choices there to change your defaults." />
