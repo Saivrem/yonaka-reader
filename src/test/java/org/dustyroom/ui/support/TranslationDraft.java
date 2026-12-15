@@ -30,7 +30,9 @@ public final class TranslationDraft {
         assertEquals(0, labels.getSelectedIndex(), "Initial selection");
         assertEquals(title, labels.getSelectedValue());
         assertEquals(unchanged.getMessages().get("bookmarks.title"), value.getText());
-        value.setText(replacement);
+
+        // Quoted CSV fields retain the checkout's line endings. Enter inserts LF in the editor.
+        value.setText(replacement.replace("\r\n", "\n"));
     }
 
     public void visitUntranslatedLabel(String label) {
