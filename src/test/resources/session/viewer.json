@@ -1,0 +1,97 @@
+{
+  "books": {
+    "pair": ["one", "two"],
+    "trilogy": ["one", "two", "three"],
+    "four": ["one", "two", "three", "four"],
+    "five": ["one", "two", "three", "four", "five"],
+    "expanded": ["inserted", "one", "two", "three"],
+    "cover": ["cover", "wide", "portrait"],
+    "landscape": ["wide", "portrait"],
+    "animated": ["one.gif", "two.gif", "three.png"],
+    "broken": ["broken-page"],
+    "badPreview": ["one", "two", "bad"],
+    "damaged": ["good", "broken", "third"],
+    "single": ["only"]
+  },
+  "portrait": {"width": 4, "height": 8},
+  "pageSizes": {
+    "wide": {"width": 8, "height": 4},
+    "one.gif": {"width": 6, "height": 10},
+    "two.gif": {"width": 4, "height": 5}
+  },
+  "animations": {
+    "manga": [
+      {"x": 8, "y": 0, "width": 6, "height": 10},
+      {"x": 0, "y": 0, "width": 8, "height": 10}
+    ],
+    "comics": [
+      {"x": 0, "y": 0, "width": 6, "height": 10},
+      {"x": 6, "y": 0, "width": 8, "height": 10}
+    ]
+  },
+  "positions": {
+    "folder": {"pageNumber":2, "pageCount":2, "readingMode":"MANGA"},
+    "history": {"sourceId":"four", "pageId":"four", "pageNumber":4, "pageCount":4, "twoPageMode":true, "readingMode":"MANGA"},
+    "bookmark": {"sourceId":"four", "pageId":"two", "pageNumber":1, "pageCount":3, "twoPageMode":false, "shiftedPairing":true, "readingMode":"COMICS"},
+    "beforeInsertion": {"sourceId":"expanded", "pageId":"two", "pageNumber":2, "pageCount":3, "twoPageMode":true, "readingMode":"COMICS"},
+    "afterInsertion": {"sourceId":"expanded", "pageId":"two", "pageNumber":3, "pageCount":4, "twoPageMode":true, "readingMode":"COMICS"},
+    "removedPage": {"sourceId":"pair", "pageId":"deleted", "pageNumber":50, "pageCount":100, "readingMode":"MANGA"},
+    "nextChapter": {"sourceId":"trilogy", "pageId":"two", "pageNumber":2, "pageCount":3, "readingMode":"MANGA"},
+    "missing": {"sourceId":"missing.zip", "pageId":"p", "pageNumber":2, "pageCount":5, "readingMode":"COMICS"},
+    "earlier": {"sourceId":"missing.zip", "pageId":"p", "pageNumber":1, "pageCount":5, "readingMode":"MANGA"}
+  },
+  "spreads": {
+    "bookmark": {"firstPage":2, "lastPage":2, "twoPageMode":false, "shiftedPairing":true, "readingMode":"COMICS"},
+    "afterInsertion": {"firstPage":3, "lastPage":4, "twoPageMode":true, "shiftedPairing":false, "readingMode":"COMICS"},
+    "first": {"firstPage":1, "lastPage":1, "twoPageMode":false, "shiftedPairing":false, "readingMode":"MANGA"},
+    "second": {"firstPage":2, "lastPage":2, "twoPageMode":false, "shiftedPairing":false, "readingMode":"MANGA"},
+    "comicsPair": {"firstPage":2, "lastPage":3, "twoPageMode":true, "shiftedPairing":false, "readingMode":"COMICS"},
+    "animationEnd": {"firstPage":3,"lastPage":3,"twoPageMode":true,"shiftedPairing":false,"readingMode":"COMICS"},
+    "shiftedCover": {"firstPage":1,"lastPage":1,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"},
+    "shiftedLandscape": {"firstPage":2,"lastPage":2,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"},
+    "afterLandscape": {"firstPage":3,"lastPage":3,"twoPageMode":true,"shiftedPairing":true,"readingMode":"MANGA"},
+    "comicsEnd": {"firstPage":4, "lastPage":4, "twoPageMode":true, "shiftedPairing":false, "readingMode":"COMICS"}
+  },
+  "decodes": {
+    "failedTurn": [1,1,0],
+    "retriedTurn": [1,2,0],
+    "rapidTurn": [1,0,1],
+    "failedPreview": [1,1,1],
+    "single": [1],
+    "pairPrefetched": [1,1],
+    "reloaded": [2,1],
+    "stalePrefetch": [1,1,0],
+    "currentPrefetch": [1,1,1],
+    "landscapeOnly": [1,0],
+    "originalCached": [1,0]
+  },
+  "callbacks": {
+    "beforeCleanup": [],
+    "afterCleanup": ["first","second"],
+    "alreadyClosed": ["first","second","third"]
+  },
+  "messages": {
+    "first": ["First page"],
+    "both": ["First page", "Last page"],
+    "range": ["Page must be between 1 and 4", "Page must be between 1 and 4"],
+    "source": ["Broken source"],
+    "reopen": ["Failed to decode one"],
+    "replacement": ["Failed to decode broken-page"],
+    "navigation": ["Failed to decode broken"],
+    "retry": ["Failed to decode broken", "Failed to decode broken"],
+    "save": ["Reading can continue, but settings or progress could not be saved. Check the reader database location and available disk space."],
+    "reset": ["Reset failed. The reader database could not be cleared. Your books were not touched. Check that storage is available and try again."]
+  },
+  "titles": {
+    "latest": "trilogy - three",
+    "pairSecond": "pair - two",
+    "replacement": "single - only",
+    "pairFirst": "pair - one",
+    "portraits": "trilogy - one + two",
+    "wide": "landscape - wide",
+    "portrait": "landscape - portrait",
+    "lastGood": "damaged - good"
+  },
+  "volumes": ["1.zip", "2.zip"],
+  "pages": ["1.png", "2.png"]
+}

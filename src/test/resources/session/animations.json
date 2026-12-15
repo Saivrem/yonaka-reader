@@ -1,0 +1,51 @@
+[
+  {
+    "name":"lateTicks",
+    "frames":[1,2,3,4,5,6,7], "delayMillis":100, "loops":0,
+    "buffered":2,
+    "ticks":[
+      {"millis":0, "frame":1},
+      {"millis":120, "frame":2},
+      {"millis":200, "frame":3},
+      {"millis":450, "frame":5}
+    ],
+    "passes":1, "errors":[]
+  },
+  {
+    "name":"readAhead",
+    "frames":[1,1,1,1], "delayMillis":100, "loops":0,
+    "buffered":2,
+    "ticks":[
+      {"millis":0, "frame":1, "readsBefore":2},
+      {"millis":1, "frame":1, "readsBefore":3, "readsAfter":3}
+    ],
+    "passes":1, "errors":[]
+  },
+  {
+    "name":"finite",
+    "frames":[1,2,3], "delayMillis":100, "loops":3,
+    "buffered":1,
+    "ticks":[
+      {"millis":0, "frame":1},
+      {"millis":100, "frame":2},
+      {"millis":200, "frame":3},
+      {"millis":300, "frame":1},
+      {"millis":400, "frame":2},
+      {"millis":500, "frame":3},
+      {"millis":600, "frame":1},
+      {"millis":700, "frame":2},
+      {"millis":800, "frame":3}
+    ],
+    "finishedAt":1000, "retained":{"millis":2000, "frame":3},
+    "passes":3, "errors":[]
+  },
+  {
+    "name":"failure", "decodeError":"broken GIF", "finishedAt":0,
+    "passes":1, "errors":["broken GIF"]
+  },
+  {
+    "name":"pending", "blocked":true,
+    "frames":[1], "delayMillis":100, "loops":0,
+    "passes":1, "errors":[]
+  }
+]

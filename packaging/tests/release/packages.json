@@ -1,0 +1,8 @@
+{
+  "package-0.17.0.dmg": "Reader for macOS",
+  "package-0.17.0.msi": "Reader Windows installer",
+  "package-0.17.0.zip": "Reader portable Windows",
+  "package-0.17.0.deb": "Reader Debian package",
+  "package-0.17.0.tar.gz": "Reader portable Linux",
+  "package-0.17.0.jar": "Reader runnable JAR"
+}

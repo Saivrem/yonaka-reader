@@ -1,0 +1,11 @@
+{
+  "root": "root",
+  "title": "Work",
+  "sources": [
+    {
+      "path": "volume",
+      "title": "Images",
+      "directory": true
+    }
+  ]
+}

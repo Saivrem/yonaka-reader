@@ -1,0 +1,4 @@
+Mac OS X,,,home/Library/Application Support/YonakaReader
+Windows 11,APPDATA,appdata,appdata/YonakaReader
+Linux,XDG_DATA_HOME,xdg,xdg/yonaka-reader
+Linux,XDG_DATA_HOME,relative,home/.local/share/yonaka-reader

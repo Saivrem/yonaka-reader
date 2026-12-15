@@ -1,0 +1,8 @@
+{
+  "source": "volume.zip",
+  "archives": {
+    "volume.zip": {
+      "page.png": "blue.png"
+    }
+  }
+}

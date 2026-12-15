@@ -1,0 +1,17 @@
+{
+  "id": "work",
+  "title": "Work",
+  "root": "root",
+  "chapters": [
+    {
+      "id": "first",
+      "lastRead": 10,
+      "finished": true
+    },
+    {
+      "id": "second",
+      "lastRead": 20,
+      "finished": false
+    }
+  ]
+}

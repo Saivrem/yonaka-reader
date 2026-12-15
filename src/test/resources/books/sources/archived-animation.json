@@ -1,0 +1,8 @@
+{
+  "source": "animation.zip",
+  "archives": {
+    "animation.zip": {
+      "nested/animation.gif": "retain.gif"
+    }
+  }
+}

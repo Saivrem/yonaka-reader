@@ -1,0 +1,62 @@
+[
+  {
+    "name": "numbers",
+    "input": [
+      "10",
+      "2",
+      "1",
+      "20",
+      "3"
+    ],
+    "expected": [
+      "1",
+      "2",
+      "3",
+      "10",
+      "20"
+    ]
+  },
+  {
+    "name": "chapters",
+    "input": [
+      "ch2_page10.png",
+      "ch2_page2.png",
+      "ch10_page1.png",
+      "ch2_page1.png"
+    ],
+    "expected": [
+      "ch2_page1.png",
+      "ch2_page2.png",
+      "ch2_page10.png",
+      "ch10_page1.png"
+    ]
+  },
+  {
+    "name": "zeros",
+    "input": [
+      "1",
+      "001",
+      "01",
+      "0001"
+    ],
+    "expected": [
+      "0001",
+      "001",
+      "01",
+      "1"
+    ]
+  },
+  {
+    "name": "volumes with spaces",
+    "input": [
+      "Book 10",
+      "Book 2",
+      "Book 1"
+    ],
+    "expected": [
+      "Book 1",
+      "Book 2",
+      "Book 10"
+    ]
+  }
+]

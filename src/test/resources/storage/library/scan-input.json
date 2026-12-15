@@ -1,0 +1,17 @@
+{
+  "root": "source",
+  "page": "invalid page to catch eager decoding",
+  "archives": {
+    "10.zip": "p.png",
+    "2.zip": "p.jpg",
+    "empty.zip": "readme.txt",
+    "nested/1.zip": "p.gif",
+    "nested/10.CBZ": "page.png",
+    "nested/deeper/ignored.zip": "page.png"
+  },
+  "files": {
+    "broken.zip": "broken",
+    "cover.png": "image decoding is deliberately deferred",
+    "nested/cover.jpg": "image"
+  }
+}

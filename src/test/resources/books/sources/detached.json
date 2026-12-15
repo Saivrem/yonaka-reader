@@ -1,0 +1,12 @@
+{
+  "source": "first.zip",
+  "replacement": "second.zip",
+  "archives": {
+    "first.zip": {
+      "first.png": "blue.png"
+    },
+    "second.zip": {
+      "second.png": "blue.png"
+    }
+  }
+}

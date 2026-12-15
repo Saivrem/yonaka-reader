@@ -1,0 +1,10 @@
+[
+  {"name": "image", "files": ["chapter/page.png"], "accepted": true, "expectedOpen": ["chapter/page.png"], "expectedErrors": []},
+  {"name": "Japanese ZIP", "files": ["日本語 book.zip"], "accepted": true, "expectedOpen": ["日本語 book.zip"], "expectedErrors": []},
+  {"name": "upper-case CBZ", "files": ["volume.CBZ"], "accepted": true, "expectedOpen": ["volume.CBZ"], "expectedErrors": []},
+  {"name": "upper-case PDF", "files": ["volume.PDF"], "accepted": true, "expectedOpen": ["volume.PDF"], "expectedErrors": []},
+  {"name": "directory", "files": ["chapter folder"], "accepted": true, "expectedOpen": ["chapter folder"], "expectedErrors": []},
+  {"name": "multiple files", "files": ["a.zip", "b.zip"], "accepted": false, "expectedOpen": [], "expectedErrors": ["Drop one image, PDF, ZIP/CBZ archive, or folder at a time."]},
+  {"name": "plain text", "text": "a.zip", "accepted": false, "expectedOpen": [], "expectedErrors": []},
+  {"name": "empty list", "files": [], "accepted": false, "expectedOpen": [], "expectedErrors": ["Drop one image, PDF, ZIP/CBZ archive, or folder at a time."]}
+]

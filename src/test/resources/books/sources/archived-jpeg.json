@@ -1,0 +1,8 @@
+{
+  "source": "volume.zip",
+  "archives": {
+    "volume.zip": {
+      "page.jpg": "conflicting-markers.jpg"
+    }
+  }
+}

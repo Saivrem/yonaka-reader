@@ -1,0 +1,61 @@
+{
+  "shortcuts": {"openFile": "ctrl pressed O", "nextImage": "RIGHT"},
+  "labels": {"openFile": "Test Action", "toggleFullscreen": "Fullscreen"},
+  "library": {"library": "ctrl pressed L"},
+  "libraryCommand": {
+    "id": "library",
+    "name": "ui.library",
+    "description": "ui.open_library",
+    "expectedKey": "ctrl L",
+    "hints": {
+      "en-US": "Open the library",
+      "ru-RU": "Открыть библиотеку",
+      "ja-JP": "ライブラリを開く"
+    }
+  },
+  "conflict": {"openFile": "shift pressed P"},
+  "typing": {"nextImage": "ctrl shift pressed LEFT", "exit": "pressed Q"},
+  "custom": {"nextImage": "", "shiftPairing": "shift pressed J"},
+  "bindings": {
+    "defaults": {"ctrl O":"openFile", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "custom": {"ctrl O":"openFile", "shift J":"shiftPairing", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "library": {"ctrl O":"openFile", "ctrl L":"library", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "saved": {"shift P":"openFile", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "restored": {"ctrl O":"openFile", "shift P":"shiftPairing", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "READING": {"ctrl O":"openFile", "ctrl shift LEFT":"nextImage", "Q":"exit", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "EDITING": {"ctrl O":"openFile"},
+    "BROWSING": {"ctrl O":"openFile", "Q":"exit"}
+  },
+  "topLevel": ["File", "View", "Navigation", "Bookmarks", "Options", "Help"],
+  "menus": {
+    "File": [
+      {"action": "openFile"}, {"text": "Open Recent"}, {"action": "home"},
+      {"action": "library"}, null, {"action": "exit"}
+    ],
+    "Open Recent": [{"text": "No recently read books"}],
+    "View": [
+      {"action": "toggleThumbnails"}, {"action": "openPageGrid"}, {"action": "shiftPairing"}, null,
+      {"action": "fitHeight"}, {"action": "fitWidth"}, {"action": "fitScreen"}, null,
+      {"action": "zoomIn"}, {"action": "zoomOut"}
+    ],
+    "Navigation": [
+      {"action": "nextImage"}, {"action": "prevImage"}, {"action": "firstImage"}, {"action": "lastImage"},
+      {"action": "prevVolume"}, {"action": "nextVolume"}, {"action": "goToPage"}
+    ],
+    "Bookmarks": [
+      {"action": "addBookmark"}, null, {"text": "No bookmarks yet"}, null, {"action": "manageBookmarks"}
+    ],
+    "Options": [{"action": "settings"}, null, {"text": "Reading Mode"}, {"text": "Theme"}],
+    "Reading Mode": [
+      {"action": "setComicsReadingMode"}, {"action": "setMangaReadingMode"}, {"action": "toggleTwoPageMode"}
+    ],
+    "Theme": [{"text": "System"}, {"text": "Ayu Light"}, {"text": "Ayu Dark"}],
+    "Help": [{"action": "showAbout"}, {"action": "reportIssue"}, null, {"action": "resetComicDatabase"}]
+  },
+  "fullscreenItems": [null, {"action": "toggleFullscreen"}],
+  "fullscreenKey": "F9",
+  "openTitle": "Test Action",
+  "openKey": "ctrl pressed O",
+  "openInvocations": ["openFile"],
+  "libraryInvocations": ["library", "library", "library"]
+}

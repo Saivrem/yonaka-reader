@@ -1,0 +1,11 @@
+{
+  "source": "volume/page1.png",
+  "replacement": "empty",
+  "folders": {
+    "volume": [
+      "page1.png",
+      "page2.png"
+    ],
+    "empty": []
+  }
+}

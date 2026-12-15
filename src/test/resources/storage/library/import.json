@@ -1,0 +1,16 @@
+{
+  "root": "",
+  "title": "夜中",
+  "sources": [
+    {
+      "path": "10.zip",
+      "title": "10.zip",
+      "directory": false
+    },
+    {
+      "path": "2.zip",
+      "title": "2.zip",
+      "directory": false
+    }
+  ]
+}

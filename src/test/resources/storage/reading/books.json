@@ -1,0 +1,7 @@
+[
+  {"name":"directory", "format":"directory", "book":"pages", "pages":["01.png","02.png","03.png"], "target":2, "expected":"pages-2-3"},
+  {"name":"ZIP with nested pages", "format":"zip", "book":"book.zip", "pages":["chapter/01.png","chapter/02.png","chapter/03.png"], "target":2, "expected":"pages-2-3"},
+  {"name":"uppercase CBZ", "format":"cbz", "book":"book.CBZ", "pages":["chapter/01.png","chapter/02.png","chapter/03.png"], "target":2, "expected":"pages-2-3"},
+  {"name":"uppercase PDF", "format":"pdf", "book":"book.PDF", "pageCount":3, "target":2, "expected":"pages-2-3"},
+  {"name":"six-page PDF", "format":"pdf", "book":"long.pdf", "pageCount":6, "target":4, "expected":"pages-4-5"}
+]

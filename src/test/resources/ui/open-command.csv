@@ -1,0 +1,2 @@
+openFile,ui.open,ui.open_an_image_zip_cbz_archive_or_folder,ctrl pressed O,Open…,"Open an image, PDF, ZIP/CBZ archive or folder",ctrl pressed O
+reportIssue,ui.report_issue,ui.report_issue_hint,,Report an issue,Open the new issue form on GitHub,

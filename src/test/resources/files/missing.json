@@ -1,0 +1,22 @@
+[
+  {
+    "name": "null",
+    "path": null
+  },
+  {
+    "name": "empty",
+    "path": ""
+  },
+  {
+    "name": "space",
+    "path": " "
+  },
+  {
+    "name": "existing relative directory",
+    "path": "."
+  },
+  {
+    "name": "invalid",
+    "path": "invalid\u0000path"
+  }
+]

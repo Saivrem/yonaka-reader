@@ -1,0 +1,9 @@
+{
+  "size": 20,
+  "still": "#FF0000",
+  "left": "#0000FF",
+  "right": "#FFFF00",
+  "replacement": "#00FF00",
+  "frameDurationMillis": 60000,
+  "frames": 32
+}

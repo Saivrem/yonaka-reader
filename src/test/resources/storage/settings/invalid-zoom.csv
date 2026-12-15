@@ -1,0 +1,5 @@
+not a number,NaN
+infinite,Infinity
+unknown,invalid
+below minimum,0
+above maximum,21

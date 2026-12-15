@@ -1,0 +1,22 @@
+{
+  "works": [
+    {"root":"/mixed","title":"Mixed","sources":[
+      {"path":"/mixed/pages","title":"Pages","directory":true},
+      {"path":"/mixed/extra.zip","title":"Extra","directory":false}
+    ]},
+    {"root":"/empty","title":"Empty","sources":[]},
+    {"root":"/","title":"Single","sources":[{"path":"/last.zip","title":"Last","directory":false}]}
+  ],
+  "edit":" Revised ",
+  "initial":[{"root":"/","title":"Single","sources":[{"path":"/last.zip","title":"Last","directory":false}]}],
+  "archiveOnly":[
+    {"root":"/mixed","title":"Revised","sources":[{"path":"/mixed/extra.zip","title":"Extra","directory":false}]},
+    {"root":"/","title":"Single","sources":[{"path":"/last.zip","title":"Last","directory":false}]}
+  ],
+  "bothChapters":[
+    {"root":"/mixed","title":"Revised","sources":[
+      {"path":"/mixed/pages","title":"Pages","directory":true},
+      {"path":"/mixed/extra.zip","title":"Extra","directory":false}
+    ]}
+  ]
+}

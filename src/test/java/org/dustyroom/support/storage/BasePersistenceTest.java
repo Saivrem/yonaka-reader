@@ -1,0 +1,120 @@
+package org.dustyroom.support.storage;
+
+import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.persistence.SqliteReaderStore;
+import org.dustyroom.be.utils.SqliteUtils;
+import org.dustyroom.support.books.ImageTestFixtures;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.List;
+
+import static org.dustyroom.support.TestResources.json;
+import static org.dustyroom.support.TestResources.text;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public abstract class BasePersistenceTest {
+    @TempDir
+    protected Path directory;
+    protected Path database;
+    private SqliteReaderStore current;
+    private byte[] originalBook;
+
+    @BeforeEach
+    protected final void selectDatabase() {
+        database = directory.resolve("reader.sqlite3");
+    }
+
+    protected final SqliteReaderStore openStore() {
+        return new SqliteReaderStore(database);
+    }
+
+    protected final SqliteReaderStore store() {
+        if (current == null) {
+            current = openStore();
+        }
+        return current;
+    }
+
+    protected final void reopen() {
+        closeStore();
+        current = openStore();
+    }
+
+    @AfterEach
+    protected final void closeStore() {
+        if (current != null) {
+            current.close();
+            current = null;
+        }
+    }
+
+    protected final ReaderSettings settings(String name) {
+        return json("/storage/settings/" + name + ".json", ReaderSettings.class);
+    }
+
+    protected final BookState book(String name) {
+        return json("/storage/books/" + name + ".json", BookState.class);
+    }
+
+    protected final void assertSaved(BookState expected) {
+        assertEquals(expected, store().book(expected.getSourceId()).orElseThrow(), expected.getSourceId());
+    }
+
+    protected final LibraryImport standalone(String name) {
+        String path = directory.resolve(name).toString();
+        return new LibraryImport(path, name, List.of(new LibrarySource(path, name, false)));
+    }
+
+    protected final Path writeUserBook(String name) throws IOException {
+        Path path = ImageTestFixtures.writeZip(directory.resolve(name), "page.png");
+        originalBook = Files.readAllBytes(path);
+        return path;
+    }
+
+    protected final void assertBookUntouched(Path path) throws IOException {
+        assertArrayEquals(originalBook, Files.readAllBytes(path), path.toString());
+    }
+
+    protected final String sql(String name) {
+        return text("/storage/sql/" + name + ".sql");
+    }
+
+    protected final void execute(String name, Object... parameters) throws SQLException {
+        try (Connection connection = SqliteUtils.connect(database);
+             PreparedStatement statement = SqliteUtils.prepare(connection, sql(name), parameters)) {
+            statement.execute();
+        }
+    }
+
+    protected final Object scalar(String name) throws SQLException {
+        try (Connection connection = SqliteUtils.connect(database);
+             PreparedStatement statement = connection.prepareStatement(sql(name));
+             ResultSet rows = statement.executeQuery()) {
+            assertTrue(rows.next(), name);
+            Object value = rows.getObject(1);
+            assertFalse(rows.next(), name);
+            return value;
+        }
+    }
+
+    protected final void assertCurrentSchema() throws SQLException {
+        DatabaseVersions expected = json("/storage/sql/current-versions.json", DatabaseVersions.class);
+        DatabaseVersions actual = new DatabaseVersions((int) scalar("reader-version"), (int) scalar("library-version"));
+        assertEquals(expected, actual);
+    }
+}

@@ -1,0 +1,5 @@
+[
+  {"language": "en-US", "texts": ["Open a book", "Page 3 / 10", "Yes", "Show thumbnails"], "page": "Page 5", "loading": "Loading…", "empty": "No book open"},
+  {"language": "ru-RU", "texts": ["Открыть книгу", "Страница 3 / 10", "Да", "Показать миниатюры"], "loading": "Загрузка…", "empty": "Нет книги"},
+  {"language": "ja-JP", "texts": ["本を開く", "3 / 10 ページ", "はい", "サムネイルを表示"], "loading": "読み込み中…", "empty": "未選択"}
+]

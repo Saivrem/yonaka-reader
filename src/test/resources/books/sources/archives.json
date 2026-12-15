@@ -1,0 +1,14 @@
+{
+  "source": "volume1.zip",
+  "archives": {
+    "volume1.zip": {
+      "one.png": "blue.png"
+    },
+    "volume2.ZIP": {
+      "two.png": "blue.png"
+    },
+    "volume10.zip": {
+      "ten.png": "blue.png"
+    }
+  }
+}

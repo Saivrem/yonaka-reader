@@ -1,0 +1,29 @@
+{
+  "pages": {
+    "first": {"width":60, "height":100},
+    "second": {"width":40, "height":50},
+    "single": {"width":30, "height":50},
+    "left": {"width":30, "height":50},
+    "right": {"width":40, "height":80},
+    "screentone": {"width":3024, "height":4032}
+  },
+  "colors": {
+    "first": -65536, "second": -16776961, "single": -65536, "left": 0, "right": 0
+  },
+  "layout": {
+    "comics": [
+      {"x":0, "y":0, "width":60, "height":100},
+      {"x":60, "y":0, "width":80, "height":100}
+    ],
+    "manga": [
+      {"x":80, "y":0, "width":60, "height":100},
+      {"x":0, "y":0, "width":80, "height":100}
+    ]
+  },
+  "spread": {"width":140, "height":100},
+  "spreadColors": [-65536, -16776961],
+  "transparent": {"width":88, "height":80},
+  "preview": {"width":432, "height":576},
+  "grayMin": 120,
+  "grayMax": 136
+}
