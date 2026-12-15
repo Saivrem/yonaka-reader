@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
-final class SessionView implements ViewerView {
+public final class SessionView implements ViewerView {
     final List<ViewerFrame> frames = new CopyOnWriteArrayList<>();
     final List<String> errors = new CopyOnWriteArrayList<>();
     final List<String> hints = new CopyOnWriteArrayList<>();
