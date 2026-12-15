@@ -13,17 +13,22 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $formats = (Get-Content -Raw "$PSScriptRoot/windows_handlers.json" | ConvertFrom-Json).PSObject.Properties.Name |
     ForEach-Object { $_.Substring(1).ToUpperInvariant() }
 
-function Wait-Control([string] $name) {
+function Wait-Control([string] $name, [string] $state) {
     $deadline = [DateTime]::UtcNow.AddSeconds(15)
     do {
         if ($setup.HasExited) { throw "Setup exited with $($setup.ExitCode) before '$name'" }
         $windows = [AutomationElement]::RootElement.FindAll([TreeScope]::Children, $owner)
+        $visible = [Collections.Generic.List[string]]::new()
         try {
-            $visible = foreach ($window in $windows) {
+            foreach ($window in $windows) {
                 foreach ($control in $window.FindAll([TreeScope]::Descendants, [Condition]::TrueCondition)) {
                     $label = ([string]$control.Current.Name).Replace('&', '').Trim([char[]]' <>')
-                    if ($label -eq $name -and $control.Current.IsEnabled) { return $control }
-                    $label
+                    $visible.Add($label)
+                    if ($label -ne $name -or -not $control.Current.IsEnabled) { continue }
+                    if ($state -and $control.GetCurrentPattern([TogglePattern]::Pattern).Current.ToggleState -ne $state) {
+                        continue
+                    }
+                    return $control
                 }
             }
         } catch [ElementNotAvailableException] {
@@ -31,7 +36,7 @@ function Wait-Control([string] $name) {
         }
         Start-Sleep -Milliseconds 150
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw "Missing '$name' in setup. Found: $($visible -join ', ')"
+    throw "Expected '$name' $state in setup. Found: $($visible -join ', ')"
 }
 
 function Invoke-SetupButton([string] $name) {
@@ -40,14 +45,11 @@ function Invoke-SetupButton([string] $name) {
 }
 
 function Assert-Selection([string[]] $expected) {
-    $checked = foreach ($format in $formats) {
-        $box = (Wait-Control $format).GetCurrentPattern([TogglePattern]::Pattern)
-        if ($box.Current.ToggleState -eq [ToggleState]::On) { $format }
+    foreach ($format in $formats) {
+        $state = if ($expected -contains $format) { 'On' } else { 'Off' }
+        $null = Wait-Control $format $state
     }
-    if (($checked -join ',') -cne ($expected -join ',')) {
-        throw "Expected [$expected], checked [$checked]"
-    }
-    Write-Host "Checked formats: [$checked]"
+    Write-Host "Checked formats: [$expected]"
 }
 
 # Exercise the wizard in full UI mode. Cancel before installation or launching Settings.
