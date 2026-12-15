@@ -1,0 +1,16 @@
+{
+  "works": [{
+    "id": "grid",
+    "title": "Grid",
+    "root": "src/test/resources/motion",
+    "chapters": [{
+      "id": "first",
+      "source": {
+        "path": "src/test/resources/motion",
+        "title": "Grid",
+        "directory": true
+      }
+    }]
+  }],
+  "available": ["first"]
+}

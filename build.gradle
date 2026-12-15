@@ -12,7 +12,7 @@ tasks.withType(JavaExec).configureEach {
 }
 
 group = 'org.dustyroom'
-version = '0.25.3'
+version = '0.25.4'
 
 tasks.register('printVersion') {
     description = 'Print the release version for automation.'

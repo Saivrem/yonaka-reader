@@ -63,6 +63,15 @@ public final class LibraryPanel extends JPanel {
         UiText.bind(this, "content", LibraryPanel::render);
     }
 
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        // Swing skips the detached shelf while showing an empty result or chapter details.
+        if (collection != null && collection.getParent() == null) {
+            SwingUtilities.updateComponentTreeUI(collection);
+        }
+    }
+
     private static JButton button(String title, Runnable action) {
         JButton button = UiText.button(title);
         button.addActionListener(_ -> action.run());
