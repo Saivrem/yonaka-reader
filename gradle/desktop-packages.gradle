@@ -38,6 +38,8 @@ tasks.register('compileDesktopSmoke', JavaCompile) {
 
 ['Windows', 'Linux'].each { platform ->
     def windows = platform == 'Windows'
+    // Windows uses the launcher's file description as its display name in Open with.
+    def appDescription = windows ? appName : "${appName} - manga and image archive reader"
     def directory = root.map { it.dir(platform.toLowerCase(Locale.ROOT)) }
     def image = directory.map { it.dir("image/${appName}") }
     def requireHost = {
@@ -58,7 +60,7 @@ tasks.register('compileDesktopSmoke', JavaCompile) {
             def icon = windows ? root.get().file('Yonaka.ico').asFile : file('src/main/resources/org/dustyroom/ui/branding/yonaka-original.png')
             commandLine([packager(), '--type', 'app-image', '--name', appName,
                          '--app-version', appVersion, '--vendor', 'Dustyroom',
-                         '--description', 'Yonaka Reader - manga and image archive reader',
+                         '--description', appDescription,
                          '--input', root.get().dir('input').asFile.absolutePath,
                          '--main-jar', tasks.named('fatJar').get().archiveFileName.get(),
                          '--main-class', 'org.dustyroom.Main',
@@ -104,7 +106,7 @@ tasks.register('compileDesktopSmoke', JavaCompile) {
             delete(directory.get().dir(format), directory.get().dir('installer-temp'))
             def arguments = [packager(), '--type', format, '--name', appName,
                              '--app-version', appVersion, '--vendor', 'Dustyroom',
-                             '--description', 'Yonaka Reader - manga and image archive reader',
+                             '--description', appDescription,
                              '--app-image', image.get().asFile.absolutePath,
                              '--dest', directory.get().dir(format).asFile.absolutePath,
                              '--temp', directory.get().dir('installer-temp').asFile.absolutePath]

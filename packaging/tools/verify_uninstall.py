@@ -106,6 +106,9 @@ def verify_windows(output):
     assert not target.exists(), 'Installation target must be new'
     launcher = target / 'Yonaka Reader.exe'
     defaults = windows_defaults(handlers)
+    run(['powershell.exe', '-NoProfile', '-File', 'packaging/tests/windows_setup.ps1',
+         '-Installer', installer, '-Log', output / 'msi-wizard.log'])
+    assert not windows_registration() and windows_defaults(handlers) == defaults, 'Cancel changed the system'
     for scenario, selected in [('silent', ()), ('custom', ('.cbz', '.pdf')), ('all', tuple(handlers))]:
         properties = {'INSTALLDIR': target}
         properties.update({'READER_' + ext[1:].upper(): '1' for ext in selected})
