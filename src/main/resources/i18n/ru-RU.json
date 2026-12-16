@@ -213,6 +213,7 @@
     "import.remaining": "Не обработано файлов: %1$d",
     "import.retained": "Отчёты доступны до выхода из Reader.",
     "scan.failedFolder": "Папка недоступна",
+    "scan.mixedFormats": "Не удалось определить книгу. В папке файлы разных форматов.",
     "scan.unsupported": "Формат не поддерживается",
     "scan.invalidArchive": "Некорректный ZIP-архив",
     "scan.noPages": "Нет поддерживаемых страниц",

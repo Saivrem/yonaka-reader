@@ -14,6 +14,27 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LibraryRefreshTest extends LibraryRefreshFixture {
     @Test
+    void importingOnlyKnownChaptersEnablesSeriesNavigationOnAnOlderProfile() throws SQLException {
+        openOlderSeries();
+
+        reimportSeries();
+
+        reopen();
+        assertMergedSeries();
+        assertCurrentSchema();
+    }
+
+    @Test
+    void recentOwnersIncludeOnlyActiveSeriesWithinTheRequestedHistoryWindow() throws SQLException {
+        prepareRecentSeries();
+
+        assertRecentSeriesWindow();
+
+        removeSeries();
+        assertNoRecentOwners();
+    }
+
+    @Test
     void upgradingAnExistingLibraryStartsWithNoRefreshFolders() throws SQLException {
         openUpgradedLibrary();
 

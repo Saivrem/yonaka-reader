@@ -1,0 +1,18 @@
+package org.dustyroom.ui.support.session;
+
+import lombok.Getter;
+import org.dustyroom.be.models.state.BookState;
+
+import java.util.List;
+import java.util.Map;
+
+@Getter
+final class SeriesNavigationData {
+    private String library;
+    private String work;
+    private String opening;
+    private String emptyVolume;
+    private Map<String, String> chapters;
+    private Map<String, List<String>> mixed;
+    private BookState saved;
+}

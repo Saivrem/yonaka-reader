@@ -9,6 +9,7 @@ import org.dustyroom.be.models.library.LibraryWork;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Synchronous storage; use the reader's serial worker.
@@ -20,6 +21,11 @@ public interface LibraryStore {
 
     default List<LibraryWork> libraryWorks() {
         return List.of();
+    }
+
+    /** Returns the active owner of this source, with its chapters in shelf order. */
+    default Optional<LibraryWork> libraryWork(String sourceId) {
+        return Optional.empty();
     }
 
     /**

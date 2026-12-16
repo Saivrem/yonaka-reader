@@ -4,6 +4,11 @@ import lombok.experimental.UtilityClass;
 
 @UtilityClass
 public class LibrarySchemaSql {
+    public static final String HAS_MERGE_SUBFOLDERS = "SELECT 1 FROM pragma_table_info('library_works') WHERE name='merge_subfolders'";
+    public static final String ADD_MERGE_SUBFOLDERS = """
+            ALTER TABLE library_works ADD COLUMN merge_subfolders INTEGER NOT NULL DEFAULT 0
+            CHECK(merge_subfolders IN (0,1))
+            """;
     public static final String HAS_ROOT_DIRECTORIES = "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='root_directories'";
     public static final String CREATE_ROOT_DIRECTORIES = "CREATE TABLE root_directories (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE)";
     public static final String WORKS = "CREATE TABLE library_works (id TEXT PRIMARY KEY, root TEXT NOT NULL UNIQUE, title TEXT NOT NULL, added_at INTEGER NOT NULL, active INTEGER NOT NULL CHECK(active IN (0,1)))";

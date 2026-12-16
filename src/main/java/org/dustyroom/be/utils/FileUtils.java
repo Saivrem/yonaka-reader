@@ -29,21 +29,22 @@ public class FileUtils {
             f -> f != null && f.isFile() && isSupportedArchive(f.getName());
 
     public static boolean isSupportedPdf(String path) {
-        return matchesExtension(path, "pdf"::equals);
+        return allowedExtension(path).filter(PDF_EXTENSION::equals).isPresent();
     }
 
     public static final Predicate<File> isPdf = f -> f != null && f.isFile() && isSupportedPdf(f.getName());
 
     public static boolean isSupportedImage(String path) {
-        return matchesExtension(path, IMAGE_FORMATS::contains);
+        return allowedExtension(path).filter(IMAGE_FORMATS::contains).isPresent();
     }
 
     public static boolean isSupportedArchive(String path) {
-        return matchesExtension(path, ARCHIVE_FORMATS::contains);
+        return allowedExtension(path).filter(ARCHIVE_FORMATS::contains).isPresent();
     }
 
-    private static boolean matchesExtension(String path, Predicate<String> matches) {
-        return isAllowedPath(path) && extensionOf(path).filter(matches).isPresent();
+    /** Returns the final extension unless the path belongs to an ignored metadata entry. */
+    public static Optional<String> allowedExtension(String path) {
+        return isAllowedPath(path) ? extensionOf(path) : Optional.empty();
     }
 
     public static Optional<String> extensionOf(String path) {

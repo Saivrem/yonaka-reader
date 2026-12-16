@@ -24,8 +24,6 @@ import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-import static org.dustyroom.be.models.direction.Direction.NEXT;
-import static org.dustyroom.be.models.direction.Direction.PREV;
 import static org.dustyroom.be.utils.FileUtils.isSupportedImage;
 import static org.dustyroom.be.utils.FileUtils.isZipFile;
 import static org.dustyroom.be.utils.FileUtils.normalize;
@@ -198,13 +196,13 @@ public class ZipIterator extends VolumePageIterator {
     @Override
     public PageRef switchToNextVolume() {
         ensureCurrentVolumeAvailable();
-        return switchVolume(isZipFile, NEXT);
+        return super.switchToNextVolume();
     }
 
     @Override
     public PageRef switchToPreviousVolume() {
         ensureCurrentVolumeAvailable();
-        return switchVolume(isZipFile, PREV);
+        return super.switchToPreviousVolume();
     }
 
     @Override

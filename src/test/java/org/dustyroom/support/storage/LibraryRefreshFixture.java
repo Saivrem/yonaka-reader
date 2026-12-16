@@ -1,7 +1,9 @@
 package org.dustyroom.support.storage;
 
 import org.dustyroom.be.library.LibraryInspector;
+import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.library.LibraryImportResult;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibrarySource;
@@ -30,6 +32,59 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     private final LibraryRefreshData data = json("/storage/library/refresh.json", LibraryRefreshData.class);
     private final Map<String, String> owners = new HashMap<>();
     private List<LibraryWork> visible = List.of();
+    private LibraryWork seriesBeforeUpgrade;
+
+    protected final void openOlderSeries() throws SQLException {
+        prepareRecentSeries();
+        seriesBeforeUpgrade = store().libraryWorks().getFirst();
+        closeStore();
+        execute("before-merge-subfolders");
+        reopen();
+
+        assertEquals(List.of(seriesBeforeUpgrade.setMergeSubfolders(false)), store().libraryWorks());
+        assertNoRecentOwners();
+    }
+
+    protected final void prepareRecentSeries() throws SQLException {
+        LibraryWork work = importSeries(data.getSeries());
+        store().renameLibrary(work.getId(), data.getRenamedTitle());
+        store().finishChapter(work.getChapters().getFirst().getId(), true);
+        String chapter = data.getSeries().getSources().getLast().getPath();
+        String other = absolute(data.getVisible());
+        store().saveBook(book("library").setSourceId(chapter));
+        store().saveBook(book("library").setSourceId(other));
+        execute("set-timestamp", 1, chapter);
+        execute("set-timestamp", 2, other);
+    }
+
+    protected final void reimportSeries() {
+        LibraryImportResult expected = new LibraryImportResult(List.of(seriesBeforeUpgrade.setMergeSubfolders(true)), Set.of());
+        assertEquals(expected, store().importWorks(List.of(data.getSeries())));
+    }
+
+    protected final void assertMergedSeries() {
+        assertEquals(List.of(seriesBeforeUpgrade), store().libraryWorks());
+        for (LibrarySource source : data.getSeries().getSources()) {
+            assertEquals(seriesBeforeUpgrade, store().libraryWork(source.getPath()).orElseThrow());
+        }
+        assertRecentSeriesWindow();
+    }
+
+    protected final void assertRecentSeriesWindow() {
+        LibrarySource source = data.getSeries().getSources().getLast();
+        String id = store().libraryWorks().getFirst().getId();
+        ChapterOwner owner = new ChapterOwner(id, data.getRenamedTitle(), source.getTitle());
+        assertEquals(Map.of(), store().recentOwners(1));
+        assertEquals(Map.of(source.getPath(), owner), store().recentOwners(2));
+    }
+
+    protected final void removeSeries() {
+        store().removeLibrary(store().libraryWorks().getFirst().getId());
+    }
+
+    protected final void assertNoRecentOwners() {
+        assertEquals(Map.of(), store().recentOwners(2));
+    }
 
     protected final void openUpgradedLibrary() throws SQLException {
         prepareRemovedWork();

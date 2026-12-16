@@ -116,13 +116,13 @@ public class ViewerController implements SettingsHost, ViewerView {
         this.readerSurface = readerSurface;
         this.actions = actions;
         keyBindings = new KeyBindings(actions);
-        libraryController = new LibraryController(session, this::openFile);
+        libraryController = new LibraryController(session, this::openLibrary);
         readerSurface.setLibrary(libraryController.panel());
         ReaderGestures.install(imageComponent, scrollPane, this::swipePage, () -> {
             saveSettings();
             refreshControls();
         });
-        Consumer<String> openRecent = id -> openFile(new File(id));
+        Consumer<String> openRecent = id -> openLibrary(new File(id));
         readerSurface.setRecentHandlers(openRecent, session::removeRecentBooks);
         if (menuBar instanceof MenuBar menu) {
             menu.setRecentHandlers(openRecent, session::refreshRecentBooks);
@@ -218,6 +218,11 @@ public class ViewerController implements SettingsHost, ViewerView {
     public void openFile(File file) {
         imageComponent.setAnimationPaused(true);
         session.open(file);
+    }
+
+    private void openLibrary(File file) {
+        imageComponent.setAnimationPaused(true);
+        session.openLibrary(file);
     }
 
     public void chooseFile() {

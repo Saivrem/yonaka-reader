@@ -1,0 +1,21 @@
+{
+  "chapters": [
+    {"sourceId": "/shelf/Series/Том 2/01.zip", "pageId": "p2", "pageNumber": 2, "pageCount": 7, "readingMode": "MANGA"},
+    {"sourceId": "/shelf/Series/Том 1/01.zip", "pageId": "p3", "pageNumber": 3, "pageCount": 8, "readingMode": "MANGA"}
+  ],
+  "owners": {
+    "/shelf/Series/Том 2/01.zip": {"id": "work", "title": "Renamed", "chapter": "Том 2/01.zip"},
+    "/shelf/Series/Том 1/01.zip": {"id": "work", "title": "Renamed", "chapter": "Том 1/01.zip"}
+  },
+  "previousTitle": "Series",
+  "heading": "Renamed",
+  "detail": "Том 2/01.zip",
+  "accessibleName": "Continue Renamed, Том 2/01.zip, Page 2 / 7",
+  "continueHint": "Show recently read chapters. Continue: Том 2/01.zip",
+  "target": "/shelf/Series/Том 2/01.zip",
+  "singleEntry": "Renamed — Том 2/01.zip — Page 2 / 7",
+  "originalGroup": "Series (2 chapters)",
+  "renamedGroup": "Renamed (2 chapters)",
+  "entries": ["Continue — Том 2/01.zip", null, "Том 2/01.zip", "Том 1/01.zip"],
+  "targets": ["/shelf/Series/Том 2/01.zip", "/shelf/Series/Том 2/01.zip", "/shelf/Series/Том 1/01.zip"]
+}

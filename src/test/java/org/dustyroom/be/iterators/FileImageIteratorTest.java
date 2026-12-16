@@ -21,7 +21,7 @@ class FileImageIteratorTest extends BookFixture {
     @ParameterizedTest(name = "before {0} comes {1}")
     @CsvFileSource(resources = "/books/previous.csv")
     void initialPreviousReturnsThePredecessorAndWraps(String selected, String expected) throws IOException {
-        open(prepare("two-images").resolveSibling(selected));
+        openSibling("two-images", selected);
         expectPages(expected, reader.prev());
     }
 

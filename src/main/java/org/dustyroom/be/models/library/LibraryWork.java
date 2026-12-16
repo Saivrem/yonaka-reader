@@ -15,6 +15,7 @@ public final class LibraryWork {
     private String title;
     private String root;
     private long addedAt;
+    private boolean mergeSubfolders;
     private List<LibraryChapter> chapters;
 
     @Builder

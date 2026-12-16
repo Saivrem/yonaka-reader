@@ -1,25 +1,30 @@
 package org.dustyroom.be.iterators;
 
-import org.dustyroom.be.i18n.I18n;
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.book.BookFormat;
 
 import java.io.File;
-
-import static org.dustyroom.be.utils.FileUtils.*;
 
 @UtilityClass
 public class ImageIteratorFactory {
 
     public static ImageIterator create(File source) {
-        if (isPdf.test(source)) {
-            return new PdfIterator(source);
+        return switch (formatOf(source)) {
+            case PDF -> new PdfIterator(source);
+            case ZIP, CBZ -> new ZipIterator(source);
+            case IMAGE -> new FileImageIterator(source);
+            case UNKNOWN -> throw new ImageIteratorException(I18n.text("errors.unsupported_or_empty_image_source"), source);
+        };
+    }
+
+    static BookFormat formatOf(File source) {
+        if (source == null) {
+            return BookFormat.UNKNOWN;
         }
-        if (isZipFile.test(source)) {
-            return new ZipIterator(source);
+        if (source.isFile()) {
+            return BookFormat.fromSource(source.getName(), false);
         }
-        if (isImage.test(source) || isDirectory.test(source)) {
-            return new FileImageIterator(source);
-        }
-        throw new ImageIteratorException(I18n.text("errors.unsupported_or_empty_image_source"), source);
+        return source.isDirectory() ? BookFormat.IMAGE : BookFormat.UNKNOWN;
     }
 }

@@ -3,6 +3,7 @@ package org.dustyroom.ui.loading;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.iterators.ImageIterator;
 import org.dustyroom.be.iterators.ImageIteratorFactory;
+import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageKey;
@@ -11,6 +12,7 @@ import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.direction.Direction;
+import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.FitMode;
@@ -72,6 +74,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     private boolean closeCallbackDrainScheduled;
     // The following state is owned by the serial task executor.
     private ImageIterator source;
+    private boolean librarySelection;
     private List<PageRef> pages = List.of();
     private int pageIndex = -1;
     private VolumeBoundary volumeBoundary = ReaderSettings.defaults().getVolumeBoundary();
@@ -138,21 +141,26 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     public void open(File file) {
-        open(file, null);
+        open(file, null, false);
+    }
+
+    /** Open a shelf or recent selection using its library order when it belongs to a series. */
+    public void openLibrary(File file) {
+        open(file, null, true);
     }
 
     public void openBookmark(BookState state) {
-        open(new File(state.getSourceId()), state);
+        open(new File(state.getSourceId()), state, false);
     }
 
-    private void open(File file, BookState bookmark) {
+    private void open(File file, BookState bookmark, boolean librarySelection) {
         if (closed.get()) {
             return;
         }
         long targetGeneration = generation.incrementAndGet();
         long requestId = nextRequest();
         postLoading(targetGeneration, requestId);
-        tasks.execute(INTERACTIVE, () -> openOnWorker(file, targetGeneration, requestId, false, bookmark));
+        tasks.execute(INTERACTIVE, () -> openOnWorker(file, targetGeneration, requestId, null, bookmark, librarySelection));
     }
 
     public void unload() {
@@ -269,10 +277,7 @@ public final class AsyncViewerSession implements AutoCloseable {
             }
             List<RecentBook> books;
             try {
-                books = RecentGroups.select(store.recentBooks(1000), groupRecentByFolder)
-                        .stream()
-                        .map(RecentBookLoader::inspectGroup)
-                        .toList();
+                books = RecentBookLoader.load(store, groupRecentByFolder);
             } catch (RuntimeException exception) {
                 warnPersistence();
                 return;
@@ -470,11 +475,11 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     public void nextVolume() {
-        switchVolume(true);
+        switchVolume(Direction.NEXT);
     }
 
     public void previousVolume() {
-        switchVolume(false);
+        switchVolume(Direction.PREV);
     }
 
     public void toggleTwoPageMode() {
@@ -537,6 +542,7 @@ public final class AsyncViewerSession implements AutoCloseable {
             closeSource(source);
         } finally {
             source = null;
+            librarySelection = false;
             pages = List.of();
             shapes.clear();
             cache.clear();
@@ -596,13 +602,22 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
     }
 
-    private void openOnWorker(File file, long targetGeneration, long requestId, boolean fromEnd, BookState bookmark) {
+    private void openOnWorker(File file, long targetGeneration, long requestId, Direction boundary,
+                              BookState bookmark, boolean librarySelection) {
         if (!isActive(targetGeneration)) {
             return;
         }
 
         ImageIterator candidate = null;
         try {
+            if (librarySelection && boundary == null) {
+                String path = FileUtils.normalizedPath(file);
+                store.libraryWork(path).ifPresent(work -> LibraryInspector.availableChapterIndex(work.getChapters(), path));
+                if (!isActive(targetGeneration)) {
+                    return;
+                }
+            }
+
             candidate = sourceFactory.apply(file);
             if (!isActive(targetGeneration)) {
                 closeCandidate(candidate);
@@ -613,7 +628,7 @@ public final class AsyncViewerSession implements AutoCloseable {
             if (candidatePages.isEmpty()) {
                 throw new IllegalStateException(I18n.text("ui.image_source_contains_no_pages"));
             }
-            int candidateIndex = fromEnd ? candidatePages.size() - 1 : candidate.initialPageIndex();
+            int candidateIndex = boundary == Direction.PREV ? candidatePages.size() - 1 : candidate.initialPageIndex();
             if (candidateIndex < 0 || candidateIndex >= candidatePages.size()) {
                 throw new IllegalStateException(I18n.text("ui.image_source_has_an_invalid_initial_page"));
             }
@@ -631,6 +646,7 @@ public final class AsyncViewerSession implements AutoCloseable {
 
             ImageIterator previousSource = source;
             source = candidate;
+            this.librarySelection = librarySelection;
             candidate = null;
             pages = candidatePages;
             pageIndex = candidateIndex;
@@ -678,11 +694,28 @@ public final class AsyncViewerSession implements AutoCloseable {
         });
     }
 
-    private void switchVolume(boolean next) {
+    private Optional<LibraryWork> currentSeries() {
+        // A background scan may have found the first subfolder since the reader opened the work.
+        if (!librarySelection) {
+            return Optional.empty();
+        }
+        return store.libraryWork(sourceIdOf(pages)).filter(LibraryWork::isMergeSubfolders);
+    }
+
+    private void switchVolume(Direction direction) {
         submitInteractive((targetGeneration, requestId) -> {
-            PageRef selected = next
-                    ? source.switchToNextVolume()
-                    : source.switchToPreviousVolume();
+            Optional<LibraryWork> series = currentSeries();
+            PageRef selected;
+            if (series.isEmpty()) {
+                selected = direction == Direction.NEXT ? source.switchToNextVolume() : source.switchToPreviousVolume();
+            } else {
+                File target = source.adjacentChapter(series.get(), direction, true);
+                if (!isActive(targetGeneration)) {
+                    return;
+                }
+                selected = source.switchVolume(target);
+            }
+
             List<PageRef> switchedPages = List.copyOf(source.pages());
             if (selected == null || switchedPages.isEmpty()) {
                 throw new IllegalStateException(I18n.text("ui.the_selected_volume_contains_no_pages"));
@@ -761,10 +794,12 @@ public final class AsyncViewerSession implements AutoCloseable {
             boolean showHint = boundary && volumeBoundary == VolumeBoundary.STOP;
             if (boundary && volumeBoundary != VolumeBoundary.WRAP) {
                 if (volumeBoundary == VolumeBoundary.NEXT_VOLUME) {
-                    File adjacent = source.adjacentVolume(direction);
+                    Optional<LibraryWork> series = currentSeries();
+                    File adjacent = series.isPresent() ? source.adjacentChapter(series.get(), direction, false)
+                            : source.adjacentVolume(direction);
                     if (adjacent != null) {
                         postLoading(targetGeneration, requestId);
-                        openOnWorker(adjacent, targetGeneration, requestId, direction == Direction.PREV, null);
+                        openOnWorker(adjacent, targetGeneration, requestId, direction, null, librarySelection);
                         return;
                     }
                 }

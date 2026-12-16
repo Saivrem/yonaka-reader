@@ -44,7 +44,9 @@ public abstract class ScanFixture extends LanguageFixture {
             ImageTestFixtures.writeZip(target, Map.of(archive.getValue(), invalidPage));
         }
         for (Map.Entry<String, String> file : tree.getFiles().entrySet()) {
-            Files.writeString(root.resolve(file.getKey()), file.getValue());
+            Path target = root.resolve(file.getKey());
+            Files.createDirectories(target.getParent());
+            Files.writeString(target, file.getValue());
         }
         for (String image : tree.getImages()) {
             Path target = root.resolve(image);

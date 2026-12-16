@@ -263,11 +263,15 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
             originalShelf = check.importWorks(List.of(selection)).getWorks();
         }
-        ImageTestFixtures.writeZip(novel.resolve(data.getSibling()), data.getPage());
+        Files.createDirectories(volume);
+        ImageTestFixtures.writeZip(volume.resolve(data.getSibling()), data.getPage());
     }
 
     protected final void checkEarlierSpelling() {
         checkExpandedBook(originalShelf.getFirst().getRoot(), data.getExpandedNovel());
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            assertTrue(check.libraryWorks().getFirst().isMergeSubfolders());
+        }
     }
 
     private void checkExpandedBook(String path, List<String> expected) {
@@ -403,6 +407,10 @@ public abstract class BackgroundImportFixture extends SwingFixture {
                 .map(LibraryChapter::getSource)
                 .map(LibrarySource::getTitle)
                 .toList();
+    }
+
+    protected final void addDifferentArchiveFormat() throws IOException {
+        ImageTestFixtures.writeZip(series.resolve(data.getDifferentFormat()), data.getPage());
     }
 
     protected final void addNestedArchive() throws IOException {

@@ -16,6 +16,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BackgroundImportTest extends BackgroundImportFixture {
     @Test
+    void refreshReportsEveryFileInAMixedFolderAndKeepsItsEarlierChapters() throws IOException {
+        importFolder();
+        addDifferentArchiveFormat();
+
+        refresh();
+
+        checkReport("mixed");
+        checkInitialSeries();
+    }
+
+    @Test
     void refreshAfterRestartFindsANewChapterAndATitleInAPreviouslyEmptyFolder()
             throws IOException, InterruptedException, SQLException {
         importFolder();

@@ -1,14 +1,32 @@
 {
   "source": "volume1.zip",
+  "folders": {
+    "volume4.cbz": ["page.png"],
+    "volume7.PDF": ["page.png"],
+    "volume8.ZIP": ["page.png"]
+  },
+  "pdfs": {
+    "volume5.pdf": ["#ffffff"],
+    "volume9.PDF": ["#0000ff"]
+  },
   "archives": {
+    "volume0.CbZ": {
+      "zero.png": "blue.png"
+    },
     "volume1.zip": {
       "one.png": "blue.png"
     },
     "volume2.ZIP": {
       "two.png": "blue.png"
     },
+    "volume3.cbz": {
+      "three.png": "blue.png"
+    },
     "volume10.zip": {
       "ten.png": "blue.png"
+    },
+    "volume12.CBZ": {
+      "twelve.png": "blue.png"
     }
   }
 }

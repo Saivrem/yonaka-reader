@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import static org.dustyroom.be.models.direction.Direction.NEXT;
-import static org.dustyroom.be.models.direction.Direction.PREV;
 import static org.dustyroom.support.books.ImageTestFixtures.checkRegion;
 import static org.dustyroom.support.books.ImageTestFixtures.writePdf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,8 +49,7 @@ public abstract class PdfFixture extends BookFixture {
     }
 
     protected void expectNeighbors() {
-        assertNull(reader.adjacentVolume(PREV));
-        assertEquals(directory.resolve(data.getLastVolume()).toFile(), reader.adjacentVolume(NEXT));
+        expectNeighbors(null, data.getLastVolume());
     }
 
     protected void expectPageTurns(Picture first, Picture second, Picture back) {

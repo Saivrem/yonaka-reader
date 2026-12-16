@@ -41,6 +41,12 @@ public class ReaderSql {
             shifted_pairing=excluded.shifted_pairing
             """;
     public static final String SELECT_RECENTS = "SELECT * FROM books WHERE recent_hidden=0 ORDER BY updated_at DESC, source_id LIMIT ?";
+    public static final String SELECT_RECENT_OWNERS = """
+            SELECT c.source_path, w.id, w.title, c.title AS chapter FROM (%s) recent
+            JOIN library_chapters c ON c.source_path=recent.source_id
+            JOIN library_works w ON w.id=c.work_id
+            WHERE w.active=1 AND w.merge_subfolders=1
+            """.formatted(SELECT_RECENTS);
     public static final String SHOW_RECENT = "UPDATE books SET recent_hidden=0 WHERE source_id=? AND recent_hidden=1";
     public static final String DELETE_BOOK = "DELETE FROM books WHERE source_id=?";
     public static final String CLEAR_CHAPTERS = "DELETE FROM library_chapters";

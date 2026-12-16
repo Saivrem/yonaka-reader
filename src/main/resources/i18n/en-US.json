@@ -213,6 +213,7 @@
     "import.remaining": "Files left: %1$d",
     "import.retained": "Reports are available until you quit Reader.",
     "scan.failedFolder": "Cannot read folder",
+    "scan.mixedFormats": "Cannot identify the book because this folder contains mixed file formats.",
     "scan.unsupported": "Unsupported format",
     "scan.invalidArchive": "Invalid or damaged archive",
     "scan.noPages": "No supported pages",

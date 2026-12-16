@@ -1,5 +1,51 @@
 [
   {
+    "name": "An invalid archive path does not hide other recent books",
+    "grouped": true,
+    "history": ["broken\u0000name/01.zip", "local/1.zip", "local/2.zip"],
+    "expected": [["broken\u0000name/01.zip"], ["local/1.zip", "local/2.zip"]]
+  },
+  {
+    "name": "Library volumes share one card before the limit and keep only the chapters read",
+    "grouped": true,
+    "history": [
+      "shelf/A/Том 2/01.zip", "shelf/A/Том 1/01.zip", "shelf/B/Том 1/01.zip",
+      "shelf/C/page.pdf", "shelf/D/page.pdf", "shelf/E/page.pdf", "shelf/F/page.pdf",
+      "shelf/G/page.pdf", "shelf/A/Том 3/01.pdf", "shelf/A/Том 4/pages"
+    ],
+    "owners": {
+      "shelf/A/Том 2/01.zip": {"id": "A", "title": "Renamed", "chapter": "Том 2/01.zip"},
+      "shelf/A/Том 1/01.zip": {"id": "A", "title": "Renamed", "chapter": "Том 1/01.zip"},
+      "shelf/A/Том 1/02.zip": {"id": "A", "title": "Renamed", "chapter": "Том 1/02.zip"},
+      "shelf/A/Том 3/01.pdf": {"id": "A", "title": "Renamed", "chapter": "Том 3/01.pdf"},
+      "shelf/A/Том 4/pages": {"id": "A", "title": "Renamed", "chapter": "Том 4/pages"},
+      "shelf/B/Том 1/01.zip": {"id": "B", "title": "Renamed", "chapter": "Том 1/01.zip"}
+    },
+    "expected": [
+      ["shelf/A/Том 2/01.zip", "shelf/A/Том 1/01.zip", "shelf/A/Том 3/01.pdf", "shelf/A/Том 4/pages"],
+      ["shelf/B/Том 1/01.zip"], ["shelf/C/page.pdf"], ["shelf/D/page.pdf"], ["shelf/E/page.pdf"], ["shelf/F/page.pdf"]
+    ]
+  },
+  {
+    "name": "A shared folder does not absorb a library work and unregistered volumes keep their own cards",
+    "grouped": true,
+    "history": ["A/Том 1/01.zip", "A/Том 1/02.zip", "A/Том 1/03.cbz", "A/Том 2/04.zip"],
+    "owners": {
+      "A/Том 1/01.zip": {"id": "A", "title": "Series", "chapter": "Том 1/01.zip"}
+    },
+    "expected": [["A/Том 1/01.zip"], ["A/Том 1/02.zip", "A/Том 1/03.cbz"], ["A/Том 2/04.zip"]]
+  },
+  {
+    "name": "Grouping off preserves separate sources for a multi-volume series",
+    "grouped": false,
+    "history": ["A/Том 2/01.zip", "A/Том 1/01.zip"],
+    "owners": {
+      "A/Том 2/01.zip": {"id": "A", "title": "Series", "chapter": "Том 2/01.zip"},
+      "A/Том 1/01.zip": {"id": "A", "title": "Series", "chapter": "Том 1/01.zip"}
+    },
+    "expected": [["A/Том 2/01.zip"], ["A/Том 1/01.zip"]]
+  },
+  {
     "name": "Forty chapters leave room for another series and an image directory",
     "grouped": true,
     "history": [

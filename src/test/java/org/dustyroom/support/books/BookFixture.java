@@ -12,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
@@ -23,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import static org.dustyroom.be.models.direction.Direction.NEXT;
+import static org.dustyroom.be.models.direction.Direction.PREV;
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -54,6 +57,19 @@ public abstract class BookFixture extends LanguageFixture {
 
     protected void openBook(String example) throws IOException {
         open(prepare(example));
+    }
+
+    protected void openSibling(String example, String selected) throws IOException {
+        open(prepare(example).resolveSibling(selected));
+    }
+
+    protected void expectNeighbors(String previous, String next) {
+        assertEquals(volume(previous), reader.adjacentVolume(PREV));
+        assertEquals(volume(next), reader.adjacentVolume(NEXT));
+    }
+
+    private File volume(String name) {
+        return name == null ? null : source.resolveSibling(name).toFile();
     }
 
     protected void openRelative(String example) throws IOException {

@@ -11,7 +11,7 @@ class RecentGroupsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("org.dustyroom.ui.support.session.RecentGroupCase#cases")
     void selectsChaptersInReadingOrder(RecentGroupCase example) {
-        List<List<BookState>> cards = RecentGroups.select(example.books(), example.isGrouped());
+        List<List<BookState>> cards = RecentGroups.select(example.books(), example.isGrouped(), example.owners());
 
         example.expectGroups(cards);
     }

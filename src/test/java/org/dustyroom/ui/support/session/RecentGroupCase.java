@@ -1,12 +1,15 @@
 package org.dustyroom.ui.support.session;
 
 import lombok.Getter;
+import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
 import org.junit.jupiter.api.Named;
 
-import java.nio.file.Path;
+import java.io.File;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.dustyroom.support.TestResources.json;
@@ -18,6 +21,7 @@ public final class RecentGroupCase {
     @Getter
     private boolean grouped;
     private List<String> history;
+    private Map<String, ChapterOwner> owners = Map.of();
     private List<List<String>> expected;
 
     public static Stream<Named<RecentGroupCase>> cases() {
@@ -27,6 +31,12 @@ public final class RecentGroupCase {
 
     public List<BookState> books() {
         return chapterList(history);
+    }
+
+    public Map<String, ChapterOwner> owners() {
+        return owners.entrySet()
+                     .stream()
+                     .collect(Collectors.toMap(entry -> new File(entry.getKey()).getPath(), Map.Entry::getValue));
     }
 
     public void expectGroups(List<List<BookState>> cards) {
@@ -41,7 +51,7 @@ public final class RecentGroupCase {
         BookState position = json("/session/recent.json", RecentData.class).getPosition();
         return chapters
                 .stream()
-                .map(path -> new BookState(Path.of(path).toString(), position.getPageId(), position.getPageNumber(),
+                .map(path -> new BookState(new File(path).getPath(), position.getPageId(), position.getPageNumber(),
                         position.getPageCount(), position.isTwoPageMode(), position.getReadingMode())
                         .setShiftedPairing(position.isShiftedPairing()))
                 .toList();

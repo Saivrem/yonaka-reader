@@ -9,10 +9,11 @@
   "page": "page.png",
   "archives": ["10.zip", "2.zip"],
   "empty": "empty.zip",
+  "differentFormat": "extra.cbz",
   "additional": "vol1/chapter.zip",
   "secondRoot": "more manga",
   "newTitle": "new title",
-  "newChapter": "first.cbz",
+  "newChapter": "first.zip",
   "initial": ["2.zip", "10.zip"],
   "expanded": ["2.zip", "10.zip", "vol1/chapter.zip"],
   "shelf": "Shelf",
@@ -22,12 +23,22 @@
   "bonus": "bonus/next.zip",
   "standalone": "book.zip",
   "sibling": "second.zip",
-  "expandedVolume": ["bonus/first.cbz", "bonus/next.zip"],
-  "expandedNovel": ["book.zip", "second.zip"],
+  "expandedVolume": ["bonus/first.zip", "bonus/next.zip"],
+  "expandedNovel": ["book.zip", "vol2/second.zip"],
   "reports": {
+    "mixed": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 4, "processed": 4, "folders": 2, "totalFolders": 2, "totalFiles": 4,
+      "rejections": [
+        ["manga/title/10.zip", "Cannot identify the book because this folder contains mixed file formats."],
+        ["manga/title/2.zip", "Cannot identify the book because this folder contains mixed file formats."],
+        ["manga/title/empty.zip", "Cannot identify the book because this folder contains mixed file formats."],
+        ["manga/title/extra.cbz", "Cannot identify the book because this folder contains mixed file formats."]
+      ]
+    },
     "earlierSpelling": {
       "outcome": "import.complete", "percent": 100,
-      "added": 1, "known": 1, "skipped": 0, "processed": 2, "folders": 2, "totalFolders": 2, "totalFiles": 2,
+      "added": 1, "known": 1, "skipped": 0, "processed": 2, "folders": 3, "totalFolders": 3, "totalFiles": 2,
       "rejections": []
     },
     "initial": {

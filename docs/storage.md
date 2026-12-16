@@ -33,6 +33,12 @@ and continues refreshing local folders. Stopping a scan cancels queued folder re
 A database write already in progress can finish.
 Reset clears the folder list along with the library and leaves the directories on disk untouched.
 
+The `merge_subfolders` flag in `library_works` identifies books with chapters in volume
+folders. It starts off for existing works. Import and **Refresh** set it when they find
+such a work, even if all of its chapters are already on the shelf. The work keeps its
+unique root, chapter IDs, title and reading history. Reader 0.26.0 ignores this column
+and can still read and write the profile.
+
 Storage locations:
 
 - macOS: `~/Library/Application Support/YonakaReader/reader.sqlite3`

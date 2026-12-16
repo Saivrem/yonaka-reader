@@ -17,7 +17,9 @@ public class ReaderSchema {
         boolean hasPairing = exists(connection, ReaderSql.HAS_SHIFTED_PAIRING);
         boolean hasBookmarks = exists(connection, ReaderSql.HAS_BOOKMARKS);
         boolean hasRootDirectories = exists(connection, LibrarySchemaSql.HAS_ROOT_DIRECTORIES);
-        if (version == VERSION && libraryVersion == LibrarySchema.VERSION && hasPairing && hasBookmarks && hasRootDirectories) {
+        boolean hasMergeSubfolders = exists(connection, LibrarySchemaSql.HAS_MERGE_SUBFOLDERS);
+        if (version == VERSION && libraryVersion == LibrarySchema.VERSION && hasPairing && hasBookmarks
+                && hasRootDirectories && hasMergeSubfolders) {
             return;
         }
         SqliteUtils.inTransaction(connection, () -> {
@@ -44,6 +46,9 @@ public class ReaderSchema {
                 }
                 if (!hasRootDirectories) {
                     sql.execute(LibrarySchemaSql.CREATE_ROOT_DIRECTORIES);
+                }
+                if (!hasMergeSubfolders) {
+                    sql.execute(LibrarySchemaSql.ADD_MERGE_SUBFOLDERS);
                 }
                 if (transitional) {
                     sql.execute(SqlitePragmas.schemaVersion(2));

@@ -1,0 +1,27 @@
+{
+  "library": "Manga",
+  "work": "Series",
+  "opening": "00.zip",
+  "emptyVolume": "Alpha2",
+  "chapters": {
+    "last": "Том 10/ch01.zip",
+    "fifth": "Том 2/ch05.zip",
+    "fourth": "Том 1/ch04.zip",
+    "first": "Том 1/ch01.zip"
+  },
+  "mixed": {
+    "images": ["Alpha", "Beta"],
+    "zip": ["Alpha/01.zip", "Beta/05.zip"],
+    "cbz": ["Alpha/02.cbz", "Beta/06.cbz"],
+    "pdf": ["Alpha/03.pdf", "Beta/07.pdf"]
+  },
+  "saved": {
+    "sourceId": "Том 2/ch05.zip",
+    "pageId": "2.png",
+    "pageNumber": 2,
+    "pageCount": 2,
+    "twoPageMode": false,
+    "shiftedPairing": false,
+    "readingMode": "COMICS"
+  }
+}

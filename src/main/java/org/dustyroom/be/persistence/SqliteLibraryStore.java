@@ -154,10 +154,20 @@ final class SqliteLibraryStore implements LibraryStore {
         }
     }
 
+    @Override
+    public Optional<LibraryWork> libraryWork(String sourceId) {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SOURCE_WORK, sourceId);
+             ResultSet row = sql.executeQuery()) {
+            return row.next() ? Optional.of(readWork(row)) : Optional.empty();
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
     private LibraryWork readWork(ResultSet row) throws SQLException {
         String id = row.getString("id");
         return new LibraryWork(id, row.getString("title"), row.getString("root"),
-                row.getLong("added_at"), chapters(id));
+                row.getLong("added_at"), chapters(id)).setMergeSubfolders(row.getBoolean("merge_subfolders"));
     }
 
     private List<LibraryChapter> chapters(String work) throws SQLException {
@@ -208,10 +218,36 @@ final class SqliteLibraryStore implements LibraryStore {
                     if (!row.next()) {
                         throw new SQLException("Missing imported work " + id);
                     }
-                    works.add(readWork(row));
+                    LibraryWork work = readWork(row);
+                    if (!work.isMergeSubfolders() && hasSubfolders(work)) {
+                        SqliteUtils.update(connection, LibrarySql.MERGE_SUBFOLDERS, id);
+                        work.setMergeSubfolders(true);
+                    }
+                    works.add(work);
                 }
             }
         }
+    }
+
+    // Work from the stored owner, including when an old profile is scanned through an overlapping root.
+    private static boolean hasSubfolders(LibraryWork work) {
+        Optional<Path> root = LibraryPaths.localPath(work.getRoot());
+        if (root.isEmpty()) {
+            return false;
+        }
+        for (LibraryChapter chapter : work.getChapters()) {
+            LibrarySource source = chapter.getSource();
+            Optional<Path> path = LibraryPaths.localPath(source.getPath());
+            if (path.isEmpty()) {
+                continue;
+            }
+            Path folder = source.isDirectory() ? path.get() : path.get().getParent();
+            // Ownership is already known. Compare depth so a case alias of the root still works.
+            if (folder != null && folder.getNameCount() == root.get().getNameCount() + 1) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void importWork(LibraryImport selection, Set<String> owners, Set<String> addedPaths) throws SQLException {

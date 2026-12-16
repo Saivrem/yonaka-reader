@@ -1,42 +1,50 @@
 package org.dustyroom.ui.loading;
 
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
-
 import org.dustyroom.be.utils.FileUtils;
 
-import java.nio.file.Path;
-import java.util.*;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Explicit folder grouping, not guessing series names from filenames.
+ * Keeps recently read sources in reading order. A merged library work takes
+ * precedence over the archive's immediate parent when grouping is enabled.
  */
 @UtilityClass
 public class RecentGroups {
 
     private static final int MAX_CARDS = 6;
 
-    public static List<List<BookState>> select(List<BookState> history, boolean grouped) {
+    public static List<List<BookState>> select(List<BookState> history, boolean grouped, Map<String, ChapterOwner> owners) {
         Map<String, List<BookState>> groups = new LinkedHashMap<>();
         for (BookState book : history) {
-            String key = "book:" + book.getSourceId();
-            if (grouped && FileUtils.isSupportedArchive(book.getSourceId())) {
-                Path parent = Path.of(book.getSourceId()).getParent();
-                if (parent != null) {
-                    key = "folder:" + parent;
-                }
-            }
-            if (groups.containsKey(key)) {
-                groups.get(key).add(book);
-            } else if (groups.size() < MAX_CARDS) {
-                List<BookState> books = new ArrayList<>();
-                books.add(book);
-                groups.put(key, books);
+            String source = book.getSourceId();
+            String key = grouped ? groupKey(source, owners.get(source)) : source;
+            if (groups.size() < MAX_CARDS || groups.containsKey(key)) {
+                groups.computeIfAbsent(key, _ -> new ArrayList<>()).add(book);
             }
         }
         return groups.values()
                 .stream()
                 .map(List::copyOf)
                 .toList();
+    }
+
+    private static String groupKey(String source, ChapterOwner owner) {
+        if (owner != null) {
+            return "work:" + owner.getId();
+        }
+        if (FileUtils.isSupportedArchive(source)) {
+            String parent = new File(source).getParent();
+            if (parent != null) {
+                return "folder:" + parent;
+            }
+        }
+        return "book:" + source;
     }
 }

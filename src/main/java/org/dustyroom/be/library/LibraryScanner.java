@@ -3,6 +3,7 @@ package org.dustyroom.be.library;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.dustyroom.be.models.book.BookFormat;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.ScanProgress;
@@ -145,19 +146,23 @@ public final class LibraryScanner {
             checkCancelled(cancelled);
             Path folder = entry.getKey();
             Path root = groupingRoot(roots, folder);
-            entry.getValue().sort(BY_NAME);
+            List<Path> contents = entry.getValue();
+            contents.sort(BY_NAME);
+            boolean mixed = mixedFormats(contents, cancelled);
             int images = 0;
-            for (Path file : entry.getValue()) {
+            for (Path file : contents) {
                 checkCancelled(cancelled);
                 String path = displayPath(selected, file);
                 progress.accept(new ScanProgress(path, done, totalFolders, files, total, null, 0, null));
                 checkCancelled(cancelled);
 
-                String reason = rejection(file, cancelled);
+                BookFormat format = BookFormat.fromSource(name(file), false);
+                String reason = mixed && format != BookFormat.UNKNOWN
+                        ? "scan.mixedFormats" : rejection(file, format, cancelled);
                 checkCancelled(cancelled);
                 LibraryImport accepted = null;
                 if (reason == null) {
-                    if (FileUtils.isSupportedImage(name(file))) {
+                    if (format == BookFormat.IMAGE) {
                         images++;
                     } else {
                         accepted = source(root, folder, file);
@@ -174,6 +179,23 @@ public final class LibraryScanner {
             progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total, group, images, null));
         }
         checkCancelled(cancelled);
+    }
+
+    // Decide before publishing the first chapter. A later file must never leave a partial mixed folder.
+    private static boolean mixedFormats(List<Path> files, BooleanSupplier cancelled) {
+        BookFormat first = BookFormat.UNKNOWN;
+        for (Path file : files) {
+            checkCancelled(cancelled);
+            BookFormat format = BookFormat.fromSource(name(file), false);
+            if (format == BookFormat.UNKNOWN) {
+                continue;
+            }
+            if (first != BookFormat.UNKNOWN && first != format) {
+                return true;
+            }
+            first = format;
+        }
+        return false;
     }
 
     private static Path groupingRoot(Set<Path> roots, Path folder) {
@@ -284,22 +306,17 @@ public final class LibraryScanner {
         return new LibraryImport(work.toString(), name(work), List.of(chapter));
     }
 
-    private static String rejection(Path file, BooleanSupplier cancelled) {
+    private static String rejection(Path file, BookFormat format, BooleanSupplier cancelled) {
         if (!LibraryPaths.isRegularFile(file)) {
             return "scan.unreadable";
         }
-        String name = name(file);
         try {
-            if (FileUtils.isSupportedArchive(name)) {
-                return checkArchive(file, cancelled);
-            }
-            if (FileUtils.isSupportedPdf(name)) {
-                return checkPdf(file);
-            }
-            if (FileUtils.isSupportedImage(name)) {
-                return checkImage(file);
-            }
-            return "scan.unsupported";
+            return switch (format) {
+                case ZIP, CBZ -> checkArchive(file, cancelled);
+                case PDF -> checkPdf(file);
+                case IMAGE -> checkImage(file);
+                case UNKNOWN -> "scan.unsupported";
+            };
         } catch (InvalidPasswordException exception) {
             return "scan.password";
         } catch (ZipException exception) {

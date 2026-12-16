@@ -36,10 +36,11 @@ final class RecentBookCard extends BookCard {
         JPanel rows = new JPanel(new GridLayout(0, 1, 0, 4));
         for (BookState chapter : current.getChapters()) {
             String id = chapter.getSourceId();
-            String name = new File(id).getName();
+            String name = current.chapterTitle(chapter);
             JButton entry = new JButton();
             entry.putClientProperty("html.disable", true);
             entry.setText(name + " — " + chapter.getPageNumber() + "/" + chapter.getPageCount());
+            entry.setToolTipText(id);
             entry.setHorizontalAlignment(SwingConstants.LEADING);
             entry.addActionListener(_ -> {
                 dialog.dispose();
@@ -75,18 +76,21 @@ final class RecentBookCard extends BookCard {
         File file = new File(book.getState().getSourceId());
         File parent = file.getParentFile();
         String heading = book.getTitle();
+        String chapter = book.chapterTitle(book.getState());
         String detail = parent == null ? "" : parent.getName();
-        if (parent != null && !detail.isBlank() && FileUtils.isSupportedArchive(file.getName())) {
+        if (!book.getOwners().isEmpty()) {
+            detail = chapter;
+        } else if (!detail.isBlank() && FileUtils.isSupportedArchive(file.getName())) {
             heading = detail;
-            detail = file.getName();
+            detail = chapter;
         }
-        String scope = grouped ? I18n.text("recent.allChapters", book.getChapters().size()) : book.getTitle();
+        String scope = grouped ? I18n.text("recent.allChapters", book.getChapters().size()) : book.getEntryTitle();
         String label = I18n.text("recent.clearBook", scope);
         trash.setToolTipText(label);
         trash.getAccessibleContext().setAccessibleName(label);
         chapters.setVisible(grouped);
         chapters.setText(I18n.text("recent.chapters", book.getChapters().size()));
-        chapters.setToolTipText(I18n.text("recent.continueChapter", file.getName()));
+        chapters.setToolTipText(I18n.text("recent.continueChapter", chapter));
         setHeading(heading, detail, book.isAvailable(), I18n.text("recent.continue", heading, detail, book.getProgress()));
         setProgress(book.getProgress(), book.getState().getPageNumber(), book.getState().getPageCount());
         setAvailability(book.isAvailable() ? "" : I18n.text("ui.moved_missing_or_unavailable"));

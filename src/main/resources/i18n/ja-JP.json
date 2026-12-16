@@ -213,6 +213,7 @@
     "import.remaining": "未処理のファイル：%1$d 件",
     "import.retained": "Reader を終了するまで結果を確認できます。",
     "scan.failedFolder": "フォルダーを読み込めません",
+    "scan.mixedFormats": "フォルダー内に複数のファイル形式が混在しているため、本を特定できません。",
     "scan.unsupported": "未対応の形式",
     "scan.invalidArchive": "ZIP の形式が不正です",
     "scan.noPages": "対応するページがありません",

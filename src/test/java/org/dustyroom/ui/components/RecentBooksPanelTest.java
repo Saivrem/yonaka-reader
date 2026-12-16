@@ -5,6 +5,20 @@ import org.junit.jupiter.api.Test;
 
 class RecentBooksPanelTest extends RecentFixture {
     @Test
+    void oneReadChapterUsesTheSeriesTitleAndVolume() {
+        showOneVolume();
+
+        checkResumeTarget();
+    }
+
+    @Test
+    void renamingASeriesUpdatesItsCardWithoutChangingTheResumeTarget() {
+        renameSeries();
+
+        checkResumeTarget();
+    }
+
+    @Test
     void missingBooksCanBeRemovedAndCoverUpdatesKeepExistingButtons() {
         showMissingBook();
         removeMissingBook();

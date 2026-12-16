@@ -79,10 +79,14 @@ or file with an ambiguous name has its own group.
 ## Pick up where you left off
 
 **Home** keeps your six most recent books or series.
-Click a card to resume the saved page, direction and spread mode. Volumes in the
-same folder can share a card.
+Click a card to resume the saved page, direction and spread mode. With grouping enabled,
+chapters in different volume folders of one library book share a card.
 
-Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import all supported books in the background.
+Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import books in the background.
+For `Manga/Title/Volume 1/04.zip` and `Manga/Title/Volume 2/05.zip`, add **Manga**.
+Open **Title** from Library or Home to step from chapter 4 to chapter 5.
+Keep loose images, ZIP, CBZ and PDF in separate folders. The scan skips files in folders
+that mix these formats and explains why in the report. [How the reader groups chapters](docs/reading.md#library).
 You can read existing books and open new chapters as they appear. Click the progress indicator
 in the upper-right corner of Library to see counts, skipped paths and reasons or to stop the import.
 Reports stay available even at 100% until you quit. If you close Reader during an import
