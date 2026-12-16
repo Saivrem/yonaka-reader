@@ -54,9 +54,6 @@ class BackgroundImportTest extends BackgroundImportFixture {
     @Test
     void addingAFolderOfKnownChaptersEnablesRefreshForAnExistingLibrary() throws IOException {
         prepareUnregisteredSeries();
-        refresh();
-        Edt.run(this::checkEmptyReport);
-        checkInitialSeries();
         importFolder();
         Edt.run(() -> checkCompletedReport(0, 2));
         addNestedArchive();
@@ -65,6 +62,34 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         Edt.run(() -> completedRefresh(1, 2, 1));
         checkExpandedSeries();
+    }
+
+    @Test
+    void firstRefreshOfAnOldLibraryFindsSiblingTitlesAndNestedChapters() throws IOException, InterruptedException {
+        prepareUnregisteredSeries();
+        addNestedArchive();
+        addSiblingTitle();
+
+        refresh();
+        Edt.run(() -> completedRefresh(2, 2, 1));
+        checkRecoveredFolder();
+        restartLibrary();
+
+        refresh();
+        Edt.run(() -> completedRefresh(0, 4, 1));
+        checkRecoveredFolder();
+    }
+
+    @Test
+    void aRegisteredFolderDisablesRecoveryOfOtherRoots() throws IOException {
+        prepareUnregisteredSeries();
+        importEmptyFolder();
+        addNestedArchive();
+
+        refresh();
+
+        Edt.run(() -> completedRefresh(0, 0, 0));
+        checkInitialSeries();
     }
 
     @Test

@@ -6,6 +6,7 @@ import lombok.experimental.UtilityClass;
 public class LibrarySql {
     public static final String REMEMBER_FOLDER = "INSERT INTO root_directories(path) VALUES(?) ON CONFLICT(path) DO NOTHING";
     public static final String SELECT_FOLDERS = "SELECT path FROM root_directories ORDER BY id";
+    public static final String SELECT_ACTIVE_ROOTS = "SELECT root FROM library_works WHERE active=1 ORDER BY rowid";
     public static final String SELECT_EXCLUDED_PATHS = """
             SELECT root FROM library_works WHERE active=0
             UNION ALL

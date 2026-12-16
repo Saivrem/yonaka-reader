@@ -87,10 +87,10 @@ You can read existing books and open new chapters as they appear. Click the prog
 in the upper-right corner of Library to see counts, skipped paths and reasons or to stop the import.
 Reports stay available even at 100% until you quit.
 
-Click **Refresh** to check all imported folders for new titles and chapters in the background.
-The same progress indicator shows one report for all folders. If you imported a folder before
-0.27.0, choose **Add folder…** once more to include it in future refreshes. Existing books
-keep their reading progress. Click the **×** inside the search field to clear the query
+Click **Refresh** to check all remembered folders for new titles and chapters in the background.
+The same progress indicator shows one report for all folders. If no folders are registered,
+Refresh saves the parent folders of the books on your shelf and scans them for new books.
+Renamed titles and reading progress are preserved. Click the **×** inside the search field to clear the query
 while keeping the filter and sort order.
 
 Use **Continue reading** to reopen the last chapter. Scroll through the cards to browse the collection. Opening Library again

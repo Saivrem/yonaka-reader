@@ -6,7 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 
-/** Explicit import folders in selection order and paths belonging to removed works. */
+/** Registered folders in insertion order and paths belonging to removed works. */
 @Value
 public class LibraryRefresh {
     List<Path> folders;

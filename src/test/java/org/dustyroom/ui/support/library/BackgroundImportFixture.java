@@ -80,7 +80,15 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void addNewTitle() throws IOException {
-        Path title = Files.createDirectory(secondRoot.resolve(data.getNewTitle()));
+        createTitle(secondRoot);
+    }
+
+    protected final void addSiblingTitle() throws IOException {
+        createTitle(root);
+    }
+
+    private void createTitle(Path parent) throws IOException {
+        Path title = Files.createDirectory(parent.resolve(data.getNewTitle()));
         ImageTestFixtures.writeZip(title.resolve(data.getNewChapter()), data.getPage());
     }
 
@@ -121,8 +129,16 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void checkUpdatedFolders() {
+        checkUpdatedFolders(List.of(root, secondRoot));
+    }
+
+    protected final void checkRecoveredFolder() {
+        checkUpdatedFolders(List.of(root));
+    }
+
+    private void checkUpdatedFolders(List<Path> folders) {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            assertEquals(List.of(root, secondRoot), check.libraryRefresh().getFolders());
+            assertEquals(folders, check.libraryRefresh().getFolders());
             Map<String, List<String>> expected = Map.of(data.getSeries(), data.getExpanded(),
                     data.getNewTitle(), List.of(data.getNewChapter()));
             Map<String, List<String>> actual = check.libraryWorks()

@@ -1,5 +1,21 @@
 {
-  "visible": "文庫/active.zip",
+  "visible": "offline/active.zip",
+  "sibling": "offline/second.pdf",
+  "series": {
+    "root": "archive/manga/title",
+    "title": "title",
+    "sources": [
+      {"path": "archive/manga/title/vol1/chapter.zip", "title": "vol1/chapter.zip", "directory": false},
+      {"path": "archive/manga/title/vol2/chapter.zip", "title": "vol2/chapter.zip", "directory": false}
+    ]
+  },
+  "images": {
+    "root": "pictures/volume",
+    "title": "volume",
+    "sources": [{"path": "pictures/volume", "title": "volume", "directory": true}]
+  },
+  "renamedTitle": "Test",
+  "recoveredFolders": ["offline", "archive/manga", "pictures"],
   "removed": {
     "root": "文庫/series",
     "title": "Removed series",

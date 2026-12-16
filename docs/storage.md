@@ -22,10 +22,11 @@ Moving or renaming a book creates a new history entry.
 
 Named bookmarks live in a separate table in the same profile. Each entry stores its own reading state and work path. Removing a recent book or resuming elsewhere preserves its bookmarks. Earlier releases can open this database and ignore the additional table.
 
-The `root_directories` table stores the folders explicitly imported into this profile for Library
-refreshes. Reader creates it empty when upgrading an older database. Import a folder once to
-register it, even if its books are already on the shelf. Reset clears the folder list along
-with the library and leaves the directories on disk untouched.
+The `root_directories` table stores the folders used by **Refresh** in this profile. Reader
+creates it empty when upgrading an older database. Explicit imports register their folders.
+If the table is still empty when you click **Refresh**, Reader saves the distinct parent
+directories of active book paths in one transaction, including paths on disconnected drives.
+Reset clears the folder list along with the library and leaves the directories on disk untouched.
 
 Storage locations:
 

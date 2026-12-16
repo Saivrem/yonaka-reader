@@ -23,6 +23,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -45,27 +46,60 @@ final class SqliteLibraryStore implements LibraryStore {
 
     @Override
     public LibraryRefresh libraryRefresh() {
-        List<Path> folders = new ArrayList<>();
+        Set<Path> folders = new LinkedHashSet<>();
         Set<String> excluded = new HashSet<>();
         try (Statement sql = connection.createStatement()) {
-            try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_FOLDERS)) {
-                while (rows.next()) {
-                    Path folder = Path.of(rows.getString(1));
-                    if (!folder.isAbsolute() || !folder.equals(folder.normalize())) {
-                        throw new SQLException("Invalid library folder path");
+            SqliteUtils.inTransaction(connection, () -> {
+                readFolders(sql, folders);
+                try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_EXCLUDED_PATHS)) {
+                    while (rows.next()) {
+                        excluded.add(rows.getString(1));
                     }
-                    folders.add(folder);
                 }
-            }
-            try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_EXCLUDED_PATHS)) {
-                while (rows.next()) {
-                    excluded.add(rows.getString(1));
-                }
-            }
+            });
         } catch (SQLException | InvalidPathException exception) {
             throw failure(exception);
         }
-        return new LibraryRefresh(folders, excluded);
+        return new LibraryRefresh(List.copyOf(folders), excluded);
+    }
+
+    private void readFolders(Statement sql, Set<Path> folders) throws SQLException {
+        try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_FOLDERS)) {
+            while (rows.next()) {
+                folders.add(storedPath(rows.getString(1)));
+            }
+        }
+        if (folders.isEmpty()) {
+            recoverFolders(sql, folders);
+        }
+    }
+
+    private void recoverFolders(Statement sql, Set<Path> folders) throws SQLException {
+        // The work path is stable even if the reader renamed its display title.
+        try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_ACTIVE_ROOTS)) {
+            while (rows.next()) {
+                Path work = storedPath(rows.getString(1));
+                Path parent = work.getParent();
+                folders.add(parent == null ? work : parent);
+            }
+        }
+        if (folders.isEmpty()) {
+            return;
+        }
+        try (PreparedStatement insert = connection.prepareStatement(LibrarySql.REMEMBER_FOLDER)) {
+            for (Path folder : folders) {
+                SqliteUtils.addBatch(insert, folder.toString());
+            }
+            insert.executeBatch();
+        }
+    }
+
+    private static Path storedPath(String value) throws SQLException {
+        Path path = Path.of(value);
+        if (!path.isAbsolute() || !path.equals(path.normalize())) {
+            throw new SQLException("Invalid library path");
+        }
+        return path;
     }
 
     @Override

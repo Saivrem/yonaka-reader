@@ -17,11 +17,18 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     private final LibraryRefreshData data = json("/storage/library/refresh.json", LibraryRefreshData.class);
     private List<LibraryWork> visible;
 
-    protected final void preparePreviousLibrary() throws SQLException {
+    protected final void openUpgradedLibrary() throws SQLException {
         prepareRemovedWork();
+        LibraryWork series = importSeries(data.getSeries());
+        store().renameLibrary(series.getId(), data.getRenamedTitle());
+        store().importLibrary(standalone(data.getSibling()));
+        importSeries(data.getImages());
+        visible = store().libraryWorks();
+        assertEquals(4, visible.size());
         store().saveSettings(settings("fit-width").setLibraryDirectory(directory.toString()));
         closeStore();
         execute("before-refresh-folders");
+        reopen();
     }
 
     protected final void prepareRemovedWork() {
@@ -29,11 +36,14 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         visible = store().libraryWorks();
         assertEquals(1, visible.size());
 
-        LibraryImport removed = data.getRemoved();
-        removed.setRoot(directory.resolve(removed.getRoot()).toString());
-        removed.getSources().forEach(source -> source.setPath(directory.resolve(source.getPath()).toString()));
-        LibraryWork work = store().importWorks(List.of(removed)).getWorks().getFirst();
+        LibraryWork work = importSeries(data.getRemoved());
         store().removeLibrary(work.getId());
+    }
+
+    private LibraryWork importSeries(LibraryImport selection) {
+        selection.setRoot(directory.resolve(selection.getRoot()).toString());
+        selection.getSources().forEach(source -> source.setPath(directory.resolve(source.getPath()).toString()));
+        return store().importWorks(List.of(selection)).getWorks().getFirst();
     }
 
     protected final void restoreRemovedWork() {
@@ -51,19 +61,33 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         execute("block-book-delete");
     }
 
-    protected final void assertUnregisteredLibrary() {
+    protected final void blockSecondFolder() throws SQLException {
+        execute("block-second-folder");
+    }
+
+    protected final void assertUnregisteredLibrary() throws SQLException {
         assertEquals(directory.toString(), store().settings().getLibraryDirectory());
         assertEquals(visible, store().libraryWorks());
-        assertRefresh(List.of(), excludedPaths());
+        assertEquals(0, scalar("refresh-folder-count"));
+    }
+
+    protected final void assertRecoveredFolders(LibraryRefresh refresh) {
+        assertEquals(new LibraryRefresh(folders(data.getRecoveredFolders()), excludedPaths()), refresh);
+        assertEquals(visible, store().libraryWorks());
+    }
+
+    protected final void assertRecoveryPersisted() throws SQLException {
+        assertEquals(data.getRecoveredFolders().size(), scalar("refresh-folder-count"));
+        assertRecoveredFolders(store().libraryRefresh());
     }
 
     protected final void assertExplicitFolders() {
-        assertRefresh(folders(), Set.of());
+        assertRefresh(folders(data.getFolders()), Set.of());
     }
 
-    protected final void assertRemovedWorkExcluded() {
+    protected final void assertSelectedFoldersAndExclusions() {
         assertEquals(visible, store().libraryWorks());
-        assertRefresh(folders(), excludedPaths());
+        assertRefresh(folders(data.getFolders()), excludedPaths());
     }
 
     protected final void assertEmptyRefresh() {
@@ -71,13 +95,11 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     private void assertRefresh(List<Path> folders, Set<String> excludedPaths) {
-        LibraryRefresh actual = store().libraryRefresh();
-        assertEquals(folders, actual.getFolders(), "Selected import folders");
-        assertEquals(excludedPaths, actual.getExcludedPaths(), "Removed works and chapters");
+        assertEquals(new LibraryRefresh(folders, excludedPaths), store().libraryRefresh());
     }
 
-    private List<Path> folders() {
-        return data.getFolders()
+    private List<Path> folders(List<String> names) {
+        return names
                 .stream()
                 .map(directory::resolve)
                 .toList();

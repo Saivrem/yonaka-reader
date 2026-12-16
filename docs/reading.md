@@ -183,12 +183,16 @@ in the background for at most 12 cards on the current shelf page.
 recent history, progress and completion marks. Adding the same folder again restores
 its existing identity and adds new chapters without duplicating them.
 
-**Refresh** checks availability and reading progress, then looks for new titles and chapters
-in all remembered folders in the background. Opening Library only checks the existing shelf.
+**Refresh** updates availability and reading progress while it scans the remembered folders
+for new titles and chapters in the background. Opening Library only checks the existing shelf.
 
 - Reader remembers each folder you import with **Add folder…** or **Scan / refresh…** in Settings,
-  including empty folders. If you imported books before 0.27.0, add their folders again once
-  to include them in future scans. Existing books and reading progress stay in place.
+  including empty folders.
+- If the folder list is empty, **Refresh** uses the parent of each active book's stored path.
+  For example, if you rename `Manga/Series` to *My edition* on the shelf, Reader still scans
+  `Manga`. Reader saves each distinct folder and scans it immediately. Once the list
+  contains a folder, Refresh uses only the saved folders. Use **Add folder…** to include others.
+  For a book consisting of loose images, the parent can also contain sibling folders.
 - One progress indicator and report cover the entire scan. Overlapping folders count once.
   If a drive is disconnected, Reader lists the inaccessible folder in the report and continues
   with the other folders. Reconnect the drive and click **Refresh** to try again.

@@ -31,9 +31,10 @@ public interface LibraryStore {
     }
 
     /**
-     * Returns the saved folders and all work and chapter paths excluded from refresh.
+     * Prepares an explicit refresh. If no folders are registered, remembers the parent
+     * directories of active works. Also returns the paths excluded from the scan.
      *
-     * @throws IllegalStateException if the library cannot be read
+     * @throws IllegalStateException if the library cannot be read or its folders cannot be saved
      */
     default LibraryRefresh libraryRefresh() {
         throw unavailable();

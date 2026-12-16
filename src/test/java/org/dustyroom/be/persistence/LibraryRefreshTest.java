@@ -1,5 +1,6 @@
 package org.dustyroom.be.persistence;
 
+import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.support.storage.LibraryRefreshFixture;
 import org.junit.jupiter.api.Test;
 
@@ -10,12 +11,42 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class LibraryRefreshTest extends LibraryRefreshFixture {
     @Test
     void upgradingAnExistingLibraryStartsWithNoRefreshFolders() throws SQLException {
-        preparePreviousLibrary();
-
-        reopen();
+        openUpgradedLibrary();
 
         assertUnregisteredLibrary();
         assertCurrentSchema();
+        reopen();
+        assertUnregisteredLibrary();
+    }
+
+    @Test
+    void firstRefreshRemembersDistinctParentsOfActiveWorksEvenWhenOffline() throws SQLException {
+        openUpgradedLibrary();
+
+        LibraryRefresh refresh = store().libraryRefresh();
+
+        assertRecoveredFolders(refresh);
+        reopen();
+        assertRecoveryPersisted();
+    }
+
+    @Test
+    void existingSelectionsPreventRecoveryOfOtherFolders() throws SQLException {
+        openUpgradedLibrary();
+        rememberSelections();
+
+        assertSelectedFoldersAndExclusions();
+        reopen();
+        assertSelectedFoldersAndExclusions();
+    }
+
+    @Test
+    void failedRecoveryRollsBackTheFirstFolder() throws SQLException {
+        openUpgradedLibrary();
+        blockSecondFolder();
+
+        assertThrows(IllegalStateException.class, store()::libraryRefresh);
+
         reopen();
         assertUnregisteredLibrary();
     }
@@ -34,7 +65,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
         prepareRemovedWork();
         rememberSelections();
         reopen();
-        assertRemovedWorkExcluded();
+        assertSelectedFoldersAndExclusions();
 
         restoreRemovedWork();
 
@@ -46,7 +77,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     void resetClearsFoldersAndExclusions() {
         prepareRemovedWork();
         rememberSelections();
-        assertRemovedWorkExcluded();
+        assertSelectedFoldersAndExclusions();
 
         store().reset();
 
@@ -63,6 +94,6 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
         assertThrows(IllegalStateException.class, store()::reset);
 
         reopen();
-        assertRemovedWorkExcluded();
+        assertSelectedFoldersAndExclusions();
     }
 }
