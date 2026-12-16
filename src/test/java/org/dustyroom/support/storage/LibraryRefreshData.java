@@ -17,7 +17,6 @@ final class LibraryRefreshData {
     private LibraryImport removed;
     private List<String> selections;
     private List<String> folders;
-    private List<String> removedRoots;
     private Map<String, String> owners;
     private Map<String, String> additionalOwners;
     private List<String> windowsWorks;

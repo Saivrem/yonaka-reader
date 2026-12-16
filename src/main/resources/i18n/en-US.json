@@ -270,7 +270,7 @@
     "startup.database": "%1$s\n\nCannot open the reader database. Reading is available, but settings and progress will not be saved.\n\nIf this data belongs to a newer version, open it with that version to keep using it.\n%2$s",
     "reset.confirm": "Clear all data in the current comic database?\n\nThis removes settings, library entries, completion marks, reading history,\nsaved page positions and reading modes.\nYour image files, PDFs, folders and ZIP/CBZ archives will not be deleted.\n\nYonaka Reader will close. The next launch will start with default settings.",
     "profile.failed": "Profile switch failed. Restart the reader to reopen the previous profile.\n%1$s",
-    "library.remove": "Remove “%1$s” from the library?\nFiles, recent history, reading progress and completion marks will be kept.",
+    "library.remove": "Remove “%1$s” from the library?\nFiles, recent history, reading progress and completion marks will be kept.\nThe next Refresh will restore the book if Reader finds it again.",
     "profile.open": "Open the profile in this folder on next launch?\nThe current profile will stay in its current folder.",
     "profile.confirm": "%1$s\n\nUnapplied settings in this dialog will be discarded.\nYonaka Reader will close. Your books will not be moved.",
     "reset.failed": "Reset failed. The reader database could not be cleared. Your books were not touched. Check that storage is available and try again.",

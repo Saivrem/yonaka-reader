@@ -24,7 +24,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     }
 
     @Test
-    void firstRefreshRemembersDistinctParentsOfActiveWorksEvenWhenOffline() throws SQLException {
+    void firstRefreshRecoversDistinctParentsOfActiveAndRemovedWorksEvenWhenOffline() throws SQLException {
         openUpgradedLibrary();
 
         LibraryRefresh refresh = store().libraryRefresh();
@@ -78,9 +78,9 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
         openUpgradedLibrary();
         rememberSelections();
 
-        assertSelectedFoldersAndExclusions();
+        assertExplicitFolders();
         reopen();
-        assertSelectedFoldersAndExclusions();
+        assertExplicitFolders();
     }
 
     @Test
@@ -104,23 +104,10 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     }
 
     @Test
-    void removedWorkAndAllItsChaptersStayExcludedUntilExplicitReimport() throws SQLException {
+    void resetClearsFoldersAndChapterOwners() throws SQLException {
         prepareRemovedWork();
         rememberSelections();
-        reopen();
-        assertSelectedFoldersAndExclusions();
-
-        restoreRemovedWork();
-
-        reopen();
         assertExplicitFolders();
-    }
-
-    @Test
-    void resetClearsFoldersAndExclusions() throws SQLException {
-        prepareRemovedWork();
-        rememberSelections();
-        assertSelectedFoldersAndExclusions();
 
         store().reset();
 
@@ -129,7 +116,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     }
 
     @Test
-    void failedResetPreservesFoldersAndExclusions() throws SQLException {
+    void failedResetPreservesFoldersAndChapterOwners() throws SQLException {
         prepareRemovedWork();
         rememberSelections();
         blockReset();
@@ -137,6 +124,6 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
         assertThrows(IllegalStateException.class, store()::reset);
 
         reopen();
-        assertSelectedFoldersAndExclusions();
+        assertExplicitFolders();
     }
 }

@@ -31,19 +31,76 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void refreshDoesNotRestoreARemovedSeriesEvenWithANewChapter() throws IOException {
+    void refreshRestoresARemovedBookWithItsTitleProgressAndCompletionMarks() throws InterruptedException {
+        importFolder();
+        personalizeSeries();
+        hideSeries();
+        restartLibrary();
+
+        refresh();
+
+        checkReport("restored");
+        checkRestoredBooks();
+    }
+
+    @Test
+    void refreshRestoresARemovedSeriesAndAddsOnlyItsNewChapter() throws IOException {
         importFolder();
         hideSeries();
         addNestedArchive();
 
         refresh();
 
-        checkReport("removed");
-        checkEmptyShelf();
+        checkReport("newChapter");
+        checkExpandedSeries();
     }
 
     @Test
-    void hiddenImageChapterDoesNotBlockAnActiveVolumeAtTheSamePath() throws IOException {
+    void removingDuringRefreshExcludesTheSeriesOnlyFromThatScan() throws IOException {
+        importFolder();
+        addNestedArchive();
+
+        removeDuringRefresh(controller::removeConfirmed);
+        checkReport("removed");
+        checkEmptyShelf();
+
+        refresh();
+
+        checkReport("newChapter");
+        checkExpandedSeries();
+    }
+
+    @Test
+    void firstRefreshRecoversTheFolderEvenWhenTheLastBookWasRemoved() throws SQLException {
+        prepareUnregisteredSeries();
+        hideSeries();
+        checkNoFoldersRemembered();
+
+        refresh();
+
+        checkReport("restored");
+        checkOriginalFolder();
+        checkRestoredBooks();
+    }
+
+    @Test
+    void aRemovedBookReturnsOnlyOnceItsFolderIsAccessible() throws IOException {
+        importFolder();
+        hideSeries();
+        disconnectFolder();
+        refresh();
+        checkReport("offline");
+        checkEmptyShelf();
+
+        reconnectFolder();
+        refresh();
+
+        checkReport("restored");
+        checkRestoredBooks();
+    }
+
+    @Test
+    void restoringAnImageChapterPreservesTheSeparateVolumeAtTheSamePath() throws IOException {
         importOverlappingBooks();
         hideNovel();
         addBonusChapter();
@@ -55,18 +112,18 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void aRemovedSeriesDoesNotHideAnActiveStandaloneArchiveInItsFolder() throws IOException {
+    void restoringASeriesPreservesTheStandaloneArchiveInItsFolder() throws IOException {
         importStandaloneAndSeries();
         hideNovel();
 
         refresh();
 
         checkReport("activeStandalone");
-        checkStandalone();
+        checkRestoredBooks();
     }
 
     @Test
-    void folderCaseFollowsTheFileSystemAndNeverRestoresTheHiddenArchive() throws IOException, SQLException {
+    void refreshRestoresTheOriginalArchiveOnceRegardlessOfFolderCase() throws IOException, SQLException {
         importBothSpellings();
         hideOriginalArchive();
 

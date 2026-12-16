@@ -1,6 +1,11 @@
 {
   "root": "manga",
   "series": "title",
+  "renamed": "Test",
+  "progress": {
+    "sourceId": "10.zip", "pageId": "page.png", "pageNumber": 1, "pageCount": 1,
+    "readingMode": "MANGA", "twoPageMode": false, "shiftedPairing": false
+  },
   "page": "page.png",
   "archives": ["10.zip", "2.zip"],
   "empty": "empty.zip",
@@ -50,6 +55,16 @@
       "added": 2, "known": 2, "skipped": 1, "processed": 5, "folders": 5, "totalFolders": 5, "totalFiles": 5,
       "rejections": [["manga/title/empty.zip", "No supported pages"]]
     },
+    "restored": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 2, "skipped": 1, "processed": 3, "folders": 2, "totalFolders": 2, "totalFiles": 3,
+      "rejections": [["manga/title/empty.zip", "No supported pages"]]
+    },
+    "offline": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 0, "processed": 0, "folders": 1, "totalFolders": 1, "totalFiles": 0,
+      "rejections": [["manga", "Cannot read folder"]]
+    },
     "removed": {
       "outcome": "import.complete", "percent": 100,
       "added": 0, "known": 0, "skipped": 4, "processed": 4, "folders": 3, "totalFolders": 3, "totalFiles": 4,
@@ -62,23 +77,23 @@
     },
     "activeVolume": {
       "outcome": "import.complete", "percent": 100,
-      "added": 1, "known": 1, "skipped": 1, "processed": 3, "folders": 4, "totalFolders": 4, "totalFiles": 3,
-      "rejections": [["Shelf/Novel/vol2", "Removed from the library"]]
+      "added": 1, "known": 2, "skipped": 0, "processed": 3, "folders": 4, "totalFolders": 4, "totalFiles": 3,
+      "rejections": []
     },
     "activeStandalone": {
       "outcome": "import.complete", "percent": 100,
-      "added": 0, "known": 1, "skipped": 1, "processed": 2, "folders": 2, "totalFolders": 2, "totalFiles": 2,
-      "rejections": [["Shelf/Novel/second.zip", "Removed from the library"]]
+      "added": 0, "known": 2, "skipped": 0, "processed": 2, "folders": 2, "totalFolders": 2, "totalFiles": 2,
+      "rejections": []
     },
     "distinctRoots": {
       "outcome": "import.complete", "percent": 100,
-      "added": 0, "known": 1, "skipped": 1, "processed": 2, "folders": 2, "totalFolders": 2, "totalFiles": 2,
-      "rejections": [["Shelf/book.zip", "Removed from the library"]]
+      "added": 0, "known": 2, "skipped": 0, "processed": 2, "folders": 2, "totalFolders": 2, "totalFiles": 2,
+      "rejections": []
     },
     "sameRoot": {
       "outcome": "import.complete", "percent": 100,
-      "added": 0, "known": 0, "skipped": 1, "processed": 1, "folders": 1, "totalFolders": 1, "totalFiles": 1,
-      "rejections": [["Shelf/book.zip", "Removed from the library"]]
+      "added": 0, "known": 1, "skipped": 0, "processed": 1, "folders": 1, "totalFolders": 1, "totalFiles": 1,
+      "rejections": []
     },
     "noFolders": {
       "outcome": "import.complete", "percent": 100,

@@ -1,6 +1,7 @@
 package org.dustyroom.ui.support.library;
 
 import lombok.Getter;
+import org.dustyroom.be.models.state.BookState;
 
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,8 @@ import java.util.Map;
 final class BackgroundImportData {
     private String root;
     private String series;
+    private String renamed;
+    private BookState progress;
     private String page;
     private List<String> archives;
     private String empty;

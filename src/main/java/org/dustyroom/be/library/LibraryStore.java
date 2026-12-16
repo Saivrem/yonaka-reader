@@ -34,8 +34,9 @@ public interface LibraryStore {
 
     /**
      * Prepares an explicit refresh. If no folders are registered, remembers the parent
-     * directories of active works. Reports non-local paths separately and returns
-     * current source ownership and removed work roots.
+     * directories of all stored works, including those removed from the shelf.
+     * Returns source ownership and reports non-local paths separately.
+     * A removed work stays hidden until an import finds a readable source.
      *
      * @throws IllegalStateException if the library cannot be read or its folders cannot be saved
      */

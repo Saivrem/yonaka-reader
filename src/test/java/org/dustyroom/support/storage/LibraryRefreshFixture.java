@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     private final LibraryRefreshData data = json("/storage/library/refresh.json", LibraryRefreshData.class);
     private final Map<String, String> owners = new HashMap<>();
-    private List<LibraryWork> visible;
+    private List<LibraryWork> visible = List.of();
 
     protected final void openUpgradedLibrary() throws SQLException {
         prepareRemovedWork();
@@ -72,10 +72,6 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         selection.setRoot(absolute(selection.getRoot()));
         selection.getSources().forEach(source -> source.setPath(absolute(source.getPath())));
         return store().importWorks(List.of(selection)).getWorks().getFirst();
-    }
-
-    protected final void restoreRemovedWork() {
-        store().importLibrary(data.getRemoved());
     }
 
     protected final void rememberSelections() {
@@ -160,7 +156,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     protected final void assertRecoveredFolders(LibraryRefresh refresh) {
-        assertEquals(new LibraryRefresh(folders(data.getRecoveredFolders()), List.of(), removedRoots(), owners), refresh);
+        assertEquals(new LibraryRefresh(folders(data.getRecoveredFolders()), List.of(), owners), refresh);
         assertEquals(visible, store().libraryWorks());
     }
 
@@ -172,7 +168,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     protected final void assertPortableFolders(LibraryRefresh refresh) throws SQLException {
         List<String> unreadable = unreadableFolders();
         Path local = directory.resolve(data.getRecoveredFolders().getFirst());
-        assertEquals(new LibraryRefresh(List.of(local), unreadable, Set.of(), owners), refresh);
+        assertEquals(new LibraryRefresh(List.of(local), unreadable, owners), refresh);
 
         List<String> stored = new ArrayList<>(unreadable);
         stored.add(local.toString());
@@ -180,28 +176,20 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     protected final void assertOnlyUnreadableFolders(LibraryRefresh refresh) throws SQLException {
-        assertEquals(new LibraryRefresh(List.of(), unreadableFolders(), Set.of(), owners), refresh);
+        assertEquals(new LibraryRefresh(List.of(), unreadableFolders(), owners), refresh);
         assertRegisteredFolders(unreadableFolders());
     }
 
     protected final void assertExplicitFolders() throws SQLException {
-        assertSelections(Set.of());
-    }
-
-    protected final void assertSelectedFoldersAndExclusions() throws SQLException {
-        assertEquals(visible, store().libraryWorks());
-        assertSelections(removedRoots());
-    }
-
-    private void assertSelections(Set<String> removed) throws SQLException {
         assertRegisteredFolders(paths(data.getFolders()));
-        LibraryRefresh expected = new LibraryRefresh(folders(data.getFolders()), List.of(), removed, owners);
+        LibraryRefresh expected = new LibraryRefresh(folders(data.getFolders()), List.of(), owners);
         assertEquals(expected, store().libraryRefresh());
+        assertEquals(visible, store().libraryWorks());
     }
 
     protected final void assertEmptyRefresh() throws SQLException {
         assertRegisteredFolders(List.of());
-        assertEquals(new LibraryRefresh(List.of(), List.of(), Set.of(), Map.of()), store().libraryRefresh());
+        assertEquals(new LibraryRefresh(List.of(), List.of(), Map.of()), store().libraryRefresh());
     }
 
     private void assertRegisteredFolders(List<String> expected) throws SQLException {
@@ -233,9 +221,5 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
                 .stream()
                 .map(this::absolute)
                 .toList();
-    }
-
-    private Set<String> removedRoots() {
-        return Set.copyOf(paths(data.getRemovedRoots()));
     }
 }

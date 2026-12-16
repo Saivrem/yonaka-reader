@@ -152,11 +152,15 @@ public final class LibraryController {
         String message = I18n.text("library.remove", work.getTitle());
         if (JOptionPane.showConfirmDialog(panel, message,
                 I18n.text("ui.remove_from_library_label"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
-            if (importing != null) {
-                importing.exclude(work);
-            }
-            mutate(store -> store.removeLibrary(work.getId()));
+            removeConfirmed(work);
         }
+    }
+
+    void removeConfirmed(LibraryWork work) {
+        if (importing != null) {
+            importing.exclude(work);
+        }
+        mutate(store -> store.removeLibrary(work.getId()));
     }
 
     void finish(LibraryChapter chapter) {
@@ -196,7 +200,7 @@ public final class LibraryController {
         startImport(new ImportReport(directory.toAbsolutePath().normalize()));
     }
 
-    /** Only an explicit Refresh scans the remembered directories for new sources. */
+    /** Scan remembered folders for new sources and books previously removed from the shelf. */
     public void refresh() {
         startImport(new ImportReport());
     }

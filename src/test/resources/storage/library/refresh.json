@@ -15,7 +15,7 @@
     "sources": [{"path": "pictures/volume", "title": "volume", "directory": true}]
   },
   "renamedTitle": "Test",
-  "recoveredFolders": ["offline", "archive/manga", "pictures"],
+  "recoveredFolders": ["offline", "文庫", "archive/manga", "pictures"],
   "removed": {
     "root": "文庫/series",
     "title": "Removed series",
@@ -27,7 +27,6 @@
   },
   "selections": ["文庫/series/..", "文庫/series", "another", "文庫/.", "another"],
   "folders": ["文庫", "文庫/series", "another"],
-  "removedRoots": ["文庫/series"],
   "owners": {
     "offline/active.zip": "offline/active.zip",
     "文庫/series/1.pdf": "文庫/series",

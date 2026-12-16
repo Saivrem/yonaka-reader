@@ -67,15 +67,13 @@ final class SqliteLibraryStore implements LibraryStore {
     @Override
     public LibraryRefresh libraryRefresh() {
         Set<String> registered = new LinkedHashSet<>();
-        Set<String> removedRoots = new HashSet<>();
         Map<String, String> owners = new HashMap<>();
         try (Statement sql = connection.createStatement()) {
             SqliteUtils.inTransaction(connection, () -> {
-                readPaths(sql, LibrarySql.SELECT_FOLDERS, registered);
+                readFolders(sql, registered);
                 if (registered.isEmpty()) {
                     recoverFolders(sql, registered);
                 }
-                readPaths(sql, LibrarySql.SELECT_REMOVED_ROOTS, removedRoots);
                 readOwners(sql, owners);
             });
         } catch (SQLException exception) {
@@ -87,7 +85,7 @@ final class SqliteLibraryStore implements LibraryStore {
         for (String value : registered) {
             LibraryPaths.localPath(value).ifPresentOrElse(folders::add, () -> unreadable.add(value));
         }
-        return new LibraryRefresh(folders, unreadable, removedRoots, owners);
+        return new LibraryRefresh(folders, unreadable, owners);
     }
 
     private static void readOwners(Statement sql, Map<String, String> owners) throws SQLException {
@@ -98,17 +96,17 @@ final class SqliteLibraryStore implements LibraryStore {
         }
     }
 
-    private static void readPaths(Statement sql, String query, Set<String> paths) throws SQLException {
-        try (ResultSet rows = sql.executeQuery(query)) {
+    private static void readFolders(Statement sql, Set<String> folders) throws SQLException {
+        try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_FOLDERS)) {
             while (rows.next()) {
-                paths.add(rows.getString(1));
+                folders.add(rows.getString(1));
             }
         }
     }
 
     private void recoverFolders(Statement sql, Set<String> folders) throws SQLException {
         // The work path is stable even if the reader renamed its display title.
-        try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_ACTIVE_ROOTS)) {
+        try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_WORK_ROOTS)) {
             while (rows.next()) {
                 folders.add(folderForWork(rows.getString(1)));
             }

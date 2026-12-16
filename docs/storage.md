@@ -25,7 +25,9 @@ Named bookmarks live in a separate table in the same profile. Each entry stores 
 The `root_directories` table stores the folders used by **Refresh** in this profile. Reader
 creates it empty when upgrading an older database. Explicit imports register their folders.
 If the table is still empty when you click **Refresh**, Reader saves the distinct parent
-directories of active book paths in one transaction, including paths on disconnected drives.
+directories of all stored book paths in one transaction, including books removed from
+the shelf and paths on disconnected drives. Saving these directories does not restore
+books by itself. A book returns when a scan finds a readable chapter.
 Paths from another operating system stay in the profile. Reader lists them as unavailable
 and continues refreshing local folders. Stopping a scan cancels queued folder registrations.
 A database write already in progress can finish.

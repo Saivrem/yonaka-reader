@@ -6,6 +6,7 @@ import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.library.ScanProgress;
+import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.ui.library.LibraryController;
@@ -34,6 +35,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -60,7 +62,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     private Path novel;
     private Path volume;
     private boolean distinctRoots;
-    private LibraryWork retained;
+    private List<LibraryWork> originalShelf;
     protected LibraryController controller;
 
     @BeforeEach
@@ -174,6 +176,36 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         ImageTestFixtures.writeZip(title.resolve(data.getNewChapter()), data.getPage());
     }
 
+    protected final void personalizeSeries() {
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            LibraryWork work = bookAt(store.libraryWorks(), series.toString());
+            store.renameLibrary(work.getId(), data.getRenamed());
+            store.finishChapter(work.getChapters().getFirst().getId(), true);
+            BookState progress = data.getProgress();
+            store.saveBook(progress.setSourceId(series.resolve(progress.getSourceId()).toString()));
+        }
+    }
+
+    protected final void removeDuringRefresh(Consumer<LibraryWork> remove) {
+        LibraryWork work;
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            work = bookAt(store.libraryWorks(), series.toString());
+        }
+        // Both actions run on the EDT before the first batch can reach the shelf.
+        runAndAwait(() -> {
+            clickRefresh();
+            remove.accept(work);
+        });
+    }
+
+    protected final void disconnectFolder() throws IOException {
+        Files.move(root, secondRoot);
+    }
+
+    protected final void reconnectFolder() throws IOException {
+        Files.move(secondRoot, root);
+    }
+
     protected final void hideSeries() {
         hideBook(series);
     }
@@ -184,14 +216,20 @@ public abstract class BackgroundImportFixture extends SwingFixture {
 
     private void hideBook(Path path) {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            check.removeLibrary(bookAt(check, path).getId());
+            originalShelf = check.libraryWorks();
+            LibraryWork removed = bookAt(originalShelf, path.toString());
+            check.removeLibrary(removed.getId());
+
+            List<LibraryWork> remaining = new ArrayList<>(originalShelf);
+            remaining.remove(removed);
+            assertEquals(remaining, check.libraryWorks());
         }
     }
 
-    private static LibraryWork bookAt(SqliteReaderStore check, Path path) {
-        return check.libraryWorks()
+    private static LibraryWork bookAt(List<LibraryWork> shelf, String path) {
+        return shelf
                 .stream()
-                .filter(work -> path.toString().equals(work.getRoot()))
+                .filter(work -> path.equals(work.getRoot()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Missing book " + path));
     }
@@ -203,13 +241,6 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         ImageTestFixtures.writeZip(chapter, data.getPage());
         importFolder(shelfRoot);
         importFolder(novel);
-        rememberBook(volume);
-    }
-
-    private void rememberBook(Path path) {
-        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            retained = bookAt(check, path);
-        }
     }
 
     protected final void addBonusChapter() throws IOException {
@@ -218,7 +249,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void checkExpandedVolume() {
-        checkExpandedBook(data.getExpandedVolume());
+        checkExpandedBook(volume.toString(), data.getExpandedVolume());
     }
 
     protected final void prepareEarlierSpelling() throws IOException {
@@ -230,20 +261,28 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         LibrarySource chapter = new LibrarySource(source, data.getStandalone(), false);
         LibraryImport selection = new LibraryImport(stored.toString(), data.getNovel(), List.of(chapter));
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            retained = check.importWorks(List.of(selection)).getWorks().getFirst();
+            originalShelf = check.importWorks(List.of(selection)).getWorks();
         }
         ImageTestFixtures.writeZip(novel.resolve(data.getSibling()), data.getPage());
     }
 
     protected final void checkEarlierSpelling() {
-        checkExpandedBook(data.getExpandedNovel());
+        checkExpandedBook(originalShelf.getFirst().getRoot(), data.getExpandedNovel());
     }
 
-    private void checkExpandedBook(List<String> expected) {
+    private void checkExpandedBook(String path, List<String> expected) {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
             List<LibraryWork> works = check.libraryWorks();
-            assertEquals(1, works.size());
-            LibraryWork current = works.getFirst();
+            assertEquals(originalShelf.size(), works.size());
+            LibraryWork retained = bookAt(originalShelf, path);
+            int expanded = originalShelf.indexOf(retained);
+            for (int index = 0; index < works.size(); index++) {
+                if (index != expanded) {
+                    assertEquals(originalShelf.get(index), works.get(index));
+                }
+            }
+
+            LibraryWork current = works.get(expanded);
             assertEquals(retained.getId(), current.getId());
             assertEquals(retained.getRoot(), current.getRoot());
             assertEquals(retained.getTitle(), current.getTitle());
@@ -258,14 +297,13 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         Path standalone = novel.resolve(data.getStandalone());
         ImageTestFixtures.writeZip(standalone, data.getPage());
         importFolder(novel);
-        rememberBook(standalone);
         ImageTestFixtures.writeZip(novel.resolve(data.getSibling()), data.getPage());
         importFolder(shelfRoot);
     }
 
-    protected final void checkStandalone() {
+    protected final void checkRestoredBooks() {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            assertEquals(List.of(retained), check.libraryWorks());
+            assertEquals(originalShelf, check.libraryWorks());
         }
     }
 
@@ -281,9 +319,6 @@ public abstract class BackgroundImportFixture extends SwingFixture {
 
         importFolder(shelfRoot);
         importFolder(alternate);
-        if (distinctRoots) {
-            rememberBook(alternate.resolve(data.getStandalone()));
-        }
     }
 
     protected final void hideOriginalArchive() {
@@ -293,13 +328,12 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     protected final void checkCaseSensitiveRootsAndBooks() throws SQLException {
         if (distinctRoots) {
             checkFolders(List.of(shelfRoot, directory.resolve(data.getOtherSpelling())));
-            checkStandalone();
             checkReport("distinctRoots");
         } else {
             checkFolders(List.of(shelfRoot));
-            checkEmptyShelf();
             checkReport("sameRoot");
         }
+        checkRestoredBooks();
     }
 
     protected final void checkEmptyShelf() {

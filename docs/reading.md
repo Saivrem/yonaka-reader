@@ -172,8 +172,8 @@ It checks the selected folder and two levels below it, skips symbolic links and 
   You can still cancel during that time. A failed scan never triggers automatic exit.
 - One import runs at a time. **Add folder…** during an import opens the current report.
   Repeating a scan later adds new chapters. Previously imported paths keep their original owner,
-  title and reading state, even when found from another root. Removed works can return when
-  explicitly imported again. Skipped files do not delete existing entries.
+  title and reading state, even when found from another root. Skipped files do not delete
+  existing entries.
 
 Library and Recently read use the same card layout. In the library, click the cover or title
 to view chapters and their saved positions. **Continue reading** opens
@@ -185,15 +185,18 @@ text, the **×** on the right clears the query and keeps the filter and sort ord
 in the background for at most 12 cards on the current shelf page.
 
 **Rename** changes the library title only. **Remove from library** keeps files,
-recent history, progress and completion marks. Adding the same folder again restores
-its existing identity and adds new chapters without duplicating them.
+recent history, progress and completion marks. The next **Refresh** or **Add folder…**
+restores the same book if the scan finds a readable chapter. Its existing files count as
+known in the report. If you remove a book during a scan, it stays off the shelf for the
+rest of that scan.
 
 **Refresh** updates availability and reading progress while it scans the remembered folders
 for new titles and chapters in the background. Opening Library only checks the existing shelf.
 
 - Reader remembers each folder you import with **Add folder…** or **Scan / refresh…** in Settings,
   including empty folders.
-- If the folder list is empty, **Refresh** uses the parent of each active book's stored path.
+- If the folder list is empty, **Refresh** uses the parent of every stored book path,
+  including books you removed from the shelf.
   For example, if you rename `Manga/Series` to *My edition* on the shelf, Reader still scans
   `Manga`. Reader saves each distinct folder and scans it immediately. Once the list
   contains a folder, Refresh uses only the saved folders. Use **Add folder…** to include others.
@@ -203,9 +206,8 @@ for new titles and chapters in the background. Opening Library only checks the e
   case-sensitive volume, Reader keeps the two folders separate.
 - Reader skips folders behind symbolic links, disconnected drives and paths from another operating
   system. The report lists the unavailable paths. Reconnect a drive and click **Refresh** to retry.
-- Missing chapters keep their saved progress. Refresh leaves removed books off the shelf.
-  A folder can hold a chapter of one book and a separate series. Removing one book still lets
-  Refresh add chapters to the other. Use **Add folder…** to restore a removed book.
+- Missing chapters keep their saved progress. A folder can hold a chapter of one book
+  and a separate series. Refresh keeps the chapters of those books separate.
 
 Application reset in this version also clears the library, after confirmation, without deleting books.
 The additive library tables use their own schema version (1). Reader schema 2 remains

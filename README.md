@@ -91,7 +91,8 @@ to keep working. If the scan finishes while you decide, the dialog shows the res
 
 Click **Refresh** to check all remembered folders for new titles and chapters in the background.
 The same progress indicator shows one report for all folders. If no folders are registered,
-Refresh saves the parent folders of the books on your shelf and scans them for new books.
+Refresh uses the saved paths of all books, including those removed from the shelf, to find
+and remember their parent folders.
 Renamed titles and reading progress are preserved. Click the **×** inside the search field to clear the query
 while keeping the filter and sort order.
 
@@ -103,7 +104,8 @@ returns to the top of the shelf.
 </p>
 
 To remove a work from the library, click the trash button in the lower-right
-corner of its card and confirm. Your book files stay where you put them.
+corner of its card and confirm. Your book files stay where you put them. The next **Refresh**
+restores the book with its title and progress if it finds a readable chapter.
 
 <p align="center">
   <img src="docs/images/library-card.png" width="450" alt="After the Rain card with chapter count, Start reading and the trash button">

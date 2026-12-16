@@ -39,7 +39,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     private final AsyncViewerSession session;
     private final ImportReport report;
     private final List<ScanProgress> pending = new ArrayList<>();
-    private final Set<String> removedRoots = ConcurrentHashMap.newKeySet();
+    private final Set<String> removedDuringScan = ConcurrentHashMap.newKeySet();
     private LibraryOwnership ownership;
     private volatile boolean stopping;
     private long nextWrite;
@@ -55,7 +55,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     }
 
     void exclude(LibraryWork work) {
-        removedRoots.add(work.getRoot());
+        removedDuringScan.add(work.getRoot());
     }
 
     @Override
@@ -64,7 +64,6 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
             LibraryScanner scanner = new LibraryScanner();
             if (report.isRefresh()) {
                 LibraryRefresh refresh = onStore(ReaderStore::libraryRefresh);
-                removedRoots.addAll(refresh.getRemovedRoots());
                 ownership = new LibraryOwnership(refresh.getOwners());
                 scanner.refresh(refresh.getFolders(), refresh.getUnreadable(), () -> stopping, this::accept);
             } else {
@@ -141,7 +140,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         Map<String, List<LibraryImport>> groups = new LinkedHashMap<>();
         for (ScanProgress event : batch) {
             LibraryImport work = event.getAccepted();
-            if (removedRoots.contains(work.getRoot())) {
+            if (removedDuringScan.contains(work.getRoot())) {
                 excluded.add(event);
                 continue;
             }
