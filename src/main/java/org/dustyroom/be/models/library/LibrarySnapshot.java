@@ -25,6 +25,10 @@ public final class LibrarySnapshot {
     }
 
     public boolean hasMissingChapters(LibraryWork work) {
+        return hasMissingChapters(work, available);
+    }
+
+    public static boolean hasMissingChapters(LibraryWork work, Set<String> available) {
         return work.getChapters()
                    .stream()
                    .anyMatch(chapter -> !available.contains(chapter.getId()));

@@ -1,0 +1,185 @@
+package org.dustyroom.ui.library;
+
+import lombok.RequiredArgsConstructor;
+import org.dustyroom.be.library.LibraryScanner;
+import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.library.LibraryImportResult;
+import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.library.ScanProgress;
+import org.dustyroom.be.persistence.ReaderStore;
+import org.dustyroom.ui.loading.AsyncViewerSession;
+
+import javax.swing.SwingWorker;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+
+/** Scans off the reader queue. Only one short write at a time may wait on that queue. */
+@RequiredArgsConstructor
+final class ImportWorker extends SwingWorker<Void, ScanProgress> {
+    private static final int BATCH_SIZE = 64;
+    private static final long BATCH_INTERVAL = TimeUnit.MILLISECONDS.toNanos(200);
+
+    private final LibraryController controller;
+    private final AsyncViewerSession session;
+    private final ImportReport report;
+    private final List<ScanProgress> pending = new ArrayList<>();
+    private final Set<String> removed = ConcurrentHashMap.newKeySet();
+    private volatile boolean stopping;
+    private long nextWrite;
+    private Runnable afterStop;
+
+    void stop(Runnable after) {
+        if (!isDone()) {
+            stopping = true;
+        }
+        if (after != null) {
+            afterStop = after;
+        }
+    }
+
+    void exclude(LibraryWork work) {
+        removed.add(work.getRoot());
+        work.getChapters().forEach(chapter -> removed.add(chapter.getSource().getPath()));
+    }
+
+    @Override
+    protected Void doInBackground() throws IOException {
+        try {
+            new LibraryScanner().scan(report.getDirectory(), () -> stopping, this::accept);
+            flush();
+        } catch (CancellationException cancelled) {
+            if (!stopping) {
+                throw cancelled;
+            }
+        }
+        return null;
+    }
+
+    private void accept(ScanProgress event) {
+        // SwingWorker coalesces these events before process() refreshes the indicator.
+        publish(event);
+        if (event.getAccepted() != null) {
+            pending.add(event);
+        }
+        if (pending.size() >= BATCH_SIZE || nextWrite == 0 || System.nanoTime() >= nextWrite) {
+            flush();
+        }
+    }
+
+    private void flush() {
+        if (pending.isEmpty() || stopping) {
+            return;
+        }
+        List<ScanProgress> batch = List.copyOf(pending);
+        pending.clear();
+        CompletableFuture<Void> committed = new CompletableFuture<>();
+        List<ScanProgress> excluded = new ArrayList<>();
+        session.libraryTask(store -> save(store, batch, excluded), result -> {
+            try {
+                if (result != null) {
+                    apply(result, batch, excluded);
+                }
+                committed.complete(null);
+            } catch (RuntimeException failure) {
+                committed.completeExceptionally(failure);
+            }
+        }, message -> committed.completeExceptionally(new IllegalStateException(message)));
+
+        // The EDT stays free. Closing the session waits for this worker to drain its last write.
+        committed.join();
+        nextWrite = System.nanoTime() + BATCH_INTERVAL;
+    }
+
+    private LibraryImportResult save(ReaderStore store, List<ScanProgress> batch, List<ScanProgress> excluded) {
+        if (stopping) {
+            return null;
+        }
+        Map<String, List<LibraryImport>> groups = new LinkedHashMap<>();
+        for (ScanProgress event : batch) {
+            LibraryImport work = event.getAccepted();
+            LibrarySource source = work.getSources().getFirst();
+            if (removed.contains(work.getRoot()) || removed.contains(source.getPath())) {
+                excluded.add(event);
+                continue;
+            }
+            groups.computeIfAbsent(work.getRoot(), _ -> new ArrayList<>()).add(work);
+        }
+        List<LibraryImport> works = groups.values()
+                .stream()
+                .map(ImportWorker::combine)
+                .toList();
+        return store.importWorks(works);
+    }
+
+    private static LibraryImport combine(List<LibraryImport> group) {
+        LibraryImport first = group.getFirst();
+        if (group.size() == 1) {
+            return first;
+        }
+        List<LibrarySource> sources = group
+                .stream()
+                .flatMap(work -> work.getSources().stream())
+                .toList();
+        return new LibraryImport(first.getRoot(), first.getTitle(), sources);
+    }
+
+    private void apply(LibraryImportResult result, List<ScanProgress> batch, List<ScanProgress> excluded) {
+        int added = 0;
+        int known = 0;
+        Set<String> accepted = new HashSet<>();
+        for (ScanProgress event : batch) {
+            if (excluded.contains(event)) {
+                continue;
+            }
+            String path = event.getAccepted().getSources().getFirst().getPath();
+            accepted.add(path);
+            if (result.getAddedPaths().contains(path)) {
+                added += event.getAcceptedFiles();
+            } else {
+                known += event.getAcceptedFiles();
+            }
+        }
+        report.committed(added, known, excluded);
+        controller.committed(result.getWorks(), accepted);
+    }
+
+    @Override
+    protected void process(List<ScanProgress> events) {
+        report.update(events);
+        controller.updateImport();
+    }
+
+    @Override
+    protected void done() {
+        String error = null;
+        try {
+            get();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            stopping = true;
+        } catch (ExecutionException failure) {
+            Throwable cause = failure.getCause();
+            if (cause instanceof CompletionException && cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            error = cause.getMessage() == null ? cause.toString() : cause.getMessage();
+        }
+        report.finish(stopping, error);
+        controller.importFinished();
+        if (afterStop != null) {
+            afterStop.run();
+        }
+    }
+}

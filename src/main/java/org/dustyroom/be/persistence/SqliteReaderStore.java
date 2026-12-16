@@ -6,6 +6,7 @@ import org.dustyroom.be.persistence.schema.SqlitePragmas;
 import org.apache.commons.lang3.EnumUtils;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.library.LibraryImportResult;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
@@ -272,8 +273,8 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public void importWorks(List<LibraryImport> selections) {
-        new SqliteLibraryStore(connection).importWorks(selections);
+    public LibraryImportResult importWorks(List<LibraryImport> selections) {
+        return new SqliteLibraryStore(connection).importWorks(selections);
     }
 
     @Override

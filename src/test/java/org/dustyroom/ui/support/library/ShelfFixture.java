@@ -41,6 +41,22 @@ public abstract class ShelfFixture {
         assertEquals(bottom, viewport.getViewPosition());
     }
 
+    protected List<LibraryWork> worksWithEarlierTitles() {
+        return data.worksWithEarlierTitles();
+    }
+
+    protected void checkCard(ShelfCard card, LibraryWork work) {
+        assertEquals(work.getId(), Integer.toString(card.getWorkId()));
+    }
+
+    protected void checkRetainedBottomRow() {
+        viewport.doLayout();
+        assertEquals(shelf.getHeight() - viewport.getHeight(), viewport.getViewPosition().y);
+        assertEquals(List.of(), requested, "No repeated cover requests");
+        checkMounted(data.getBottom());
+        checkCancelledCovers();
+    }
+
     protected void cancelCover(LibraryWork work) {
         cancelled.add(Integer.valueOf(work.getId()));
     }
@@ -70,11 +86,15 @@ public abstract class ShelfFixture {
 
     private void checkRequests(List<Integer> expected) {
         assertEquals(expected, requested);
+        checkMounted(expected);
+        requested.clear();
+    }
+
+    private void checkMounted(List<Integer> expected) {
         List<Integer> mounted = Arrays.stream(shelf.getComponents())
                 .map(ShelfCard.class::cast)
                 .map(ShelfCard::getWorkId)
                 .toList();
         assertEquals(expected, mounted, "Mounted works");
-        requested.clear();
     }
 }

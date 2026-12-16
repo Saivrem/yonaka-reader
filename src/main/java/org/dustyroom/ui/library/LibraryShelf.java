@@ -9,19 +9,20 @@ import java.awt.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** Reserves space for the whole collection and mounts cards around the viewport. */
-final class LibraryShelf extends JPanel {
+final class LibraryShelf<T extends BookCard> extends JPanel {
     private final JViewport viewport;
-    private final Function<LibraryWork, BookCard> createCard;
+    private final Function<LibraryWork, T> createCard;
     private final Consumer<LibraryWork> cancelCover;
-    private final Map<Integer, BookCard> cards = new HashMap<>();
+    private Map<Integer, T> cards = new HashMap<>();
     private List<LibraryWork> works = List.of();
     private Dimension coverSize = new Dimension();
 
-    LibraryShelf(JViewport viewport, Function<LibraryWork, BookCard> createCard, Consumer<LibraryWork> cancelCover) {
+    LibraryShelf(JViewport viewport, Function<LibraryWork, T> createCard, Consumer<LibraryWork> cancelCover) {
         super(null);
         this.viewport = viewport;
         this.createCard = createCard;
@@ -36,13 +37,60 @@ final class LibraryShelf extends JPanel {
         updateCards();
     }
 
+    void mergeWorks(List<LibraryWork> updated, BiConsumer<T, LibraryWork> refresh) {
+        Map<String, Integer> positions = new HashMap<>();
+        for (int index = 0; index < updated.size(); index++) {
+            positions.put(updated.get(index).getId(), index);
+        }
+
+        Point position = anchoredPosition(positions);
+        Map<Integer, T> retained = new HashMap<>();
+        cards.forEach((index, card) -> {
+            LibraryWork previous = works.get(index);
+            Integer next = positions.get(previous.getId());
+            if (next == null || !sameCover(previous, updated.get(next))) {
+                remove(card);
+                cancelCover.accept(previous);
+                return;
+            }
+            retained.put(next, card);
+            refresh.accept(card, updated.get(next));
+        });
+        cards = retained;
+        works = updated;
+        viewport.setViewPosition(position);
+        updateCards();
+    }
+
+    private Point anchoredPosition(Map<String, Integer> positions) {
+        Point position = viewport.getViewPosition();
+        int columns = BookCardGrid.columns(viewport.getWidth());
+        int height = rowHeight();
+        int first = position.y / height * columns;
+        if (position.y > 0 && first < works.size()) {
+            Integer next = positions.get(works.get(first).getId());
+            if (next != null) {
+                position.y = next / columns * height + position.y % height;
+            }
+        }
+        return position;
+    }
+
+    private static boolean sameCover(LibraryWork previous, LibraryWork updated) {
+        return previous.getChapters().getFirst().getId().equals(updated.getChapters().getFirst().getId());
+    }
+
+    private int rowHeight() {
+        return coverSize.height + BookCard.HEIGHT_BELOW_COVER + BookCardGrid.GAP;
+    }
+
     private void updateCards() {
         Rectangle view = viewport.getViewRect();
         int columns = BookCardGrid.columns(view.width);
         Dimension size = BookCardGrid.coverSize(view.width, view.height, 6);
         boolean resized = !size.equals(coverSize);
         coverSize = size;
-        int rowHeight = size.height + BookCard.HEIGHT_BELOW_COVER + BookCardGrid.GAP;
+        int rowHeight = rowHeight();
         int rows = Math.ceilDiv(works.size(), columns);
         Dimension extent = new Dimension(view.width, Math.max(0, rows * rowHeight - BookCardGrid.GAP));
         if (!extent.equals(getPreferredSize())) {
@@ -66,7 +114,7 @@ final class LibraryShelf extends JPanel {
 
         int width = (view.width - (columns - 1) * BookCardGrid.GAP) / columns;
         for (int index = start; index < end; index++) {
-            BookCard card = cards.get(index);
+            T card = cards.get(index);
             if (card == null) {
                 card = createCard.apply(works.get(index));
                 cards.put(index, card);

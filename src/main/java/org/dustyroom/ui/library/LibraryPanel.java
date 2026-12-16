@@ -1,23 +1,26 @@
 package org.dustyroom.ui.library;
 
-import org.dustyroom.ui.i18n.UiText;
-import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibraryWork;
-import org.dustyroom.ui.components.BookCard;
+import org.dustyroom.ui.i18n.UiText;
 import org.dustyroom.ui.listeners.DocumentChangeListener;
 import org.dustyroom.ui.listeners.MouseClickListener;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.HierarchyEvent;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 public final class LibraryPanel extends JPanel {
     private final JScrollPane collection = new JScrollPane();
-    private final LibraryShelf shelf;
+    private final LibraryShelf<LibraryBookCard> shelf;
     private final LibraryController controller;
     private final JPanel body = new JPanel(new BorderLayout());
     private final JTextField search = new JTextField(18);
@@ -25,23 +28,41 @@ public final class LibraryPanel extends JPanel {
     private final JComboBox<String> sort = UiText.combo("ui.title", "ui.last_read", "ui.date_added");
     private final JLabel status = UiText.label("library.emptyHint");
     private final JLabel workCount = new JLabel();
-    private LibrarySnapshot snapshot = new LibrarySnapshot(List.of(), Set.of());
-    private String selectedWork;
-    private String selectedChapter;
+    private final Map<String, LibraryWork> worksById = new LinkedHashMap<>();
+    private final Set<String> available = new HashSet<>();
+    private final JTable chapters = new JTable();
+    private final JScrollPane chapterScroll = new JScrollPane(chapters);
+    private LibraryWork selectedWork;
 
     LibraryPanel(LibraryController controller) {
         super(new BorderLayout(12, 12));
         this.controller = controller;
-        shelf = new LibraryShelf(collection.getViewport(), this::card, work ->
+        shelf = new LibraryShelf<>(collection.getViewport(), this::card, work ->
                 controller.cancelCover(work.getChapters().getFirst()));
         collection.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         collection.setViewportView(shelf);
         collection.getVerticalScrollBar().setUnitIncrement(24);
+        chapters.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        chapters.setRowHeight(32);
+        chapters.addMouseListener(new MouseClickListener(event -> {
+            if (event.getClickCount() == 2 && chapters.rowAtPoint(event.getPoint()) >= 0 && SwingUtilities.isLeftMouseButton(event)) {
+                openChapter();
+            }
+        }));
+        chapterScroll.setColumnHeaderView(chapters.getTableHeader());
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
+                controller.invalidateCovers();
+            }
+        });
         setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
         JPanel top = new JPanel(new BorderLayout(8, 8));
+        JPanel title = new JPanel(new BorderLayout(8, 0));
         JLabel heading = UiText.label("ui.library");
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 20f));
-        top.add(heading, BorderLayout.NORTH);
+        title.add(heading, BorderLayout.LINE_START);
+        title.add(controller.importButton(), BorderLayout.LINE_END);
+        top.add(title, BorderLayout.NORTH);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING));
         controls.add(button("ui.add_folder", controller::chooseFolder));
         controls.add(button("ui.refresh", controller::refresh));
@@ -57,9 +78,9 @@ public final class LibraryPanel extends JPanel {
         top.add(summary, BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
-        search.getDocument().addDocumentListener(new DocumentChangeListener(this::changed));
-        filter.addActionListener(_ -> changed());
-        sort.addActionListener(_ -> changed());
+        search.getDocument().addDocumentListener(new DocumentChangeListener(this::showCollection));
+        filter.addActionListener(_ -> showCollection());
+        sort.addActionListener(_ -> showCollection());
         UiText.bind(this, "content", LibraryPanel::render);
     }
 
@@ -70,6 +91,9 @@ public final class LibraryPanel extends JPanel {
         if (collection != null && collection.getParent() == null) {
             SwingUtilities.updateComponentTreeUI(collection);
         }
+        if (chapterScroll != null && chapterScroll.getParent() == null) {
+            SwingUtilities.updateComponentTreeUI(chapterScroll);
+        }
     }
 
     private static JButton button(String title, Runnable action) {
@@ -79,14 +103,8 @@ public final class LibraryPanel extends JPanel {
     }
 
     public void showCollection() {
-        selectedChapter = null;
-        changed();
-    }
-
-    private void changed() {
-        selectedWork = null;
         collection.getViewport().setViewPosition(new Point());
-        render();
+        render(null);
     }
 
     void status(String text) {
@@ -98,17 +116,79 @@ public final class LibraryPanel extends JPanel {
     }
 
     void showSnapshot(LibrarySnapshot snapshot) {
-        this.snapshot = snapshot;
-        int count = snapshot.getWorks().size();
-        UiText.text(workCount, "library.workCount", count);
+        showSnapshot(snapshot, List.of(), Set.of());
+    }
+
+    void showSnapshot(LibrarySnapshot snapshot, List<LibraryWork> updates, Set<String> added) {
+        worksById.clear();
+        available.clear();
+        snapshot.getWorks().forEach(work -> worksById.put(work.getId(), work));
+        updates.forEach(work -> worksById.put(work.getId(), work));
+        available.addAll(snapshot.getAvailable());
+        available.addAll(added);
+        UiText.text(workCount, "library.workCount", worksById.size());
         status("");
         render();
     }
 
+    LibraryWork work(String id) {
+        return worksById.get(id);
+    }
+
+    void mergeWorks(List<LibraryWork> works, Set<String> added) {
+        Set<String> newlyAvailable = new HashSet<>(added);
+        newlyAvailable.removeAll(available);
+        available.addAll(newlyAvailable);
+
+        int previousCount = worksById.size();
+        Set<String> changed = new HashSet<>();
+        for (LibraryWork work : works) {
+            LibraryWork previous = worksById.put(work.getId(), work);
+            if (!work.equals(previous) || !newlyAvailable.isEmpty()) {
+                changed.add(work.getId());
+            }
+        }
+        if (changed.isEmpty()) {
+            return;
+        }
+        if (previousCount != worksById.size()) {
+            UiText.text(workCount, "library.workCount", worksById.size());
+        }
+
+        if (!isVisible() || (isDisplayable() && !isShowing())) {
+            return;
+        }
+        if (selectedWork != null) {
+            if (changed.contains(selectedWork.getId())) {
+                updateChapters(worksById.get(selectedWork.getId()));
+            }
+            return;
+        }
+        List<LibraryWork> visible = visibleWorks();
+        if (visible.isEmpty() && collection.getParent() == null) {
+            return;
+        }
+        if (collection.getParent() == null || visible.isEmpty()) {
+            render();
+            return;
+        }
+        shelf.mergeWorks(visible, (card, work) -> {
+            if (changed.contains(work.getId())) {
+                card.update(work, available);
+                LibraryChapter first = work.getChapters().getFirst();
+                if (newlyAvailable.contains(first.getId())) {
+                    requestCover(card, first);
+                }
+            }
+        });
+    }
+
     private boolean matches(LibraryWork work, String query, int filterIndex) {
-        String text = work.getTitle() + " " + work.getRoot();
-        if (!text.toLowerCase(Locale.ROOT).contains(query)) {
-            return false;
+        if (!query.isEmpty()) {
+            String text = work.getTitle() + " " + work.getRoot();
+            if (!text.toLowerCase(Locale.ROOT).contains(query)) {
+                return false;
+            }
         }
 
         return switch (filterIndex) {
@@ -119,30 +199,36 @@ public final class LibraryPanel extends JPanel {
                 yield started && completed < work.getChapters().size();
             }
             case 3 -> !work.getChapters().isEmpty() && work.getCompleted() == work.getChapters().size();
-            case 4 -> snapshot.hasMissingChapters(work);
+            case 4 -> LibrarySnapshot.hasMissingChapters(work, available);
             default -> true;
         };
     }
 
     private void render() {
+        render(selectedWork == null ? null : worksById.get(selectedWork.getId()));
+    }
+
+    private void render(LibraryWork selected) {
         controller.invalidateCovers();
         body.removeAll();
-        LibraryWork selected = snapshot.getWorks()
-                .stream()
-                .filter(work -> work.getId().equals(selectedWork))
-                .findFirst()
-                .orElse(null);
         if (selected != null) {
             shelf.showWorks(List.of());
             details(selected);
         } else {
-            shelf();
+            selectedWork = null;
+            List<LibraryWork> works = visibleWorks();
+            shelf.showWorks(works);
+            if (works.isEmpty()) {
+                body.add(UiText.centeredLabel("library.noMatches"), BorderLayout.CENTER);
+            } else {
+                body.add(collection, BorderLayout.CENTER);
+            }
         }
         body.revalidate();
         body.repaint();
     }
 
-    private void shelf() {
+    private List<LibraryWork> visibleWorks() {
         Comparator<LibraryWork> order = switch (sort.getSelectedIndex()) {
             case 1 -> Comparator.comparingLong(LibraryWork::getLastRead).reversed();
             case 2 -> Comparator.comparingLong(LibraryWork::getAddedAt).reversed();
@@ -150,37 +236,33 @@ public final class LibraryPanel extends JPanel {
         };
         String query = search.getText().strip().toLowerCase(Locale.ROOT);
         int filterIndex = filter.getSelectedIndex();
-        List<LibraryWork> works = snapshot.getWorks()
+        return worksById.values()
                 .stream()
                 .filter(work -> matches(work, query, filterIndex))
                 .sorted(order)
                 .toList();
-        shelf.showWorks(works);
-        if (works.isEmpty()) {
-            body.add(UiText.centeredLabel("library.noMatches"), BorderLayout.CENTER);
-        } else {
-            body.add(collection, BorderLayout.CENTER);
-        }
     }
 
-    private BookCard card(LibraryWork work) {
-        LibraryBookCard card = new LibraryBookCard(work, snapshot, () -> {
-            selectedWork = work.getId();
-            render();
-        }, controller::open, () -> controller.remove(work));
-        controller.cover(work.getChapters().getFirst(), card::setCover);
+    private LibraryBookCard card(LibraryWork work) {
+        String id = work.getId();
+        LibraryBookCard card = new LibraryBookCard(work, available, () -> render(worksById.get(id)),
+                controller::open, () -> controller.remove(worksById.get(id)));
+        requestCover(card, work.getChapters().getFirst());
         return card;
+    }
+
+    private void requestCover(LibraryBookCard card, LibraryChapter chapter) {
+        if (isShowing() && available.contains(chapter.getId())) {
+            controller.cover(chapter, card::setCover);
+        }
     }
 
     private void details(LibraryWork work) {
         JPanel heading = new JPanel(new GridLayout(0, 1, 4, 4));
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        actions.add(button("ui.library_label", () -> {
-            selectedWork = null;
-            render();
-        }));
-        actions.add(button("ui.rename", () -> controller.rename(work)));
-        actions.add(button("ui.remove_from_library", () -> controller.remove(work)));
+        actions.add(button("ui.library_label", () -> render(null)));
+        actions.add(button("ui.rename", () -> controller.rename(selectedWork)));
+        actions.add(button("ui.remove_from_library", () -> controller.remove(selectedWork)));
         heading.add(actions);
         heading.add(new JLabel(work.getTitle()));
         JTextField path = new JTextField(work.getRoot());
@@ -188,43 +270,55 @@ public final class LibraryPanel extends JPanel {
         heading.add(path);
         heading.add(UiText.label("library.unavailableHint"));
         body.add(heading, BorderLayout.NORTH);
-        JTable chapters = new JTable(new LibraryChapterTableModel(work.getChapters(), snapshot.getAvailable()));
-        chapters.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        chapters.setRowHeight(32);
-        int selectedRow = 0;
-        for (int row = 0; row < work.getChapters().size(); row++) {
-            if (work.getChapters().get(row).getId().equals(selectedChapter)) {
-                selectedRow = row;
-            }
-        }
-        chapters.setRowSelectionInterval(selectedRow, selectedRow);
-        chapters.getSelectionModel().addListSelectionListener(_ -> {
-            int row = chapters.getSelectedRow();
-            if (row >= 0) {
-                selectedChapter = work.getChapters().get(row).getId();
-            }
-        });
-        Runnable open = () -> {
-            if (chapters.getSelectedRow() >= 0) {
-                controller.open(work.getChapters().get(chapters.getSelectedRow()));
-            }
-        };
-        chapters.addMouseListener(new MouseClickListener(event -> {
-            if (event.getClickCount() == 2 && chapters.rowAtPoint(event.getPoint()) >= 0 && SwingUtilities.isLeftMouseButton(event)) {
-                open.run();
-            }
-        }));
-        JScrollPane chapterScroll = new JScrollPane(chapters);
-        chapterScroll.setColumnHeaderView(chapters.getTableHeader());
+        updateChapters(work);
         body.add(chapterScroll, BorderLayout.CENTER);
         JPanel actionsBottom = new JPanel();
-        actionsBottom.add(button("ui.open_selected_chapter", open));
+        actionsBottom.add(button("ui.open_selected_chapter", this::openChapter));
         actionsBottom.add(button("ui.toggle_finished", () -> {
             int row = chapters.getSelectedRow();
             if (row >= 0) {
-                controller.finish(work.getChapters().get(row));
+                controller.finish(selectedWork.getChapters().get(row));
             }
         }));
         body.add(actionsBottom, BorderLayout.SOUTH);
+    }
+
+    private void updateChapters(LibraryWork work) {
+        JViewport viewport = chapterScroll.getViewport();
+        Point position = viewport.getViewPosition();
+        String selected = chapterId(chapters.getSelectedRow());
+        String first = chapterId(chapters.rowAtPoint(position));
+        int selectedRow = 0;
+        int firstRow = 0;
+        for (int row = 0; row < work.getChapters().size(); row++) {
+            String id = work.getChapters().get(row).getId();
+            if (id.equals(selected)) {
+                selectedRow = row;
+            }
+            if (id.equals(first)) {
+                firstRow = row;
+            }
+        }
+
+        selectedWork = work;
+        chapters.setModel(new LibraryChapterTableModel(work.getChapters(), available));
+        chapters.setRowSelectionInterval(selectedRow, selectedRow);
+        int height = chapters.getRowHeight();
+        int offset = first == null ? 0 : position.y % height;
+        viewport.setViewPosition(new Point(0, firstRow * height + offset));
+    }
+
+    private String chapterId(int row) {
+        if (selectedWork == null || row < 0) {
+            return null;
+        }
+        return selectedWork.getChapters().get(row).getId();
+    }
+
+    private void openChapter() {
+        int row = chapters.getSelectedRow();
+        if (row >= 0) {
+            controller.open(selectedWork.getChapters().get(row));
+        }
     }
 }

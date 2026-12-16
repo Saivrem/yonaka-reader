@@ -2,17 +2,19 @@ package org.dustyroom.support.storage;
 
 import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.models.library.LibraryImport;
-import org.dustyroom.be.models.library.LibraryScan;
 import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.library.ScanProgress;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.books.ImageTestFixtures;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -22,13 +24,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public abstract class ScanFixture extends LanguageFixture {
     @TempDir
     private Path directory;
-    private Path root;
     private int checks;
 
-    @BeforeEach
-    protected final void createLibraryTree() throws IOException {
-        ScanTree tree = json("/storage/library/scan-input.json", ScanTree.class);
-        root = Files.createDirectory(directory.resolve(tree.getRoot()));
+    private Path createLibraryTree(String resource) throws IOException {
+        ScanTree tree = json("/storage/library/scan-" + resource + ".json", ScanTree.class);
+        Path root = Files.createDirectory(directory.resolve(tree.getRoot()));
         byte[] invalidPage = tree.getPage().getBytes(StandardCharsets.UTF_8);
         for (Map.Entry<String, String> archive : tree.getArchives().entrySet()) {
             Path target = root.resolve(archive.getKey());
@@ -38,31 +38,80 @@ public abstract class ScanFixture extends LanguageFixture {
         for (Map.Entry<String, String> file : tree.getFiles().entrySet()) {
             Files.writeString(root.resolve(file.getKey()), file.getValue());
         }
+        for (String image : tree.getImages()) {
+            Path target = root.resolve(image);
+            ImageTestFixtures.writeImage(target.getParent(), target.getFileName().toString());
+        }
+        for (String pdf : tree.getPdfs()) {
+            Path target = root.resolve(pdf);
+            Files.createDirectories(target.getParent());
+            ImageTestFixtures.writePdf(target, 1);
+        }
+        return root;
     }
 
-    protected final LibraryScan scan() throws IOException {
-        return new LibraryScanner().scan(root, () -> false);
+    protected final void expectTree(String input, String expected) throws IOException {
+        expectScan(createLibraryTree(input), expected);
     }
 
-    protected final void assertLibrary(LibraryScan found) {
-        LibraryImport[] expected = json("/storage/library/scan-expected.json", LibraryImport[].class);
-        for (LibraryImport work : expected) {
+    protected final void expectEmptyScan() throws IOException {
+        expectScan(Files.createTempDirectory(directory, "empty"), "empty");
+    }
+
+    protected final void expectReplacedTitleSkipped() throws IOException {
+        Path root = createLibraryTree("links-input");
+        Path title = root.resolve("title");
+        Files.createSymbolicLink(root.resolve("alias"), title);
+        Files.createSymbolicLink(title.resolve("loop"), root);
+        Files.createSymbolicLink(title.resolve("alias.zip"), title.resolve("volume/book.zip"));
+
+        List<ScanProgress> events = new ArrayList<>();
+        new LibraryScanner().scan(root, () -> false, event -> {
+            if (event.getTotalFiles() >= 0 && event.getFolders() == 1) {
+                redirectTitle(title);
+            }
+            events.add(event);
+        });
+        assertEvents(root, "links", events);
+    }
+
+    private void redirectTitle(Path title) {
+        try {
+            Path moved = Files.move(title, directory.resolve("moved"));
+            Files.createSymbolicLink(title, moved);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    public static void expectScan(Path directory, String scenario) throws IOException {
+        List<ScanProgress> events = new ArrayList<>();
+        new LibraryScanner().scan(directory, () -> false, events::add);
+        assertEvents(directory, scenario, events);
+    }
+
+    private static void assertEvents(Path directory, String scenario, List<ScanProgress> events) {
+        ScanProgress[] steps = json("/storage/library/scan-" + scenario + ".json", ScanProgress[].class);
+        List<ScanProgress> expected = Arrays.stream(steps)
+                .map(event -> resolve(directory, event))
+                .toList();
+        assertEquals(expected, events, scenario);
+    }
+
+    private static ScanProgress resolve(Path root, ScanProgress event) {
+        LibraryImport work = event.getAccepted();
+        if (work != null) {
             work.setRoot(root.resolve(work.getRoot()).toString());
             for (LibrarySource source : work.getSources()) {
                 source.setPath(root.resolve(source.getPath()).toString());
             }
         }
-        assertEquals(List.of(expected), found.works());
 
-        // Warning order follows the file system's directory stream.
-        String[] warnings = json("/storage/library/scan-warnings.json", String[].class);
-        assertEquals(List.of(warnings), found.warnings()
-                                             .stream()
-                                             .sorted()
-                                             .toList());
+        return new ScanProgress(Path.of(event.getPath()).toString(), event.getFolders(), event.getTotalFolders(),
+                event.getFiles(), event.getTotalFiles(), work, event.getAcceptedFiles(), event.getRejection());
     }
 
     protected final void scanUntilCancelled(int checksBeforeCancellation) throws IOException {
-        new LibraryScanner().scan(root, () -> ++checks > checksBeforeCancellation);
+        new LibraryScanner().scan(createLibraryTree("input"), () -> ++checks > checksBeforeCancellation, _ -> {});
     }
 }

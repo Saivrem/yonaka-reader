@@ -1,6 +1,5 @@
 package org.dustyroom.be.models.library;
 
-import org.dustyroom.be.i18n.I18n;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -21,10 +20,5 @@ public final class LibrarySource {
         this.path = path;
         this.title = title;
         this.directory = directory;
-    }
-
-    @Override
-    public String toString() {
-        return I18n.text("library.source", title, directory ? I18n.text("library.imageFolder") : "");
     }
 }

@@ -5,6 +5,7 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class LibrarySql {
     public static final String SELECT_WORKS = "SELECT * FROM library_works WHERE active=1 ORDER BY added_at DESC,id";
+    public static final String SELECT_WORK = "SELECT * FROM library_works WHERE id=? AND active=1";
     public static final String SELECT_CHAPTERS = """
             SELECT c.*,b.page_number,b.page_count,b.updated_at FROM library_chapters c
             LEFT JOIN books b ON b.source_id=c.source_path WHERE c.work_id=?

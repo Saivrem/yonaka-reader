@@ -2,6 +2,7 @@ package org.dustyroom.be.library;
 
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.library.LibraryImportResult;
 import org.dustyroom.be.models.library.LibraryWork;
 
 import java.util.List;
@@ -22,7 +23,14 @@ public interface LibraryStore {
         importWorks(List.of(selection));
     }
 
-    default void importWorks(List<LibraryImport> selections) {
+    /**
+     * Commits the selections as one batch and returns each affected work once in library order.
+     * Earlier batches remain committed if this one fails.
+     *
+     * @throws IllegalArgumentException for an empty selection or a blank title
+     * @throws IllegalStateException if the library is unavailable or the transaction fails
+     */
+    default LibraryImportResult importWorks(List<LibraryImport> selections) {
         throw unavailable();
     }
 

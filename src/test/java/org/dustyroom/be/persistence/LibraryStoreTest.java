@@ -52,12 +52,42 @@ class LibraryStoreTest extends LibraryFixture {
         assertProgressRetained();
 
         importOverlappingBatch();
+        assertOnlyStandaloneAdded();
         assertOverlappingImport();
         importOverlappingBatch();
-
+        assertNoPathsAddedAgain();
         assertOverlappingImport();
         reopen();
         assertOverlappingImport();
+    }
+
+    @Test
+    void laterBatchReturnsTheCompleteRestoredWorkWithOnlyTheNewPath() throws IOException, SQLException {
+        saveHiddenProgress();
+        importFirstChapter();
+        assertFirstBatch();
+        markLastChapterFinished();
+        renameSeries();
+        removeSeries();
+        reopen();
+
+        importEarlierChapter();
+
+        assertExpandedBatch();
+        reopen();
+        assertRestored();
+    }
+
+    @Test
+    void repeatingAWorkReturnsOneOwnerWithoutUnrelatedWorks() throws IOException, SQLException {
+        saveHiddenProgress();
+        importSeries();
+        addUnrelatedWork();
+        reopen();
+
+        repeatSeries();
+
+        assertOnlyExistingSeriesReported();
     }
 
     @Test
@@ -69,5 +99,18 @@ class LibraryStoreTest extends LibraryFixture {
         assertNoStoredWorksOrChapters();
         reopen();
         assertNoStoredWorksOrChapters();
+    }
+
+    @Test
+    void failedBatchKeepsThePreviouslyCommittedChapter() throws IOException, SQLException {
+        saveHiddenProgress();
+        importFirstChapter();
+        assertFirstBatch();
+        blockSecondWork();
+
+        assertThrows(IllegalStateException.class, this::importBlockedBatch);
+
+        reopen();
+        assertFirstChapterStored();
     }
 }

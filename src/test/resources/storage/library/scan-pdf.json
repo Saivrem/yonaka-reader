@@ -1,0 +1,11 @@
+[
+  {"path":".","folders":1,"totalFolders":-1,"files":0,"totalFiles":-1},
+  {"path":".","folders":1,"totalFolders":-1,"files":1,"totalFiles":-1},
+  {"path":".","folders":1,"totalFolders":-1,"files":2,"totalFiles":-1},
+  {"path":"1.pdf","folders":0,"totalFolders":1,"files":0,"totalFiles":2},
+  {"path":"1.pdf","folders":0,"totalFolders":1,"files":1,"totalFiles":2,"acceptedFiles":1,
+    "accepted":{"root":"1.pdf","title":"1.pdf","sources":[{"path":"1.pdf","title":"1.pdf","directory":false}]}},
+  {"path":"2.pdf","folders":0,"totalFolders":1,"files":1,"totalFiles":2},
+  {"path":"2.pdf","folders":0,"totalFolders":1,"files":2,"totalFiles":2,"rejection":"scan.password"},
+  {"path":".","folders":1,"totalFolders":1,"files":2,"totalFiles":2}
+]

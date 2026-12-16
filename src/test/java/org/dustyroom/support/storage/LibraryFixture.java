@@ -2,6 +2,7 @@ package org.dustyroom.support.storage;
 
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.library.LibraryImportResult;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.BookState;
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,6 +23,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     private final LibraryChanges changes = json("/storage/library/changes.json", LibraryChanges.class);
     private LibraryWork original;
     private LibraryWork standaloneWork;
+    private LibraryImportResult result;
     private BookState progress;
     private Path file;
 
@@ -62,6 +65,28 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         }
     }
 
+    protected final void importFirstChapter() {
+        LibraryImport input = selection();
+        input.setSources(List.of(input.getSources().getFirst()));
+        result = store().importWorks(List.of(input));
+        original = store().libraryWorks().getFirst();
+    }
+
+    protected final void importEarlierChapter() {
+        LibraryImport input = selection();
+        input.setSources(List.of(input.getSources().getLast()));
+        result = store().importWorks(List.of(input));
+    }
+
+    protected final void addUnrelatedWork() {
+        store().importLibrary(standalone(changes.getOverlappingSources().getLast()));
+        assertEquals(2, store().libraryWorks().size());
+    }
+
+    protected final void repeatSeries() {
+        result = store().importWorks(List.of(selection()));
+    }
+
     protected final void markLastChapterFinished() {
         store().finishChapter(original.getChapters().getLast().getId(), true);
     }
@@ -88,10 +113,10 @@ public abstract class LibraryFixture extends BasePersistenceTest {
 
     protected final void importOverlappingBatch() {
         List<LibraryImport> batch = changes.getOverlappingSources()
-                                           .stream()
-                                           .map(this::standalone)
-                                           .toList();
-        store().importWorks(batch);
+                .stream()
+                .map(this::standalone)
+                .toList();
+        result = store().importWorks(batch);
         if (standaloneWork == null) {
             standaloneWork = store().libraryWorks().getFirst();
             assertNotEquals(original.getId(), standaloneWork.getId());
@@ -119,6 +144,39 @@ public abstract class LibraryFixture extends BasePersistenceTest {
 
     protected final void assertImported() {
         assertSeries("imported", 0);
+    }
+
+    protected final void assertFirstBatch() {
+        assertFirstChapterStored();
+        assertFirstPathAdded(expectedWork("first-batch", original));
+    }
+
+    protected final void assertFirstChapterStored() {
+        assertSeries("first-batch", 0);
+    }
+
+    protected final void assertExpandedBatch() {
+        LibraryWork expanded = store().libraryWorks().getFirst();
+        assertEquals(original.getId(), expanded.getId());
+        assertEquals(original.getAddedAt(), expanded.getAddedAt());
+        assertEquals(original.getChapters().getLast().getId(), expanded.getChapters().getLast().getId());
+        assertNotEquals(expanded.getChapters().getFirst().getId(), expanded.getChapters().getLast().getId());
+        original = expanded;
+        assertFirstPathAdded(expectedWork("restored", original));
+    }
+
+    private void assertFirstPathAdded(LibraryWork expected) {
+        String added = expected.getChapters().getFirst().getSource().getPath();
+        assertBatch(List.of(expected), Set.of(added));
+    }
+
+    protected final void assertOnlyExistingSeriesReported() {
+        assertBatch(List.of(expectedWork("imported", original)), Set.of());
+    }
+
+    private void assertBatch(List<LibraryWork> works, Set<String> addedPaths) {
+        assertEquals(works, result.getWorks(), "Affected works");
+        assertEquals(addedPaths, result.getAddedPaths(), "New chapter paths");
     }
 
     protected final void assertRestored() throws IOException {
@@ -152,9 +210,22 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     protected final void assertOverlappingImport() throws IOException {
         assertBookUntouched(file);
         List<LibraryWork> works = store().libraryWorks();
-        assertEquals(List.of(expectedWork("standalone", standaloneWork), expectedWork("overlap", original)), works);
+        assertEquals(overlappingWorks(), works);
         assertEquals(1, works.getLast().getCompleted());
         assertSaved(progress);
+    }
+
+    protected final void assertOnlyStandaloneAdded() {
+        List<LibraryWork> expected = overlappingWorks();
+        assertBatch(expected, Set.of(expected.getFirst().getRoot()));
+    }
+
+    protected final void assertNoPathsAddedAgain() {
+        assertBatch(overlappingWorks(), Set.of());
+    }
+
+    private List<LibraryWork> overlappingWorks() {
+        return List.of(expectedWork("standalone", standaloneWork), expectedWork("overlap", original));
     }
 
     protected final void assertProgressRetained() throws IOException {
