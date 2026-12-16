@@ -155,6 +155,16 @@ final class SqliteLibraryStore implements LibraryStore {
     }
 
     @Override
+    public Optional<LibrarySource> librarySource(String sourceId) {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SOURCE, sourceId);
+             ResultSet row = sql.executeQuery()) {
+            return row.next() ? Optional.of(readSource(row)) : Optional.empty();
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
     public Optional<LibraryWork> libraryWork(String sourceId) {
         try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SOURCE_WORK, sourceId);
              ResultSet row = sql.executeQuery()) {
@@ -175,13 +185,16 @@ final class SqliteLibraryStore implements LibraryStore {
         try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_CHAPTERS, work);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
-                chapters.add(new LibraryChapter(rows.getString("id"),
-                        new LibrarySource(rows.getString("source_path"), rows.getString("title"), rows.getBoolean("directory")),
+                chapters.add(new LibraryChapter(rows.getString("id"), readSource(rows),
                         rows.getBoolean("finished"), rows.getInt("page_number"), rows.getInt("page_count"), rows.getLong("updated_at")));
             }
         }
         chapters.sort((left, right) -> NaturalOrderComparator.INSTANCE.compare(left.getSource().getTitle(), right.getSource().getTitle()));
         return List.copyOf(chapters);
+    }
+
+    private static LibrarySource readSource(ResultSet row) throws SQLException {
+        return new LibrarySource(row.getString("source_path"), row.getString("title"), row.getBoolean("directory"));
     }
 
     @Override

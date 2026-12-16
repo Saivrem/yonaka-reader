@@ -16,6 +16,39 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BackgroundImportTest extends BackgroundImportFixture {
     @Test
+    void importGroupsReadVolumesOnTheOpenHomeScreen() throws IOException {
+        prepareReadVolumes();
+        showHomeWithSeparateVolumes();
+
+        importVolumes();
+
+        checkRecentCards("merged");
+    }
+
+    @Test
+    void refreshRestoresTheRecentGroupWhenEveryChapterIsKnown() throws IOException {
+        prepareReadVolumes();
+        importVolumes();
+        hideNovel();
+        showHomeWithSeparateVolumes();
+
+        refresh();
+
+        checkRecentCards("merged");
+    }
+
+    @Test
+    void stoppingImportUpdatesRecentOnlyForTheCommittedVolume() throws IOException {
+        prepareReadVolumes();
+        showHomeWithSeparateVolumes();
+        stopOnFirstWork(controller::stopImport);
+
+        importVolumes();
+
+        checkRecentCards("partial");
+    }
+
+    @Test
     void refreshReportsEveryFileInAMixedFolderAndKeepsItsEarlierChapters() throws IOException {
         importFolder();
         addDifferentArchiveFormat();

@@ -7,6 +7,7 @@ import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.library.ScanProgress;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.ui.library.LibraryController;
@@ -51,6 +52,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     private final BackgroundImportData data = json("/ui/background-import.json", BackgroundImportData.class);
     private final ShelfData shelf = json("/ui/shelf.json", ShelfData.class);
     private final List<Path> opened = new ArrayList<>();
+    private SessionView view;
     private AsyncViewerSession session;
     @TempDir
     Path directory;
@@ -84,7 +86,8 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     private void openLibrary() {
-        session = new AsyncViewerSession(new SessionView(), new SqliteReaderStore(database));
+        view = new SessionView();
+        session = new AsyncViewerSession(view, new SqliteReaderStore(database));
         Edt.run(() -> {
             controller = new LibraryController(session, file -> opened.add(file.toPath()));
             controller.panel().setSize(shelf.getViewport());
@@ -118,6 +121,48 @@ public abstract class BackgroundImportFixture extends SwingFixture {
 
     protected final void importFolder() {
         importFolder(root);
+    }
+
+    protected final void prepareReadVolumes() throws IOException {
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            // Save the latest chapter last, keeping the same order even for equal timestamps.
+            for (String chapter : data.getReadVolumes().reversed()) {
+                Path source = novel.resolve(chapter);
+                Files.createDirectories(source.getParent());
+                ImageTestFixtures.writeZip(source, data.getPage());
+                store.saveBook(data.getProgress().setSourceId(source.toString()));
+            }
+        }
+    }
+
+    protected final void importVolumes() {
+        importFolder(shelfRoot);
+    }
+
+    protected final void showHomeWithSeparateVolumes() {
+        Edt.run(session::refreshRecentBooks);
+        checkRecentCards("separate");
+    }
+
+    protected final void checkRecentCards(String scenario) {
+        List<List<String>> expected = data.getRecentCards().get(scenario);
+        assertNotNull(expected, scenario);
+        await("Recent cards " + scenario)
+                .atMost(Duration.ofSeconds(5))
+                .untilAsserted(() -> assertEquals(expected, Edt.call(this::recentCards)));
+    }
+
+    private List<List<String>> recentCards() {
+        List<List<String>> cards = new ArrayList<>();
+        for (RecentBook book : view.getRecentBooks()) {
+            List<String> labels = new ArrayList<>();
+            labels.add(book.getTitle());
+            for (BookState chapter : book.getChapters()) {
+                labels.add(book.chapterTitle(chapter));
+            }
+            cards.add(labels);
+        }
+        return cards;
     }
 
     private void importFolder(Path path) {

@@ -9,6 +9,7 @@ import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -21,7 +22,9 @@ import java.util.Map;
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 public abstract class RecentFixture extends LanguageFixture {
     @TempDir
@@ -31,22 +34,60 @@ public abstract class RecentFixture extends LanguageFixture {
     protected SqliteReaderStore store;
     private ChapterOwner owner;
 
+    @BeforeEach
+    final void openStore() {
+        store = new SqliteReaderStore(directory.resolve("reader.sqlite3"));
+    }
+
     protected final void prepareSeries() throws IOException {
-        Path root = directory.resolve(data.getBook());
+        prepareArchive(true);
+    }
+
+    protected final void prepareArchive(boolean nested) throws IOException {
+        Path root = directory.toRealPath().resolve(data.getBook());
+        source = root.resolve(data.getRead());
+        if (!nested) {
+            root = source.getParent();
+        }
         List<LibrarySource> chapters = new ArrayList<>();
-        for (String title : data.getSources()) {
+        List<String> titles = nested ? data.getSources() : List.of(source.getFileName().toString());
+        for (String title : titles) {
             Path path = root.resolve(title);
             Files.createDirectories(path.getParent());
             ImageTestFixtures.writeZip(path, data.getPages().toArray(String[]::new));
             chapters.add(new LibrarySource(path.toString(), title, false));
         }
 
-        store = new SqliteReaderStore(directory.resolve("reader.sqlite3"));
         store.importLibrary(new LibraryImport(root.toString(), data.getBook(), chapters));
         String id = store.libraryWorks().getFirst().getId();
         store.renameLibrary(id, data.getTitle());
-        store.saveBook(data.getChapter().setSourceId(root.resolve(data.getRead()).toString()));
+        store.saveBook(data.getChapter().setSourceId(source.toString()));
         owner = new ChapterOwner(id, data.getTitle(), data.getRead());
+    }
+
+    protected final void replaceArchiveWithImageFolder() throws IOException {
+        Files.move(source, directory.resolve(data.getMissing()));
+        ImageTestFixtures.writeImage(source, data.getPages().getFirst());
+    }
+
+    protected final void redirectVolume() throws IOException {
+        Path volume = source.getParent();
+        Path replacement = Files.move(volume, directory.toRealPath().resolve(data.getMissing()));
+        Files.createSymbolicLink(volume, replacement);
+    }
+
+    protected final void expectUnavailableSeries(RecentBook book) {
+        List<RecentBook> cards = List.of(book);
+        expectUnavailableArchive(cards);
+        expectSeries(cards);
+    }
+
+    protected final void expectUnavailableArchive(List<RecentBook> cards) {
+        assertEquals(1, cards.size());
+        RecentBook book = cards.getFirst();
+        assertEquals(data.getChapter(), book.getState());
+        assertFalse(book.isAvailable());
+        assertNull(book.getCover());
     }
 
     protected final void expectSeries(List<RecentBook> cards) {
@@ -72,21 +113,21 @@ public abstract class RecentFixture extends LanguageFixture {
         }
     }
 
-    protected BookState missingBook() {
+    protected final void prepareMissingBook() {
         source = directory.resolve(data.getMissing());
-        return position();
+        store.saveBook(position());
     }
 
     protected void restoreSource() throws IOException {
         Files.createDirectory(source);
     }
 
-    protected BookState unreadableArchive() throws IOException {
+    protected final void prepareUnreadableArchive() throws IOException {
         source = Files.write(directory.resolve(data.getBroken()), bytes("/session/unreadable.zip"));
-        return position();
+        store.saveBook(position());
     }
 
-    protected BookState position() {
+    private BookState position() {
         return json("/session/recent.json", RecentData.class).getPosition().setSourceId(source.toString());
     }
 

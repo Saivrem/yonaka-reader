@@ -9,6 +9,7 @@ import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
 import org.dustyroom.be.models.library.LibraryRefresh;
+import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
@@ -293,6 +294,11 @@ public final class SqliteReaderStore implements ReaderStore {
     @Override
     public List<LibraryWork> libraryWorks() {
         return new SqliteLibraryStore(connection).libraryWorks();
+    }
+
+    @Override
+    public Optional<LibrarySource> librarySource(String sourceId) {
+        return new SqliteLibraryStore(connection).librarySource(sourceId);
     }
 
     @Override

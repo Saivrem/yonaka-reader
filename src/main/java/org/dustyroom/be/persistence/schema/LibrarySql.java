@@ -12,6 +12,10 @@ public class LibrarySql {
             """;
     public static final String SELECT_WORKS = "SELECT * FROM library_works WHERE active=1 ORDER BY added_at DESC,id";
     public static final String SELECT_WORK = "SELECT * FROM library_works WHERE id=? AND active=1";
+    public static final String SELECT_SOURCE = """
+            SELECT c.source_path,c.title,c.directory FROM library_chapters c JOIN library_works w ON w.id=c.work_id
+            WHERE c.source_path=? AND w.active=1
+            """;
     public static final String SELECT_SOURCE_WORK = """
             SELECT w.* FROM library_works w JOIN library_chapters c ON c.work_id=w.id
             WHERE c.source_path=? AND w.active=1

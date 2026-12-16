@@ -4,6 +4,7 @@ import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
 import org.dustyroom.be.models.library.LibraryRefresh;
+import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 
 import java.nio.file.Path;
@@ -21,6 +22,11 @@ public interface LibraryStore {
 
     default List<LibraryWork> libraryWorks() {
         return List.of();
+    }
+
+    /** Returns the expected file or folder for an active chapter without loading its siblings. */
+    default Optional<LibrarySource> librarySource(String sourceId) {
+        return Optional.empty();
     }
 
     /** Returns the active owner of this source, with its chapters in shelf order. */

@@ -244,7 +244,12 @@ public final class LibraryController {
 
         exitPrompt = new ImportExitPrompt(imports.current());
         try {
-            return exitPrompt.confirm(parent);
+            boolean quit = exitPrompt.confirm(parent);
+            if (!quit && importing == null) {
+                // The import finished while the exit question was open.
+                refreshRecentBooks();
+            }
+            return quit;
         } finally {
             exitPrompt = null;
         }
@@ -259,11 +264,21 @@ public final class LibraryController {
         }
     }
 
-    void importFinished() {
+    void importFinished(boolean closing) {
         importing = null;
         updateImport();
         if (exitPrompt != null) {
             exitPrompt.finished();
+        } else if (!closing) {
+            refreshRecentBooks();
+        }
+    }
+
+    private void refreshRecentBooks() {
+        ImportReport report = imports.current();
+        // A scan can restore a hidden series using only previously known chapters.
+        if (report.getAdded() > 0 || report.getKnown() > 0) {
+            session.refreshRecentBooks();
         }
     }
 

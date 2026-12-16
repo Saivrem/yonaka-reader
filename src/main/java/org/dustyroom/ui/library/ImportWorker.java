@@ -207,7 +207,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
             error = cause.getMessage() == null ? cause.toString() : cause.getMessage();
         }
         report.finish(stopping, error);
-        controller.importFinished();
+        controller.importFinished(afterStop != null);
         if (afterStop != null) {
             afterStop.run();
         }

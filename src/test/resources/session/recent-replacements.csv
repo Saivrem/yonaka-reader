@@ -1,0 +1,4 @@
+flat archive with grouping enabled,true,false
+flat archive with grouping disabled,false,false
+volume archive with grouping enabled,true,true
+volume archive with grouping disabled,false,true

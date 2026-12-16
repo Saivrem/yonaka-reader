@@ -12,6 +12,7 @@ import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.direction.Direction;
+import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.Bookmark;
@@ -275,9 +276,10 @@ public final class AsyncViewerSession implements AutoCloseable {
             if (!recentActive(request)) {
                 return;
             }
+            RecentBookLoader loader = new RecentBookLoader(store);
             List<RecentBook> books;
             try {
-                books = RecentBookLoader.load(store, groupRecentByFolder);
+                books = loader.load(groupRecentByFolder);
             } catch (RuntimeException exception) {
                 warnPersistence();
                 return;
@@ -291,7 +293,12 @@ public final class AsyncViewerSession implements AutoCloseable {
                     if (!recentActive(request)) {
                         return;
                     }
-                    snapshots.set(position, RecentBookLoader.cover(books.get(position)));
+                    try {
+                        snapshots.set(position, loader.cover(books.get(position)));
+                    } catch (RuntimeException exception) {
+                        warnPersistence();
+                        return;
+                    }
                     postRecent(request, snapshots);
                 });
             }
@@ -611,8 +618,10 @@ public final class AsyncViewerSession implements AutoCloseable {
         ImageIterator candidate = null;
         try {
             if (librarySelection && boundary == null) {
-                String path = FileUtils.normalizedPath(file);
-                store.libraryWork(path).ifPresent(work -> LibraryInspector.availableChapterIndex(work.getChapters(), path));
+                Optional<LibrarySource> chapter = store.librarySource(FileUtils.normalizedPath(file));
+                if (chapter.isPresent() && !LibraryInspector.isAvailable(chapter.get())) {
+                    throw new IllegalStateException(I18n.text("errors.current_volume_no_longer_exists"));
+                }
                 if (!isActive(targetGeneration)) {
                     return;
                 }
