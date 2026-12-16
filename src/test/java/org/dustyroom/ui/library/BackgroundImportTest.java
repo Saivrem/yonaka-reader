@@ -93,6 +93,13 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
+    void completedReportsDoNotBlockExit() {
+        importFolder();
+
+        assertTrue(Edt.call(() -> controller.confirmExit(controller.panel())));
+    }
+
+    @Test
     void anInvalidSelectionIsNotRememberedForRefresh() {
         Edt.run(() -> controller.importFolder(secondRoot));
         awaitReport();

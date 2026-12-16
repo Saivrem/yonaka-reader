@@ -47,6 +47,7 @@ public final class LibraryController {
     private long request;
     private final ImportButton imports = new ImportButton(this::stopImport);
     private ImportWorker importing;
+    private ImportExitPrompt exitPrompt;
     private final Map<String, LibraryWork> duringRefresh = new HashMap<>();
     private final Set<String> availableDuringRefresh = new HashSet<>();
     private SwingWorker<LibrarySnapshot, Void> availability;
@@ -231,6 +232,20 @@ public final class LibraryController {
         }
     }
 
+    /** Ask only for a running import or refresh. The worker keeps running while the user decides. */
+    public boolean confirmExit(Component parent) {
+        if (importing == null) {
+            return true;
+        }
+
+        exitPrompt = new ImportExitPrompt(imports.current());
+        try {
+            return exitPrompt.confirm(parent);
+        } finally {
+            exitPrompt = null;
+        }
+    }
+
     /** Keep the serial store open until any in-flight batch has reported its outcome. */
     public void stopImportThen(Runnable close) {
         if (importing == null) {
@@ -243,6 +258,9 @@ public final class LibraryController {
     void importFinished() {
         importing = null;
         updateImport();
+        if (exitPrompt != null) {
+            exitPrompt.finished();
+        }
     }
 
     void committed(List<LibraryWork> works, Set<String> accepted) {

@@ -163,8 +163,13 @@ It checks the selected folder and two levels below it, skips symbolic links and 
   loose image headers. Damage inside a page can surface later while reading. Opening a folder of
   images lists pages from disk again, so an unreadable image may still be encountered there.
 - Read while the import runs. Saved chapters appear in batches. **Stop import** keeps completed
-  batches. Quitting also stops the import. Open the indicator even at 100% to review reports from
-  this session. Use **Previous** and **Next** to switch reports.
+  batches. Open the indicator even at 100% to review reports from this session. Use **Previous**
+  and **Next** to switch reports.
+- Closing the window or choosing **Quit** during an import or refresh opens a confirmation dialog.
+  **Stop and quit** waits for any write in progress and keeps saved chapters. **Cancel**, Esc or
+  closing the dialog keeps Reader open and lets the scan continue. If the scan completes while
+  the dialog is open, the same dialog shows the result for three seconds before Reader quits.
+  You can still cancel during that time. A failed scan never triggers automatic exit.
 - One import runs at a time. **Add folder…** during an import opens the current report.
   Repeating a scan later adds new chapters. Previously imported paths keep their original owner,
   title and reading state, even when found from another root. Removed works can return when

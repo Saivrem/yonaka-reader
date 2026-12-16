@@ -85,7 +85,9 @@ same folder can share a card.
 Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import all supported books in the background.
 You can read existing books and open new chapters as they appear. Click the progress indicator
 in the upper-right corner of Library to see counts, skipped paths and reasons or to stop the import.
-Reports stay available even at 100% until you quit.
+Reports stay available even at 100% until you quit. If you close Reader during an import
+or refresh, choose **Stop and quit** to keep the chapters already saved and exit, or **Cancel**
+to keep working. If the scan finishes while you decide, the dialog shows the result before Reader quits.
 
 Click **Refresh** to check all remembered folders for new titles and chapters in the background.
 The same progress indicator shows one report for all folders. If no folders are registered,

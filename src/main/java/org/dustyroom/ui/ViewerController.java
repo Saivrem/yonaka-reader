@@ -80,6 +80,7 @@ public class ViewerController implements SettingsHost, ViewerView {
     private boolean choosingFile;
     private final boolean nativeFullscreen = PlatformUi.usesScreenMenuBar() && FlatNativeMacLibrary.isLoaded();
     private boolean fullscreen;
+    private boolean exiting;
     private boolean resetting;
     private boolean profileSwitchPending;
     private boolean applyingSettings;
@@ -514,9 +515,17 @@ public class ViewerController implements SettingsHost, ViewerView {
     }
 
     public void exit() {
-        if (resetting || profileSwitchPending) {
+        if (exiting || resetting || profileSwitchPending) {
             return;
         }
+
+        // Native Quit can arrive again while the modal dialog runs its event loop.
+        exiting = true;
+        if (!libraryController.confirmExit(frame)) {
+            exiting = false;
+            return;
+        }
+
         themeMonitor.close();
         frame.setEnabled(false);
         libraryController.stopImportThen(() -> session.close(() -> System.exit(0)));
