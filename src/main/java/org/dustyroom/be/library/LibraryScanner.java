@@ -3,7 +3,7 @@ package org.dustyroom.be.library;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
-import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.book.BookFormat;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.ScanProgress;
@@ -29,11 +29,14 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
@@ -52,69 +55,180 @@ public final class LibraryScanner {
      * @throws CancellationException if the caller cancels or interrupts the scan
      */
     public void scan(Path directory, BooleanSupplier cancelled, Consumer<ScanProgress> progress) throws IOException {
+        scan(directory, cancelled, progress, _ -> {});
+    }
+
+    /**
+     * Notifies the caller of the resolved directory after successful discovery, even if it is empty.
+     *
+     * @throws IOException if the selected directory cannot be listed
+     * @throws CancellationException if the caller cancels or interrupts the scan
+     */
+    public void scan(Path directory, BooleanSupplier cancelled, Consumer<ScanProgress> progress,
+                     Consumer<Path> listedDirectory) throws IOException {
         checkCancelled(cancelled);
-        Path root = directory.toAbsolutePath().normalize();
-        if (!Files.isDirectory(root, NOFOLLOW_LINKS)) {
-            throw new IOException(I18n.text("errors.select_a_real_folder_not_a_symbolic_link"));
+        Path root = LibraryPaths.realDirectory(directory);
+        Set<Path> roots = Set.of(root);
+        Map<Path, List<Path>> folders = new LinkedHashMap<>();
+        discover(root, roots, folders, 0, true, cancelled, progress);
+        checkCancelled(cancelled);
+        listedDirectory.accept(root);
+        verify(root, roots, folders, List.of(), cancelled, progress);
+    }
+
+    /**
+     * Refreshes the union of the stored roots, reporting absolute paths and shared totals.
+     * Each folder is listed once. The outermost root covering a file determines its grouping.
+     * An inaccessible root is reported as a folder failure and does not stop other roots.
+     *
+     * @throws CancellationException if the caller cancels or interrupts the refresh
+     */
+    public void refresh(List<Path> directories, BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
+        refresh(directories, List.of(), cancelled, progress);
+    }
+
+    /**
+     * Includes stored paths from other platforms as individual folder failures in the same report.
+     *
+     * @throws CancellationException if the caller cancels or interrupts the refresh
+     */
+    public void refresh(List<Path> directories, List<String> unreadable, BooleanSupplier cancelled,
+                        Consumer<ScanProgress> progress) {
+        checkCancelled(cancelled);
+        Set<Path> roots = directories
+                .stream()
+                .map(directory -> refreshRoot(directory, cancelled))
+                .sorted(Comparator.comparing(Path::toString, NaturalOrderComparator.INSTANCE))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (roots.isEmpty() && unreadable.isEmpty()) {
+            progress.accept(new ScanProgress("", 0, 0, 0, 0, null, 0, null));
+            return;
         }
 
-        Map<Path, List<Path>> folders = discover(root, cancelled, progress);
+        Map<Path, List<Path>> folders = new LinkedHashMap<>();
+        int found = 0;
+        for (Path root : roots) {
+            try {
+                found = discover(root, roots, folders, found, false, cancelled, progress);
+            } catch (IOException exception) {
+                found += folders.get(root).size();
+                progress.accept(new ScanProgress(root.toString(), folders.size(), -1, found, -1, null, 0, "scan.failedFolder"));
+            }
+        }
+        verify(null, roots, folders, unreadable, cancelled, progress);
+    }
+
+    private static Path refreshRoot(Path directory, BooleanSupplier cancelled) {
+        checkCancelled(cancelled);
+        try {
+            return LibraryPaths.realDirectory(directory);
+        } catch (IOException exception) {
+            // Discovery rechecks every component and reports unavailable folders in normal scan order.
+            return directory.toAbsolutePath().normalize();
+        }
+    }
+
+    private static void verify(Path selected, Set<Path> roots, Map<Path, List<Path>> folders,
+                               List<String> unreadable, BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
         int total = folders.values()
                 .stream()
                 .mapToInt(List::size)
                 .sum();
+        int totalFolders = folders.size() + unreadable.size();
         int done = 0;
+        for (String path : unreadable) {
+            checkCancelled(cancelled);
+            done++;
+            progress.accept(new ScanProgress(path, done, totalFolders, 0, total, null, 0, "scan.failedFolder"));
+        }
         int files = 0;
         for (Map.Entry<Path, List<Path>> entry : folders.entrySet()) {
+            checkCancelled(cancelled);
             Path folder = entry.getKey();
+            Path root = groupingRoot(roots, folder);
+            List<Path> contents = entry.getValue();
+            contents.sort(BY_NAME);
+            boolean mixed = mixedFormats(contents, cancelled);
             int images = 0;
-            for (Path file : entry.getValue()) {
+            for (Path file : contents) {
                 checkCancelled(cancelled);
-                String path = root.relativize(file).toString();
-                progress.accept(new ScanProgress(path, done, folders.size(), files, total, null, 0, null));
+                String path = displayPath(selected, file);
+                progress.accept(new ScanProgress(path, done, totalFolders, files, total, null, 0, null));
                 checkCancelled(cancelled);
 
-                String reason = rejection(root, file, cancelled);
+                BookFormat format = BookFormat.fromSource(name(file), false);
+                String reason = mixed && format != BookFormat.UNKNOWN
+                        ? "scan.mixedFormats" : rejection(file, format, cancelled);
                 checkCancelled(cancelled);
                 LibraryImport accepted = null;
                 if (reason == null) {
-                    if (FileUtils.isSupportedImage(name(file))) {
+                    if (format == BookFormat.IMAGE) {
                         images++;
                     } else {
                         accepted = source(root, folder, file);
                     }
                 }
                 files++;
-                progress.accept(new ScanProgress(path, done, folders.size(), files, total, accepted,
+                progress.accept(new ScanProgress(path, done, totalFolders, files, total, accepted,
                         accepted == null ? 0 : 1, reason));
             }
 
             checkCancelled(cancelled);
             done++;
             LibraryImport group = images == 0 ? null : source(root, folder, folder);
-            progress.accept(new ScanProgress(relative(root, folder), done, folders.size(), files, total, group, images, null));
+            progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total, group, images, null));
         }
         checkCancelled(cancelled);
     }
 
-    private static Map<Path, List<Path>> discover(Path root, BooleanSupplier cancelled,
-                                                  Consumer<ScanProgress> progress) throws IOException {
-        Map<Path, List<Path>> folders = new LinkedHashMap<>();
+    // Decide before publishing the first chapter. A later file must never leave a partial mixed folder.
+    private static boolean mixedFormats(List<Path> files, BooleanSupplier cancelled) {
+        BookFormat first = BookFormat.UNKNOWN;
+        for (Path file : files) {
+            checkCancelled(cancelled);
+            BookFormat format = BookFormat.fromSource(name(file), false);
+            if (format == BookFormat.UNKNOWN) {
+                continue;
+            }
+            if (first != BookFormat.UNKNOWN && first != format) {
+                return true;
+            }
+            first = format;
+        }
+        return false;
+    }
+
+    private static Path groupingRoot(Set<Path> roots, Path folder) {
+        Path parent = folder.getParent();
+        if (parent == null) {
+            return folder;
+        }
+        Path grandparent = parent.getParent();
+        if (grandparent != null && roots.contains(grandparent)) {
+            return grandparent;
+        }
+        return roots.contains(parent) ? parent : folder;
+    }
+
+    private static int discover(Path start, Set<Path> roots, Map<Path, List<Path>> folders, int found,
+                                boolean relative, BooleanSupplier cancelled, Consumer<ScanProgress> progress) throws IOException {
         Deque<Path> pending = new ArrayDeque<>();
-        pending.add(root);
-        int found = 0;
+        pending.add(start);
         while (!pending.isEmpty()) {
             checkCancelled(cancelled);
             Path folder = pending.removeFirst();
-            String path = relative(root, folder);
+            if (folders.containsKey(folder)) {
+                continue;
+            }
+            String path = displayPath(relative ? start : null, folder);
             List<Path> children = new ArrayList<>();
             List<Path> files = new ArrayList<>();
             folders.put(folder, files);
             progress.accept(new ScanProgress(path, folders.size(), -1, found, -1, null, 0, null));
 
-            boolean descend = folder.equals(root) || root.equals(folder.getParent());
+            boolean descend = roots.contains(folder) || roots.contains(folder.getParent());
             try {
-                if (!realFolder(root, folder)) {
+                if (!LibraryPaths.isDirectory(folder)) {
                     throw new NoSuchFileException(folder.toString());
                 }
                 try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
@@ -137,16 +251,15 @@ public final class LibraryScanner {
                     throw exception.getCause();
                 }
             } catch (IOException exception) {
-                if (folder.equals(root)) {
+                if (folder.equals(start)) {
                     throw exception;
                 }
                 progress.accept(new ScanProgress(path, folders.size(), -1, found, -1, null, 0, "scan.failedFolder"));
             }
             children.sort(BY_NAME.reversed());
             children.forEach(pending::addFirst);
-            files.sort(BY_NAME);
         }
-        return folders;
+        return found;
     }
 
     private static BasicFileAttributes attributes(Path entry) {
@@ -158,18 +271,6 @@ public final class LibraryScanner {
         }
     }
 
-    private static boolean realFolder(Path root, Path folder) {
-        if (!Files.isDirectory(root, NOFOLLOW_LINKS)) {
-            return false;
-        }
-        if (root.equals(folder)) {
-            return true;
-        }
-        Path parent = folder.getParent();
-        return (root.equals(parent) || Files.isDirectory(parent, NOFOLLOW_LINKS))
-                && Files.isDirectory(folder, NOFOLLOW_LINKS);
-    }
-
     private static boolean ignored(String name) {
         return name.startsWith("._") || name.equalsIgnoreCase("Thumbs.db") || name.equalsIgnoreCase("desktop.ini")
                 || Constants.FILTERED_PATH_PARTS
@@ -177,8 +278,11 @@ public final class LibraryScanner {
                         .anyMatch(name::contains);
     }
 
-    private static String relative(Path root, Path folder) {
-        return folder.equals(root) ? "." : root.relativize(folder).toString();
+    private static String displayPath(Path selected, Path path) {
+        if (selected == null) {
+            return path.toString();
+        }
+        return selected.equals(path) ? "." : selected.relativize(path).toString();
     }
 
     private static String name(Path path) {
@@ -202,22 +306,17 @@ public final class LibraryScanner {
         return new LibraryImport(work.toString(), name(work), List.of(chapter));
     }
 
-    private static String rejection(Path root, Path file, BooleanSupplier cancelled) {
-        if (!realFolder(root, file.getParent()) || !Files.isRegularFile(file, NOFOLLOW_LINKS)) {
+    private static String rejection(Path file, BookFormat format, BooleanSupplier cancelled) {
+        if (!LibraryPaths.isRegularFile(file)) {
             return "scan.unreadable";
         }
-        String name = name(file);
         try {
-            if (FileUtils.isSupportedArchive(name)) {
-                return checkArchive(file, cancelled);
-            }
-            if (FileUtils.isSupportedPdf(name)) {
-                return checkPdf(file);
-            }
-            if (FileUtils.isSupportedImage(name)) {
-                return checkImage(file);
-            }
-            return "scan.unsupported";
+            return switch (format) {
+                case ZIP, CBZ -> checkArchive(file, cancelled);
+                case PDF -> checkPdf(file);
+                case IMAGE -> checkImage(file);
+                case UNKNOWN -> "scan.unsupported";
+            };
         } catch (InvalidPasswordException exception) {
             return "scan.password";
         } catch (ZipException exception) {

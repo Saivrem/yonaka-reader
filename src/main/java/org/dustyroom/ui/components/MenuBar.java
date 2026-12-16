@@ -12,7 +12,6 @@ import org.dustyroom.ui.listeners.MenuOpenListener;
 
 import javax.swing.*;
 import java.awt.event.KeyEvent;
-import java.io.File;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -217,7 +216,8 @@ public class MenuBar extends JMenuBar {
         for (int i = 0; unchanged && i < books.size(); i++) {
             unchanged = books.get(i).getState().equals(recentBooks.get(i).getState())
                     && books.get(i).isAvailable() == recentBooks.get(i).isAvailable()
-                    && books.get(i).getChapters().equals(recentBooks.get(i).getChapters());
+                    && books.get(i).getChapters().equals(recentBooks.get(i).getChapters())
+                    && books.get(i).getOwners().equals(recentBooks.get(i).getOwners());
         }
         if (unchanged && recentMenu.getItemCount() > 0) {
             return;
@@ -232,7 +232,6 @@ public class MenuBar extends JMenuBar {
         for (RecentBook book : books) {
             JMenuItem item = new JMenuItem();
             item.putClientProperty("html.disable", true);
-            item.setText(I18n.text("recent.menuEntry", book.getTitle(), book.getProgress(), book.isAvailable() ? "" : I18n.text("recent.unavailable")));
             item.setToolTipText(book.getState().getSourceId());
             item.setEnabled(book.isAvailable());
             item.addActionListener(_ -> openRecent.accept(book.getState().getSourceId()));
@@ -240,19 +239,21 @@ public class MenuBar extends JMenuBar {
                 JMenu group = new JMenu();
                 group.putClientProperty("html.disable", true);
                 group.setText(I18n.text("recent.menuGroup", book.getTitle(), book.getChapters().size()));
-                item.setText(I18n.text("recent.menuContinue", new File(book.getState().getSourceId()).getName()));
+                item.setText(I18n.text("recent.menuContinue", book.chapterTitle(book.getState())));
                 group.add(item);
                 group.addSeparator();
                 for (BookState chapter : book.menuChapters()) {
                     JMenuItem entry = new JMenuItem();
                     entry.putClientProperty("html.disable", true);
-                    entry.setText(new File(chapter.getSourceId()).getName());
+                    entry.setText(book.chapterTitle(chapter));
                     entry.setToolTipText(chapter.getSourceId());
                     entry.addActionListener(_ -> openRecent.accept(chapter.getSourceId()));
                     group.add(entry);
                 }
                 recentMenu.add(group);
             } else {
+                String status = book.isAvailable() ? "" : I18n.text("recent.unavailable");
+                item.setText(I18n.text("recent.menuEntry", book.getEntryTitle(), book.getProgress(), status));
                 recentMenu.add(item);
             }
         }

@@ -5,8 +5,11 @@ import org.dustyroom.be.utils.SqliteUtils;
 import org.dustyroom.be.persistence.schema.SqlitePragmas;
 import org.apache.commons.lang3.EnumUtils;
 import org.dustyroom.be.models.direction.ReadingMode;
+import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
+import org.dustyroom.be.models.library.LibraryRefresh;
+import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
@@ -211,9 +214,7 @@ public final class SqliteReaderStore implements ReaderStore {
 
     @Override
     public List<BookState> recentBooks(int limit) {
-        if (limit < 1 || limit > 1000) {
-            throw new IllegalArgumentException("Invalid recent book limit");
-        }
+        checkRecentLimit(limit);
         List<BookState> books = new ArrayList<>();
         try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SELECT_RECENTS, limit);
              ResultSet result = sql.executeQuery()) {
@@ -223,6 +224,28 @@ public final class SqliteReaderStore implements ReaderStore {
             return List.copyOf(books);
         } catch (SQLException exception) {
             throw failure(exception);
+        }
+    }
+
+    @Override
+    public Map<String, ChapterOwner> recentOwners(int limit) {
+        checkRecentLimit(limit);
+        Map<String, ChapterOwner> owners = new HashMap<>();
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SELECT_RECENT_OWNERS, limit);
+             ResultSet rows = sql.executeQuery()) {
+            while (rows.next()) {
+                owners.put(rows.getString("source_path"), new ChapterOwner(
+                        rows.getString("id"), rows.getString("title"), rows.getString("chapter")));
+            }
+            return Map.copyOf(owners);
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    private static void checkRecentLimit(int limit) {
+        if (limit < 1 || limit > 1000) {
+            throw new IllegalArgumentException("Invalid recent book limit");
         }
     }
 
@@ -258,6 +281,7 @@ public final class SqliteReaderStore implements ReaderStore {
                 try (Statement sql = connection.createStatement()) {
                     sql.executeUpdate(ReaderSql.CLEAR_CHAPTERS);
                     sql.executeUpdate(ReaderSql.CLEAR_WORKS);
+                    sql.executeUpdate(ReaderSql.CLEAR_ROOT_DIRECTORIES);
                     sql.executeUpdate(ReaderSql.CLEAR_SETTINGS);
                     sql.executeUpdate(ReaderSql.CLEAR_BOOKS);
                 }
@@ -270,6 +294,26 @@ public final class SqliteReaderStore implements ReaderStore {
     @Override
     public List<LibraryWork> libraryWorks() {
         return new SqliteLibraryStore(connection).libraryWorks();
+    }
+
+    @Override
+    public Optional<LibrarySource> librarySource(String sourceId) {
+        return new SqliteLibraryStore(connection).librarySource(sourceId);
+    }
+
+    @Override
+    public Optional<LibraryWork> libraryWork(String sourceId) {
+        return new SqliteLibraryStore(connection).libraryWork(sourceId);
+    }
+
+    @Override
+    public Map<String, String> rememberLibraryFolder(Path directory) {
+        return new SqliteLibraryStore(connection).rememberLibraryFolder(directory);
+    }
+
+    @Override
+    public LibraryRefresh libraryRefresh() {
+        return new SqliteLibraryStore(connection).libraryRefresh();
     }
 
     @Override

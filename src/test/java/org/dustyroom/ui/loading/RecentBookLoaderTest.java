@@ -2,25 +2,77 @@ package org.dustyroom.ui.loading;
 
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.support.session.RecentFixture;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
+import java.util.List;
 
 class RecentBookLoaderTest extends RecentFixture {
+    private RecentBookLoader loader;
+
+    @BeforeEach
+    void prepareLoader() {
+        loader = new RecentBookLoader(store);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/recent-replacements.csv")
+    void aFolderCannotReplaceAnArchiveOnTheShelf(String name, boolean grouped, boolean nested) throws IOException {
+        prepareArchive(nested);
+        replaceArchiveWithImageFolder();
+
+        List<RecentBook> cards = loader.load(grouped);
+
+        expectUnavailableArchive(cards);
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void aRedirectedVolumeCannotSupplyACoverAfterTheCardAppears() throws IOException {
+        prepareSeries();
+        RecentBook card = latestCard();
+        redirectVolume();
+
+        RecentBook covered = loader.cover(card);
+
+        expectUnavailableSeries(covered);
+    }
+
+    @Test
+    void loadingACoverPreservesTheSeriesLabelAndOnlyTheChapterRead() throws IOException {
+        prepareSeries();
+        List<RecentBook> cards = loader.load(true);
+        expectSeries(cards);
+
+        RecentBook covered = loader.cover(cards.getFirst());
+
+        expectSeriesCover(covered);
+    }
+
     @Test
     void missingSourceRetainsProgressAndCanBecomeAvailableAgain() throws IOException {
-        RecentBook missing = RecentBookLoader.inspect(missingBook());
-        expectBook(missing, false);
+        prepareMissingBook();
+        expectBook(latestCard(), false);
 
         restoreSource();
-        expectBook(RecentBookLoader.inspect(position()), true);
+        expectBook(latestCard(), true);
     }
 
     @Test
     void brokenCoverDoesNotDestroyHistory() throws IOException {
-        RecentBook recent = RecentBookLoader.inspect(unreadableArchive());
-        RecentBook book = RecentBookLoader.cover(recent);
+        prepareUnreadableArchive();
+
+        RecentBook book = loader.cover(latestCard());
 
         expectBook(book, true);
+    }
+
+    private RecentBook latestCard() {
+        return loader.load(true).getFirst();
     }
 }

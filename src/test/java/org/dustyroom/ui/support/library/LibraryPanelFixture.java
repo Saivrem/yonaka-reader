@@ -32,6 +32,7 @@ import javax.swing.UIManager;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -62,12 +63,13 @@ public abstract class LibraryPanelFixture extends SwingFixture {
     protected void openChapters() {
         Components.layout(panel);
         titleButton().doClick(0);
-        assertTrue(Components.find(panel, JTable.class).findAny().isPresent(), "Chapter list");
+        table();
     }
 
     private JButton titleButton() {
         String title = firstImport.getWorks().getFirst().getTitle();
-        return Components.find(panel, JButton.class)
+        return Components
+                .find(panel, JButton.class)
                 .filter(button -> title.equals(button.getText()))
                 .findFirst()
                 .orElseThrow();
@@ -84,7 +86,10 @@ public abstract class LibraryPanelFixture extends SwingFixture {
     }
 
     private JTable table() {
-        return Components.find(panel, JTable.class).findFirst().orElseThrow();
+        return Components
+                .find(panel, JTable.class)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing chapter list"));
     }
 
     protected void insertEarlierChapter(BiConsumer<List<LibraryWork>, Set<String>> merge) {
@@ -95,7 +100,8 @@ public abstract class LibraryPanelFixture extends SwingFixture {
     protected void checkChapterPositionAndAvailability() {
         Components.layout(panel);
         JTable table = table();
-        List<Object> titles = IntStream.range(0, table.getRowCount())
+        List<Object> titles = IntStream
+                .range(0, table.getRowCount())
                 .mapToObj(row -> table.getValueAt(row, 0))
                 .toList();
         assertEquals(updates.getExpectedChapters(), titles);
@@ -108,14 +114,71 @@ public abstract class LibraryPanelFixture extends SwingFixture {
     }
 
     protected void narrowAndSortShelf() {
-        Components.find(panel, JTextField.class).findFirst().orElseThrow().setText(updates.getQuery());
-        List<? extends JComboBox<?>> choices = Components.find(panel, JComboBox.class)
-                .map(choice -> (JComboBox<?>) choice)
-                .toList();
-        choices.getFirst().setSelectedItem(updates.getFilter());
-        choices.getLast().setSelectedItem(updates.getSort());
+        applySearch();
         checkTitles(updates.getOriginalTitles());
         original = titleButton();
+    }
+
+    private JTextField search() {
+        return Components
+                .find(panel, JTextField.class)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private List<? extends JComboBox<?>> choices() {
+        return Components
+                .find(panel, JComboBox.class)
+                .map(choice -> (JComboBox<?>) choice)
+                .toList();
+    }
+
+    private void applySearch() {
+        search().setText(updates.getQuery());
+        List<? extends JComboBox<?>> choices = choices();
+        choices.getFirst().setSelectedItem(updates.getFilter());
+        choices.getLast().setSelectedItem(updates.getSort());
+    }
+
+    private JButton clearButton() {
+        return Components
+                .find(search(), JButton.class)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    protected void searchUnreadBooks() {
+        checkTitles(updates.getAllTitles());
+        assertFalse(clearButton().isVisible());
+        applySearch();
+        checkTitles(updates.getFilteredTitles());
+        checkClearButton(updates.getClearSearch().get("en-US"));
+    }
+
+    protected void checkClearButtonTranslations() {
+        updates.getClearSearch().forEach((language, expected) -> {
+            selectLanguage(language);
+            checkClearButton(expected);
+        });
+    }
+
+    private void checkClearButton(String expected) {
+        Components.layout(panel);
+        JButton clear = clearButton();
+        assertTrue(clear.isVisible());
+        assertTrue(clear.getX() > search().getWidth() / 2, "Clear button inside the trailing half");
+        assertEquals(expected, clear.getToolTipText());
+        assertEquals(expected, clear.getAccessibleContext().getAccessibleName());
+    }
+
+    protected void clearSearchAndCheckShelf() {
+        clearButton().doClick(0);
+        assertEquals("", search().getText());
+        assertFalse(clearButton().isVisible());
+        List<? extends JComboBox<?>> choices = choices();
+        assertEquals(updates.getFilter(), choices.getFirst().getSelectedItem());
+        assertEquals(updates.getSort(), choices.getLast().getSelectedItem());
+        checkTitles(updates.getClearedTitles());
     }
 
     protected void importBatch(BiConsumer<List<LibraryWork>, Set<String>> merge) {
@@ -145,20 +208,31 @@ public abstract class LibraryPanelFixture extends SwingFixture {
 
     private void checkTitles(List<String> expected) {
         Components.layout(panel);
-        List<String> titles = Components.find(panel, BookCard.class)
+        List<String> titles = Components
+                .find(panel, BookCard.class)
                 .sorted(Comparator.comparingInt(BookCard::getY).thenComparingInt(BookCard::getX))
-                .map(card -> Components.find(card, JButton.class).findFirst().orElseThrow().getText())
+                .map(LibraryPanelFixture::cardTitle)
                 .toList();
         assertEquals(expected, titles);
     }
 
+    private static String cardTitle(BookCard card) {
+        return Components
+                .find(card, JButton.class)
+                .findFirst()
+                .orElseThrow()
+                .getText();
+    }
+
     protected void checkShelfBackground() {
         Components.layout(panel);
-        JScrollPane collection = Components.find(panel, JScrollPane.class)
+        JScrollPane collection = Components
+                .find(panel, JScrollPane.class)
                 .findFirst()
                 .orElseThrow();
         JViewport viewport = collection.getViewport();
-        BookCard card = Components.find(viewport, BookCard.class)
+        BookCard card = Components
+                .find(viewport, BookCard.class)
                 .findFirst()
                 .orElseThrow();
 

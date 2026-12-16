@@ -30,6 +30,15 @@ final class ImportReport extends AbstractTableModel {
     @Getter
     private String error;
 
+    /** A refresh spans the saved directories instead of one explicitly selected folder. */
+    ImportReport() {
+        this(null);
+    }
+
+    boolean isRefresh() {
+        return directory == null;
+    }
+
     void update(List<ScanProgress> events) {
         progress = events.getLast();
         int first = failures.size();

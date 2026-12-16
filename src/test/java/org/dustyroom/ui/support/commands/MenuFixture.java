@@ -3,6 +3,7 @@ package org.dustyroom.ui.support.commands;
 import org.dustyroom.be.models.state.ThemeMode;
 import org.dustyroom.ui.components.MenuBar;
 import org.dustyroom.ui.support.Edt;
+import org.dustyroom.ui.support.library.RecentSeries;
 import org.junit.jupiter.api.BeforeEach;
 
 import java.util.ArrayList;
@@ -28,6 +29,8 @@ public abstract class MenuFixture extends CommandFixture {
     private JMenu themes;
     private ThemeMode requested;
     private boolean accepted;
+    private final RecentSeries series = RecentSeries.load();
+    private final List<String> opened = new ArrayList<>();
 
     @BeforeEach
     final void openMenu() {
@@ -37,6 +40,7 @@ public abstract class MenuFixture extends CommandFixture {
                 return accepted;
             });
             themes = (JMenu) bar.getMenu(4).getItem(3);
+            bar.setRecentHandlers(opened::add, () -> {});
         });
     }
 
@@ -117,6 +121,53 @@ public abstract class MenuFixture extends CommandFixture {
             open.doClick(0);
             assertEquals(commands.getOpenInvocations(), invoked);
         });
+    }
+
+    protected final void showSingleChapter() {
+        Edt.run(() -> bar.showRecentBooks(List.of(series.oneChapter())));
+    }
+
+    protected final void checkSingleChapter() {
+        Edt.run(() -> {
+            JMenuItem item = recentEntry();
+            assertEquals(series.getSingleEntry(), item.getText());
+            assertEquals(series.getTarget(), item.getToolTipText());
+            item.doClick(0);
+            assertEquals(List.of(series.getTarget()), opened);
+        });
+    }
+
+    protected final void renameRecentSeries() {
+        Edt.run(() -> {
+            bar.showRecentBooks(List.of(series.original()));
+            assertEquals(series.getOriginalGroup(), recentEntry().getText());
+            bar.showRecentBooks(List.of(series.renamed()));
+        });
+    }
+
+    protected final void checkRenamedSeries() {
+        Edt.run(() -> {
+            JMenu group = assertInstanceOf(JMenu.class, recentEntry());
+            assertEquals(series.getRenamedGroup(), group.getText());
+            List<String> entries = new ArrayList<>();
+            for (int index = 0; index < group.getItemCount(); index++) {
+                JMenuItem item = group.getItem(index);
+                if (item == null) {
+                    entries.add(null);
+                } else {
+                    entries.add(item.getText());
+                    item.doClick(0);
+                }
+            }
+            assertEquals(series.getEntries(), entries);
+            assertEquals(series.getTargets(), opened);
+        });
+    }
+
+    private JMenuItem recentEntry() {
+        JMenu recent = assertInstanceOf(JMenu.class, bar.getMenu(0).getItem(1));
+        assertEquals(1, recent.getItemCount());
+        return recent.getItem(0);
     }
 
     protected void chooseTheme(ThemeMode choice, boolean accept) {

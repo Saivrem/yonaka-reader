@@ -29,6 +29,20 @@ class MenuBarTest extends MenuFixture {
     }
 
     @Test
+    void aSingleRecentChapterIdentifiesBothTheSeriesAndTheVolume() {
+        showSingleChapter();
+
+        checkSingleChapter();
+    }
+
+    @Test
+    void renamedRecentSeriesDistinguishesSameNamedChaptersInTwoVolumes() {
+        renameRecentSeries();
+
+        checkRenamedSeries();
+    }
+
+    @Test
     void themeSelectionIsExclusiveAndRestoredAfterFailure() {
         checkSelected(SYSTEM);
         chooseTheme(LIGHT, true);

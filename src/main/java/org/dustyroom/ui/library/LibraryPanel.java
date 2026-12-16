@@ -1,5 +1,6 @@
 package org.dustyroom.ui.library;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibraryWork;
@@ -68,6 +69,9 @@ public final class LibraryPanel extends JPanel {
         controls.add(button("ui.refresh", controller::refresh));
         controls.add(UiText.label("ui.search"));
         UiText.accessible(search, "ui.search_library_by_title_or_path");
+        search.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
+        localizeClearButton();
+        search.addPropertyChangeListener("UI", _ -> localizeClearButton());
         controls.add(search);
         controls.add(filter);
         controls.add(sort);
@@ -82,6 +86,16 @@ public final class LibraryPanel extends JPanel {
         filter.addActionListener(_ -> showCollection());
         sort.addActionListener(_ -> showCollection());
         UiText.bind(this, "content", LibraryPanel::render);
+    }
+
+    private void localizeClearButton() {
+        // FlatLaf replaces the embedded button when the theme changes.
+        for (Component child : search.getComponents()) {
+            if (child instanceof JButton button && "TextField.clearButton".equals(button.getName())) {
+                UiText.tooltip(button, "library.clearSearch");
+                UiText.accessible(button, "library.clearSearch");
+            }
+        }
     }
 
     @Override

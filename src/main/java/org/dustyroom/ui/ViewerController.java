@@ -80,6 +80,7 @@ public class ViewerController implements SettingsHost, ViewerView {
     private boolean choosingFile;
     private final boolean nativeFullscreen = PlatformUi.usesScreenMenuBar() && FlatNativeMacLibrary.isLoaded();
     private boolean fullscreen;
+    private boolean exiting;
     private boolean resetting;
     private boolean profileSwitchPending;
     private boolean applyingSettings;
@@ -115,13 +116,13 @@ public class ViewerController implements SettingsHost, ViewerView {
         this.readerSurface = readerSurface;
         this.actions = actions;
         keyBindings = new KeyBindings(actions);
-        libraryController = new LibraryController(session, this::openFile);
+        libraryController = new LibraryController(session, this::openLibrary);
         readerSurface.setLibrary(libraryController.panel());
         ReaderGestures.install(imageComponent, scrollPane, this::swipePage, () -> {
             saveSettings();
             refreshControls();
         });
-        Consumer<String> openRecent = id -> openFile(new File(id));
+        Consumer<String> openRecent = id -> openLibrary(new File(id));
         readerSurface.setRecentHandlers(openRecent, session::removeRecentBooks);
         if (menuBar instanceof MenuBar menu) {
             menu.setRecentHandlers(openRecent, session::refreshRecentBooks);
@@ -189,7 +190,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         leaveReader();
         readerSurface.showLibrary();
         libraryController.panel().showCollection();
-        libraryController.refresh();
+        libraryController.reload();
     }
 
     private void leaveReader() {
@@ -217,6 +218,11 @@ public class ViewerController implements SettingsHost, ViewerView {
     public void openFile(File file) {
         imageComponent.setAnimationPaused(true);
         session.open(file);
+    }
+
+    private void openLibrary(File file) {
+        imageComponent.setAnimationPaused(true);
+        session.openLibrary(file);
     }
 
     public void chooseFile() {
@@ -514,9 +520,17 @@ public class ViewerController implements SettingsHost, ViewerView {
     }
 
     public void exit() {
-        if (resetting || profileSwitchPending) {
+        if (exiting || resetting || profileSwitchPending) {
             return;
         }
+
+        // Native Quit can arrive again while the modal dialog runs its event loop.
+        exiting = true;
+        if (!libraryController.confirmExit(frame)) {
+            exiting = false;
+            return;
+        }
+
         themeMonitor.close();
         frame.setEnabled(false);
         libraryController.stopImportThen(() -> session.close(() -> System.exit(0)));

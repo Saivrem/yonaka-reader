@@ -1,0 +1,14 @@
+{
+  "root": "manga",
+  "page": "only headers are inspected",
+  "archives": {
+    "2.zip": "p.png", "10.ZIP": "p.jpg", "empty.zip": "text.txt",
+    "Mixed/1.zip": "p.png", "Mixed/2.cbz": "p.png"
+  },
+  "files": {
+    "broken.zip": "bad", "ch00.rar": "unknown",
+    "Images/damaged.gif": "bad", "Print/corrupt.pdf": "bad"
+  },
+  "pdfs": ["Print/valid.pdf"],
+  "images": ["Images/cover.png", "Images/mismatch.jpg", "Images/page.png"]
+}

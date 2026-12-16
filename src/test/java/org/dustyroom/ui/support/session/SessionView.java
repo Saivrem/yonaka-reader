@@ -53,4 +53,8 @@ public final class SessionView implements ViewerView {
     public void showRecentBooks(List<RecentBook> books) {
         recent.add(books);
     }
+
+    public List<RecentBook> getRecentBooks() {
+        return recent.isEmpty() ? List.of() : recent.getLast();
+    }
 }

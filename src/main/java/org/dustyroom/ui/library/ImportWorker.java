@@ -1,9 +1,11 @@
 package org.dustyroom.ui.library;
 
 import lombok.RequiredArgsConstructor;
+import org.dustyroom.be.library.LibraryOwnership;
 import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
+import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.library.ScanProgress;
@@ -12,6 +14,7 @@ import org.dustyroom.ui.loading.AsyncViewerSession;
 
 import javax.swing.SwingWorker;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,6 +27,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 /** Scans off the reader queue. Only one short write at a time may wait on that queue. */
 @RequiredArgsConstructor
@@ -35,7 +39,8 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     private final AsyncViewerSession session;
     private final ImportReport report;
     private final List<ScanProgress> pending = new ArrayList<>();
-    private final Set<String> removed = ConcurrentHashMap.newKeySet();
+    private final Set<String> removedDuringScan = ConcurrentHashMap.newKeySet();
+    private LibraryOwnership ownership;
     private volatile boolean stopping;
     private long nextWrite;
     private Runnable afterStop;
@@ -50,14 +55,20 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     }
 
     void exclude(LibraryWork work) {
-        removed.add(work.getRoot());
-        work.getChapters().forEach(chapter -> removed.add(chapter.getSource().getPath()));
+        removedDuringScan.add(work.getRoot());
     }
 
     @Override
     protected Void doInBackground() throws IOException {
         try {
-            new LibraryScanner().scan(report.getDirectory(), () -> stopping, this::accept);
+            LibraryScanner scanner = new LibraryScanner();
+            if (report.isRefresh()) {
+                LibraryRefresh refresh = onStore(ReaderStore::libraryRefresh);
+                ownership = new LibraryOwnership(refresh.getOwners());
+                scanner.refresh(refresh.getFolders(), refresh.getUnreadable(), () -> stopping, this::accept);
+            } else {
+                scanner.scan(report.getDirectory(), () -> stopping, this::accept, this::rememberFolder);
+            }
             flush();
         } catch (CancellationException cancelled) {
             if (!stopping) {
@@ -67,12 +78,32 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         return null;
     }
 
+    private void rememberFolder(Path directory) {
+        ownership = new LibraryOwnership(onStore(store -> store.rememberLibraryFolder(directory)));
+    }
+
+    private <T> T onStore(Function<ReaderStore, T> operation) {
+        if (stopping) {
+            throw new CancellationException();
+        }
+        CompletableFuture<T> result = new CompletableFuture<>();
+        // Stop may arrive while this task waits behind reading or another database write.
+        session.libraryTask(store -> stopping ? null : operation.apply(store), result::complete,
+                message -> result.completeExceptionally(new IllegalStateException(message)));
+        T value = result.join();
+        if (stopping) {
+            throw new CancellationException();
+        }
+        return value;
+    }
+
     private void accept(ScanProgress event) {
-        // SwingWorker coalesces these events before process() refreshes the indicator.
-        publish(event);
         if (event.getAccepted() != null) {
+            ownership.match(event.getAccepted());
             pending.add(event);
         }
+        // SwingWorker coalesces these events before process() refreshes the indicator.
+        publish(event);
         if (pending.size() >= BATCH_SIZE || nextWrite == 0 || System.nanoTime() >= nextWrite) {
             flush();
         }
@@ -109,8 +140,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         Map<String, List<LibraryImport>> groups = new LinkedHashMap<>();
         for (ScanProgress event : batch) {
             LibraryImport work = event.getAccepted();
-            LibrarySource source = work.getSources().getFirst();
-            if (removed.contains(work.getRoot()) || removed.contains(source.getPath())) {
+            if (removedDuringScan.contains(work.getRoot())) {
                 excluded.add(event);
                 continue;
             }
@@ -177,7 +207,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
             error = cause.getMessage() == null ? cause.toString() : cause.getMessage();
         }
         report.finish(stopping, error);
-        controller.importFinished();
+        controller.importFinished(afterStop != null);
         if (afterStop != null) {
             afterStop.run();
         }

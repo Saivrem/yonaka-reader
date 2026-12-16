@@ -25,9 +25,6 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
-import static org.dustyroom.be.models.direction.Direction.NEXT;
-import static org.dustyroom.be.models.direction.Direction.PREV;
-
 @Slf4j
 final class PdfIterator implements ImageIterator {
     // 288 dpi on typical pages. Cap the RGB raster at 32 MiB and also limit very narrow pages.
@@ -200,16 +197,6 @@ final class PdfIterator implements ImageIterator {
     @Override
     public Picture last() {
         return select(pages.size() - 1);
-    }
-
-    @Override
-    public PageRef switchToNextVolume() {
-        return switchVolume(FileUtils.isPdf, NEXT);
-    }
-
-    @Override
-    public PageRef switchToPreviousVolume() {
-        return switchVolume(FileUtils.isPdf, PREV);
     }
 
     @Override

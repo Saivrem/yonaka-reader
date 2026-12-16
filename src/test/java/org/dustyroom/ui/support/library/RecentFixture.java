@@ -12,6 +12,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class RecentFixture extends SwingFixture {
     private final RecentData data = json("/ui/recent.json", RecentData.class);
+    private final RecentSeries series = RecentSeries.load();
     private final List<String> opened = new ArrayList<>();
     private final List<List<String>> removed = new ArrayList<>();
     private RecentBooksPanel panel;
@@ -80,10 +82,40 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     private JButton titleButton() {
+        return titleButton(data.getHeading());
+    }
+
+    private JButton titleButton(String heading) {
         return Components.find(panel, JButton.class)
-                .filter(button -> data.getHeading().equals(button.getText()))
+                .filter(button -> heading.equals(button.getText()))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    protected final void showOneVolume() {
+        Edt.run(() -> panel.showBooks(List.of(series.oneChapter())));
+    }
+
+    protected final void renameSeries() {
+        Edt.run(() -> {
+            panel.showBooks(List.of(series.original()));
+            JButton previous = titleButton(series.getPreviousTitle());
+            panel.showBooks(List.of(series.renamed()));
+            assertSame(previous, titleButton(series.getHeading()));
+            assertTrue(Components.find(panel, JButton.class)
+                                .anyMatch(button -> button.isVisible() && series.getContinueHint().equals(button.getToolTipText())));
+        });
+    }
+
+    protected final void checkResumeTarget() {
+        Edt.run(() -> {
+            JButton resume = titleButton(series.getHeading());
+            assertEquals(series.getAccessibleName(), resume.getAccessibleContext().getAccessibleName());
+            assertTrue(Components.find(panel, JLabel.class)
+                                .anyMatch(label -> label.isVisible() && series.getDetail().equals(label.getText())));
+            resume.doClick(0);
+            assertEquals(List.of(series.getTarget()), opened);
+        });
     }
 
     private void remove(String label, List<String> expected) {

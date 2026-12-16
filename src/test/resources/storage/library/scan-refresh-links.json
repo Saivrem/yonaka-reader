@@ -1,0 +1,16 @@
+[
+  {"path":"manga","folders":1,"totalFolders":-1,"files":0,"totalFiles":-1},
+  {"path":"manga/title","folders":2,"totalFolders":-1,"files":0,"totalFiles":-1},
+  {"path":"manga/title/volume","folders":3,"totalFolders":-1,"files":0,"totalFiles":-1},
+  {"path":"manga/title/volume","folders":3,"totalFolders":-1,"files":1,"totalFiles":-1},
+  {"path":"manga/alias/volume/deeper","folders":4,"totalFolders":-1,"files":1,"totalFiles":-1},
+  {"path":"manga/alias/volume/deeper","folders":4,"totalFolders":-1,"files":1,"totalFiles":-1,"rejection":"scan.failedFolder"},
+
+  {"path":"manga","folders":1,"totalFolders":4,"files":0,"totalFiles":1},
+  {"path":"manga/title","folders":2,"totalFolders":4,"files":0,"totalFiles":1},
+  {"path":"manga/title/volume/book.zip","folders":2,"totalFolders":4,"files":0,"totalFiles":1},
+  {"path":"manga/title/volume/book.zip","folders":2,"totalFolders":4,"files":1,"totalFiles":1,"acceptedFiles":1,
+    "accepted":{"root":"manga/title","title":"title","sources":[{"path":"manga/title/volume/book.zip","title":"volume/book.zip","directory":false}]}},
+  {"path":"manga/title/volume","folders":3,"totalFolders":4,"files":1,"totalFiles":1},
+  {"path":"manga/alias/volume/deeper","folders":4,"totalFolders":4,"files":1,"totalFiles":1}
+]

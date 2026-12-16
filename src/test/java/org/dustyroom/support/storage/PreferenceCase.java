@@ -7,12 +7,22 @@ import java.util.Map;
 
 import static org.dustyroom.support.TestResources.json;
 
-@Getter
 public final class PreferenceCase {
+    private String name;
+    @Getter
     private Map<String, String> values;
-    private ReaderSettings expected;
+    private String expected;
 
-    public static PreferenceCase themeAndScale() {
-        return json("/storage/settings/theme-and-scale.json", PreferenceCase.class);
+    public static PreferenceCase[] profiles() {
+        return json("/storage/settings/theme-and-scale.json", PreferenceCase[].class);
+    }
+
+    public ReaderSettings getExpected() {
+        return json("/storage/settings/" + expected + ".json", ReaderSettings.class);
+    }
+
+    @Override
+    public String toString() {
+        return name;
     }
 }

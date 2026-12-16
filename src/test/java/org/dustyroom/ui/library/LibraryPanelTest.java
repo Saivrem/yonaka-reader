@@ -8,6 +8,19 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
 class LibraryPanelTest extends LibraryPanelFixture {
+    @ParameterizedTest(name = "{0} to {1}")
+    @CsvFileSource(resources = "/ui/library-themes.csv")
+    void clearingSearchRestoresFilteredBooksAfterThemeAndLanguageChanges(ViewerTheme initial, ViewerTheme selected) {
+        Edt.run(() -> {
+            openEmptyLibrary(initial);
+            importBatch(panel::mergeWorks);
+            searchUnreadBooks();
+            switchTheme(selected);
+            checkClearButtonTranslations();
+            clearSearchAndCheckShelf();
+        });
+    }
+
     @Test
     void earlierChapterKeepsSelectionScrollOffsetAndKnownAvailability() {
         Edt.run(() -> {

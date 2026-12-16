@@ -1,10 +1,15 @@
 package org.dustyroom.be.iterators;
 
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.animation.AnimationClip;
+import org.dustyroom.be.models.book.BookFormat;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.direction.Direction;
+import org.dustyroom.be.models.library.LibraryChapter;
+import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.utils.FileUtils;
 
 import java.io.File;
@@ -54,16 +59,24 @@ public interface ImageIterator extends AutoCloseable {
         return null;
     }
 
-    PageRef switchToNextVolume();
+    default PageRef switchToNextVolume() {
+        return switchVolume(volumeFilter(), Direction.NEXT);
+    }
 
-    PageRef switchToPreviousVolume();
+    default PageRef switchToPreviousVolume() {
+        return switchVolume(volumeFilter(), Direction.PREV);
+    }
 
     @Override
     default void close() {
     }
 
     default PageRef switchVolume(Predicate<File> fileType, Direction dir) {
-        File target = findVolume(fileType, dir, true);
+        return switchVolume(findVolume(fileType, dir, true));
+    }
+
+    /** Opens the selected volume and returns its initial page, or null if there is no target or page. */
+    default PageRef switchVolume(File target) {
         if (target == null) {
             return null;
         }
@@ -74,11 +87,45 @@ public interface ImageIterator extends AutoCloseable {
     }
 
     default File adjacentVolume(Direction direction) {
-        if (FileUtils.isPdf.test(getVolumeRoot())) {
-            return findVolume(FileUtils.isPdf, direction, false);
+        return findVolume(volumeFilter(), direction, false);
+    }
+
+    /**
+     * Find a readable chapter in shelf order, skipping other formats and empty image folders.
+     * Manual volume changes wrap. Automatic continuation returns null at a boundary.
+     *
+     * @throws IllegalStateException if this iterator's source has disappeared from the work
+     */
+    default File adjacentChapter(LibraryWork work, Direction direction, boolean wrap) {
+        List<LibraryChapter> chapters = work.getChapters();
+        int index = LibraryInspector.availableChapterIndex(chapters, FileUtils.normalizedPath(getVolumeRoot()));
+        BookFormat format = chapters.get(index).getSource().getFormat();
+
+        for (int step = 1; step <= chapters.size(); step++) {
+            int target = index + direction.getShift() * step;
+            if (!wrap && (target < 0 || target >= chapters.size())) {
+                return null;
+            }
+            LibrarySource candidate = chapters.get(Math.floorMod(target, chapters.size())).getSource();
+            if (candidate.getFormat() != format || !LibraryInspector.isAvailable(candidate)) {
+                continue;
+            }
+            File file = new File(candidate.getPath());
+            if (!candidate.isDirectory() || FileUtils.containsImages.test(file)) {
+                return file;
+            }
         }
-        Predicate<File> volumes = FileUtils.isZipFile.test(getVolumeRoot()) ? FileUtils.isZipFile : FileUtils.containsImages;
-        return findVolume(volumes, direction, false);
+        return null;
+    }
+
+    private Predicate<File> volumeFilter() {
+        BookFormat format = ImageIteratorFactory.formatOf(getVolumeRoot());
+        return switch (format) {
+            case IMAGE -> FileUtils.containsImages;
+            case PDF -> FileUtils.isPdf;
+            case ZIP, CBZ -> file -> file.isFile() && BookFormat.fromSource(file.getName(), false) == format;
+            case UNKNOWN -> _ -> false;
+        };
     }
 
     private File findVolume(Predicate<File> fileType, Direction dir, boolean wrap) {

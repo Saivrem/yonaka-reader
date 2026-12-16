@@ -1,0 +1,8 @@
+[
+  {"path":"Standalone","folders":1,"totalFolders":-1,"files":0,"totalFiles":-1},
+  {"path":"Standalone","folders":1,"totalFolders":-1,"files":1,"totalFiles":-1},
+  {"path":"Standalone/issue.cbz","folders":0,"totalFolders":1,"files":0,"totalFiles":1},
+  {"path":"Standalone/issue.cbz","folders":0,"totalFolders":1,"files":1,"totalFiles":1,"acceptedFiles":1,
+    "accepted":{"root":"Standalone/issue.cbz","title":"issue.cbz","sources":[{"path":"Standalone/issue.cbz","title":"issue.cbz","directory":false}]}},
+  {"path":"Standalone","folders":1,"totalFolders":1,"files":1,"totalFiles":1}
+]

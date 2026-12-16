@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 import java.util.function.Supplier;
@@ -86,10 +88,13 @@ class ZipIteratorTest extends BookFixture {
         expectPages("zipStart", reader.next());
     }
 
-    @Test
-    void switchesVolumesCaseInsensitivelyInNaturalOrder() throws IOException {
-        openBook("archives");
-        expectPages("archives", reader.next(), reader.nextVol(), reader.nextVol(), reader.nextVol(), reader.prevVol());
+    @ParameterizedTest(name = "from {0}")
+    @CsvFileSource(resources = "/books/archive-sequences.csv")
+    void manualSwitchWrapsWithinTheSelectedArchiveFormatInNaturalOrder(String selected, String expected)
+            throws IOException {
+        openSibling("archives", selected);
+
+        expectPages(expected, reader.next(), reader.nextVol(), reader.nextVol(), reader.nextVol(), reader.prevVol());
     }
 
     @Test

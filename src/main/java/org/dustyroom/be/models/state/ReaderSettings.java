@@ -74,7 +74,14 @@ public final class ReaderSettings {
     }
 
     public static ReaderSettings defaults() {
-        return new ReaderSettings(ViewerTheme.DARK, FitMode.FIT_SCREEN, 1.0);
+        return ReaderSettings.builder()
+                .themeMode(ThemeMode.SYSTEM)
+                .theme(ViewerTheme.DARK)
+                .fitMode(FitMode.FIT_SCREEN)
+                .zoom(1.0)
+                .thumbnailsVisible(true)
+                .groupRecentByFolder(true)
+                .build();
     }
 
     public ReaderSettings setTheme(ViewerTheme theme) {

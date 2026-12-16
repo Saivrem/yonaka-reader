@@ -10,7 +10,7 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.26.0 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.27.0 include Java. Building from source requires JDK 25.
 The standalone JAR runs on Java 25.
 
 Download the installer or portable package from the [latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
@@ -32,6 +32,8 @@ ad-hoc signed and the Windows build is unsigned. See the [packaging guide](docs/
 for platform details, local builds and uninstall instructions.
 
 ## Open your first book
+
+New profiles follow the system appearance. Choose **Options → Theme** to keep Ayu Light or Ayu Dark.
 
 - Drop **one folder, image, PDF or archive** into the window, or click **Open a book**.
 - Read **PDF** volumes and **ZIP/CBZ** archives directly. Loose pages can be **JPEG, PNG or GIF**.
@@ -77,14 +79,26 @@ or file with an ambiguous name has its own group.
 ## Pick up where you left off
 
 **Home** keeps your six most recent books or series.
-Click a card to resume the saved page, direction and spread mode. Volumes in the
-same folder can share a card.
+Click a card to resume the saved page, direction and spread mode. With grouping enabled,
+chapters in different volume folders of one library book share a card.
 
-Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import all supported books in the background.
+Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import books in the background.
+For `Manga/Title/Volume 1/04.zip` and `Manga/Title/Volume 2/05.zip`, add **Manga**.
+Open **Title** from Library or Home to step from chapter 4 to chapter 5.
+Keep loose images, ZIP, CBZ and PDF in separate folders. The scan skips files in folders
+that mix these formats and explains why in the report. [How the reader groups chapters](docs/reading.md#library).
 You can read existing books and open new chapters as they appear. Click the progress indicator
 in the upper-right corner of Library to see counts, skipped paths and reasons or to stop the import.
-Reports stay available even at 100% until you quit. Adding the same folder again picks up new
-chapters and preserves earlier reading progress.
+Reports stay available even at 100% until you quit. If you close Reader during an import
+or refresh, choose **Stop and quit** to keep the chapters already saved and exit, or **Cancel**
+to keep working. If the scan finishes while you decide, the dialog shows the result before Reader quits.
+
+Click **Refresh** to check all remembered folders for new titles and chapters in the background.
+The same progress indicator shows one report for all folders. If no folders are registered,
+Refresh uses the saved paths of all books, including those removed from the shelf, to find
+and remember their parent folders.
+Renamed titles and reading progress are preserved. Click the **×** inside the search field to clear the query
+while keeping the filter and sort order.
 
 Use **Continue reading** to reopen the last chapter. Scroll through the cards to browse the collection. Opening Library again
 returns to the top of the shelf.
@@ -94,7 +108,8 @@ returns to the top of the shelf.
 </p>
 
 To remove a work from the library, click the trash button in the lower-right
-corner of its card and confirm. Your book files stay where you put them.
+corner of its card and confirm. Your book files stay where you put them. The next **Refresh**
+restores the book with its title and progress if it finds a readable chapter.
 
 <p align="center">
   <img src="docs/images/library-card.png" width="450" alt="After the Rain card with chapter count, Start reading and the trash button">

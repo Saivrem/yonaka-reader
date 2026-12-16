@@ -66,6 +66,7 @@ See the [illustrated toolbar guide](../README.md#toolbar-controls) for each butt
 - The toolbar has dedicated buttons for fit, zoom and reading direction. Hover over a button for its action and shortcut.
 - Scale, two-page spread, reading direction and fullscreen states stay synchronized between toolbar, menus and shortcuts.
 - Reading controls become available after a book opens. By default, Next on the last page or Previous on the first page keeps the current page and briefly shows “Last page” or “First page”. In Settings → Reading, choose Do nothing, wrap within the volume, or continue into the adjacent volume. At the ends of a series the reader stays on the page.
+- When you open a file directly, including through **Open With** or drag and drop, the file determines the sequence. JPEG, PNG and GIF pages share one natural order in their folder. ZIP, CBZ and PDF each have their own order among files in the same folder. Opening an archive directly keeps that local order even if the archive belongs to a library series.
 - Press **Escape** to leave fullscreen and continue reading in the window.
 
 ## Page thumbnails
@@ -125,12 +126,13 @@ filename below it, including when only one volume has been read. The same list i
 **File → Home** (Command+Shift+H on macOS, Ctrl+Shift+H elsewhere) to return to the shelf while a book is open.
 
 **Group archives by folder** is enabled by default and can be disabled on the home screen.
-Archives in the same parent folder share a card; Continue resumes the most recently
+For a library book with volume folders, Home and Open Recent group the chapters you have opened
+under the title from the shelf. The volume appears in each chapter name, such as `Vol 2/01.zip`.
+Other archives in the same parent folder share a card. Continue resumes the most recently
 read chapter. **Chapters** shows the chapters on the card with individual open and
 delete controls. The card's trash button clears the reading history of every chapter
 on that card. Grouping examines up to 1,000 recent book states and loads up to 6 covers.
-Grouping is by folder, not by filename guesses; keep different series in separate
-folders or switch grouping off. This preference survives restarts.
+Switch grouping off to see each source separately. This preference survives restarts.
 
 Click a book to resume its saved page, spread mode and reading direction. Images
 opened individually share the history entry of their containing directory.
@@ -150,11 +152,20 @@ Open **File → Home → Library** to build an explicit shelf, separate from Rec
 Choose **Add folder…** and confirm the directory. Reader starts importing in the background.
 It checks the selected folder and two levels below it, skips symbolic links and leaves your files in place.
 
-- Each PDF, ZIP or CBZ in the selected folder becomes a book. Loose images there share one book.
-- Each immediate subfolder is a work. It can include PDFs, archives, a chapter of loose images and
-  volumes in its own subfolders. Importing `manga` groups `manga/title/vol1/chapter.zip` and
+- Reader checks each folder separately. Keep one kind of source per folder. All supported loose
+  images count as one kind. ZIP, CBZ and PDF each count separately. Even a loose cover image
+  next to a ZIP makes the folder mixed. Reader skips the files in a mixed folder, lists them in
+  the report and continues with other folders, including its subfolders within the scan depth.
+  Unsupported files such as RAR are skipped individually and do not make the folder mixed.
+- Each PDF, ZIP or CBZ directly in the selected folder becomes a book. Loose images there share one book.
+- Each immediate subfolder is a work. Importing `manga` groups `manga/title/vol1/chapter.zip` and
   `manga/title/vol2/chapter.zip` under **title**. The chapter names include the volume folder
-  and sort in natural order. Deeper subfolders are skipped.
+  and sort in natural order. Selecting `title` itself makes each volume a separate work.
+  Deeper subfolders are skipped.
+- Open a book with volume folders from Library, Home or Open Recent to follow its chapter list.
+  Previous and next volume cycle through available chapters of the same kind in shelf order.
+  Automatic continuation stops at either end of the book. For an older library, use **Refresh**
+  or import its folder again to enable this order for existing books.
 - While Reader finds files, the indicator at the top right shows activity. Once totals are known
   it shows the percentage of files processed. Open it for the current path, folder and file counts,
   added and known files, and a scrollable list of skipped paths and reasons. Several images can
@@ -163,27 +174,52 @@ It checks the selected folder and two levels below it, skips symbolic links and 
   loose image headers. Damage inside a page can surface later while reading. Opening a folder of
   images lists pages from disk again, so an unreadable image may still be encountered there.
 - Read while the import runs. Saved chapters appear in batches. **Stop import** keeps completed
-  batches. Quitting also stops the import. Open the indicator even at 100% to review reports from
-  this session. Use **Previous** and **Next** to switch reports.
+  batches. Open the indicator even at 100% to review reports from this session. Use **Previous**
+  and **Next** to switch reports.
+- Closing the window or choosing **Quit** during an import or refresh opens a confirmation dialog.
+  **Stop and quit** waits for any write in progress and keeps saved chapters. **Cancel**, Esc or
+  closing the dialog keeps Reader open and lets the scan continue. If the scan completes while
+  the dialog is open, the same dialog shows the result for three seconds before Reader quits.
+  You can still cancel during that time. A failed scan never triggers automatic exit.
 - One import runs at a time. **Add folder…** during an import opens the current report.
   Repeating a scan later adds new chapters. Previously imported paths keep their original owner,
-  title and reading state, even when found from another root. Removed works can return when
-  explicitly imported again. Skipped files do not delete existing entries.
+  title and reading state, even when found from another root. Skipped files do not delete
+  existing entries.
 
 Library and Recently read use the same card layout. In the library, click the cover or title
 to view chapters and their saved positions. **Continue reading** opens
 the last-read chapter with the existing page, reading direction and spread mode.
 Use **Toggle finished** for explicit completion; reaching the last page does not
-mark a chapter finished automatically. Search by title/path, filter by reading or
-availability status, and sort by title, last read or date added. Covers are loaded
+mark a chapter finished automatically. Search by title or path, filter by reading or
+availability status, and sort by title, last read or date added. When the search field contains
+text, the **×** on the right clears the query and keeps the filter and sort order. Covers are loaded
 in the background for at most 12 cards on the current shelf page.
 
 **Rename** changes the library title only. **Remove from library** keeps files,
-recent history, progress and completion marks. Adding the same folder again restores
-its existing identity and adds any newly selected chapters without duplicating them.
-**Refresh** checks availability and reading progress; use Add folder again to discover
-new chapters. Unavailable chapters remain listed with their saved progress. For now,
-restore their original path and refresh; attaching a moved folder is not implemented.
+recent history, progress and completion marks. The next **Refresh** or **Add folder…**
+restores the same book if the scan finds a readable chapter. Its existing files count as
+known in the report. If you remove a book during a scan, it stays off the shelf for the
+rest of that scan.
+
+**Refresh** updates availability and reading progress while it scans the remembered folders
+for new titles and chapters in the background. Opening Library only checks the existing shelf.
+
+- Reader remembers each folder you import with **Add folder…** or **Scan / refresh…** in Settings,
+  including empty folders.
+- If the folder list is empty, **Refresh** uses the parent of every stored book path,
+  including books you removed from the shelf.
+  For example, if you rename `Manga/Series` to *My edition* on the shelf, Reader still scans
+  `Manga`. Reader saves each distinct folder and scans it immediately. Once the list
+  contains a folder, Refresh uses only the saved folders. Use **Add folder…** to include others.
+  For a book consisting of loose images, the parent can also contain sibling folders.
+- One progress indicator and report cover the entire scan. Reader counts overlapping folders once.
+  On a volume where `Shelf` and `shelf` refer to the same folder, either spelling works. On a
+  case-sensitive volume, Reader keeps the two folders separate.
+- Reader skips folders behind symbolic links, disconnected drives and paths from another operating
+  system. The report lists the unavailable paths. Reconnect a drive and click **Refresh** to retry.
+- Missing chapters keep their saved progress. A folder can hold a chapter of one book
+  and a separate series. Refresh keeps the chapters of those books separate.
+
 Application reset in this version also clears the library, after confirmation, without deleting books.
 The additive library tables use their own schema version (1). Reader schema 2 remains
 compatible with Yonaka 0.9.0: older readers can still save settings, history and progress
@@ -197,9 +233,10 @@ unrecognized future schemas are never downgraded.
 Open **Options → Settings…** (Command+, on macOS, Ctrl+, elsewhere).
 **Apply** saves changes; **OK** saves and closes; **Cancel** discards unapplied edits.
 
-- **Appearance:** Ayu Light, Ayu Dark, or System. System appearance is checked in the
-  background every five seconds on macOS, Windows and GNOME/Ubuntu. If detection is
-  unavailable, the last resolved theme is retained. The Theme menu also supports following the system appearance.
+- **Appearance** defaults to System for new profiles. Reader keeps your saved theme on upgrade.
+  System appearance is checked at startup and every five seconds on macOS, Windows and GNOME/Ubuntu.
+  If detection is unavailable, Reader uses the last resolved palette or Ayu Dark on first launch.
+  Choose Ayu Light or Ayu Dark to keep a fixed theme.
 - **Reading:** default direction, single/two-page mode and scale for newly opened books,
   plus thumbnail visibility. Existing books retain saved direction and spread mode;
   these defaults do not overwrite their progress. Original size starts at 100%.

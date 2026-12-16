@@ -2,5 +2,11 @@
   "missing": "moved",
   "broken": "broken.zip",
   "progress": "Page 2 / 10",
+  "title": "Renamed",
+  "book": "Series",
+  "sources": ["Том 1/01.zip", "Том 2/01.zip"],
+  "read": "Том 2/01.zip",
+  "pages": ["first.png", "second.png"],
+  "chapter": {"pageId": "second.png", "pageNumber": 2, "pageCount": 2, "readingMode": "MANGA"},
   "position": {"pageId":"page", "pageNumber":2, "pageCount":10, "readingMode":"MANGA"}
 }

@@ -1,0 +1,220 @@
+package org.dustyroom.ui.support.session;
+
+import org.dustyroom.be.iterators.ImageIteratorFactory;
+import org.dustyroom.be.library.LibraryScanner;
+import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.models.state.VolumeBoundary;
+import org.dustyroom.be.models.view.ViewerFrame;
+import org.dustyroom.be.persistence.ReaderStore;
+import org.dustyroom.support.books.ImageTestFixtures;
+import org.dustyroom.support.storage.BasePersistenceTest;
+import org.dustyroom.support.storage.SpreadSnapshot;
+import org.dustyroom.ui.loading.AsyncViewerSession;
+import org.dustyroom.ui.loading.BoundedImageCache;
+import org.dustyroom.ui.navigation.SpreadPlanner;
+import org.dustyroom.ui.rendering.SpreadRenderer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.dustyroom.support.TestResources.json;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+public abstract class SeriesNavigationFixture extends BasePersistenceTest {
+    private final SeriesNavigationData data = series();
+    private final SessionData session = json("/session/viewer.json", SessionData.class);
+    private final SessionView view = new SessionView();
+    private final ManualTasks tasks = new ManualTasks();
+    private Path work;
+    private List<String> selectedFormat;
+    protected AsyncViewerSession reader;
+
+    private static SeriesNavigationData series() {
+        return json("/session/series.json", SeriesNavigationData.class);
+    }
+
+    protected static Set<String> legacyFormats() {
+        return series().getMixed().keySet();
+    }
+
+    @BeforeEach
+    final void prepareReader() throws IOException {
+        work = directory.toRealPath().resolve(data.getLibrary()).resolve(data.getWork());
+        for (String name : data.getChapters().values()) {
+            writeChapter("zip", name);
+        }
+        ReaderStore connection = openStore();
+        try {
+            reader = new AsyncViewerSession(view, ImageIteratorFactory::create, tasks, Runnable::run,
+                    new BoundedImageCache(12, 1024 * 1024), new SpreadPlanner(), new SpreadRenderer(), connection);
+        } catch (RuntimeException | Error failure) {
+            try (connection) {
+                throw failure;
+            }
+        }
+    }
+
+    @AfterEach
+    final void closeReader() {
+        if (reader != null) {
+            reader.close();
+            tasks.drain();
+        }
+    }
+
+    protected final void importSeries() throws IOException {
+        LibraryScanner scanner = new LibraryScanner();
+        scanner.scan(work.getParent(), () -> false, event -> {
+            if (event.getAccepted() != null) {
+                store().importLibrary(event.getAccepted());
+            }
+        });
+    }
+
+    protected final void registerOnly(String name) {
+        LibrarySource source = new LibrarySource(chapter(name).toString(), data.getChapters().get(name), false);
+        store().importLibrary(new LibraryImport(work.toString(), data.getWork(), List.of(source)));
+    }
+
+    protected final void openFlatBook() throws IOException {
+        String name = data.getOpening();
+        writeChapter("zip", name);
+        Path opening = work.resolve(name);
+        LibrarySource chapter = new LibrarySource(opening.toString(), name, false);
+        store().importLibrary(new LibraryImport(work.toString(), data.getWork(), List.of(chapter)));
+        reader.openLibrary(opening.toFile());
+        expectPage(opening, "first");
+    }
+
+    protected final void openImageSeriesWithEmptyMiddleVolume() throws IOException {
+        selectedFormat = data.getMixed().get("images");
+        for (String volume : selectedFormat) {
+            writeChapter("images", volume);
+        }
+        Path middle = work.resolve(data.getEmptyVolume());
+        writeChapter("images", data.getEmptyVolume());
+        importSeries();
+        Files.move(middle, directory.resolve(data.getEmptyVolume()));
+        Files.createDirectory(middle);
+        selectFirstOfFormat();
+    }
+
+    protected final void importMixedSeries(String format) throws IOException {
+        // Older releases could register several types of source in a single work.
+        List<LibrarySource> chapters = new ArrayList<>();
+        for (Map.Entry<String, List<String>> group : data.getMixed().entrySet()) {
+            for (String name : group.getValue()) {
+                writeChapter(group.getKey(), name);
+                chapters.add(new LibrarySource(work.resolve(name).toString(), name, group.getKey().equals("images")));
+            }
+        }
+        store().importLibrary(new LibraryImport(work.toString(), data.getWork(), chapters));
+        selectedFormat = data.getMixed().get(format);
+    }
+
+    private void writeChapter(String format, String name) throws IOException {
+        Path target = work.resolve(name);
+        Files.createDirectories(target.getParent());
+        List<String> pages = session.getPages();
+        switch (format) {
+            case "images" -> {
+                for (String page : pages) {
+                    ImageTestFixtures.writeImage(target, page);
+                }
+            }
+            case "zip", "cbz" -> ImageTestFixtures.writeZip(target, pages.toArray(String[]::new));
+            case "pdf" -> ImageTestFixtures.writePdf(target, pages.size());
+            default -> throw new IllegalArgumentException(format);
+        }
+    }
+
+    protected final void saveChapterPosition() {
+        BookState saved = data.getSaved();
+        saved.setSourceId(work.resolve(saved.getSourceId()).toString());
+        store().saveBook(saved);
+    }
+
+    protected final void disconnectChapter(String name) throws IOException {
+        Path original = chapter(name);
+        Files.move(original, directory.resolve(original.getFileName()));
+    }
+
+    protected final void reconnectChapter(String name) throws IOException {
+        Path original = chapter(name);
+        Files.move(directory.resolve(original.getFileName()), original);
+    }
+
+    protected final void setBoundary(VolumeBoundary boundary) {
+        reader.configureDefaults(ReaderSettings.defaults().setVolumeBoundary(boundary));
+    }
+
+    protected final void turnPastEnd() {
+        reader.last();
+        tasks.drain();
+        reader.next();
+    }
+
+    protected final void selectChapter(String name) {
+        reader.openLibrary(chapter(name).toFile());
+        expectChapter(name);
+    }
+
+    protected final void openDirectly(String name) {
+        reader.open(chapter(name).toFile());
+        expectChapter(name);
+    }
+
+    protected final void selectFirstOfFormat() {
+        reader.openLibrary(work.resolve(selectedFormat.getFirst()).toFile());
+        expectFirstOfFormat();
+    }
+
+    protected final void expectFirstOfFormat() {
+        expectPage(work.resolve(selectedFormat.getFirst()), "first");
+    }
+
+    protected final void expectSecondOfFormat() {
+        expectPage(work.resolve(selectedFormat.getLast()), "first");
+    }
+
+    protected final void expectChapter(String name) {
+        expectPage(chapter(name), "first");
+    }
+
+    protected final void expectLastPage(String name) {
+        expectPage(chapter(name), "second");
+    }
+
+    protected final void expectSavedPosition() {
+        assertEquals(data.getSaved(), frame().bookState());
+    }
+
+    private Path chapter(String name) {
+        return work.resolve(data.getChapters().get(name));
+    }
+
+    private void expectPage(Path path, String page) {
+        ViewerFrame frame = frame();
+        assertEquals(path.toString(), frame.getPageKey().sourceId());
+        assertEquals(session.getSpreads().get(page), SpreadSnapshot.from(frame), path.toString());
+    }
+
+    private ViewerFrame frame() {
+        tasks.drain();
+        assertEquals(List.of(), view.errors);
+        assertEquals(List.of(), view.warnings);
+        assertFalse(view.frames.isEmpty());
+        return view.frames.getLast();
+    }
+}

@@ -1,0 +1,6 @@
+[
+  ["refresh-overlap", "Shelf/Novel", "Standalone", "Offline", "Shelf", "Shelf/./Novel", "Shelf"],
+  ["refresh-single", "Standalone"],
+  ["refresh-offline", "Offline"],
+  ["refresh-empty"]
+]

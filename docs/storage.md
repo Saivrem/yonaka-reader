@@ -22,6 +22,23 @@ Moving or renaming a book creates a new history entry.
 
 Named bookmarks live in a separate table in the same profile. Each entry stores its own reading state and work path. Removing a recent book or resuming elsewhere preserves its bookmarks. Earlier releases can open this database and ignore the additional table.
 
+The `root_directories` table stores the folders used by **Refresh** in this profile. Reader
+creates it empty when upgrading an older database. Explicit imports register their folders.
+If the table is still empty when you click **Refresh**, Reader saves the distinct parent
+directories of all stored book paths in one transaction, including books removed from
+the shelf and paths on disconnected drives. Saving these directories does not restore
+books by itself. A book returns when a scan finds a readable chapter.
+Paths from another operating system stay in the profile. Reader lists them as unavailable
+and continues refreshing local folders. Stopping a scan cancels queued folder registrations.
+A database write already in progress can finish.
+Reset clears the folder list along with the library and leaves the directories on disk untouched.
+
+The `merge_subfolders` flag in `library_works` identifies books with chapters in volume
+folders. It starts off for existing works. Import and **Refresh** set it when they find
+such a work, even if all of its chapters are already on the shelf. The work keeps its
+unique root, chapter IDs, title and reading history. Reader 0.26.0 ignores this column
+and can still read and write the profile.
+
 Storage locations:
 
 - macOS: `~/Library/Application Support/YonakaReader/reader.sqlite3`
@@ -33,7 +50,7 @@ Custom translation files live in the active data folder under `translations/`. W
 For portable storage, override the directory before `-jar`:
 
 ```bash
-java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.26.0.jar
+java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.27.0.jar
 ```
 
 ### Reset and compatibility

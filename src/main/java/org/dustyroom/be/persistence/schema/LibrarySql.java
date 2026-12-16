@@ -4,8 +4,23 @@ import lombok.experimental.UtilityClass;
 
 @UtilityClass
 public class LibrarySql {
+    public static final String REMEMBER_FOLDER = "INSERT INTO root_directories(path) VALUES(?) ON CONFLICT(path) DO NOTHING";
+    public static final String SELECT_FOLDERS = "SELECT path FROM root_directories ORDER BY id";
+    public static final String SELECT_WORK_ROOTS = "SELECT root FROM library_works ORDER BY rowid";
+    public static final String SELECT_OWNERS = """
+            SELECT c.source_path,w.root FROM library_chapters c JOIN library_works w ON w.id=c.work_id
+            """;
     public static final String SELECT_WORKS = "SELECT * FROM library_works WHERE active=1 ORDER BY added_at DESC,id";
     public static final String SELECT_WORK = "SELECT * FROM library_works WHERE id=? AND active=1";
+    public static final String SELECT_SOURCE = """
+            SELECT c.source_path,c.title,c.directory FROM library_chapters c JOIN library_works w ON w.id=c.work_id
+            WHERE c.source_path=? AND w.active=1
+            """;
+    public static final String SELECT_SOURCE_WORK = """
+            SELECT w.* FROM library_works w JOIN library_chapters c ON c.work_id=w.id
+            WHERE c.source_path=? AND w.active=1
+            """;
+    public static final String MERGE_SUBFOLDERS = "UPDATE library_works SET merge_subfolders=1 WHERE id=?";
     public static final String SELECT_CHAPTERS = """
             SELECT c.*,b.page_number,b.page_count,b.updated_at FROM library_chapters c
             LEFT JOIN books b ON b.source_id=c.source_path WHERE c.work_id=?

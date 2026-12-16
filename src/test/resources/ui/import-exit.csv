@@ -1,0 +1,3 @@
+manga,ru-RU,import.quitConfirm,import.quitComplete,false
+,ja-JP,import.refreshQuitConfirm,import.refreshQuitComplete,false
+,en-US,import.refreshQuitConfirm,import.quitSkipped,true

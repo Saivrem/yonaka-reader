@@ -22,8 +22,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Supplier;
 
-import static org.dustyroom.be.models.direction.Direction.NEXT;
-import static org.dustyroom.be.models.direction.Direction.PREV;
 import static org.dustyroom.be.utils.FileUtils.*;
 
 @Slf4j
@@ -116,16 +114,6 @@ public class FileImageIterator extends VolumePageIterator {
     @Override
     public List<PageRef> pages() {
         return pageRefs;
-    }
-
-    @Override
-    public PageRef switchToNextVolume() {
-        return switchVolume(containsImages, NEXT);
-    }
-
-    @Override
-    public PageRef switchToPreviousVolume() {
-        return switchVolume(containsImages, PREV);
     }
 
     private PageRef pageRef(File directory, String sourceId, File imageFile) {

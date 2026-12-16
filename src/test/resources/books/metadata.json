@@ -43,6 +43,13 @@
       {"volume": "volume1.zip", "page": "one.png", "directory": ""},
       {"volume": "volume10.zip", "page": "ten.png", "directory": ""}
     ],
+    "comics": [
+      {"volume": "volume0.CbZ", "page": "zero.png", "directory": ""},
+      {"volume": "volume3.cbz", "page": "three.png", "directory": ""},
+      {"volume": "volume12.CBZ", "page": "twelve.png", "directory": ""},
+      {"volume": "volume0.CbZ", "page": "zero.png", "directory": ""},
+      {"volume": "volume12.CBZ", "page": "twelve.png", "directory": ""}
+    ],
     "zipImage": [
       {"volume": "volume.zip", "page": "page.png", "directory": ""}
     ],

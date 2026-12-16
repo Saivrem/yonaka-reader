@@ -47,6 +47,7 @@ public final class LibraryController {
     private long request;
     private final ImportButton imports = new ImportButton(this::stopImport);
     private ImportWorker importing;
+    private ImportExitPrompt exitPrompt;
     private final Map<String, LibraryWork> duringRefresh = new HashMap<>();
     private final Set<String> availableDuringRefresh = new HashSet<>();
     private SwingWorker<LibrarySnapshot, Void> availability;
@@ -57,7 +58,8 @@ public final class LibraryController {
         panel = new LibraryPanel(this);
     }
 
-    public void refresh() {
+    /** Reload the shelf and availability without starting an import on each library visit. */
+    public void reload() {
         long current = ++request;
         if (availability != null) {
             availability.cancel(true);
@@ -150,11 +152,15 @@ public final class LibraryController {
         String message = I18n.text("library.remove", work.getTitle());
         if (JOptionPane.showConfirmDialog(panel, message,
                 I18n.text("ui.remove_from_library_label"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
-            if (importing != null) {
-                importing.exclude(work);
-            }
-            mutate(store -> store.removeLibrary(work.getId()));
+            removeConfirmed(work);
         }
+    }
+
+    void removeConfirmed(LibraryWork work) {
+        if (importing != null) {
+            importing.exclude(work);
+        }
+        mutate(store -> store.removeLibrary(work.getId()));
     }
 
     void finish(LibraryChapter chapter) {
@@ -165,7 +171,7 @@ public final class LibraryController {
         session.libraryTask(store -> {
             operation.accept(store);
             return true;
-        }, _ -> refresh(), this::error);
+        }, _ -> reload(), this::error);
     }
 
     void chooseFolder() {
@@ -191,12 +197,23 @@ public final class LibraryController {
     }
 
     public void importFolder(Path directory) {
+        startImport(new ImportReport(directory.toAbsolutePath().normalize()));
+    }
+
+    /** Scan remembered folders for new sources and books previously removed from the shelf. */
+    public void refresh() {
+        startImport(new ImportReport());
+    }
+
+    private void startImport(ImportReport report) {
         if (importing != null) {
             imports.showReport(imports);
             return;
         }
 
-        ImportReport report = new ImportReport(directory.toAbsolutePath().normalize());
+        if (report.isRefresh()) {
+            reload();
+        }
         imports.start(report);
         importing = new ImportWorker(this, session, report);
         importing.execute();
@@ -219,6 +236,25 @@ public final class LibraryController {
         }
     }
 
+    /** Ask only for a running import or refresh. The worker keeps running while the user decides. */
+    public boolean confirmExit(Component parent) {
+        if (importing == null) {
+            return true;
+        }
+
+        exitPrompt = new ImportExitPrompt(imports.current());
+        try {
+            boolean quit = exitPrompt.confirm(parent);
+            if (!quit && importing == null) {
+                // The import finished while the exit question was open.
+                refreshRecentBooks();
+            }
+            return quit;
+        } finally {
+            exitPrompt = null;
+        }
+    }
+
     /** Keep the serial store open until any in-flight batch has reported its outcome. */
     public void stopImportThen(Runnable close) {
         if (importing == null) {
@@ -228,9 +264,22 @@ public final class LibraryController {
         }
     }
 
-    void importFinished() {
+    void importFinished(boolean closing) {
         importing = null;
         updateImport();
+        if (exitPrompt != null) {
+            exitPrompt.finished();
+        } else if (!closing) {
+            refreshRecentBooks();
+        }
+    }
+
+    private void refreshRecentBooks() {
+        ImportReport report = imports.current();
+        // A scan can restore a hidden series using only previously known chapters.
+        if (report.getAdded() > 0 || report.getKnown() > 0) {
+            session.refreshRecentBooks();
+        }
     }
 
     void committed(List<LibraryWork> works, Set<String> accepted) {
