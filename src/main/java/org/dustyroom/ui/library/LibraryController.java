@@ -57,7 +57,8 @@ public final class LibraryController {
         panel = new LibraryPanel(this);
     }
 
-    public void refresh() {
+    /** Reload the shelf and availability without starting an import on each library visit. */
+    public void reload() {
         long current = ++request;
         if (availability != null) {
             availability.cancel(true);
@@ -165,7 +166,7 @@ public final class LibraryController {
         session.libraryTask(store -> {
             operation.accept(store);
             return true;
-        }, _ -> refresh(), this::error);
+        }, _ -> reload(), this::error);
     }
 
     void chooseFolder() {
@@ -191,12 +192,23 @@ public final class LibraryController {
     }
 
     public void importFolder(Path directory) {
+        startImport(new ImportReport(directory.toAbsolutePath().normalize()));
+    }
+
+    /** Only an explicit Refresh scans the remembered directories for new sources. */
+    public void refresh() {
+        startImport(new ImportReport());
+    }
+
+    private void startImport(ImportReport report) {
         if (importing != null) {
             imports.showReport(imports);
             return;
         }
 
-        ImportReport report = new ImportReport(directory.toAbsolutePath().normalize());
+        if (report.isRefresh()) {
+            reload();
+        }
         imports.start(report);
         importing = new ImportWorker(this, session, report);
         importing.execute();

@@ -6,16 +6,20 @@ import org.dustyroom.be.library.LibraryStore;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
+import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.persistence.schema.LibrarySql;
 import org.dustyroom.be.utils.NaturalOrderComparator;
 import org.dustyroom.be.utils.SqliteUtils;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -30,8 +34,38 @@ import java.util.UUID;
 final class SqliteLibraryStore implements LibraryStore {
     private final Connection connection;
 
-    private static IllegalStateException failure(SQLException exception) {
+    private static IllegalStateException failure(Exception exception) {
         return new IllegalStateException(I18n.text("database.library"), exception);
+    }
+
+    @Override
+    public void rememberLibraryFolder(Path directory) {
+        update(LibrarySql.REMEMBER_FOLDER, directory.toAbsolutePath().normalize().toString());
+    }
+
+    @Override
+    public LibraryRefresh libraryRefresh() {
+        List<Path> folders = new ArrayList<>();
+        Set<String> excluded = new HashSet<>();
+        try (Statement sql = connection.createStatement()) {
+            try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_FOLDERS)) {
+                while (rows.next()) {
+                    Path folder = Path.of(rows.getString(1));
+                    if (!folder.isAbsolute() || !folder.equals(folder.normalize())) {
+                        throw new SQLException("Invalid library folder path");
+                    }
+                    folders.add(folder);
+                }
+            }
+            try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_EXCLUDED_PATHS)) {
+                while (rows.next()) {
+                    excluded.add(rows.getString(1));
+                }
+            }
+        } catch (SQLException | InvalidPathException exception) {
+            throw failure(exception);
+        }
+        return new LibraryRefresh(folders, excluded);
     }
 
     @Override

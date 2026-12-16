@@ -174,16 +174,27 @@ Library and Recently read use the same card layout. In the library, click the co
 to view chapters and their saved positions. **Continue reading** opens
 the last-read chapter with the existing page, reading direction and spread mode.
 Use **Toggle finished** for explicit completion; reaching the last page does not
-mark a chapter finished automatically. Search by title/path, filter by reading or
-availability status, and sort by title, last read or date added. Covers are loaded
+mark a chapter finished automatically. Search by title or path, filter by reading or
+availability status, and sort by title, last read or date added. When the search field contains
+text, the **×** on the right clears the query and keeps the filter and sort order. Covers are loaded
 in the background for at most 12 cards on the current shelf page.
 
 **Rename** changes the library title only. **Remove from library** keeps files,
 recent history, progress and completion marks. Adding the same folder again restores
-its existing identity and adds any newly selected chapters without duplicating them.
-**Refresh** checks availability and reading progress; use Add folder again to discover
-new chapters. Unavailable chapters remain listed with their saved progress. For now,
-restore their original path and refresh; attaching a moved folder is not implemented.
+its existing identity and adds new chapters without duplicating them.
+
+**Refresh** checks availability and reading progress, then looks for new titles and chapters
+in all remembered folders in the background. Opening Library only checks the existing shelf.
+
+- Reader remembers each folder you import with **Add folder…** or **Scan / refresh…** in Settings,
+  including empty folders. If you imported books before 0.27.0, add their folders again once
+  to include them in future scans. Existing books and reading progress stay in place.
+- One progress indicator and report cover the entire scan. Overlapping folders count once.
+  If a drive is disconnected, Reader lists the inaccessible folder in the report and continues
+  with the other folders. Reconnect the drive and click **Refresh** to try again.
+- Missing chapters keep their saved progress. Refresh leaves works you removed off the shelf.
+  Use **Add folder…** to restore them.
+
 Application reset in this version also clears the library, after confirmation, without deleting books.
 The additive library tables use their own schema version (1). Reader schema 2 remains
 compatible with Yonaka 0.9.0: older readers can still save settings, history and progress
@@ -197,9 +208,10 @@ unrecognized future schemas are never downgraded.
 Open **Options → Settings…** (Command+, on macOS, Ctrl+, elsewhere).
 **Apply** saves changes; **OK** saves and closes; **Cancel** discards unapplied edits.
 
-- **Appearance:** Ayu Light, Ayu Dark, or System. System appearance is checked in the
-  background every five seconds on macOS, Windows and GNOME/Ubuntu. If detection is
-  unavailable, the last resolved theme is retained. The Theme menu also supports following the system appearance.
+- **Appearance** defaults to System for new profiles. Reader keeps your saved theme on upgrade.
+  System appearance is checked at startup and every five seconds on macOS, Windows and GNOME/Ubuntu.
+  If detection is unavailable, Reader uses the last resolved palette or Ayu Dark on first launch.
+  Choose Ayu Light or Ayu Dark to keep a fixed theme.
 - **Reading:** default direction, single/two-page mode and scale for newly opened books,
   plus thumbnail visibility. Existing books retain saved direction and spread mode;
   these defaults do not overwrite their progress. Original size starts at 100%.

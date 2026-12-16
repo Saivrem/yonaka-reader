@@ -9,6 +9,7 @@ import org.dustyroom.be.models.library.LibraryWork;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Getter
@@ -27,6 +28,8 @@ final class LibraryUpdateData {
     private String sort;
     private List<String> originalTitles;
     private List<String> filteredTitles;
+    private List<String> clearedTitles;
+    private Map<String, String> clearSearch;
     private List<String> allTitles;
     private LibrarySnapshot batch;
 

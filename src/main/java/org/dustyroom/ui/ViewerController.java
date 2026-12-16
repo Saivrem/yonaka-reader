@@ -189,7 +189,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         leaveReader();
         readerSurface.showLibrary();
         libraryController.panel().showCollection();
-        libraryController.refresh();
+        libraryController.reload();
     }
 
     private void leaveReader() {

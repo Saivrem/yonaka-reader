@@ -111,8 +111,9 @@ final class ImportPopup extends JPopupMenu {
         ImportReport report = history.get(index);
         ScanProgress progress = report.getProgress();
         heading.setText(report.heading());
-        root.setText(report.getDirectory().toString());
-        root.setToolTipText(report.getDirectory().toString());
+        String scope = report.isRefresh() ? I18n.text("import.allFolders") : report.getDirectory().toString();
+        root.setText(scope);
+        root.setToolTipText(scope);
         if (report.isCounting()) {
             counts.setText(I18n.text("import.found", progress == null ? 0 : progress.getFolders(),
                     progress == null ? 0 : progress.getFiles()));
@@ -129,7 +130,8 @@ final class ImportPopup extends JPopupMenu {
         } else if ("import.stopped".equals(report.getOutcome()) && !report.isCounting()) {
             detail = I18n.text("import.remaining", progress.getTotalFiles() - report.getProcessed());
         } else if ("import.complete".equals(report.getOutcome())) {
-            detail = I18n.text("import.retained");
+            boolean noFolders = report.isRefresh() && progress.getTotalFolders() == 0;
+            detail = I18n.text(noFolders ? "import.noFolders" : "import.retained");
         }
         path.setText(detail);
         path.setToolTipText(detail);

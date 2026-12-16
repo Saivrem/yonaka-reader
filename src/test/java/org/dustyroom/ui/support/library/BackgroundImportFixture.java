@@ -2,6 +2,7 @@ package org.dustyroom.ui.support.library;
 
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.library.LibraryChapter;
+import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.library.ScanProgress;
@@ -24,8 +25,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,11 +44,13 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     private Path database;
     protected Path root;
     protected Path series;
+    protected Path secondRoot;
     protected LibraryController controller;
 
     @BeforeEach
     final void prepareLibrary() throws IOException {
         root = directory.resolve(data.getRoot());
+        secondRoot = directory.resolve(data.getSecondRoot());
         series = Files.createDirectories(root.resolve(data.getSeries()));
         for (String archive : data.getArchives()) {
             ImageTestFixtures.writeZip(series.resolve(archive), data.getPage());
@@ -53,12 +58,86 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         ImageTestFixtures.writeZip(series.resolve(data.getEmpty()));
 
         database = directory.resolve("reader.sqlite3");
+        openLibrary();
+    }
+
+    private void openLibrary() {
         session = new AsyncViewerSession(new SessionView(), new SqliteReaderStore(database));
         Edt.run(() -> {
             controller = new LibraryController(session, file -> opened.add(file.toPath()));
             controller.panel().setSize(shelf.getViewport());
             controller.panel().showCollection();
         });
+    }
+
+    protected final void restartLibrary() throws InterruptedException {
+        closeLibrary();
+        openLibrary();
+    }
+
+    protected final void prepareSecondFolder() throws IOException {
+        Files.createDirectory(secondRoot);
+    }
+
+    protected final void addNewTitle() throws IOException {
+        Path title = Files.createDirectory(secondRoot.resolve(data.getNewTitle()));
+        ImageTestFixtures.writeZip(title.resolve(data.getNewChapter()), data.getPage());
+    }
+
+    protected final void hideSeries() {
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            check.removeLibrary(check.libraryWorks().getFirst().getId());
+        }
+    }
+
+    protected final void checkEmptyShelf() {
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            assertEquals(List.of(), check.libraryWorks());
+        }
+    }
+
+    protected final void prepareUnregisteredSeries() {
+        List<LibrarySource> sources = data.getInitial()
+                .stream()
+                .map(name -> new LibrarySource(series.resolve(name).toString(), name, false))
+                .toList();
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            check.importLibrary(new LibraryImport(series.toString(), data.getSeries(), sources));
+        }
+    }
+
+    protected final void checkNoFoldersRemembered() {
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            assertEquals(List.of(), check.libraryRefresh().getFolders());
+        }
+    }
+
+    protected final void clickRefresh() {
+        Components.find(controller.panel(), JButton.class)
+                .filter(button -> I18n.text("ui.refresh").equals(button.getText()))
+                .findFirst()
+                .orElseThrow()
+                .doClick(0);
+    }
+
+    protected final void checkUpdatedFolders() {
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            assertEquals(List.of(root, secondRoot), check.libraryRefresh().getFolders());
+            Map<String, List<String>> expected = Map.of(data.getSeries(), data.getExpanded(),
+                    data.getNewTitle(), List.of(data.getNewChapter()));
+            Map<String, List<String>> actual = check.libraryWorks()
+                    .stream()
+                    .collect(Collectors.toMap(LibraryWork::getTitle, BackgroundImportFixture::chapterNames));
+            assertEquals(expected, actual);
+        }
+    }
+
+    private static List<String> chapterNames(LibraryWork work) {
+        return work.getChapters()
+                .stream()
+                .map(LibraryChapter::getSource)
+                .map(LibrarySource::getTitle)
+                .toList();
     }
 
     protected final void addNestedArchive() throws IOException {

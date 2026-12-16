@@ -1,0 +1,15 @@
+{
+  "root": "refresh",
+  "page": "invalid page to catch eager decoding",
+  "archives": {
+    "Shelf/Novel/read.zip": "p.png",
+    "Shelf/Novel/vol10/chapter.zip": "p.png",
+    "Shelf/Novel/vol2/chapter.zip": "p.png",
+    "Shelf/Novel/vol2/bonus/next.zip": "p.png",
+    "Shelf/Novel/vol2/bonus/deeper/ignored.zip": "p.png",
+    "Standalone/issue.cbz": "p.png"
+  },
+  "files": {"Shelf/Novel/vol10/notes.txt": "extra notes"},
+  "images": ["Shelf/Novel/vol2/page.png"],
+  "pdfs": []
+}

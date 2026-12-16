@@ -7,6 +7,7 @@ import org.apache.commons.lang3.EnumUtils;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
+import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
@@ -258,6 +259,7 @@ public final class SqliteReaderStore implements ReaderStore {
                 try (Statement sql = connection.createStatement()) {
                     sql.executeUpdate(ReaderSql.CLEAR_CHAPTERS);
                     sql.executeUpdate(ReaderSql.CLEAR_WORKS);
+                    sql.executeUpdate(ReaderSql.CLEAR_ROOT_DIRECTORIES);
                     sql.executeUpdate(ReaderSql.CLEAR_SETTINGS);
                     sql.executeUpdate(ReaderSql.CLEAR_BOOKS);
                 }
@@ -270,6 +272,16 @@ public final class SqliteReaderStore implements ReaderStore {
     @Override
     public List<LibraryWork> libraryWorks() {
         return new SqliteLibraryStore(connection).libraryWorks();
+    }
+
+    @Override
+    public void rememberLibraryFolder(Path directory) {
+        new SqliteLibraryStore(connection).rememberLibraryFolder(directory);
+    }
+
+    @Override
+    public LibraryRefresh libraryRefresh() {
+        return new SqliteLibraryStore(connection).libraryRefresh();
     }
 
     @Override

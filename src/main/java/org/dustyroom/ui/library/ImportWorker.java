@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
+import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.library.ScanProgress;
@@ -24,6 +25,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 /** Scans off the reader queue. Only one short write at a time may wait on that queue. */
 @RequiredArgsConstructor
@@ -36,6 +38,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     private final ImportReport report;
     private final List<ScanProgress> pending = new ArrayList<>();
     private final Set<String> removed = ConcurrentHashMap.newKeySet();
+    private boolean remembered;
     private volatile boolean stopping;
     private long nextWrite;
     private Runnable afterStop;
@@ -57,7 +60,14 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     @Override
     protected Void doInBackground() throws IOException {
         try {
-            new LibraryScanner().scan(report.getDirectory(), () -> stopping, this::accept);
+            LibraryScanner scanner = new LibraryScanner();
+            if (report.isRefresh()) {
+                LibraryRefresh refresh = onStore(ReaderStore::libraryRefresh);
+                removed.addAll(refresh.getExcludedPaths());
+                scanner.refresh(refresh.getFolders(), () -> stopping, this::accept);
+            } else {
+                scanner.scan(report.getDirectory(), () -> stopping, this::accept);
+            }
             flush();
         } catch (CancellationException cancelled) {
             if (!stopping) {
@@ -67,7 +77,22 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         return null;
     }
 
+    private <T> T onStore(Function<ReaderStore, T> operation) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        session.libraryTask(operation, result::complete,
+                message -> result.completeExceptionally(new IllegalStateException(message)));
+        return result.join();
+    }
+
     private void accept(ScanProgress event) {
+        // A successful listing counts even when the folder is empty or every file is already known.
+        if (!report.isRefresh() && !remembered && event.getTotalFolders() >= 0 && !stopping) {
+            onStore(store -> {
+                store.rememberLibraryFolder(report.getDirectory());
+                return null;
+            });
+            remembered = true;
+        }
         // SwingWorker coalesces these events before process() refreshes the indicator.
         publish(event);
         if (event.getAccepted() != null) {

@@ -1,0 +1,15 @@
+{
+  "visible": "文庫/active.zip",
+  "removed": {
+    "root": "文庫/series",
+    "title": "Removed series",
+    "sources": [
+      {"path": "文庫/series/1.pdf", "title": "1.pdf", "directory": false},
+      {"path": "文庫/series/vol2/chapter.zip", "title": "vol2/chapter.zip", "directory": false},
+      {"path": "文庫/series/vol3", "title": "vol3", "directory": true}
+    ]
+  },
+  "selections": ["文庫/series/..", "文庫/series", "another", "文庫/.", "another"],
+  "folders": ["文庫", "文庫/series", "another"],
+  "excludedPaths": ["文庫/series", "文庫/series/1.pdf", "文庫/series/vol2/chapter.zip", "文庫/series/vol3"]
+}

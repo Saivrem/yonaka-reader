@@ -7,6 +7,7 @@ import org.dustyroom.be.models.library.ScanProgress;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.provider.Arguments;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,6 +56,32 @@ public abstract class ScanFixture extends LanguageFixture {
         expectScan(createLibraryTree(input), expected);
     }
 
+    protected static Stream<Arguments> refreshCases() {
+        String[][] cases = json("/storage/library/scan-refresh-cases.json", String[][].class);
+        return Arrays.stream(cases)
+                .map(row -> Arguments.of(row[0], Arrays.copyOfRange(row, 1, row.length)));
+    }
+
+    protected final void expectRefresh(String scenario, String[] directories) throws IOException {
+        Path root = createLibraryTree("refresh-input");
+        List<Path> roots = Arrays.stream(directories)
+                .map(root::resolve)
+                .toList();
+        assertRefresh(root, roots, scenario);
+    }
+
+    protected final void expectLinkedRefreshSkipped() throws IOException {
+        Path root = createLibraryTree("links-input");
+        Path alias = Files.createSymbolicLink(root.resolve("alias"), root.resolve("title"));
+        assertRefresh(directory, List.of(alias.resolve("volume/deeper"), root), "refresh-links");
+    }
+
+    private static void assertRefresh(Path base, List<Path> roots, String scenario) {
+        List<ScanProgress> events = new ArrayList<>();
+        new LibraryScanner().refresh(roots, () -> false, events::add);
+        assertEvents(base, scenario, events, true);
+    }
+
     protected final void expectEmptyScan() throws IOException {
         expectScan(Files.createTempDirectory(directory, "empty"), "empty");
     }
@@ -72,7 +100,7 @@ public abstract class ScanFixture extends LanguageFixture {
             }
             events.add(event);
         });
-        assertEvents(root, "links", events);
+        assertEvents(root, "links", events, false);
     }
 
     private void redirectTitle(Path title) {
@@ -87,18 +115,18 @@ public abstract class ScanFixture extends LanguageFixture {
     public static void expectScan(Path directory, String scenario) throws IOException {
         List<ScanProgress> events = new ArrayList<>();
         new LibraryScanner().scan(directory, () -> false, events::add);
-        assertEvents(directory, scenario, events);
+        assertEvents(directory, scenario, events, false);
     }
 
-    private static void assertEvents(Path directory, String scenario, List<ScanProgress> events) {
+    private static void assertEvents(Path directory, String scenario, List<ScanProgress> events, boolean absolute) {
         ScanProgress[] steps = json("/storage/library/scan-" + scenario + ".json", ScanProgress[].class);
         List<ScanProgress> expected = Arrays.stream(steps)
-                .map(event -> resolve(directory, event))
+                .map(event -> resolve(directory, event, absolute))
                 .toList();
         assertEquals(expected, events, scenario);
     }
 
-    private static ScanProgress resolve(Path root, ScanProgress event) {
+    private static ScanProgress resolve(Path root, ScanProgress event, boolean absolute) {
         LibraryImport work = event.getAccepted();
         if (work != null) {
             work.setRoot(root.resolve(work.getRoot()).toString());
@@ -107,7 +135,11 @@ public abstract class ScanFixture extends LanguageFixture {
             }
         }
 
-        return new ScanProgress(Path.of(event.getPath()).toString(), event.getFolders(), event.getTotalFolders(),
+        Path path = Path.of(event.getPath());
+        if (absolute && !event.getPath().isEmpty()) {
+            path = root.resolve(path);
+        }
+        return new ScanProgress(path.toString(), event.getFolders(), event.getTotalFolders(),
                 event.getFiles(), event.getTotalFiles(), work, event.getAcceptedFiles(), event.getRejection());
     }
 

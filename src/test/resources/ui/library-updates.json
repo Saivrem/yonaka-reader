@@ -13,6 +13,12 @@
   "sort": "ui.date_added",
   "originalTitles": ["Grid"],
   "filteredTitles": ["Grid lines", "Grid"],
+  "clearedTitles": ["Elsewhere", "Grid lines", "Grid"],
+  "clearSearch": {
+    "en-US": "Clear search",
+    "ru-RU": "Очистить поиск",
+    "ja-JP": "検索をクリア"
+  },
   "allTitles": ["Elsewhere", "Grid", "Grid lines", "Grid read"],
   "batch": {
     "works": [

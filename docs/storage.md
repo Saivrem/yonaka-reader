@@ -22,6 +22,11 @@ Moving or renaming a book creates a new history entry.
 
 Named bookmarks live in a separate table in the same profile. Each entry stores its own reading state and work path. Removing a recent book or resuming elsewhere preserves its bookmarks. Earlier releases can open this database and ignore the additional table.
 
+The `root_directories` table stores the folders explicitly imported into this profile for Library
+refreshes. Reader creates it empty when upgrading an older database. Import a folder once to
+register it, even if its books are already on the shelf. Reset clears the folder list along
+with the library and leaves the directories on disk untouched.
+
 Storage locations:
 
 - macOS: `~/Library/Application Support/YonakaReader/reader.sqlite3`
@@ -33,7 +38,7 @@ Custom translation files live in the active data folder under `translations/`. W
 For portable storage, override the directory before `-jar`:
 
 ```bash
-java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.26.0.jar
+java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.27.0.jar
 ```
 
 ### Reset and compatibility

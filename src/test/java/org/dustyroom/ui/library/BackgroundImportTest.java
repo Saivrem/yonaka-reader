@@ -18,6 +18,78 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BackgroundImportTest extends BackgroundImportFixture {
     @Test
+    void refreshAfterRestartFindsANewChapterAndATitleInAPreviouslyEmptyFolder() throws IOException, InterruptedException {
+        importFolder();
+        importEmptyFolder();
+        restartLibrary();
+        addNestedArchive();
+        addNewTitle();
+
+        refresh();
+
+        checkRefreshReport(2, 2);
+        checkUpdatedFolders();
+    }
+
+    @Test
+    void refreshDoesNotRestoreARemovedSeriesEvenWithANewChapter() throws IOException {
+        importFolder();
+        hideSeries();
+        addNestedArchive();
+
+        refresh();
+
+        Edt.run(this::checkRemovedReport);
+        checkEmptyShelf();
+    }
+
+    @Test
+    void refreshWithoutImportedFoldersFinishesWithoutScanningNeighbours() {
+        refresh();
+
+        Edt.run(this::checkEmptyReport);
+        checkEmptyShelf();
+    }
+
+    @Test
+    void addingAFolderOfKnownChaptersEnablesRefreshForAnExistingLibrary() throws IOException {
+        prepareUnregisteredSeries();
+        refresh();
+        Edt.run(this::checkEmptyReport);
+        checkInitialSeries();
+        importFolder();
+        Edt.run(() -> checkCompletedReport(0, 2));
+        addNestedArchive();
+
+        refresh();
+
+        Edt.run(() -> completedRefresh(1, 2, 1));
+        checkExpandedSeries();
+    }
+
+    @Test
+    void anInvalidSelectionIsNotRememberedForRefresh() {
+        Edt.run(() -> controller.importFolder(secondRoot));
+        awaitReport();
+
+        Edt.run(() -> assertEquals("import.failed", controller.currentReport().getOutcome()));
+        checkNoFoldersRemembered();
+    }
+
+    @Test
+    void refreshDuringAnImportKeepsTheRunningReport() {
+        Edt.run(() -> {
+            controller.importFolder(root);
+            ImportReport running = controller.currentReport();
+            clickRefresh();
+            assertSame(running, controller.currentReport());
+        });
+        awaitReport();
+
+        checkInitialReport();
+    }
+
+    @Test
     void competingRequestKeepsTheRunningImportAndItsReport() {
         Edt.run(this::requestAnotherFolderDuringImport);
         awaitReport();
@@ -99,6 +171,52 @@ class BackgroundImportTest extends BackgroundImportFixture {
     private void importFolder() {
         Edt.run(() -> controller.importFolder(root));
         awaitReport();
+    }
+
+    private void importEmptyFolder() throws IOException {
+        prepareSecondFolder();
+        Edt.run(() -> controller.importFolder(secondRoot));
+        awaitReport();
+    }
+
+    private void refresh() {
+        Edt.run(this::clickRefresh);
+        awaitReport();
+    }
+
+    private void checkRefreshReport(int added, int known) {
+        Edt.run(() -> {
+            ImportReport report = completedRefresh(added, known, 1);
+            assertEquals(5, report.getProgress().getTotalFolders());
+            assertEquals(1, report.getRowCount());
+            assertEquals(root.resolve(emptyArchive()).toString(), report.getValueAt(0, 0));
+            assertEquals(I18n.text("scan.noPages"), report.getValueAt(0, 1));
+        });
+    }
+
+    private void checkEmptyReport() {
+        ImportReport report = completedRefresh(0, 0, 0);
+        assertEquals(0, report.getProgress().getTotalFolders());
+        assertEquals(0, report.getRowCount());
+    }
+
+    private void checkRemovedReport() {
+        ImportReport report = completedRefresh(0, 0, 4);
+        assertEquals(4, report.getRowCount());
+    }
+
+    private ImportReport completedRefresh(int added, int known, int skipped) {
+        ImportReport report = controller.currentReport();
+        assertTrue(report.isRefresh());
+        assertEquals("import.complete", report.getOutcome());
+        assertNull(report.getError());
+        assertEquals(100, report.getPercent());
+        assertEquals(added, report.getAdded());
+        assertEquals(known, report.getKnown());
+        assertEquals(skipped, report.getSkipped());
+        assertEquals(added + known + skipped, report.getProgress().getTotalFiles());
+        assertEquals(report.getProgress().getTotalFolders(), report.getProgress().getFolders());
+        return report;
     }
 
     private void awaitReport() {

@@ -12,6 +12,9 @@ final class BackgroundImportData {
     private List<String> archives;
     private String empty;
     private String additional;
+    private String secondRoot;
+    private String newTitle;
+    private String newChapter;
     private List<String> initial;
     private List<String> expanded;
 }

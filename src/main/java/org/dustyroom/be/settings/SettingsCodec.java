@@ -11,12 +11,19 @@ import org.dustyroom.be.models.state.ViewerTheme;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 @UtilityClass
 public class SettingsCodec {
     public static ReaderSettings decode(Map<String, String> values) {
         ReaderSettings defaults = ReaderSettings.defaults();
-        ViewerTheme theme = EnumUtils.getEnum(ViewerTheme.class, values.get("theme"), defaults.getTheme());
+        ViewerTheme theme = EnumUtils.getEnum(ViewerTheme.class, values.get("theme"));
+        ThemeMode themeMode = EnumUtils.getEnum(ThemeMode.class, values.get("theme_mode"));
+        if (theme == null) {
+            themeMode = Objects.requireNonNullElse(themeMode, defaults.getThemeMode());
+            theme = themeMode.resolve(defaults.getTheme());
+        }
+
         FitMode fit = EnumUtils.getEnum(FitMode.class, values.get("fit_mode"), defaults.getFitMode());
         double zoom = defaults.getZoom();
         try {
@@ -27,7 +34,6 @@ public class SettingsCodec {
         } catch (NumberFormatException ignored) {
             // Preserve other valid settings.
         }
-        ThemeMode previousTheme = theme == ViewerTheme.LIGHT ? ThemeMode.LIGHT : ThemeMode.DARK;
         Map<String, String> shortcuts = new HashMap<>();
         values.forEach((key, value) -> {
             if (key.startsWith("shortcut.")) {
@@ -36,7 +42,7 @@ public class SettingsCodec {
         });
         return new ReaderSettings(theme, fit, zoom, values.getOrDefault("last_directory", ""),
                 !"false".equals(values.get("thumbnails_visible")), !"false".equals(values.get("group_recent_by_folder")),
-                EnumUtils.getEnum(ThemeMode.class, values.get("theme_mode"), previousTheme),
+                themeMode,
                 EnumUtils.getEnum(ReadingMode.class, values.get("default_reading_mode"), ReadingMode.MANGA),
                 "true".equals(values.get("default_two_page")),
                 EnumUtils.getEnum(FitMode.class, values.get("default_fit_mode"), fit),

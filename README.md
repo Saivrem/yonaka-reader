@@ -10,7 +10,7 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.26.0 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.27.0 include Java. Building from source requires JDK 25.
 The standalone JAR runs on Java 25.
 
 Download the installer or portable package from the [latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
@@ -32,6 +32,8 @@ ad-hoc signed and the Windows build is unsigned. See the [packaging guide](docs/
 for platform details, local builds and uninstall instructions.
 
 ## Open your first book
+
+New profiles follow the system appearance. Choose **Options → Theme** to keep Ayu Light or Ayu Dark.
 
 - Drop **one folder, image, PDF or archive** into the window, or click **Open a book**.
 - Read **PDF** volumes and **ZIP/CBZ** archives directly. Loose pages can be **JPEG, PNG or GIF**.
@@ -83,8 +85,13 @@ same folder can share a card.
 Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import all supported books in the background.
 You can read existing books and open new chapters as they appear. Click the progress indicator
 in the upper-right corner of Library to see counts, skipped paths and reasons or to stop the import.
-Reports stay available even at 100% until you quit. Adding the same folder again picks up new
-chapters and preserves earlier reading progress.
+Reports stay available even at 100% until you quit.
+
+Click **Refresh** to check all imported folders for new titles and chapters in the background.
+The same progress indicator shows one report for all folders. If you imported a folder before
+0.27.0, choose **Add folder…** once more to include it in future refreshes. Existing books
+keep their reading progress. Click the **×** inside the search field to clear the query
+while keeping the filter and sort order.
 
 Use **Continue reading** to reopen the last chapter. Scroll through the cards to browse the collection. Opening Library again
 returns to the top of the shelf.

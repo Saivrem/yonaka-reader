@@ -1,7 +1,10 @@
 {
   "root": "manga",
   "page": "invalid page to catch eager decoding",
-  "archives": {"title/volume/book.zip": "p.png"},
+  "archives": {
+    "title/volume/book.zip": "p.png",
+    "title/volume/deeper/ignored.zip": "p.png"
+  },
   "files": {},
   "pdfs": [],
   "images": []

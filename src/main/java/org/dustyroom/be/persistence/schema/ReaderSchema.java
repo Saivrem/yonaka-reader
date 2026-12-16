@@ -14,15 +14,10 @@ public class ReaderSchema {
 
     public static void migrate(Connection connection, int version, int libraryVersion, boolean transitional) throws SQLException {
         // Older releases name their columns explicitly and can keep using this schema.
-        boolean hasPairing;
-        try (Statement sql = connection.createStatement(); ResultSet rows = sql.executeQuery(ReaderSql.HAS_SHIFTED_PAIRING)) {
-            hasPairing = rows.next();
-        }
-        boolean hasBookmarks;
-        try (Statement sql = connection.createStatement(); ResultSet rows = sql.executeQuery(ReaderSql.HAS_BOOKMARKS)) {
-            hasBookmarks = rows.next();
-        }
-        if (version == VERSION && libraryVersion == LibrarySchema.VERSION && hasPairing && hasBookmarks) {
+        boolean hasPairing = exists(connection, ReaderSql.HAS_SHIFTED_PAIRING);
+        boolean hasBookmarks = exists(connection, ReaderSql.HAS_BOOKMARKS);
+        boolean hasRootDirectories = exists(connection, LibrarySchemaSql.HAS_ROOT_DIRECTORIES);
+        if (version == VERSION && libraryVersion == LibrarySchema.VERSION && hasPairing && hasBookmarks && hasRootDirectories) {
             return;
         }
         SqliteUtils.inTransaction(connection, () -> {
@@ -47,6 +42,9 @@ public class ReaderSchema {
                 if (libraryVersion < 1) {
                     LibrarySchema.create(connection, transitional);
                 }
+                if (!hasRootDirectories) {
+                    sql.execute(LibrarySchemaSql.CREATE_ROOT_DIRECTORIES);
+                }
                 if (transitional) {
                     sql.execute(SqlitePragmas.schemaVersion(2));
                 }
@@ -59,4 +57,9 @@ public class ReaderSchema {
         });
     }
 
+    private static boolean exists(Connection connection, String query) throws SQLException {
+        try (Statement sql = connection.createStatement(); ResultSet rows = sql.executeQuery(query)) {
+            return rows.next();
+        }
+    }
 }

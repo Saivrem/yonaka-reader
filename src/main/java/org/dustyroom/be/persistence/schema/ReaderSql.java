@@ -45,6 +45,7 @@ public class ReaderSql {
     public static final String DELETE_BOOK = "DELETE FROM books WHERE source_id=?";
     public static final String CLEAR_CHAPTERS = "DELETE FROM library_chapters";
     public static final String CLEAR_WORKS = "DELETE FROM library_works";
+    public static final String CLEAR_ROOT_DIRECTORIES = "DELETE FROM root_directories";
     public static final String CLEAR_SETTINGS = "DELETE FROM settings";
     public static final String CLEAR_BOOKS = "DELETE FROM books";
 }
