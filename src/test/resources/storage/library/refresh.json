@@ -27,5 +27,44 @@
   },
   "selections": ["文庫/series/..", "文庫/series", "another", "文庫/.", "another"],
   "folders": ["文庫", "文庫/series", "another"],
-  "excludedPaths": ["文庫/series", "文庫/series/1.pdf", "文庫/series/vol2/chapter.zip", "文庫/series/vol3"]
+  "removedRoots": ["文庫/series"],
+  "owners": {
+    "offline/active.zip": "offline/active.zip",
+    "文庫/series/1.pdf": "文庫/series",
+    "文庫/series/vol2/chapter.zip": "文庫/series",
+    "文庫/series/vol3": "文庫/series"
+  },
+  "additionalOwners": {
+    "offline/second.pdf": "offline/second.pdf",
+    "archive/manga/title/vol1/chapter.zip": "archive/manga/title",
+    "archive/manga/title/vol2/chapter.zip": "archive/manga/title",
+    "pictures/volume": "pictures/volume"
+  },
+  "windowsWorks": [
+    "D:\\Manga\\Title",
+    "D:\\Manga\\1.zip",
+    "E:/Books/Series/1.zip",
+    "F:\\Book.pdf",
+    "G:\\",
+    "\\\\nas\\manga\\Book.zip",
+    "\\\\nas\\photos\\",
+    "//host/library/new/Series",
+    "D:relative.zip",
+    "relative/Title"
+  ],
+  "windowsParents": [
+    "D:\\Manga",
+    "E:/Books/Series",
+    "F:\\",
+    "G:\\",
+    "\\\\nas\\manga\\",
+    "\\\\nas\\photos\\",
+    "//host/library/new",
+    "D:relative.zip",
+    "relative/Title"
+  ],
+  "unixWorks": ["/Users/me/Manga/Title", "/Users/me/Manga/2.zip", "/Root.zip", "/", "relative/Title"],
+  "unixParents": ["/Users/me/Manga", "/", "relative/Title"],
+  "malformed": "invalid\u0000chapter.zip",
+  "readable": "readable.zip"
 }

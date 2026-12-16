@@ -63,12 +63,13 @@ public abstract class LibraryPanelFixture extends SwingFixture {
     protected void openChapters() {
         Components.layout(panel);
         titleButton().doClick(0);
-        assertTrue(Components.find(panel, JTable.class).findAny().isPresent(), "Chapter list");
+        table();
     }
 
     private JButton titleButton() {
         String title = firstImport.getWorks().getFirst().getTitle();
-        return Components.find(panel, JButton.class)
+        return Components
+                .find(panel, JButton.class)
                 .filter(button -> title.equals(button.getText()))
                 .findFirst()
                 .orElseThrow();
@@ -85,7 +86,10 @@ public abstract class LibraryPanelFixture extends SwingFixture {
     }
 
     private JTable table() {
-        return Components.find(panel, JTable.class).findFirst().orElseThrow();
+        return Components
+                .find(panel, JTable.class)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing chapter list"));
     }
 
     protected void insertEarlierChapter(BiConsumer<List<LibraryWork>, Set<String>> merge) {
@@ -96,7 +100,8 @@ public abstract class LibraryPanelFixture extends SwingFixture {
     protected void checkChapterPositionAndAvailability() {
         Components.layout(panel);
         JTable table = table();
-        List<Object> titles = IntStream.range(0, table.getRowCount())
+        List<Object> titles = IntStream
+                .range(0, table.getRowCount())
                 .mapToObj(row -> table.getValueAt(row, 0))
                 .toList();
         assertEquals(updates.getExpectedChapters(), titles);
@@ -115,11 +120,15 @@ public abstract class LibraryPanelFixture extends SwingFixture {
     }
 
     private JTextField search() {
-        return Components.find(panel, JTextField.class).findFirst().orElseThrow();
+        return Components
+                .find(panel, JTextField.class)
+                .findFirst()
+                .orElseThrow();
     }
 
     private List<? extends JComboBox<?>> choices() {
-        return Components.find(panel, JComboBox.class)
+        return Components
+                .find(panel, JComboBox.class)
                 .map(choice -> (JComboBox<?>) choice)
                 .toList();
     }
@@ -132,7 +141,10 @@ public abstract class LibraryPanelFixture extends SwingFixture {
     }
 
     private JButton clearButton() {
-        return Components.find(search(), JButton.class).findFirst().orElseThrow();
+        return Components
+                .find(search(), JButton.class)
+                .findFirst()
+                .orElseThrow();
     }
 
     protected void searchUnreadBooks() {
@@ -196,20 +208,31 @@ public abstract class LibraryPanelFixture extends SwingFixture {
 
     private void checkTitles(List<String> expected) {
         Components.layout(panel);
-        List<String> titles = Components.find(panel, BookCard.class)
+        List<String> titles = Components
+                .find(panel, BookCard.class)
                 .sorted(Comparator.comparingInt(BookCard::getY).thenComparingInt(BookCard::getX))
-                .map(card -> Components.find(card, JButton.class).findFirst().orElseThrow().getText())
+                .map(LibraryPanelFixture::cardTitle)
                 .toList();
         assertEquals(expected, titles);
     }
 
+    private static String cardTitle(BookCard card) {
+        return Components
+                .find(card, JButton.class)
+                .findFirst()
+                .orElseThrow()
+                .getText();
+    }
+
     protected void checkShelfBackground() {
         Components.layout(panel);
-        JScrollPane collection = Components.find(panel, JScrollPane.class)
+        JScrollPane collection = Components
+                .find(panel, JScrollPane.class)
                 .findFirst()
                 .orElseThrow();
         JViewport viewport = collection.getViewport();
-        BookCard card = Components.find(viewport, BookCard.class)
+        BookCard card = Components
+                .find(viewport, BookCard.class)
                 .findFirst()
                 .orElseThrow();
 

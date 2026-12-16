@@ -11,6 +11,7 @@ final class ScanTree {
     private String page;
     private Map<String, String> archives;
     private Map<String, String> files;
+    private Map<String, String> links = Map.of();
     private List<String> images;
     private List<String> pdfs;
 }

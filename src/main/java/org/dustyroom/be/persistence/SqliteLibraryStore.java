@@ -2,6 +2,7 @@ package org.dustyroom.be.persistence;
 
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.library.LibraryStore;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryImport;
@@ -13,7 +14,7 @@ import org.dustyroom.be.persistence.schema.LibrarySql;
 import org.dustyroom.be.utils.NaturalOrderComparator;
 import org.dustyroom.be.utils.SqliteUtils;
 
-import java.nio.file.InvalidPathException;
+import java.io.File;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -22,84 +23,123 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Shares the reader connection and its serial worker; never owns its lifecycle.
  */
 @RequiredArgsConstructor
 final class SqliteLibraryStore implements LibraryStore {
+    // Only parse the other platform's absolute roots. Its paths must never resolve against our cwd.
+    private static final Pattern FOREIGN_ROOT = File.separatorChar == '\\'
+            ? Pattern.compile("/(?!/)")
+            : Pattern.compile("[A-Za-z]:/|//[^/]+/[^/]+(?:/|$)");
     private final Connection connection;
 
-    private static IllegalStateException failure(Exception exception) {
+    private static IllegalStateException failure(SQLException exception) {
         return new IllegalStateException(I18n.text("database.library"), exception);
     }
 
     @Override
-    public void rememberLibraryFolder(Path directory) {
-        update(LibrarySql.REMEMBER_FOLDER, directory.toAbsolutePath().normalize().toString());
+    public Map<String, String> rememberLibraryFolder(Path directory) {
+        String folder = directory.toAbsolutePath().normalize().toString();
+        Map<String, String> owners = new HashMap<>();
+        try (Statement sql = connection.createStatement()) {
+            SqliteUtils.inTransaction(connection, () -> {
+                SqliteUtils.update(connection, LibrarySql.REMEMBER_FOLDER, folder);
+                readOwners(sql, owners);
+            });
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+        return Map.copyOf(owners);
     }
 
     @Override
     public LibraryRefresh libraryRefresh() {
-        Set<Path> folders = new LinkedHashSet<>();
-        Set<String> excluded = new HashSet<>();
+        Set<String> registered = new LinkedHashSet<>();
+        Set<String> removedRoots = new HashSet<>();
+        Map<String, String> owners = new HashMap<>();
         try (Statement sql = connection.createStatement()) {
             SqliteUtils.inTransaction(connection, () -> {
-                readFolders(sql, folders);
-                try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_EXCLUDED_PATHS)) {
-                    while (rows.next()) {
-                        excluded.add(rows.getString(1));
-                    }
+                readPaths(sql, LibrarySql.SELECT_FOLDERS, registered);
+                if (registered.isEmpty()) {
+                    recoverFolders(sql, registered);
                 }
+                readPaths(sql, LibrarySql.SELECT_REMOVED_ROOTS, removedRoots);
+                readOwners(sql, owners);
             });
-        } catch (SQLException | InvalidPathException exception) {
+        } catch (SQLException exception) {
             throw failure(exception);
         }
-        return new LibraryRefresh(List.copyOf(folders), excluded);
+
+        List<Path> folders = new ArrayList<>();
+        List<String> unreadable = new ArrayList<>();
+        for (String value : registered) {
+            LibraryPaths.localPath(value).ifPresentOrElse(folders::add, () -> unreadable.add(value));
+        }
+        return new LibraryRefresh(folders, unreadable, removedRoots, owners);
     }
 
-    private void readFolders(Statement sql, Set<Path> folders) throws SQLException {
-        try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_FOLDERS)) {
+    private static void readOwners(Statement sql, Map<String, String> owners) throws SQLException {
+        try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_OWNERS)) {
             while (rows.next()) {
-                folders.add(storedPath(rows.getString(1)));
+                owners.put(rows.getString(1), rows.getString(2));
             }
         }
-        if (folders.isEmpty()) {
-            recoverFolders(sql, folders);
+    }
+
+    private static void readPaths(Statement sql, String query, Set<String> paths) throws SQLException {
+        try (ResultSet rows = sql.executeQuery(query)) {
+            while (rows.next()) {
+                paths.add(rows.getString(1));
+            }
         }
     }
 
-    private void recoverFolders(Statement sql, Set<Path> folders) throws SQLException {
+    private void recoverFolders(Statement sql, Set<String> folders) throws SQLException {
         // The work path is stable even if the reader renamed its display title.
         try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_ACTIVE_ROOTS)) {
             while (rows.next()) {
-                Path work = storedPath(rows.getString(1));
-                Path parent = work.getParent();
-                folders.add(parent == null ? work : parent);
+                folders.add(folderForWork(rows.getString(1)));
             }
         }
         if (folders.isEmpty()) {
             return;
         }
         try (PreparedStatement insert = connection.prepareStatement(LibrarySql.REMEMBER_FOLDER)) {
-            for (Path folder : folders) {
-                SqliteUtils.addBatch(insert, folder.toString());
+            for (String folder : folders) {
+                SqliteUtils.addBatch(insert, folder);
             }
             insert.executeBatch();
         }
     }
 
-    private static Path storedPath(String value) throws SQLException {
-        Path path = Path.of(value);
-        if (!path.isAbsolute() || !path.equals(path.normalize())) {
-            throw new SQLException("Invalid library path");
+    private static String folderForWork(String value) {
+        Optional<Path> local = LibraryPaths.localPath(value);
+        if (local.isPresent()) {
+            Path parent = local.get().getParent();
+            return parent == null ? value : parent.toString();
         }
-        return path;
+
+        // Keep the original spelling for the next visit on the other OS. Never trim
+        // a drive root or an entire UNC share down to its server name.
+        String path = File.separatorChar == '\\' ? value : value.replace('\\', '/');
+        Matcher root = FOREIGN_ROOT.matcher(path);
+        if (path.indexOf('\0') >= 0 || !root.lookingAt()) {
+            return value;
+        }
+        int separator = path.lastIndexOf('/', path.length() - 2);
+        return value.substring(0, Math.max(root.end(), separator));
     }
 
     @Override

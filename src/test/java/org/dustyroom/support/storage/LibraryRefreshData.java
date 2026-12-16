@@ -4,6 +4,7 @@ import lombok.Getter;
 import org.dustyroom.be.models.library.LibraryImport;
 
 import java.util.List;
+import java.util.Map;
 
 @Getter
 final class LibraryRefreshData {
@@ -16,5 +17,13 @@ final class LibraryRefreshData {
     private LibraryImport removed;
     private List<String> selections;
     private List<String> folders;
-    private List<String> excludedPaths;
+    private List<String> removedRoots;
+    private Map<String, String> owners;
+    private Map<String, String> additionalOwners;
+    private List<String> windowsWorks;
+    private List<String> windowsParents;
+    private List<String> unixWorks;
+    private List<String> unixParents;
+    private String malformed;
+    private String readable;
 }

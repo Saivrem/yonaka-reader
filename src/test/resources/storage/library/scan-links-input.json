@@ -6,6 +6,11 @@
     "title/volume/deeper/ignored.zip": "p.png"
   },
   "files": {},
+  "links": {
+    "alias": "title",
+    "title/loop": ".",
+    "title/alias.zip": "title/volume/book.zip"
+  },
   "pdfs": [],
   "images": []
 }

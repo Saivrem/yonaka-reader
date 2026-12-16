@@ -275,8 +275,8 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public void rememberLibraryFolder(Path directory) {
-        new SqliteLibraryStore(connection).rememberLibraryFolder(directory);
+    public Map<String, String> rememberLibraryFolder(Path directory) {
+        return new SqliteLibraryStore(connection).rememberLibraryFolder(directory);
     }
 
     @Override

@@ -8,6 +8,7 @@ import org.dustyroom.be.models.library.LibraryWork;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Synchronous storage; use the reader's serial worker.
@@ -23,16 +24,18 @@ public interface LibraryStore {
 
     /**
      * Remembers an explicitly imported directory once, preserving the first selection order.
+     * Returns each stored source path mapped to its original work root, including removed works.
      *
-     * @throws IllegalStateException if the directory cannot be saved
+     * @throws IllegalStateException if saving the directory or reading the library fails
      */
-    default void rememberLibraryFolder(Path directory) {
+    default Map<String, String> rememberLibraryFolder(Path directory) {
         throw unavailable();
     }
 
     /**
      * Prepares an explicit refresh. If no folders are registered, remembers the parent
-     * directories of active works. Also returns the paths excluded from the scan.
+     * directories of active works. Reports non-local paths separately and returns
+     * current source ownership and removed work roots.
      *
      * @throws IllegalStateException if the library cannot be read or its folders cannot be saved
      */

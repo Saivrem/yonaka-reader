@@ -17,7 +17,8 @@ public abstract class ImportExitFixture extends SwingFixture {
     protected final List<ScanProgress> skippedFolder =
             List.of(json("/storage/library/scan-refresh-offline.json", ScanProgress[].class));
 
-    protected final void checkQuestion(JOptionPane prompt, String key) {
+    protected final void checkQuestionIn(JOptionPane prompt, String language, String key) {
+        selectLanguage(language);
         assertEquals(JOptionPane.QUESTION_MESSAGE, prompt.getMessageType());
         checkContents(prompt, key, "import.stopAndQuit");
     }
@@ -25,6 +26,10 @@ public abstract class ImportExitFixture extends SwingFixture {
     protected final void checkResult(JOptionPane prompt, String key, int type) {
         assertEquals(type, prompt.getMessageType());
         checkContents(prompt, key, "ui.quit");
+    }
+
+    protected final void checkChoice(JOptionPane prompt, int choice) {
+        assertEquals(choice, prompt.getValue());
     }
 
     private void checkContents(JOptionPane prompt, String message, String action) {

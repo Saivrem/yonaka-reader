@@ -1,24 +1,23 @@
 package org.dustyroom.ui.library;
 
-import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.library.ScanProgress;
 import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.BackgroundImportFixture;
+import org.dustyroom.ui.support.library.BackgroundImportReport;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.time.Duration;
+import java.sql.SQLException;
 import java.util.List;
 
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BackgroundImportTest extends BackgroundImportFixture {
     @Test
-    void refreshAfterRestartFindsANewChapterAndATitleInAPreviouslyEmptyFolder() throws IOException, InterruptedException {
+    void refreshAfterRestartFindsANewChapterAndATitleInAPreviouslyEmptyFolder()
+            throws IOException, InterruptedException, SQLException {
         importFolder();
         importEmptyFolder();
         restartLibrary();
@@ -27,7 +26,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         refresh();
 
-        checkRefreshReport(2, 2);
+        checkReport("twoFolders");
         checkUpdatedFolders();
     }
 
@@ -39,44 +38,100 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         refresh();
 
-        Edt.run(this::checkRemovedReport);
+        checkReport("removed");
         checkEmptyShelf();
+    }
+
+    @Test
+    void hiddenImageChapterDoesNotBlockAnActiveVolumeAtTheSamePath() throws IOException {
+        importOverlappingBooks();
+        hideNovel();
+        addBonusChapter();
+
+        refresh();
+
+        checkReport("activeVolume");
+        checkExpandedVolume();
+    }
+
+    @Test
+    void aRemovedSeriesDoesNotHideAnActiveStandaloneArchiveInItsFolder() throws IOException {
+        importStandaloneAndSeries();
+        hideNovel();
+
+        refresh();
+
+        checkReport("activeStandalone");
+        checkStandalone();
+    }
+
+    @Test
+    void folderCaseFollowsTheFileSystemAndNeverRestoresTheHiddenArchive() throws IOException, SQLException {
+        importBothSpellings();
+        hideOriginalArchive();
+
+        refresh();
+
+        checkCaseSensitiveRootsAndBooks();
+    }
+
+    @Test
+    void refreshingAnOlderSpellingPreservesTheOwnerAndItsKnownChapter() throws IOException {
+        prepareEarlierSpelling();
+
+        refresh();
+
+        checkReport("earlierSpelling");
+        checkEarlierSpelling();
+    }
+
+    @Test
+    void stoppingAQueuedRefreshDoesNotRegisterParentsOfOldBooks() throws InterruptedException, SQLException {
+        prepareUnregisteredSeries();
+
+        stopQueuedRefresh(controller::stopImport);
+
+        checkReport("stoppedBeforeScan");
+        checkNoFoldersRemembered();
+        checkInitialSeries();
     }
 
     @Test
     void refreshWithoutImportedFoldersFinishesWithoutScanningNeighbours() {
         refresh();
 
-        Edt.run(this::checkEmptyReport);
+        checkReport("noFolders");
         checkEmptyShelf();
     }
 
     @Test
-    void addingAFolderOfKnownChaptersEnablesRefreshForAnExistingLibrary() throws IOException {
+    void addingAFolderOfKnownChaptersEnablesRefreshForAnExistingLibrary() throws IOException, SQLException {
         prepareUnregisteredSeries();
         importFolder();
-        Edt.run(() -> checkCompletedReport(0, 2));
+        checkReport("known");
+        checkOriginalFolder();
         addNestedArchive();
 
         refresh();
 
-        Edt.run(() -> completedRefresh(1, 2, 1));
+        checkReport("newChapter");
         checkExpandedSeries();
     }
 
     @Test
-    void firstRefreshOfAnOldLibraryFindsSiblingTitlesAndNestedChapters() throws IOException, InterruptedException {
+    void firstRefreshOfAnOldLibraryFindsSiblingTitlesAndNestedChapters()
+            throws IOException, InterruptedException, SQLException {
         prepareUnregisteredSeries();
         addNestedArchive();
         addSiblingTitle();
 
         refresh();
-        Edt.run(() -> completedRefresh(2, 2, 1));
+        checkReport("recovered");
         checkRecoveredFolder();
         restartLibrary();
 
         refresh();
-        Edt.run(() -> completedRefresh(0, 4, 1));
+        checkReport("repeated");
         checkRecoveredFolder();
     }
 
@@ -88,7 +143,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         refresh();
 
-        Edt.run(() -> completedRefresh(0, 0, 0));
+        checkReport("onlyEmptyFolder");
         checkInitialSeries();
     }
 
@@ -100,57 +155,49 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void anInvalidSelectionIsNotRememberedForRefresh() {
-        Edt.run(() -> controller.importFolder(secondRoot));
-        awaitReport();
+    void anInvalidSelectionIsNotRememberedForRefresh() throws SQLException {
+        importMissingFolder();
 
-        Edt.run(() -> assertEquals("import.failed", controller.currentReport().getOutcome()));
+        checkReport("missing");
         checkNoFoldersRemembered();
     }
 
     @Test
     void refreshDuringAnImportKeepsTheRunningReport() {
-        Edt.run(() -> {
-            controller.importFolder(root);
-            ImportReport running = controller.currentReport();
-            clickRefresh();
-            assertSame(running, controller.currentReport());
-        });
-        awaitReport();
+        whileImporting(this::clickRefresh);
 
-        checkInitialReport();
+        checkReport("initial");
     }
 
     @Test
     void competingRequestKeepsTheRunningImportAndItsReport() {
-        Edt.run(this::requestAnotherFolderDuringImport);
-        awaitReport();
+        whileImporting(this::repeatFolderSelection);
 
-        checkInitialReport();
+        checkReport("initial");
         checkInitialSeries();
     }
 
     @Test
     void repeatingAnUnchangedFolderCountsKnownChaptersOnly() {
         importFolder();
-        checkInitialReport();
+        checkReport("initial");
 
         importFolder();
 
-        Edt.run(() -> checkCompletedReport(0, 2));
+        checkReport("known");
         checkInitialSeries();
     }
 
     @Test
     void repeatingImportAddsOnlyTheNewNestedChapterToTheExistingSeries() throws IOException {
         importFolder();
-        checkInitialReport();
+        checkReport("initial");
         checkInitialSeries();
         addNestedArchive();
 
         importFolder();
 
-        checkExpandedReport();
+        checkReport("expanded");
         checkExpandedSeries();
     }
 
@@ -158,11 +205,11 @@ class BackgroundImportTest extends BackgroundImportFixture {
     void resumingAfterAStopKeepsTheFirstChapterAndAddsTheRest() {
         stopOnFirstWork(controller::stopImport);
         importFolder();
-        Edt.run(this::checkStoppedReport);
+        checkReport("stoppedAfterFirst");
 
         importFolder();
 
-        Edt.run(() -> checkCompletedReport(1, 1));
+        checkReport("resumed");
         checkInitialSeries();
     }
 
@@ -175,8 +222,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
             report.finish(true, null);
 
-            assertEquals("import.complete", report.getOutcome());
-            assertEquals(100, report.getPercent());
+            checkReport("completedBeforeStop", snapshot(report));
         });
     }
 
@@ -186,107 +232,42 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         importFolder();
 
-        Edt.run(this::checkStoppedReport);
+        checkReport("stoppedAfterFirst");
         checkFirstChapterOpens();
     }
 
-    private void requestAnotherFolderDuringImport() {
-        controller.importFolder(root);
-        ImportReport running = controller.currentReport();
-        assertNull(running.getOutcome());
-        controller.importFolder(root);
-        assertSame(running, controller.currentReport());
-        controller.importFolder(series);
-        assertSame(running, controller.currentReport());
-    }
-
-    private void importFolder() {
-        Edt.run(() -> controller.importFolder(root));
-        awaitReport();
-    }
-
-    private void importEmptyFolder() throws IOException {
-        prepareSecondFolder();
-        Edt.run(() -> controller.importFolder(secondRoot));
-        awaitReport();
-    }
-
-    private void refresh() {
-        Edt.run(this::clickRefresh);
-        awaitReport();
-    }
-
-    private void checkRefreshReport(int added, int known) {
-        Edt.run(() -> {
-            ImportReport report = completedRefresh(added, known, 1);
-            assertEquals(5, report.getProgress().getTotalFolders());
-            assertEquals(1, report.getRowCount());
-            assertEquals(root.resolve(emptyArchive()).toString(), report.getValueAt(0, 0));
-            assertEquals(I18n.text("scan.noPages"), report.getValueAt(0, 1));
+    private void whileImporting(Runnable request) {
+        runAndAwait(() -> {
+            controller.importFolder(root);
+            ImportReport running = controller.currentReport();
+            assertNull(running.getOutcome());
+            request.run();
+            assertSame(running, controller.currentReport());
         });
     }
 
-    private void checkEmptyReport() {
-        ImportReport report = completedRefresh(0, 0, 0);
-        assertEquals(0, report.getProgress().getTotalFolders());
-        assertEquals(0, report.getRowCount());
+    private void repeatFolderSelection() {
+        ImportReport running = controller.currentReport();
+        controller.importFolder(root);
+        assertSame(running, controller.currentReport());
+        controller.importFolder(series);
     }
 
-    private void checkRemovedReport() {
-        ImportReport report = completedRefresh(0, 0, 4);
-        assertEquals(4, report.getRowCount());
+    @Override
+    protected boolean finished() {
+        return controller.currentReport().getOutcome() != null;
     }
 
-    private ImportReport completedRefresh(int added, int known, int skipped) {
-        ImportReport report = controller.currentReport();
-        assertTrue(report.isRefresh());
-        assertEquals("import.complete", report.getOutcome());
-        assertNull(report.getError());
-        assertEquals(100, report.getPercent());
-        assertEquals(added, report.getAdded());
-        assertEquals(known, report.getKnown());
-        assertEquals(skipped, report.getSkipped());
-        assertEquals(added + known + skipped, report.getProgress().getTotalFiles());
-        assertEquals(report.getProgress().getTotalFolders(), report.getProgress().getFolders());
-        return report;
+    @Override
+    protected BackgroundImportReport currentReport() {
+        return snapshot(controller.currentReport());
     }
 
-    private void awaitReport() {
-        await("background import")
-                .atMost(Duration.ofSeconds(10))
-                .until(() -> Edt.call(() -> controller.currentReport().getOutcome() != null));
-    }
-
-    private void checkInitialReport() {
-        Edt.run(() -> checkCompletedReport(2, 0));
-    }
-
-    private void checkExpandedReport() {
-        Edt.run(() -> checkCompletedReport(1, 2));
-    }
-
-    private void checkCompletedReport(int added, int known) {
-        ImportReport report = controller.currentReport();
-        assertNull(report.getError());
-        assertEquals(root, report.getDirectory());
-        assertEquals("import.complete", report.getOutcome());
-        assertEquals(100, report.getPercent());
-        assertEquals(added, report.getAdded());
-        assertEquals(known, report.getKnown());
-        assertEquals(1, report.getSkipped());
-        assertEquals(1, report.getRowCount());
-        assertEquals(emptyArchive(), report.getValueAt(0, 0));
-        assertEquals(I18n.text("scan.noPages"), report.getValueAt(0, 1));
-    }
-
-    private void checkStoppedReport() {
-        ImportReport report = controller.currentReport();
-        assertNull(report.getError());
-        assertEquals("import.stopped", report.getOutcome());
-        assertTrue(report.getPercent() < 100);
-        assertEquals(1, report.getAdded());
-        assertEquals(0, report.getKnown());
-        assertEquals(0, report.getSkipped());
-        assertEquals(0, report.getRowCount());
+    private BackgroundImportReport snapshot(ImportReport report) {
+        ScanProgress progress = report.getProgress();
+        return new BackgroundImportReport(relativePath(report.getDirectory()), report.getOutcome(), report.getError(),
+                report.getPercent(), report.getAdded(), report.getKnown(), report.getSkipped(), report.getProcessed(),
+                progress == null ? null : progress.getFolders(), progress == null ? null : progress.getTotalFolders(),
+                progress == null ? null : progress.getTotalFiles(), rejections(report));
     }
 }

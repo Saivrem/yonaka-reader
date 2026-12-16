@@ -3,7 +3,6 @@ package org.dustyroom.be.library;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
-import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.ScanProgress;
@@ -55,16 +54,25 @@ public final class LibraryScanner {
      * @throws CancellationException if the caller cancels or interrupts the scan
      */
     public void scan(Path directory, BooleanSupplier cancelled, Consumer<ScanProgress> progress) throws IOException {
-        checkCancelled(cancelled);
-        Path root = directory.toAbsolutePath().normalize();
-        if (!Files.isDirectory(root, NOFOLLOW_LINKS)) {
-            throw new IOException(I18n.text("errors.select_a_real_folder_not_a_symbolic_link"));
-        }
+        scan(directory, cancelled, progress, _ -> {});
+    }
 
+    /**
+     * Notifies the caller of the resolved directory after successful discovery, even if it is empty.
+     *
+     * @throws IOException if the selected directory cannot be listed
+     * @throws CancellationException if the caller cancels or interrupts the scan
+     */
+    public void scan(Path directory, BooleanSupplier cancelled, Consumer<ScanProgress> progress,
+                     Consumer<Path> listedDirectory) throws IOException {
+        checkCancelled(cancelled);
+        Path root = LibraryPaths.realDirectory(directory);
         Set<Path> roots = Set.of(root);
         Map<Path, List<Path>> folders = new LinkedHashMap<>();
         discover(root, roots, folders, 0, true, cancelled, progress);
-        verify(root, roots, folders, cancelled, progress);
+        checkCancelled(cancelled);
+        listedDirectory.accept(root);
+        verify(root, roots, folders, List.of(), cancelled, progress);
     }
 
     /**
@@ -75,14 +83,23 @@ public final class LibraryScanner {
      * @throws CancellationException if the caller cancels or interrupts the refresh
      */
     public void refresh(List<Path> directories, BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
+        refresh(directories, List.of(), cancelled, progress);
+    }
+
+    /**
+     * Includes stored paths from other platforms as individual folder failures in the same report.
+     *
+     * @throws CancellationException if the caller cancels or interrupts the refresh
+     */
+    public void refresh(List<Path> directories, List<String> unreadable, BooleanSupplier cancelled,
+                        Consumer<ScanProgress> progress) {
         checkCancelled(cancelled);
         Set<Path> roots = directories
                 .stream()
-                .map(Path::toAbsolutePath)
-                .map(Path::normalize)
+                .map(directory -> refreshRoot(directory, cancelled))
                 .sorted(Comparator.comparing(Path::toString, NaturalOrderComparator.INSTANCE))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        if (roots.isEmpty()) {
+        if (roots.isEmpty() && unreadable.isEmpty()) {
             progress.accept(new ScanProgress("", 0, 0, 0, 0, null, 0, null));
             return;
         }
@@ -97,30 +114,46 @@ public final class LibraryScanner {
                 progress.accept(new ScanProgress(root.toString(), folders.size(), -1, found, -1, null, 0, "scan.failedFolder"));
             }
         }
-        verify(null, roots, folders, cancelled, progress);
+        verify(null, roots, folders, unreadable, cancelled, progress);
+    }
+
+    private static Path refreshRoot(Path directory, BooleanSupplier cancelled) {
+        checkCancelled(cancelled);
+        try {
+            return LibraryPaths.realDirectory(directory);
+        } catch (IOException exception) {
+            // Discovery rechecks every component and reports unavailable folders in normal scan order.
+            return directory.toAbsolutePath().normalize();
+        }
     }
 
     private static void verify(Path selected, Set<Path> roots, Map<Path, List<Path>> folders,
-                               BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
+                               List<String> unreadable, BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
         int total = folders.values()
                 .stream()
                 .mapToInt(List::size)
                 .sum();
+        int totalFolders = folders.size() + unreadable.size();
         int done = 0;
+        for (String path : unreadable) {
+            checkCancelled(cancelled);
+            done++;
+            progress.accept(new ScanProgress(path, done, totalFolders, 0, total, null, 0, "scan.failedFolder"));
+        }
         int files = 0;
         for (Map.Entry<Path, List<Path>> entry : folders.entrySet()) {
+            checkCancelled(cancelled);
             Path folder = entry.getKey();
             Path root = groupingRoot(roots, folder);
-            Path boundary = outermostRoot(roots, root);
             entry.getValue().sort(BY_NAME);
             int images = 0;
             for (Path file : entry.getValue()) {
                 checkCancelled(cancelled);
                 String path = displayPath(selected, file);
-                progress.accept(new ScanProgress(path, done, folders.size(), files, total, null, 0, null));
+                progress.accept(new ScanProgress(path, done, totalFolders, files, total, null, 0, null));
                 checkCancelled(cancelled);
 
-                String reason = rejection(boundary, file, cancelled);
+                String reason = rejection(file, cancelled);
                 checkCancelled(cancelled);
                 LibraryImport accepted = null;
                 if (reason == null) {
@@ -131,31 +164,16 @@ public final class LibraryScanner {
                     }
                 }
                 files++;
-                progress.accept(new ScanProgress(path, done, folders.size(), files, total, accepted,
+                progress.accept(new ScanProgress(path, done, totalFolders, files, total, accepted,
                         accepted == null ? 0 : 1, reason));
             }
 
             checkCancelled(cancelled);
             done++;
             LibraryImport group = images == 0 ? null : source(root, folder, folder);
-            progress.accept(new ScanProgress(displayPath(selected, folder), done, folders.size(), files, total, group, images, null));
+            progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total, group, images, null));
         }
         checkCancelled(cancelled);
-    }
-
-    // A nested root can extend discovery beyond its parent's two levels. Check links all
-    // the way from the outer selection, independently of which root groups this chapter.
-    private static Path outermostRoot(Set<Path> roots, Path root) {
-        if (roots.size() == 1) {
-            return root;
-        }
-        Path outermost = root;
-        for (Path parent = root.getParent(); parent != null; parent = parent.getParent()) {
-            if (roots.contains(parent)) {
-                outermost = parent;
-            }
-        }
-        return outermost;
     }
 
     private static Path groupingRoot(Set<Path> roots, Path folder) {
@@ -172,7 +190,6 @@ public final class LibraryScanner {
 
     private static int discover(Path start, Set<Path> roots, Map<Path, List<Path>> folders, int found,
                                 boolean relative, BooleanSupplier cancelled, Consumer<ScanProgress> progress) throws IOException {
-        Path boundary = outermostRoot(roots, start);
         Deque<Path> pending = new ArrayDeque<>();
         pending.add(start);
         while (!pending.isEmpty()) {
@@ -189,7 +206,7 @@ public final class LibraryScanner {
 
             boolean descend = roots.contains(folder) || roots.contains(folder.getParent());
             try {
-                if (!realFolder(boundary, folder)) {
+                if (!LibraryPaths.isDirectory(folder)) {
                     throw new NoSuchFileException(folder.toString());
                 }
                 try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
@@ -232,23 +249,6 @@ public final class LibraryScanner {
         }
     }
 
-    private static boolean realFolder(Path root, Path folder) {
-        if (!Files.isDirectory(root, NOFOLLOW_LINKS)) {
-            return false;
-        }
-        if (root.equals(folder)) {
-            return true;
-        }
-        Path current = root;
-        for (int level = root.getNameCount(); level < folder.getNameCount() - 1; level++) {
-            current = current.resolve(folder.getName(level));
-            if (!Files.isDirectory(current, NOFOLLOW_LINKS)) {
-                return false;
-            }
-        }
-        return Files.isDirectory(folder, NOFOLLOW_LINKS);
-    }
-
     private static boolean ignored(String name) {
         return name.startsWith("._") || name.equalsIgnoreCase("Thumbs.db") || name.equalsIgnoreCase("desktop.ini")
                 || Constants.FILTERED_PATH_PARTS
@@ -284,8 +284,8 @@ public final class LibraryScanner {
         return new LibraryImport(work.toString(), name(work), List.of(chapter));
     }
 
-    private static String rejection(Path root, Path file, BooleanSupplier cancelled) {
-        if (!realFolder(root, file.getParent()) || !Files.isRegularFile(file, NOFOLLOW_LINKS)) {
+    private static String rejection(Path file, BooleanSupplier cancelled) {
+        if (!LibraryPaths.isRegularFile(file)) {
             return "scan.unreadable";
         }
         String name = name(file);

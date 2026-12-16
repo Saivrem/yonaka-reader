@@ -3,6 +3,7 @@ package org.dustyroom.ui.support.library;
 import lombok.Getter;
 
 import java.util.List;
+import java.util.Map;
 
 @Getter
 final class BackgroundImportData {
@@ -17,4 +18,14 @@ final class BackgroundImportData {
     private String newChapter;
     private List<String> initial;
     private List<String> expanded;
+    private String shelf;
+    private String otherSpelling;
+    private String novel;
+    private String volume;
+    private String bonus;
+    private String standalone;
+    private String sibling;
+    private List<String> expandedVolume;
+    private List<String> expandedNovel;
+    private Map<String, BackgroundImportReport> reports;
 }

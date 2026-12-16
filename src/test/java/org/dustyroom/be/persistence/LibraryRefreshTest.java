@@ -1,9 +1,13 @@
 package org.dustyroom.be.persistence;
 
 import org.dustyroom.be.models.library.LibraryRefresh;
+import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.support.storage.LibraryRefreshFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
+import java.io.IOException;
 import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,6 +35,45 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     }
 
     @Test
+    void refreshOfAPortableProfileKeepsForeignParentsAndFindsTheLocalFolder() throws SQLException {
+        openPortableLibrary();
+
+        LibraryRefresh refresh = store().libraryRefresh();
+
+        assertPortableFolders(refresh);
+        reopen();
+        assertPortableFolders(store().libraryRefresh());
+    }
+
+    @Test
+    void unreadableSelectionsStillPreventImplicitRecovery() throws SQLException {
+        registerOnlyUnreadableFolders();
+
+        LibraryRefresh refresh = store().libraryRefresh();
+
+        assertOnlyUnreadableFolders(refresh);
+    }
+
+    @Test
+    void aMalformedSourceDoesNotPreventInspectionOfOtherChapters() throws IOException {
+        prepareAvailabilityCheck();
+
+        LibrarySnapshot snapshot = inspectLibrary();
+
+        assertOnlyReadableChapterAvailable(snapshot);
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void aStoredChapterBehindARedirectedParentStaysUnavailable() throws IOException {
+        redirectParentOfStoredChapter();
+
+        LibrarySnapshot snapshot = inspectLibrary();
+
+        assertRedirectedChapterUnavailable(snapshot);
+    }
+
+    @Test
     void existingSelectionsPreventRecoveryOfOtherFolders() throws SQLException {
         openUpgradedLibrary();
         rememberSelections();
@@ -52,7 +95,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     }
 
     @Test
-    void duplicateSelectionsKeepTheOriginalOrderAndNestedFolders() {
+    void duplicateSelectionsKeepTheOriginalOrderAndNestedFolders() throws SQLException {
         rememberSelections();
 
         reopen();
@@ -61,7 +104,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     }
 
     @Test
-    void removedWorkAndAllItsChaptersStayExcludedUntilExplicitReimport() {
+    void removedWorkAndAllItsChaptersStayExcludedUntilExplicitReimport() throws SQLException {
         prepareRemovedWork();
         rememberSelections();
         reopen();
@@ -74,7 +117,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     }
 
     @Test
-    void resetClearsFoldersAndExclusions() {
+    void resetClearsFoldersAndExclusions() throws SQLException {
         prepareRemovedWork();
         rememberSelections();
         assertSelectedFoldersAndExclusions();

@@ -26,6 +26,9 @@ The `root_directories` table stores the folders used by **Refresh** in this prof
 creates it empty when upgrading an older database. Explicit imports register their folders.
 If the table is still empty when you click **Refresh**, Reader saves the distinct parent
 directories of active book paths in one transaction, including paths on disconnected drives.
+Paths from another operating system stay in the profile. Reader lists them as unavailable
+and continues refreshing local folders. Stopping a scan cancels queued folder registrations.
+A database write already in progress can finish.
 Reset clears the folder list along with the library and leaves the directories on disk untouched.
 
 Storage locations:

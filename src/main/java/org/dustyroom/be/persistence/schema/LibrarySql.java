@@ -7,10 +7,9 @@ public class LibrarySql {
     public static final String REMEMBER_FOLDER = "INSERT INTO root_directories(path) VALUES(?) ON CONFLICT(path) DO NOTHING";
     public static final String SELECT_FOLDERS = "SELECT path FROM root_directories ORDER BY id";
     public static final String SELECT_ACTIVE_ROOTS = "SELECT root FROM library_works WHERE active=1 ORDER BY rowid";
-    public static final String SELECT_EXCLUDED_PATHS = """
-            SELECT root FROM library_works WHERE active=0
-            UNION ALL
-            SELECT c.source_path FROM library_chapters c JOIN library_works w ON w.id=c.work_id WHERE w.active=0
+    public static final String SELECT_REMOVED_ROOTS = "SELECT root FROM library_works WHERE active=0";
+    public static final String SELECT_OWNERS = """
+            SELECT c.source_path,w.root FROM library_chapters c JOIN library_works w ON w.id=c.work_id
             """;
     public static final String SELECT_WORKS = "SELECT * FROM library_works WHERE active=1 ORDER BY added_at DESC,id";
     public static final String SELECT_WORK = "SELECT * FROM library_works WHERE id=? AND active=1";

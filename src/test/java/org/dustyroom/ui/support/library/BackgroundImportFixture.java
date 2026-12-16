@@ -20,18 +20,29 @@ import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.table.TableModel;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.dustyroom.support.TestResources.json;
+import static org.dustyroom.support.storage.LibraryRefreshFixture.registeredFolders;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class BackgroundImportFixture extends SwingFixture {
@@ -44,13 +55,22 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     private Path database;
     protected Path root;
     protected Path series;
-    protected Path secondRoot;
+    private Path secondRoot;
+    private Path shelfRoot;
+    private Path novel;
+    private Path volume;
+    private boolean distinctRoots;
+    private LibraryWork retained;
     protected LibraryController controller;
 
     @BeforeEach
     final void prepareLibrary() throws IOException {
+        directory = directory.toRealPath();
         root = directory.resolve(data.getRoot());
         secondRoot = directory.resolve(data.getSecondRoot());
+        shelfRoot = directory.resolve(data.getShelf());
+        novel = shelfRoot.resolve(data.getNovel());
+        volume = novel.resolve(data.getVolume());
         series = Files.createDirectories(root.resolve(data.getSeries()));
         for (String archive : data.getArchives()) {
             ImageTestFixtures.writeZip(series.resolve(archive), data.getPage());
@@ -75,8 +95,70 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         openLibrary();
     }
 
-    protected final void prepareSecondFolder() throws IOException {
+    protected abstract boolean finished();
+
+    protected abstract BackgroundImportReport currentReport();
+
+    protected final void runAndAwait(Runnable action) {
+        Edt.run(action);
+        awaitReport();
+    }
+
+    private void awaitReport() {
+        await("background import")
+                .atMost(Duration.ofSeconds(10))
+                .until(() -> Edt.call(this::finished));
+    }
+
+    protected final void refresh() {
+        runAndAwait(this::clickRefresh);
+    }
+
+    protected final void importFolder() {
+        importFolder(root);
+    }
+
+    private void importFolder(Path path) {
+        runAndAwait(() -> controller.importFolder(path));
+    }
+
+    protected final void importMissingFolder() {
+        importFolder(secondRoot);
+    }
+
+    protected final void importEmptyFolder() throws IOException {
         Files.createDirectory(secondRoot);
+        importFolder(secondRoot);
+        checkReport("emptyImport");
+    }
+
+    protected final void stopQueuedRefresh(Runnable stop) throws InterruptedException {
+        CountDownLatch busy = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicReference<String> failure = new AtomicReference<>();
+        session.libraryTask(_ -> {
+            busy.countDown();
+            try {
+                if (!release.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting for Stop");
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(interrupted);
+            }
+            return true;
+        }, _ -> {}, failure::set);
+        try {
+            assertTrue(busy.await(5, TimeUnit.SECONDS), "Reader queue did not start");
+            Edt.run(() -> {
+                clickRefresh();
+                stop.run();
+            });
+        } finally {
+            release.countDown();
+        }
+        awaitReport();
+        assertNull(failure.get());
     }
 
     protected final void addNewTitle() throws IOException {
@@ -93,8 +175,130 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void hideSeries() {
+        hideBook(series);
+    }
+
+    protected final void hideNovel() {
+        hideBook(novel);
+    }
+
+    private void hideBook(Path path) {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            check.removeLibrary(check.libraryWorks().getFirst().getId());
+            check.removeLibrary(bookAt(check, path).getId());
+        }
+    }
+
+    private static LibraryWork bookAt(SqliteReaderStore check, Path path) {
+        return check.libraryWorks()
+                .stream()
+                .filter(work -> path.toString().equals(work.getRoot()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing book " + path));
+    }
+
+    protected final void importOverlappingBooks() throws IOException {
+        ImageTestFixtures.writeImage(volume, data.getPage());
+        Path chapter = volume.resolve(data.getBonus());
+        Files.createDirectories(chapter.getParent());
+        ImageTestFixtures.writeZip(chapter, data.getPage());
+        importFolder(shelfRoot);
+        importFolder(novel);
+        rememberBook(volume);
+    }
+
+    private void rememberBook(Path path) {
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            retained = bookAt(check, path);
+        }
+    }
+
+    protected final void addBonusChapter() throws IOException {
+        Path chapter = volume.resolve(data.getBonus()).resolveSibling(data.getNewChapter());
+        ImageTestFixtures.writeZip(chapter, data.getPage());
+    }
+
+    protected final void checkExpandedVolume() {
+        checkExpandedBook(data.getExpandedVolume());
+    }
+
+    protected final void prepareEarlierSpelling() throws IOException {
+        Files.createDirectories(novel);
+        ImageTestFixtures.writeZip(novel.resolve(data.getStandalone()), data.getPage());
+        Path alternate = directory.resolve(data.getOtherSpelling()).resolve(data.getNovel());
+        Path stored = Files.exists(alternate) ? alternate : novel;
+        String source = stored.resolve(data.getStandalone()).toString();
+        LibrarySource chapter = new LibrarySource(source, data.getStandalone(), false);
+        LibraryImport selection = new LibraryImport(stored.toString(), data.getNovel(), List.of(chapter));
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            retained = check.importWorks(List.of(selection)).getWorks().getFirst();
+        }
+        ImageTestFixtures.writeZip(novel.resolve(data.getSibling()), data.getPage());
+    }
+
+    protected final void checkEarlierSpelling() {
+        checkExpandedBook(data.getExpandedNovel());
+    }
+
+    private void checkExpandedBook(List<String> expected) {
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            List<LibraryWork> works = check.libraryWorks();
+            assertEquals(1, works.size());
+            LibraryWork current = works.getFirst();
+            assertEquals(retained.getId(), current.getId());
+            assertEquals(retained.getRoot(), current.getRoot());
+            assertEquals(retained.getTitle(), current.getTitle());
+            assertEquals(retained.getAddedAt(), current.getAddedAt());
+            assertEquals(expected, chapterNames(current));
+            assertTrue(current.getChapters().containsAll(retained.getChapters()), "Existing chapter identity");
+        }
+    }
+
+    protected final void importStandaloneAndSeries() throws IOException {
+        Files.createDirectories(novel);
+        Path standalone = novel.resolve(data.getStandalone());
+        ImageTestFixtures.writeZip(standalone, data.getPage());
+        importFolder(novel);
+        rememberBook(standalone);
+        ImageTestFixtures.writeZip(novel.resolve(data.getSibling()), data.getPage());
+        importFolder(shelfRoot);
+    }
+
+    protected final void checkStandalone() {
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            assertEquals(List.of(retained), check.libraryWorks());
+        }
+    }
+
+    protected final void importBothSpellings() throws IOException {
+        Files.createDirectory(shelfRoot);
+        ImageTestFixtures.writeZip(shelfRoot.resolve(data.getStandalone()), data.getPage());
+        Path alternate = directory.resolve(data.getOtherSpelling());
+        distinctRoots = !Files.exists(alternate);
+        if (distinctRoots) {
+            Files.createDirectory(alternate);
+            ImageTestFixtures.writeZip(alternate.resolve(data.getStandalone()), data.getPage());
+        }
+
+        importFolder(shelfRoot);
+        importFolder(alternate);
+        if (distinctRoots) {
+            rememberBook(alternate.resolve(data.getStandalone()));
+        }
+    }
+
+    protected final void hideOriginalArchive() {
+        hideBook(shelfRoot.resolve(data.getStandalone()));
+    }
+
+    protected final void checkCaseSensitiveRootsAndBooks() throws SQLException {
+        if (distinctRoots) {
+            checkFolders(List.of(shelfRoot, directory.resolve(data.getOtherSpelling())));
+            checkStandalone();
+            checkReport("distinctRoots");
+        } else {
+            checkFolders(List.of(shelfRoot));
+            checkEmptyShelf();
+            checkReport("sameRoot");
         }
     }
 
@@ -114,31 +318,42 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         }
     }
 
-    protected final void checkNoFoldersRemembered() {
-        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            assertEquals(List.of(), check.libraryRefresh().getFolders());
-        }
+    protected final void checkNoFoldersRemembered() throws SQLException {
+        checkFolders(List.of());
+    }
+
+    protected final void checkOriginalFolder() throws SQLException {
+        checkFolders(List.of(root));
+    }
+
+    private void checkFolders(List<Path> expected) throws SQLException {
+        List<String> paths = expected
+                .stream()
+                .map(Path::toString)
+                .toList();
+        assertEquals(paths, registeredFolders(database));
     }
 
     protected final void clickRefresh() {
-        Components.find(controller.panel(), JButton.class)
+        Components
+                .find(controller.panel(), JButton.class)
                 .filter(button -> I18n.text("ui.refresh").equals(button.getText()))
                 .findFirst()
                 .orElseThrow()
                 .doClick(0);
     }
 
-    protected final void checkUpdatedFolders() {
+    protected final void checkUpdatedFolders() throws SQLException {
         checkUpdatedFolders(List.of(root, secondRoot));
     }
 
-    protected final void checkRecoveredFolder() {
+    protected final void checkRecoveredFolder() throws SQLException {
         checkUpdatedFolders(List.of(root));
     }
 
-    private void checkUpdatedFolders(List<Path> folders) {
+    private void checkUpdatedFolders(List<Path> folders) throws SQLException {
+        checkFolders(folders);
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            assertEquals(folders, check.libraryRefresh().getFolders());
             Map<String, List<String>> expected = Map.of(data.getSeries(), data.getExpanded(),
                     data.getNewTitle(), List.of(data.getNewChapter()));
             Map<String, List<String>> actual = check.libraryWorks()
@@ -163,7 +378,8 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void stopOnFirstWork(Runnable stop) {
-        Edt.run(() -> Components.find(controller.panel(), JLabel.class)
+        Edt.run(() -> Components
+                .find(controller.panel(), JLabel.class)
                 .forEach(label -> label.addPropertyChangeListener("text", event -> {
                     if (I18n.text("library.workCount", 1).equals(event.getNewValue())) {
                         stop.run();
@@ -171,8 +387,32 @@ public abstract class BackgroundImportFixture extends SwingFixture {
                 })));
     }
 
-    protected final String emptyArchive() {
-        return root.relativize(series.resolve(data.getEmpty())).toString();
+    protected final void checkReport(String scenario) {
+        checkReport(scenario, Edt.call(this::currentReport));
+    }
+
+    protected final void checkReport(String scenario, BackgroundImportReport actual) {
+        BackgroundImportReport expected = data.getReports().get(scenario);
+        assertNotNull(expected, scenario);
+        assertEquals(expected, actual, scenario);
+    }
+
+    protected final String relativePath(Path path) {
+        if (path == null) {
+            return null;
+        }
+        Path relative = path.isAbsolute() ? directory.relativize(path) : path;
+        return relative.toString().replace(File.separatorChar, '/');
+    }
+
+    protected final List<List<String>> rejections(TableModel report) {
+        // Scanner failures and committed exclusions arrive in different EDT batches.
+        return IntStream
+                .range(0, report.getRowCount())
+                .mapToObj(row -> List.of(relativePath(Path.of((String) report.getValueAt(row, 0))),
+                        (String) report.getValueAt(row, 1)))
+                .sorted(Comparator.comparing(List::getFirst))
+                .toList();
     }
 
     protected final List<ScanProgress> completedEmptyScan() {
@@ -192,7 +432,8 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         checkStored(List.of(first));
         Edt.run(() -> {
             Components.layout(controller.panel());
-            JButton start = Components.find(controller.panel(), JButton.class)
+            JButton start = Components
+                    .find(controller.panel(), JButton.class)
                     .filter(button -> I18n.text("ui.start_reading").equals(button.getText()))
                     .findFirst()
                     .orElseThrow();

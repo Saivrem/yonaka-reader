@@ -26,10 +26,35 @@ class LibraryScannerTest extends ScanFixture {
         expectRefresh(scenario, roots);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/storage/library/scan-refresh-links.csv")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void avoidsRefreshRootsBehindASymbolicLink(String scenario, boolean includeOuterRoot) throws IOException {
+        expectLinkedRefreshSkipped(scenario, includeOuterRoot);
+    }
+
     @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
-    void avoidsNestedRefreshRootsBehindASymbolicLink() throws IOException {
-        expectLinkedRefreshSkipped();
+    void rejectsAnExplicitFolderBehindASymbolicLink() throws IOException {
+        prepareLinkedFolder();
+
+        assertThrows(IOException.class, this::scanLinkedFolder);
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void rechecksAncestorsAboveTheOnlyRootAfterDiscovery() throws IOException {
+        expectRedirectedRefreshSkipped();
+    }
+
+    @Test
+    void mergesCaseVariantsOnlyWhenTheyReferToTheSameFolder() throws IOException {
+        expectCaseAwareRefresh();
+    }
+
+    @Test
+    void reportsForeignPathsAndScansTheAvailableFolderWithSharedTotals() throws IOException {
+        expectMixedRefresh();
     }
 
     @Test

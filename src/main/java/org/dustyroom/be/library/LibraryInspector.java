@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 
@@ -24,10 +25,14 @@ public class LibraryInspector {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new CancellationException();
                 }
-                Path path = Path.of(chapter.getSource().getPath());
+                Optional<Path> local = LibraryPaths.localPath(chapter.getSource().getPath());
+                if (local.isEmpty()) {
+                    continue;
+                }
+                Path path = local.get();
                 boolean correctType = chapter.getSource().isDirectory()
-                        ? Files.isDirectory(path) : Files.isRegularFile(path);
-                if (Files.isReadable(path) && correctType) {
+                        ? LibraryPaths.isDirectory(path) : LibraryPaths.isRegularFile(path);
+                if (correctType && Files.isReadable(path)) {
                     available.add(chapter.getId());
                 }
             }

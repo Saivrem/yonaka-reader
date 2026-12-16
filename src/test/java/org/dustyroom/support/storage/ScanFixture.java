@@ -6,6 +6,7 @@ import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.ScanProgress;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.books.ImageTestFixtures;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.provider.Arguments;
 
@@ -24,9 +25,14 @@ import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public abstract class ScanFixture extends LanguageFixture {
-    @TempDir
     private Path directory;
+    private Path linkedFolder;
     private int checks;
+
+    @BeforeEach
+    final void chooseDirectory(@TempDir Path temporary) throws IOException {
+        directory = temporary.toRealPath();
+    }
 
     private Path createLibraryTree(String resource) throws IOException {
         ScanTree tree = json("/storage/library/scan-" + resource + ".json", ScanTree.class);
@@ -49,6 +55,9 @@ public abstract class ScanFixture extends LanguageFixture {
             Files.createDirectories(target.getParent());
             ImageTestFixtures.writePdf(target, 1);
         }
+        for (Map.Entry<String, String> link : tree.getLinks().entrySet()) {
+            Files.createSymbolicLink(root.resolve(link.getKey()), root.resolve(link.getValue()));
+        }
         return root;
     }
 
@@ -58,22 +67,64 @@ public abstract class ScanFixture extends LanguageFixture {
 
     protected static Stream<Arguments> refreshCases() {
         String[][] cases = json("/storage/library/scan-refresh-cases.json", String[][].class);
-        return Arrays.stream(cases)
+        return Arrays
+                .stream(cases)
                 .map(row -> Arguments.of(row[0], Arrays.copyOfRange(row, 1, row.length)));
     }
 
     protected final void expectRefresh(String scenario, String[] directories) throws IOException {
         Path root = createLibraryTree("refresh-input");
-        List<Path> roots = Arrays.stream(directories)
+        List<Path> roots = Arrays
+                .stream(directories)
                 .map(root::resolve)
                 .toList();
         assertRefresh(root, roots, scenario);
     }
 
-    protected final void expectLinkedRefreshSkipped() throws IOException {
+    protected final void prepareLinkedFolder() throws IOException {
         Path root = createLibraryTree("links-input");
-        Path alias = Files.createSymbolicLink(root.resolve("alias"), root.resolve("title"));
-        assertRefresh(directory, List.of(alias.resolve("volume/deeper"), root), "refresh-links");
+        linkedFolder = root.resolve("alias/volume/deeper");
+    }
+
+    protected final void scanLinkedFolder() throws IOException {
+        new LibraryScanner().scan(linkedFolder, () -> false, _ -> {});
+    }
+
+    protected final void expectLinkedRefreshSkipped(String scenario, boolean includeOuterRoot) throws IOException {
+        prepareLinkedFolder();
+        List<Path> roots = includeOuterRoot ? List.of(linkedFolder, directory.resolve("manga")) : List.of(linkedFolder);
+        assertRefresh(directory, roots, scenario);
+    }
+
+    protected final void expectRedirectedRefreshSkipped() throws IOException {
+        Path parent = createLibraryTree("refresh-input");
+        List<ScanProgress> events = new ArrayList<>();
+        new LibraryScanner().refresh(List.of(parent.resolve("Standalone")), () -> false, event -> {
+            if (event.getTotalFiles() >= 0 && event.getFiles() == 0) {
+                redirect(parent);
+            }
+            events.add(event);
+        });
+        assertEvents(parent, "refresh-redirected", events, true);
+    }
+
+    protected final void expectCaseAwareRefresh() throws IOException {
+        Path root = createLibraryTree("refresh-input");
+        Path original = root.resolve("Standalone");
+        Path variant = root.resolve("standalone");
+        boolean shared = Files.exists(variant) && Files.isSameFile(original, variant);
+        if (!shared) {
+            Files.createDirectory(variant);
+        }
+        assertRefresh(root, List.of(variant, original), shared ? "refresh-single" : "refresh-distinct");
+    }
+
+    protected final void expectMixedRefresh() throws IOException {
+        Path root = createLibraryTree("refresh-input");
+        String[] unreadable = json("/storage/library/scan-foreign-paths.json", String[].class);
+        List<ScanProgress> events = new ArrayList<>();
+        new LibraryScanner().refresh(List.of(root.resolve("Standalone")), List.of(unreadable), () -> false, events::add);
+        assertEvents(root, "refresh-mixed", events, true, unreadable);
     }
 
     private static void assertRefresh(Path base, List<Path> roots, String scenario) {
@@ -89,39 +140,39 @@ public abstract class ScanFixture extends LanguageFixture {
     protected final void expectReplacedTitleSkipped() throws IOException {
         Path root = createLibraryTree("links-input");
         Path title = root.resolve("title");
-        Files.createSymbolicLink(root.resolve("alias"), title);
-        Files.createSymbolicLink(title.resolve("loop"), root);
-        Files.createSymbolicLink(title.resolve("alias.zip"), title.resolve("volume/book.zip"));
-
         List<ScanProgress> events = new ArrayList<>();
         new LibraryScanner().scan(root, () -> false, event -> {
             if (event.getTotalFiles() >= 0 && event.getFolders() == 1) {
-                redirectTitle(title);
+                redirect(title);
             }
             events.add(event);
         });
         assertEvents(root, "links", events, false);
     }
 
-    private void redirectTitle(Path title) {
+    private void redirect(Path folder) {
         try {
-            Path moved = Files.move(title, directory.resolve("moved"));
-            Files.createSymbolicLink(title, moved);
+            Path moved = Files.move(folder, directory.resolve("moved"));
+            Files.createSymbolicLink(folder, moved);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
     }
 
     public static void expectScan(Path directory, String scenario) throws IOException {
+        Path root = directory.toRealPath();
         List<ScanProgress> events = new ArrayList<>();
-        new LibraryScanner().scan(directory, () -> false, events::add);
-        assertEvents(directory, scenario, events, false);
+        new LibraryScanner().scan(root, () -> false, events::add);
+        assertEvents(root, scenario, events, false);
     }
 
-    private static void assertEvents(Path directory, String scenario, List<ScanProgress> events, boolean absolute) {
+    private static void assertEvents(Path directory, String scenario, List<ScanProgress> events,
+                                     boolean absolute, String... unreadable) {
         ScanProgress[] steps = json("/storage/library/scan-" + scenario + ".json", ScanProgress[].class);
-        List<ScanProgress> expected = Arrays.stream(steps)
-                .map(event -> resolve(directory, event, absolute))
+        List<String> rawPaths = List.of(unreadable);
+        List<ScanProgress> expected = Arrays
+                .stream(steps)
+                .map(event -> rawPaths.contains(event.getPath()) ? event : resolve(directory, event, absolute))
                 .toList();
         assertEquals(expected, events, scenario);
     }

@@ -2,7 +2,6 @@ package org.dustyroom.ui.library;
 
 import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.ImportExitFixture;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
@@ -10,20 +9,20 @@ import java.nio.file.Path;
 
 import static javax.swing.JOptionPane.INFORMATION_MESSAGE;
 import static javax.swing.JOptionPane.WARNING_MESSAGE;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ImportExitPromptTest extends ImportExitFixture {
+    private ImportReport report;
+    private ImportExitPrompt prompt;
+
     @ParameterizedTest(name = "{2} changes to {3} in {1}")
     @CsvFileSource(resources = "/ui/import-exit.csv")
-    void successfulScanUpdatesTheSamePrompt(Path folder, String language, String question, String result) {
+    void successfulScanUpdatesTheSamePrompt(Path folder, String language, String question, String result,
+                                            boolean skipped) {
         Edt.run(() -> {
-            ImportReport report = new ImportReport(folder);
-            ImportExitPrompt prompt = new ImportExitPrompt(report);
-            selectLanguage(language);
-            checkQuestion(prompt, question);
+            openPrompt(folder, skipped);
+            checkQuestionIn(prompt, language, question);
 
-            report.finish(false, null);
-            prompt.finished();
+            finishScan(false, null);
 
             checkResult(prompt, result, INFORMATION_MESSAGE);
         });
@@ -33,25 +32,11 @@ class ImportExitPromptTest extends ImportExitFixture {
     @CsvFileSource(resources = "/ui/import-exit-actions.csv")
     void userCanStopOrCancel(String button, int choice) {
         Edt.run(() -> {
-            ImportExitPrompt prompt = new ImportExitPrompt(new ImportReport());
+            openRefreshPrompt();
 
             click(prompt, button);
 
-            assertEquals(choice, prompt.getValue());
-        });
-    }
-
-    @Test
-    void inaccessibleFoldersAreReportedInTheExitNotice() {
-        Edt.run(() -> {
-            ImportReport report = new ImportReport();
-            ImportExitPrompt prompt = new ImportExitPrompt(report);
-            report.update(skippedFolder);
-
-            report.finish(false, null);
-            prompt.finished();
-
-            checkResult(prompt, "import.quitSkipped", INFORMATION_MESSAGE);
+            checkChoice(prompt, choice);
         });
     }
 
@@ -59,13 +44,28 @@ class ImportExitPromptTest extends ImportExitFixture {
     @CsvFileSource(resources = "/ui/import-exit-interruptions.csv")
     void interruptedScanWaitsForAnExplicitChoice(boolean stopped, String error, String message) {
         Edt.run(() -> {
-            ImportReport report = new ImportReport();
-            ImportExitPrompt prompt = new ImportExitPrompt(report);
+            openRefreshPrompt();
 
-            report.finish(stopped, error);
-            prompt.finished();
+            finishScan(stopped, error);
 
             checkResult(prompt, message, WARNING_MESSAGE);
         });
+    }
+
+    private void openRefreshPrompt() {
+        openPrompt(null, false);
+    }
+
+    private void openPrompt(Path folder, boolean skipped) {
+        report = folder == null ? new ImportReport() : new ImportReport(folder);
+        prompt = new ImportExitPrompt(report);
+        if (skipped) {
+            report.update(skippedFolder);
+        }
+    }
+
+    private void finishScan(boolean stopped, String failure) {
+        report.finish(stopped, failure);
+        prompt.finished();
     }
 }

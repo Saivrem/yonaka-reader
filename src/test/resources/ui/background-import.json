@@ -9,5 +9,124 @@
   "newTitle": "new title",
   "newChapter": "first.cbz",
   "initial": ["2.zip", "10.zip"],
-  "expanded": ["2.zip", "10.zip", "vol1/chapter.zip"]
+  "expanded": ["2.zip", "10.zip", "vol1/chapter.zip"],
+  "shelf": "Shelf",
+  "otherSpelling": "shelf",
+  "novel": "Novel",
+  "volume": "vol2",
+  "bonus": "bonus/next.zip",
+  "standalone": "book.zip",
+  "sibling": "second.zip",
+  "expandedVolume": ["bonus/first.cbz", "bonus/next.zip"],
+  "expandedNovel": ["book.zip", "second.zip"],
+  "reports": {
+    "earlierSpelling": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 1, "known": 1, "skipped": 0, "processed": 2, "folders": 2, "totalFolders": 2, "totalFiles": 2,
+      "rejections": []
+    },
+    "initial": {
+      "directory": "manga", "outcome": "import.complete", "percent": 100,
+      "added": 2, "known": 0, "skipped": 1, "processed": 3, "folders": 2, "totalFolders": 2, "totalFiles": 3,
+      "rejections": [["title/empty.zip", "No supported pages"]]
+    },
+    "known": {
+      "directory": "manga", "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 2, "skipped": 1, "processed": 3, "folders": 2, "totalFolders": 2, "totalFiles": 3,
+      "rejections": [["title/empty.zip", "No supported pages"]]
+    },
+    "expanded": {
+      "directory": "manga", "outcome": "import.complete", "percent": 100,
+      "added": 1, "known": 2, "skipped": 1, "processed": 4, "folders": 3, "totalFolders": 3, "totalFiles": 4,
+      "rejections": [["title/empty.zip", "No supported pages"]]
+    },
+    "emptyImport": {
+      "directory": "more manga", "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 0, "processed": 0, "folders": 1, "totalFolders": 1, "totalFiles": 0,
+      "rejections": []
+    },
+    "twoFolders": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 2, "known": 2, "skipped": 1, "processed": 5, "folders": 5, "totalFolders": 5, "totalFiles": 5,
+      "rejections": [["manga/title/empty.zip", "No supported pages"]]
+    },
+    "removed": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 4, "processed": 4, "folders": 3, "totalFolders": 3, "totalFiles": 4,
+      "rejections": [
+        ["manga/title/10.zip", "Removed from the library"],
+        ["manga/title/2.zip", "Removed from the library"],
+        ["manga/title/empty.zip", "No supported pages"],
+        ["manga/title/vol1/chapter.zip", "Removed from the library"]
+      ]
+    },
+    "activeVolume": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 1, "known": 1, "skipped": 1, "processed": 3, "folders": 4, "totalFolders": 4, "totalFiles": 3,
+      "rejections": [["Shelf/Novel/vol2", "Removed from the library"]]
+    },
+    "activeStandalone": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 1, "skipped": 1, "processed": 2, "folders": 2, "totalFolders": 2, "totalFiles": 2,
+      "rejections": [["Shelf/Novel/second.zip", "Removed from the library"]]
+    },
+    "distinctRoots": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 1, "skipped": 1, "processed": 2, "folders": 2, "totalFolders": 2, "totalFiles": 2,
+      "rejections": [["Shelf/book.zip", "Removed from the library"]]
+    },
+    "sameRoot": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 1, "processed": 1, "folders": 1, "totalFolders": 1, "totalFiles": 1,
+      "rejections": [["Shelf/book.zip", "Removed from the library"]]
+    },
+    "noFolders": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 0, "processed": 0, "folders": 0, "totalFolders": 0, "totalFiles": 0,
+      "rejections": []
+    },
+    "onlyEmptyFolder": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 0, "processed": 0, "folders": 1, "totalFolders": 1, "totalFiles": 0,
+      "rejections": []
+    },
+    "newChapter": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 1, "known": 2, "skipped": 1, "processed": 4, "folders": 3, "totalFolders": 3, "totalFiles": 4,
+      "rejections": [["manga/title/empty.zip", "No supported pages"]]
+    },
+    "recovered": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 2, "known": 2, "skipped": 1, "processed": 5, "folders": 4, "totalFolders": 4, "totalFiles": 5,
+      "rejections": [["manga/title/empty.zip", "No supported pages"]]
+    },
+    "repeated": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 4, "skipped": 1, "processed": 5, "folders": 4, "totalFolders": 4, "totalFiles": 5,
+      "rejections": [["manga/title/empty.zip", "No supported pages"]]
+    },
+    "missing": {
+      "directory": "more manga", "outcome": "import.failed", "error": "Select a real folder, not a symbolic link.",
+      "percent": 0, "added": 0, "known": 0, "skipped": 0, "processed": 0, "rejections": []
+    },
+    "stoppedBeforeScan": {
+      "outcome": "import.stopped", "percent": 0, "added": 0, "known": 0, "skipped": 0, "processed": 0,
+      "rejections": []
+    },
+    "stoppedAfterFirst": {
+      "directory": "manga", "outcome": "import.stopped", "percent": 33,
+      "added": 1, "known": 0, "skipped": 0, "processed": 1, "folders": 1, "totalFolders": 2, "totalFiles": 3,
+      "rejections": []
+    },
+    "resumed": {
+      "directory": "manga", "outcome": "import.complete", "percent": 100,
+      "added": 1, "known": 1, "skipped": 1, "processed": 3, "folders": 2, "totalFolders": 2, "totalFiles": 3,
+      "rejections": [["title/empty.zip", "No supported pages"]]
+    },
+    "completedBeforeStop": {
+      "directory": "manga", "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 0, "processed": 0, "folders": 1, "totalFolders": 1, "totalFiles": 0,
+      "rejections": []
+    }
+  }
 }

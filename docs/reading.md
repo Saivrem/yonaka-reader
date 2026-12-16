@@ -198,11 +198,14 @@ for new titles and chapters in the background. Opening Library only checks the e
   `Manga`. Reader saves each distinct folder and scans it immediately. Once the list
   contains a folder, Refresh uses only the saved folders. Use **Add folder…** to include others.
   For a book consisting of loose images, the parent can also contain sibling folders.
-- One progress indicator and report cover the entire scan. Overlapping folders count once.
-  If a drive is disconnected, Reader lists the inaccessible folder in the report and continues
-  with the other folders. Reconnect the drive and click **Refresh** to try again.
-- Missing chapters keep their saved progress. Refresh leaves works you removed off the shelf.
-  Use **Add folder…** to restore them.
+- One progress indicator and report cover the entire scan. Reader counts overlapping folders once.
+  On a volume where `Shelf` and `shelf` refer to the same folder, either spelling works. On a
+  case-sensitive volume, Reader keeps the two folders separate.
+- Reader skips folders behind symbolic links, disconnected drives and paths from another operating
+  system. The report lists the unavailable paths. Reconnect a drive and click **Refresh** to retry.
+- Missing chapters keep their saved progress. Refresh leaves removed books off the shelf.
+  A folder can hold a chapter of one book and a separate series. Removing one book still lets
+  Refresh add chapters to the other. Use **Add folder…** to restore a removed book.
 
 Application reset in this version also clears the library, after confirmation, without deleting books.
 The additive library tables use their own schema version (1). Reader schema 2 remains
