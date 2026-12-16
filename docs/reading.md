@@ -147,16 +147,28 @@ Existing reading history is preserved by a transactional schema migration.
 ## Library
 
 Open **File → Home → Library** to build an explicit shelf, separate from Recently read.
-Use **Add folder…** to scan a library root. Each PDF, ZIP or CBZ directly in the root becomes a
-book named after the file. Loose images in the root share one book. Each immediate
-subfolder becomes a book containing its PDF and archive chapters in natural order and its loose
-images as one chapter. Deeper directories and symbolic links are skipped.
+Choose **Add folder…** and confirm the directory. Reader starts importing in the background.
+It checks the selected folder and two levels below it, skips symbolic links and leaves your files in place.
 
-Review book titles and select chapters before importing. A subfolder containing
-both images and archives starts unchecked so you can choose which to include. The preview reports
-archives that cannot be read or contain no supported pages. Scanning can
-be cancelled. Previously imported chapters keep their original book and reading state
-when the same files are found from another root.
+- Each PDF, ZIP or CBZ in the selected folder becomes a book. Loose images there share one book.
+- Each immediate subfolder is a work. It can include PDFs, archives, a chapter of loose images and
+  volumes in its own subfolders. Importing `manga` groups `manga/title/vol1/chapter.zip` and
+  `manga/title/vol2/chapter.zip` under **title**. The chapter names include the volume folder
+  and sort in natural order. Deeper subfolders are skipped.
+- While Reader finds files, the indicator at the top right shows activity. Once totals are known
+  it shows the percentage of files processed. Open it for the current path, folder and file counts,
+  added and known files, and a scrollable list of skipped paths and reasons. Several images can
+  count as several files but make up one chapter.
+- Reader checks archive entries for supported pages, opens PDFs to check the page count and checks
+  loose image headers. Damage inside a page can surface later while reading. Opening a folder of
+  images lists pages from disk again, so an unreadable image may still be encountered there.
+- Read while the import runs. Saved chapters appear in batches. **Stop import** keeps completed
+  batches. Quitting also stops the import. Open the indicator even at 100% to review reports from
+  this session. Use **Previous** and **Next** to switch reports.
+- One import runs at a time. **Add folder…** during an import opens the current report.
+  Repeating a scan later adds new chapters. Previously imported paths keep their original owner,
+  title and reading state, even when found from another root. Removed works can return when
+  explicitly imported again. Skipped files do not delete existing entries.
 
 Library and Recently read use the same card layout. In the library, click the cover or title
 to view chapters and their saved positions. **Continue reading** opens
@@ -191,8 +203,8 @@ Open **Options → Settings…** (Command+, on macOS, Ctrl+, elsewhere).
 - **Reading:** default direction, single/two-page mode and scale for newly opened books,
   plus thumbnail visibility. Existing books retain saved direction and spread mode;
   these defaults do not overwrite their progress. Original size starts at 100%.
-- **Library:** remember a folder and explicitly open the existing import preview with
-  **Scan / refresh…**. Apply alone does not scan. The preview includes the selected directory and its immediate subfolders.
+- **Library:** choose a folder and use **Scan / refresh…** to start the same background import.
+  **Apply** alone saves the folder preference. Close Settings to keep reading while the import runs.
 - **Data:** show/open the active folder or explicitly change it. An empty target receives
   the current profile; an existing SQLite profile is opened separately without merging.
   The reader closes after switching; launch it again. Books are never moved.

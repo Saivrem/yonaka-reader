@@ -1,0 +1,10 @@
+{
+  "root": "manga",
+  "series": "title",
+  "page": "page.png",
+  "archives": ["10.zip", "2.zip"],
+  "empty": "empty.zip",
+  "additional": "vol1/chapter.zip",
+  "initial": ["2.zip", "10.zip"],
+  "expanded": ["2.zip", "10.zip", "vol1/chapter.zip"]
+}

@@ -494,6 +494,10 @@ public class ViewerController implements SettingsHost, ViewerView {
         resetting = true;
         frame.setEnabled(false);
         frame.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        libraryController.stopImportThen(this::resetAndClose);
+    }
+
+    private void resetAndClose() {
         session.resetAndClose(() -> {
             themeMonitor.close();
             System.exit(0);
@@ -514,7 +518,8 @@ public class ViewerController implements SettingsHost, ViewerView {
             return;
         }
         themeMonitor.close();
-        session.close(() -> System.exit(0));
+        frame.setEnabled(false);
+        libraryController.stopImportThen(() -> session.close(() -> System.exit(0)));
     }
 
     public void exitFullscreen() {
@@ -636,8 +641,8 @@ public class ViewerController implements SettingsHost, ViewerView {
     }
 
     @Override
-    public void scanLibrary(Path directory) {
-        libraryController.importFolder(directory);
+    public void scanLibrary(Path directory, Component anchor) {
+        libraryController.importFromSettings(directory, anchor);
     }
 
     @Override
@@ -662,19 +667,23 @@ public class ViewerController implements SettingsHost, ViewerView {
             resetting = true;
             frame.setEnabled(false);
             themeMonitor.close();
-            session.close(() -> CompletableFuture.runAsync(() -> {
-                try {
-                    ProfileManager.switchProfile(StorageUtils.standardDirectory(), database, target, existing);
-                } catch (IOException exception) {
-                    throw new IllegalStateException(exception.getMessage(), exception);
-                }
-            }).whenComplete((_, failure) -> SwingUtilities.invokeLater(() -> {
-                if (failure != null) {
-                    DialogUtils.showError(frame, I18n.text("profile.failed", failure.getCause().getMessage()));
-                }
-                System.exit(failure == null ? 0 : 1);
-            })));
+            libraryController.stopImportThen(() -> switchProfile(target, existing));
         }));
+    }
+
+    private void switchProfile(Path target, boolean existing) {
+        session.close(() -> CompletableFuture.runAsync(() -> {
+            try {
+                ProfileManager.switchProfile(StorageUtils.standardDirectory(), database, target, existing);
+            } catch (IOException exception) {
+                throw new IllegalStateException(exception.getMessage(), exception);
+            }
+        }).whenComplete((_, failure) -> SwingUtilities.invokeLater(() -> {
+            if (failure != null) {
+                DialogUtils.showError(frame, I18n.text("profile.failed", failure.getCause().getMessage()));
+            }
+            System.exit(failure == null ? 0 : 1);
+        })));
     }
 
     void refreshShortcuts() {

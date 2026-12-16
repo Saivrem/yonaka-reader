@@ -1,0 +1,11 @@
+[
+  {"path":".","folders":1,"totalFolders":-1,"files":0,"totalFiles":-1},
+  {"path":"title","folders":2,"totalFolders":-1,"files":0,"totalFiles":-1},
+  {"path":"title/volume","folders":3,"totalFolders":-1,"files":0,"totalFiles":-1},
+  {"path":"title/volume","folders":3,"totalFolders":-1,"files":1,"totalFiles":-1},
+  {"path":".","folders":1,"totalFolders":3,"files":0,"totalFiles":1},
+  {"path":"title","folders":2,"totalFolders":3,"files":0,"totalFiles":1},
+  {"path":"title/volume/book.zip","folders":2,"totalFolders":3,"files":0,"totalFiles":1},
+  {"path":"title/volume/book.zip","folders":2,"totalFolders":3,"files":1,"totalFiles":1,"rejection":"scan.unreadable"},
+  {"path":"title/volume","folders":3,"totalFolders":3,"files":1,"totalFiles":1}
+]

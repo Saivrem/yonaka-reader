@@ -1,0 +1,13 @@
+{
+  "root": "manga",
+  "page": "invalid page to catch eager decoding",
+  "archives": {
+    "title/vol10/chapter.zip": "p.jpg",
+    "title/vol1/chapter.zip": "p.jpg",
+    "title/vol2/deeper/ignored.zip": "p.png",
+    "title/direct.cbz": "p.gif"
+  },
+  "files": {},
+  "pdfs": ["title/vol2/chapter.pdf"],
+  "images": ["title/vol1/page.png"]
+}

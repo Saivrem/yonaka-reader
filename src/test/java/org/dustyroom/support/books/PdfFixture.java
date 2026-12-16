@@ -10,13 +10,10 @@ import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.dustyroom.be.iterators.ImageIteratorException;
-import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.book.Picture;
-import org.dustyroom.be.models.library.LibraryImport;
-import org.dustyroom.be.models.library.LibraryScan;
-import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.support.TestResources;
+import org.dustyroom.support.storage.ScanFixture;
 import org.dustyroom.ui.loading.BookCoverLoader;
 
 import java.awt.Color;
@@ -117,13 +114,7 @@ public abstract class PdfFixture extends BookFixture {
     }
 
     protected void expectOnlyUnlockedBook() throws IOException {
-        String name = data.getUnlocked();
-        String file = directory.resolve(name).toString();
-        LibrarySource source = new LibrarySource(file, name, false);
-        LibraryImport book = new LibraryImport(file, name, List.of(source));
-        LibraryScan expected = new LibraryScan(List.of(book), List.of(data.getPasswordWarning()));
-
-        assertEquals(expected, new LibraryScanner().scan(directory, () -> false));
+        ScanFixture.expectScan(directory, "pdf");
     }
 
     protected Path scannedPage() throws IOException {

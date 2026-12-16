@@ -7,11 +7,16 @@
     "empty.zip": "readme.txt",
     "nested/1.zip": "p.gif",
     "nested/10.CBZ": "page.png",
-    "nested/deeper/ignored.zip": "page.png"
+    "__MACOSX/ignored.zip": "page.png"
   },
   "files": {
     "broken.zip": "broken",
-    "cover.png": "image decoding is deliberately deferred",
-    "nested/cover.jpg": "image"
-  }
+    "damaged.gif": "broken",
+    "corrupt.pdf": "broken",
+    "notes.txt": "extra notes",
+    ".DS_Store": "ignore",
+    "._book.zip": "ignore"
+  },
+  "pdfs": [],
+  "images": ["cover.png", "mismatch.jpg", "nested/cover.png", "nested/detail.png"]
 }

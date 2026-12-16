@@ -1,6 +1,7 @@
 package org.dustyroom.ui.support.library;
 
 import org.dustyroom.be.models.library.LibrarySnapshot;
+import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.ui.components.BookCard;
 import org.dustyroom.ui.library.LibraryController;
@@ -12,25 +13,39 @@ import org.dustyroom.ui.support.session.SessionView;
 import org.dustyroom.ui.utils.UiUtils;
 import org.junit.jupiter.api.AfterEach;
 
+import java.awt.Point;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
+import java.util.stream.IntStream;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class LibraryPanelFixture extends SwingFixture {
     protected final LibrarySnapshot firstImport = json("/ui/first-import.json", LibrarySnapshot.class);
+    private final LibraryUpdateData updates = json("/ui/library-updates.json", LibraryUpdateData.class);
+    protected final LibrarySnapshot existingSeries = updates.series();
+    protected final LibrarySnapshot beforeImport = updates.getBeforeImport();
+    protected final LibrarySnapshot committedSeries = updates.committedSeries();
     private final ShelfData shelf = json("/ui/shelf.json", ShelfData.class);
     private final AsyncViewerSession session = new AsyncViewerSession(new SessionView());
     protected LibraryPanel panel;
+    private JButton original;
 
     protected void openEmptyLibrary(ViewerTheme theme) {
         assertTrue(UiUtils.installTheme(theme));
@@ -46,13 +61,95 @@ public abstract class LibraryPanelFixture extends SwingFixture {
 
     protected void openChapters() {
         Components.layout(panel);
+        titleButton().doClick(0);
+        assertTrue(Components.find(panel, JTable.class).findAny().isPresent(), "Chapter list");
+    }
+
+    private JButton titleButton() {
         String title = firstImport.getWorks().getFirst().getTitle();
-        JButton book = Components.find(panel, JButton.class)
+        return Components.find(panel, JButton.class)
                 .filter(button -> title.equals(button.getText()))
                 .findFirst()
                 .orElseThrow();
-        book.doClick(0);
-        assertTrue(Components.find(panel, JTable.class).findAny().isPresent(), "Chapter list");
+    }
+
+    protected void selectChapterAndScroll() {
+        openChapters();
+        Components.layout(panel);
+        JTable table = table();
+        table.setRowSelectionInterval(updates.getSelectedRow(), updates.getSelectedRow());
+        JViewport viewport = (JViewport) table.getParent();
+        viewport.setViewPosition(new Point(0, updates.getScrollY()));
+        assertEquals(updates.getScrollY(), viewport.getViewPosition().y);
+    }
+
+    private JTable table() {
+        return Components.find(panel, JTable.class).findFirst().orElseThrow();
+    }
+
+    protected void insertEarlierChapter(BiConsumer<List<LibraryWork>, Set<String>> merge) {
+        LibrarySnapshot updated = updates.withEarlierChapter();
+        merge.accept(updated.getWorks(), updated.getAvailable());
+    }
+
+    protected void checkChapterPositionAndAvailability() {
+        Components.layout(panel);
+        JTable table = table();
+        List<Object> titles = IntStream.range(0, table.getRowCount())
+                .mapToObj(row -> table.getValueAt(row, 0))
+                .toList();
+        assertEquals(updates.getExpectedChapters(), titles);
+        for (int row = 0; row < table.getRowCount(); row++) {
+            assertEquals(updates.getAvailable(), table.getValueAt(row, 2), "Availability at row " + row);
+        }
+        assertEquals(updates.getExpectedSelection(), table.getValueAt(table.getSelectedRow(), 0));
+        JViewport viewport = (JViewport) table.getParent();
+        assertEquals(updates.getExpectedScrollY(), viewport.getViewPosition().y);
+    }
+
+    protected void narrowAndSortShelf() {
+        Components.find(panel, JTextField.class).findFirst().orElseThrow().setText(updates.getQuery());
+        List<? extends JComboBox<?>> choices = Components.find(panel, JComboBox.class)
+                .map(choice -> (JComboBox<?>) choice)
+                .toList();
+        choices.getFirst().setSelectedItem(updates.getFilter());
+        choices.getLast().setSelectedItem(updates.getSort());
+        checkTitles(updates.getOriginalTitles());
+        original = titleButton();
+    }
+
+    protected void importBatch(BiConsumer<List<LibraryWork>, Set<String>> merge) {
+        LibrarySnapshot batch = updates.getBatch();
+        merge.accept(batch.getWorks(), batch.getAvailable());
+    }
+
+    protected void checkFilteredShelf() {
+        checkTitles(updates.getFilteredTitles());
+        assertSame(original, titleButton(), "The same cover still belongs to the work");
+        openChapters();
+        LibraryWork updated = updates.getBatch().getWorks().getFirst();
+        assertEquals(updated.getChapters().size(), table().getRowCount());
+    }
+
+    protected void hideShelf() {
+        checkTitles(updates.getOriginalTitles());
+        panel.setVisible(false);
+    }
+
+    protected void checkDeferredUpdate() {
+        checkTitles(updates.getOriginalTitles());
+        panel.setVisible(true);
+        panel.showCollection();
+        checkTitles(updates.getAllTitles());
+    }
+
+    private void checkTitles(List<String> expected) {
+        Components.layout(panel);
+        List<String> titles = Components.find(panel, BookCard.class)
+                .sorted(Comparator.comparingInt(BookCard::getY).thenComparingInt(BookCard::getX))
+                .map(card -> Components.find(card, JButton.class).findFirst().orElseThrow().getText())
+                .toList();
+        assertEquals(expected, titles);
     }
 
     protected void checkShelfBackground() {

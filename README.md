@@ -10,7 +10,7 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.25.4 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.26.0 include Java. Building from source requires JDK 25.
 The standalone JAR runs on Java 25.
 
 Download the installer or portable package from the [latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
@@ -80,9 +80,13 @@ or file with an ambiguous name has its own group.
 Click a card to resume the saved page, direction and spread mode. Volumes in the
 same folder can share a card.
 
-Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…**,
-review the chapters to import, then use **Continue reading** to reopen the last
-chapter. Scroll through the cards to browse the collection. Opening Library again
+Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import all supported books in the background.
+You can read existing books and open new chapters as they appear. Click the progress indicator
+in the upper-right corner of Library to see counts, skipped paths and reasons or to stop the import.
+Reports stay available even at 100% until you quit. Adding the same folder again picks up new
+chapters and preserves earlier reading progress.
+
+Use **Continue reading** to reopen the last chapter. Scroll through the cards to browse the collection. Opening Library again
 returns to the top of the shelf.
 
 <p align="center">

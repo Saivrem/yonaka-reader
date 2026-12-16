@@ -1,0 +1,52 @@
+{
+  "initialChapters": ["02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"],
+  "beforeImport": {"works": [], "available": []},
+  "earlier": "01",
+  "selectedRow": 4,
+  "scrollY": 67,
+  "expectedChapters": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"],
+  "expectedSelection": "06",
+  "expectedScrollY": 99,
+  "available": "Available",
+  "query": "gRiD",
+  "filter": "ui.unread",
+  "sort": "ui.date_added",
+  "originalTitles": ["Grid"],
+  "filteredTitles": ["Grid lines", "Grid"],
+  "allTitles": ["Elsewhere", "Grid", "Grid lines", "Grid read"],
+  "batch": {
+    "works": [
+      {
+        "id": "grid",
+        "title": "Grid",
+        "root": "src/test/resources/motion",
+        "chapters": [
+          {"id": "first", "source": {"title": "Grid", "path": "src/test/resources/motion", "directory": true}},
+          {"id": "next", "source": {"title": "Next", "path": "Grid/Next.zip"}}
+        ]
+      },
+      {
+        "id": "lines",
+        "title": "Grid lines",
+        "root": "Lines",
+        "addedAt": 10,
+        "chapters": [{"id": "lines-1", "source": {"title": "Lines", "path": "Lines/1.zip"}}]
+      },
+      {
+        "id": "elsewhere",
+        "title": "Elsewhere",
+        "root": "Elsewhere",
+        "addedAt": 20,
+        "chapters": [{"id": "elsewhere-1", "source": {"title": "Elsewhere", "path": "Elsewhere/1.zip"}}]
+      },
+      {
+        "id": "read",
+        "title": "Grid read",
+        "root": "Read",
+        "addedAt": 30,
+        "chapters": [{"id": "read-1", "lastRead": 2, "source": {"title": "Read", "path": "Read/1.zip"}}]
+      }
+    ],
+    "available": ["next", "lines-1", "elsewhere-1", "read-1"]
+  }
+}

@@ -1,26 +1,32 @@
 package org.dustyroom.ui.library;
 
-import org.dustyroom.ui.i18n.UiText;
-import org.dustyroom.be.i18n.I18n;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
+import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.LibraryInspector;
-import org.dustyroom.be.library.LibraryScanner;
-import org.dustyroom.be.models.library.*;
+import org.dustyroom.be.models.library.LibraryChapter;
+import org.dustyroom.be.models.library.LibrarySnapshot;
+import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.ui.loading.AsyncViewerSession;
 import org.dustyroom.ui.loading.BackgroundTask;
 import org.dustyroom.ui.loading.BookCoverLoader;
 
 import javax.swing.*;
-import java.awt.*;
+import java.awt.Component;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
@@ -39,7 +45,10 @@ public final class LibraryController {
     private final Deque<LibraryCoverRequest> covers = new ArrayDeque<>();
     private boolean coverPending;
     private long request;
-    private boolean importing;
+    private final ImportButton imports = new ImportButton(this::stopImport);
+    private ImportWorker importing;
+    private final Map<String, LibraryWork> duringRefresh = new HashMap<>();
+    private final Set<String> availableDuringRefresh = new HashSet<>();
     private SwingWorker<LibrarySnapshot, Void> availability;
 
     public LibraryController(AsyncViewerSession session, Consumer<File> openBook) {
@@ -52,6 +61,9 @@ public final class LibraryController {
         long current = ++request;
         if (availability != null) {
             availability.cancel(true);
+            availability = null;
+            duringRefresh.clear();
+            availableDuringRefresh.clear();
         }
         invalidateCovers();
         panel.status("ui.checking_library");
@@ -63,13 +75,17 @@ public final class LibraryController {
                 if (current != request) {
                     return;
                 }
+                availability = null;
                 try {
-                    panel.showSnapshot(task.get());
+                    panel.showSnapshot(task.get(), List.copyOf(duringRefresh.values()), availableDuringRefresh);
                 } catch (CancellationException ignored) {
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException exception) {
                     error(I18n.text("errors.checkLibrary", exception.getCause().getMessage()));
+                } finally {
+                    duringRefresh.clear();
+                    availableDuringRefresh.clear();
                 }
             });
             availability.execute();
@@ -91,7 +107,7 @@ public final class LibraryController {
     }
 
     void cancelCover(LibraryChapter chapter) {
-        covers.removeIf(request -> request.chapter().equals(chapter));
+        covers.removeIf(request -> request.chapter().getId().equals(chapter.getId()));
     }
 
     private void pumpCover() {
@@ -134,6 +150,9 @@ public final class LibraryController {
         String message = I18n.text("library.remove", work.getTitle());
         if (JOptionPane.showConfirmDialog(panel, message,
                 I18n.text("ui.remove_from_library_label"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+            if (importing != null) {
+                importing.exclude(work);
+            }
             mutate(store -> store.removeLibrary(work.getId()));
         }
     }
@@ -150,7 +169,8 @@ public final class LibraryController {
     }
 
     void chooseFolder() {
-        if (importing) {
+        if (importing != null) {
+            imports.showReport(imports);
             return;
         }
         JFileChooser chooser = new JFileChooser();
@@ -162,76 +182,111 @@ public final class LibraryController {
         importFolder(chooser.getSelectedFile().toPath());
     }
 
-    public void importFolder(Path directory) {
-        if (importing) {
-            return;
-        }
-        File selected = directory.toFile();
-        importing = true;
-        JDialog progress = new JDialog(SwingUtilities.getWindowAncestor(panel), I18n.text("ui.scanning_folder"), Dialog.ModalityType.APPLICATION_MODAL);
-        JLabel label = UiText.label("library.scanning");
-        JButton cancel = UiText.button("ui.cancel");
-        progress.add(label, BorderLayout.CENTER);
-        progress.add(cancel, BorderLayout.SOUTH);
-        progress.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        SwingWorker<LibraryScan, Void> scan = new BackgroundTask<>(
-                cancelled -> new LibraryScanner().scan(selected.toPath(), cancelled),
-                task -> {
-                    importing = false;
-                    progress.dispose();
-                    try {
-                        preview(task.get());
-                    } catch (CancellationException ignored) {
-                    } catch (InterruptedException exception) {
-                        Thread.currentThread().interrupt();
-                    } catch (ExecutionException exception) {
-                        error(I18n.text("errors.scan", exception.getCause().getMessage()));
-                    }
-                });
-        cancel.addActionListener(_ -> scan.cancel(true));
-        progress.pack();
-        progress.setLocationRelativeTo(panel);
-        scan.execute();
-        progress.setVisible(true);
+    JButton importButton() {
+        return imports;
     }
 
-    private void preview(LibraryScan found) {
-        String warningsText = String.join("\n", found.warnings());
-        if (found.works().isEmpty()) {
-            error(I18n.text("library.noBooks", warningsText));
+    ImportReport currentReport() {
+        return imports.current();
+    }
+
+    public void importFolder(Path directory) {
+        if (importing != null) {
+            imports.showReport(imports);
             return;
         }
-        LibraryImportTableModel model = new LibraryImportTableModel(found.works());
-        JTable chapters = new JTable(model);
-        chapters.getColumnModel().getColumn(0).setMaxWidth(65);
-        chapters.putClientProperty("terminateEditOnFocusLost", true);
-        JPanel preview = new JPanel(new BorderLayout(8, 8));
-        JScrollPane scroll = new JScrollPane(chapters);
-        scroll.setPreferredSize(new Dimension(580, 300));
-        preview.add(scroll, BorderLayout.CENTER);
-        JTextArea explanation = new JTextArea(I18n.text("library.importHint", warningsText));
-        explanation.setEditable(false);
-        explanation.setLineWrap(true);
-        explanation.setWrapStyleWord(true);
-        JScrollPane warnings = new JScrollPane(explanation);
-        warnings.setPreferredSize(new Dimension(580, 85));
-        preview.add(warnings, BorderLayout.SOUTH);
-        while (JOptionPane.showConfirmDialog(panel, preview, I18n.text("ui.import_preview"), JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
-            if (chapters.isEditing()) {
-                chapters.getCellEditor().stopCellEditing();
-            }
-            List<LibraryImport> selected = model.selection();
-            boolean missingTitle = selected
-                    .stream()
-                    .anyMatch(work -> work.getTitle().isBlank());
-            if (selected.isEmpty() || missingTitle) {
-                error(I18n.text("library.selectionRequired"));
-                continue;
-            }
-            mutate(store -> store.importWorks(selected));
-            return;
+
+        ImportReport report = new ImportReport(directory.toAbsolutePath().normalize());
+        imports.start(report);
+        importing = new ImportWorker(this, session, report);
+        importing.execute();
+    }
+
+    public void importFromSettings(Path directory, Component anchor) {
+        if (importing == null) {
+            importFolder(directory);
         }
+        imports.showReport(anchor);
+    }
+
+    void updateImport() {
+        imports.refresh();
+    }
+
+    void stopImport() {
+        if (importing != null) {
+            importing.stop(null);
+        }
+    }
+
+    /** Keep the serial store open until any in-flight batch has reported its outcome. */
+    public void stopImportThen(Runnable close) {
+        if (importing == null) {
+            close.run();
+        } else {
+            importing.stop(close);
+        }
+    }
+
+    void importFinished() {
+        importing = null;
+        updateImport();
+    }
+
+    void committed(List<LibraryWork> works, Set<String> accepted) {
+        Set<String> available = new HashSet<>();
+        List<LibraryWork> restored = new ArrayList<>();
+        for (LibraryWork work : works) {
+            boolean unseen = panel.work(work.getId()) == null;
+            boolean checkOtherChapters = false;
+            for (LibraryChapter chapter : work.getChapters()) {
+                if (accepted.contains(chapter.getSource().getPath())) {
+                    available.add(chapter.getId());
+                } else if (unseen) {
+                    checkOtherChapters = true;
+                }
+            }
+            if (checkOtherChapters) {
+                restored.add(work);
+            }
+        }
+        merge(works, available);
+        if (!restored.isEmpty()) {
+            inspectRestored(restored);
+        }
+        updateImport();
+    }
+
+    private void merge(List<LibraryWork> works, Set<String> available) {
+        if (availability != null) {
+            // The full snapshot may have been read before these chapters were committed.
+            works.forEach(work -> duringRefresh.put(work.getId(), work));
+            availableDuringRefresh.addAll(available);
+        }
+        panel.mergeWorks(works, available);
+    }
+
+    private void inspectRestored(List<LibraryWork> restored) {
+        long current = request;
+        BackgroundTask<LibrarySnapshot> check = new BackgroundTask<>(_ -> LibraryInspector.inspect(restored), task -> {
+            if (current != request) {
+                return;
+            }
+            try {
+                Set<String> available = task.get().getAvailable();
+                List<LibraryWork> latest = restored
+                        .stream()
+                        .map(work -> panel.work(work.getId()))
+                        .filter(Objects::nonNull)
+                        .toList();
+                merge(latest, available);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException failure) {
+                error(I18n.text("errors.checkLibrary", failure.getCause().getMessage()));
+            }
+        });
+        check.execute();
     }
 
     private void error(String message) {

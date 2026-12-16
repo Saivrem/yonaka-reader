@@ -149,7 +149,7 @@ public final class SettingsDialog extends JDialog {
             }
             try {
                 Path root = Path.of(library.getText()).toAbsolutePath().normalize();
-                host.scanLibrary(root);
+                host.scanLibrary(root, scan);
             } catch (RuntimeException exception) {
                 error(I18n.text("errors.libraryPath", exception.getMessage()));
             }
