@@ -27,6 +27,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -148,15 +149,28 @@ public final class LibraryScanner {
             Path root = groupingRoot(roots, folder);
             List<Path> contents = entry.getValue();
             contents.sort(BY_NAME);
-            boolean mixed = mixedFormats(contents, cancelled);
-            int images = 0;
+
+            // Decide before publishing the first chapter, keeping each file's format for verification.
+            List<BookFormat> formats = new ArrayList<>(contents.size());
+            Set<BookFormat> supported = EnumSet.noneOf(BookFormat.class);
             for (Path file : contents) {
                 checkCancelled(cancelled);
+                BookFormat format = FileUtils.bookFormat(name(file));
+                formats.add(format);
+                supported.add(format);
+            }
+            supported.remove(BookFormat.UNKNOWN);
+            boolean mixed = supported.size() > 1;
+
+            int images = 0;
+            for (int index = 0; index < contents.size(); index++) {
+                checkCancelled(cancelled);
+                Path file = contents.get(index);
                 String path = displayPath(selected, file);
                 progress.accept(new ScanProgress(path, done, totalFolders, files, total, null, 0, null));
                 checkCancelled(cancelled);
 
-                BookFormat format = BookFormat.fromSource(name(file), false);
+                BookFormat format = formats.get(index);
                 String reason = mixed && format != BookFormat.UNKNOWN
                         ? "scan.mixedFormats" : rejection(file, format, cancelled);
                 checkCancelled(cancelled);
@@ -179,23 +193,6 @@ public final class LibraryScanner {
             progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total, group, images, null));
         }
         checkCancelled(cancelled);
-    }
-
-    // Decide before publishing the first chapter. A later file must never leave a partial mixed folder.
-    private static boolean mixedFormats(List<Path> files, BooleanSupplier cancelled) {
-        BookFormat first = BookFormat.UNKNOWN;
-        for (Path file : files) {
-            checkCancelled(cancelled);
-            BookFormat format = BookFormat.fromSource(name(file), false);
-            if (format == BookFormat.UNKNOWN) {
-                continue;
-            }
-            if (first != BookFormat.UNKNOWN && first != format) {
-                return true;
-            }
-            first = format;
-        }
-        return false;
     }
 
     private static Path groupingRoot(Set<Path> roots, Path folder) {
@@ -312,7 +309,7 @@ public final class LibraryScanner {
         }
         try {
             return switch (format) {
-                case ZIP, CBZ -> checkArchive(file, cancelled);
+                case ARCHIVE -> checkArchive(file, cancelled);
                 case PDF -> checkPdf(file);
                 case IMAGE -> checkImage(file);
                 case UNKNOWN -> "scan.unsupported";

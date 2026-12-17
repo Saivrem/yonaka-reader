@@ -7,6 +7,7 @@ import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -48,6 +49,11 @@ public class LibraryInspector {
             }
         }
         throw new IllegalStateException(I18n.text("errors.current_volume_no_longer_exists"));
+    }
+
+    /** Resolves a candidate only after checking its stored type and all path components. */
+    public static File availableFile(LibrarySource source) {
+        return isAvailable(source) ? new File(source.getPath()) : null;
     }
 
     /** Check just one chapter on the worker without reopening an archive or inspecting the shelf. */

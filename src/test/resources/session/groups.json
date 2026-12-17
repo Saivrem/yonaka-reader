@@ -2,8 +2,8 @@
   {
     "name": "An invalid archive path does not hide other recent books",
     "grouped": true,
-    "history": ["broken\u0000name/01.zip", "local/1.zip", "local/2.zip"],
-    "expected": [["broken\u0000name/01.zip"], ["local/1.zip", "local/2.zip"]]
+    "history": ["broken\u0000name/01.zip", "Backup__MACOSX/local/1.zip", "Backup__MACOSX/local/2.cbz"],
+    "expected": [["broken\u0000name/01.zip"], ["Backup__MACOSX/local/1.zip", "Backup__MACOSX/local/2.cbz"]]
   },
   {
     "name": "Library volumes share one card before the limit and keep only the chapters read",

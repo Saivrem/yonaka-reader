@@ -12,8 +12,8 @@ import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.direction.Direction;
+import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySource;
-import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.FitMode;
@@ -78,7 +78,9 @@ public final class AsyncViewerSession implements AutoCloseable {
     private boolean librarySelection;
     private List<PageRef> pages = List.of();
     private int pageIndex = -1;
+    private long frameRequest = -1;
     private VolumeBoundary volumeBoundary = ReaderSettings.defaults().getVolumeBoundary();
+    private boolean wrapVolumes;
     private boolean defaultTwoPageMode;
     private ReadingMode defaultReadingMode = MANGA;
     private FitMode defaultFitMode = FitMode.FIT_SCREEN;
@@ -354,6 +356,7 @@ public final class AsyncViewerSession implements AutoCloseable {
                 defaultReadingMode = snapshot.getDefaultReadingMode();
                 defaultFitMode = snapshot.getDefaultFitMode();
                 volumeBoundary = snapshot.getVolumeBoundary();
+                wrapVolumes = snapshot.isWrapVolumes();
             });
         }
     }
@@ -555,6 +558,7 @@ public final class AsyncViewerSession implements AutoCloseable {
             cache.clear();
             pageIndex = -1;
             displayedRequest = -1;
+            frameRequest = -1;
             lastSourceError = null;
             lastRememberedSource = null;
             removedActiveSource = null;
@@ -703,28 +707,25 @@ public final class AsyncViewerSession implements AutoCloseable {
         });
     }
 
-    private Optional<LibraryWork> currentSeries() {
-        // A background scan may have found the first subfolder since the reader opened the work.
-        if (!librarySelection) {
-            return Optional.empty();
-        }
-        return store.libraryWork(sourceIdOf(pages)).filter(LibraryWork::isMergeSubfolders);
+    private File adjacentVolume(Direction direction) {
+        // A scan may add the first subfolder while this chapter is open.
+        List<LibraryChapter> chapters = librarySelection ? store.seriesChapters(sourceIdOf(pages)) : List.of();
+        return source.adjacentVolume(direction, wrapVolumes, chapters);
     }
 
     private void switchVolume(Direction direction) {
-        submitInteractive((targetGeneration, requestId) -> {
-            Optional<LibraryWork> series = currentSeries();
-            PageRef selected;
-            if (series.isEmpty()) {
-                selected = direction == Direction.NEXT ? source.switchToNextVolume() : source.switchToPreviousVolume();
-            } else {
-                File target = source.adjacentChapter(series.get(), direction, true);
-                if (!isActive(targetGeneration)) {
-                    return;
-                }
-                selected = source.switchVolume(target);
+        submitInteractive(false, (targetGeneration, requestId) -> {
+            File target = adjacentVolume(direction);
+            if (!isActive(targetGeneration)) {
+                return;
+            }
+            if (target == null) {
+                stopAtBoundary(targetGeneration, requestId, direction, true);
+                return;
             }
 
+            postLoading(targetGeneration, requestId);
+            PageRef selected = source.switchVolume(target);
             List<PageRef> switchedPages = List.copyOf(source.pages());
             if (selected == null || switchedPages.isEmpty()) {
                 throw new IllegalStateException(I18n.text("ui.the_selected_volume_contains_no_pages"));
@@ -792,7 +793,6 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     private void turnPage(Direction direction) {
-        long previousRequest = latestRequest.get();
         submitInteractive(false, (targetGeneration, requestId) -> {
             int original = pageIndex;
             int next = pageIndex + 1;
@@ -800,27 +800,21 @@ public final class AsyncViewerSession implements AutoCloseable {
                 next++;
             }
             boolean boundary = direction == Direction.NEXT ? next >= pages.size() : pageIndex == 0;
-            boolean showHint = boundary && volumeBoundary == VolumeBoundary.STOP;
             if (boundary && volumeBoundary != VolumeBoundary.WRAP) {
-                if (volumeBoundary == VolumeBoundary.NEXT_VOLUME) {
-                    Optional<LibraryWork> series = currentSeries();
-                    File adjacent = series.isPresent() ? source.adjacentChapter(series.get(), direction, false)
-                            : source.adjacentVolume(direction);
+                boolean continueReading = volumeBoundary == VolumeBoundary.NEXT_VOLUME;
+                if (continueReading) {
+                    File adjacent = adjacentVolume(direction);
                     if (adjacent != null) {
                         postLoading(targetGeneration, requestId);
                         openOnWorker(adjacent, targetGeneration, requestId, direction, null, librarySelection);
                         return;
                     }
                 }
-                // Keep the displayed page, scroll and GIF timeline on an ignored keypress.
-                // A previous turn still awaiting display must publish its frame instead.
-                if (displayedRequest == previousRequest && latestRequest.compareAndSet(requestId, previousRequest)) {
-                    if (showHint) {
-                        postBoundaryHint(targetGeneration, previousRequest, direction);
-                    }
-                    return;
-                }
-            } else if (direction == Direction.NEXT) {
+                stopAtBoundary(targetGeneration, requestId, direction, continueReading);
+                return;
+            }
+
+            if (direction == Direction.NEXT) {
                 pageIndex = boundary ? 0 : next;
             } else {
                 movePrevious();
@@ -829,14 +823,35 @@ public final class AsyncViewerSession implements AutoCloseable {
             try {
                 postLoading(targetGeneration, requestId);
                 renderAndPublish(targetGeneration, requestId);
-                if (showHint) {
-                    postBoundaryHint(targetGeneration, requestId, direction);
-                }
             } catch (RuntimeException error) {
                 pageIndex = original;
                 throw error;
             }
         });
+    }
+
+    private void stopAtBoundary(long targetGeneration, long requestId, Direction direction, boolean book) {
+        if (!isLatest(targetGeneration, requestId)) {
+            return;
+        }
+
+        // Repeated boundary commands keep the current frame. A pending turn still needs to publish its own.
+        if (displayedRequest == frameRequest) {
+            if (!latestRequest.compareAndSet(requestId, frameRequest)) {
+                return;
+            }
+        } else {
+            postLoading(targetGeneration, requestId);
+            renderAndPublish(targetGeneration, requestId);
+        }
+
+        String key;
+        if (book) {
+            key = direction == Direction.NEXT ? "ui.end_of_book" : "ui.beginning_of_book";
+        } else {
+            key = direction == Direction.NEXT ? "ui.last_page_label" : "ui.first_page_label";
+        }
+        postBoundaryHint(targetGeneration, frameRequest, key);
     }
 
     private void movePrevious() {
@@ -861,6 +876,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     private void renderAndPublish(long targetGeneration, long requestId, BufferedImage initialImage) {
+        frameRequest = requestId;
         if (twoPageMode && shiftedPairing) {
             int anchor = spreadAnchor(pageIndex);
             if (anchor != pageIndex) {
@@ -1033,10 +1049,10 @@ public final class AsyncViewerSession implements AutoCloseable {
         });
     }
 
-    private void postBoundaryHint(long targetGeneration, long requestId, Direction direction) {
+    private void postBoundaryHint(long targetGeneration, long requestId, String key) {
         uiExecutor.execute(() -> {
             if (isLatest(targetGeneration, requestId)) {
-                view.showBoundaryHint(direction == Direction.NEXT ? I18n.text("ui.last_page_label") : I18n.text("ui.first_page_label"));
+                view.showBoundaryHint(I18n.text(key));
             }
         });
     }

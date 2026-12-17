@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import static org.dustyroom.be.utils.FileUtils.*;
@@ -39,6 +40,11 @@ public class FileImageIterator extends VolumePageIterator {
         super("image.foreignSelection");
         this.pendingFile = normalize(file);
         init();
+    }
+
+    @Override
+    public Predicate<File> volumeFilter() {
+        return containsImages;
     }
 
     @Override

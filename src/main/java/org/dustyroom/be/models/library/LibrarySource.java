@@ -5,7 +5,6 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import org.dustyroom.be.models.book.BookFormat;
 
 @Getter
 @EqualsAndHashCode
@@ -15,10 +14,6 @@ public final class LibrarySource {
     private String path;
     private String title;
     private boolean directory;
-
-    public BookFormat getFormat() {
-        return BookFormat.fromSource(path, directory);
-    }
 
     @Builder
     public LibrarySource(String path, String title, boolean directory) {

@@ -165,10 +165,10 @@ final class SqliteLibraryStore implements LibraryStore {
     }
 
     @Override
-    public Optional<LibraryWork> libraryWork(String sourceId) {
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SOURCE_WORK, sourceId);
+    public List<LibraryChapter> seriesChapters(String sourceId) {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SERIES_ID, sourceId);
              ResultSet row = sql.executeQuery()) {
-            return row.next() ? Optional.of(readWork(row)) : Optional.empty();
+            return row.next() ? chapters(row.getString("id")) : List.of();
         } catch (SQLException exception) {
             throw failure(exception);
         }

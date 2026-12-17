@@ -30,6 +30,8 @@ import java.util.Set;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     private final SeriesNavigationData data = series();
@@ -52,7 +54,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     final void prepareReader() throws IOException {
         work = directory.toRealPath().resolve(data.getLibrary()).resolve(data.getWork());
         for (String name : data.getChapters().values()) {
-            writeChapter("zip", name);
+            writeChapter("archives", name);
         }
         ReaderStore connection = openStore();
         try {
@@ -82,6 +84,14 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         });
     }
 
+    protected final void importSeriesWithPdf() throws IOException {
+        writeChapter("pdf", data.getSupplement());
+        importSeries();
+
+        String path = work.resolve(data.getSupplement()).toString();
+        assertTrue(store().librarySource(path).isPresent(), path);
+    }
+
     protected final void registerOnly(String name) {
         LibrarySource source = new LibrarySource(chapter(name).toString(), data.getChapters().get(name), false);
         store().importLibrary(new LibraryImport(work.toString(), data.getWork(), List.of(source)));
@@ -89,7 +99,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
 
     protected final void openFlatBook() throws IOException {
         String name = data.getOpening();
-        writeChapter("zip", name);
+        writeChapter("archives", name);
         Path opening = work.resolve(name);
         LibrarySource chapter = new LibrarySource(opening.toString(), name, false);
         store().importLibrary(new LibraryImport(work.toString(), data.getWork(), List.of(chapter)));
@@ -133,7 +143,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
                     ImageTestFixtures.writeImage(target, page);
                 }
             }
-            case "zip", "cbz" -> ImageTestFixtures.writeZip(target, pages.toArray(String[]::new));
+            case "archives" -> ImageTestFixtures.writeZip(target, pages.toArray(String[]::new));
             case "pdf" -> ImageTestFixtures.writePdf(target, pages.size());
             default -> throw new IllegalArgumentException(format);
         }
@@ -157,6 +167,21 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
 
     protected final void setBoundary(VolumeBoundary boundary) {
         reader.configureDefaults(ReaderSettings.defaults().setVolumeBoundary(boundary));
+    }
+
+    protected final void enableVolumeWrapping() {
+        reader.configureDefaults(ReaderSettings.defaults().setWrapVolumes(true));
+    }
+
+    protected final void expectBookBoundary(Runnable action, String hints) {
+        ViewerFrame displayed = frame();
+        int loading = view.loading.get();
+
+        action.run();
+
+        assertSame(displayed, frame(), "The displayed page must remain untouched");
+        assertEquals(loading, view.loading.get(), "Loading notifications");
+        assertEquals(session.getMessages().get(hints), view.hints, "Boundary hints");
     }
 
     protected final void turnPastEnd() {

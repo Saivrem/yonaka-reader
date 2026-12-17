@@ -1,6 +1,7 @@
 package org.dustyroom.be.library;
 
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
 import org.dustyroom.be.models.library.LibraryRefresh;
@@ -29,9 +30,9 @@ public interface LibraryStore {
         return Optional.empty();
     }
 
-    /** Returns the active owner of this source, with its chapters in shelf order. */
-    default Optional<LibraryWork> libraryWork(String sourceId) {
-        return Optional.empty();
+    /** Returns chapters in shelf order, or an empty list when local folder order applies. */
+    default List<LibraryChapter> seriesChapters(String sourceId) {
+        return List.of();
     }
 
     /**

@@ -7,15 +7,14 @@
     "readingMode": "MANGA", "twoPageMode": false, "shiftedPairing": false
   },
   "page": "page.png",
-  "archives": ["10.zip", "2.zip"],
+  "archives": ["10.zip", "2.cbz"],
   "empty": "empty.zip",
-  "differentFormat": "extra.cbz",
   "additional": "vol1/chapter.zip",
   "secondRoot": "more manga",
   "newTitle": "new title",
   "newChapter": "first.zip",
-  "initial": ["2.zip", "10.zip"],
-  "expanded": ["2.zip", "10.zip", "vol1/chapter.zip"],
+  "initial": ["2.cbz", "10.zip"],
+  "expanded": ["2.cbz", "10.zip", "vol1/chapter.zip"],
   "shelf": "Shelf",
   "otherSpelling": "shelf",
   "novel": "Novel",
@@ -37,9 +36,9 @@
       "added": 0, "known": 0, "skipped": 4, "processed": 4, "folders": 2, "totalFolders": 2, "totalFiles": 4,
       "rejections": [
         ["manga/title/10.zip", "Cannot identify the book because this folder contains mixed file formats."],
-        ["manga/title/2.zip", "Cannot identify the book because this folder contains mixed file formats."],
+        ["manga/title/2.cbz", "Cannot identify the book because this folder contains mixed file formats."],
         ["manga/title/empty.zip", "Cannot identify the book because this folder contains mixed file formats."],
-        ["manga/title/extra.cbz", "Cannot identify the book because this folder contains mixed file formats."]
+        ["manga/title/page.png", "Cannot identify the book because this folder contains mixed file formats."]
       ]
     },
     "earlierSpelling": {
@@ -87,7 +86,7 @@
       "added": 0, "known": 0, "skipped": 4, "processed": 4, "folders": 3, "totalFolders": 3, "totalFiles": 4,
       "rejections": [
         ["manga/title/10.zip", "Removed from the library"],
-        ["manga/title/2.zip", "Removed from the library"],
+        ["manga/title/2.cbz", "Removed from the library"],
         ["manga/title/empty.zip", "No supported pages"],
         ["manga/title/vol1/chapter.zip", "Removed from the library"]
       ]

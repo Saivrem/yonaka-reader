@@ -8,10 +8,8 @@ import java.util.stream.Stream;
 @UtilityClass
 public class Constants {
     public static final String PDF_EXTENSION = "pdf";
-    public static final String ZIP_EXTENSION = "zip";
-    public static final String CBZ_EXTENSION = "cbz";
     public static final List<String> IMAGE_FORMATS = List.of("jpg", "jpeg", "png", "gif");
-    public static final List<String> ARCHIVE_FORMATS = List.of(ZIP_EXTENSION, CBZ_EXTENSION);
+    public static final List<String> ARCHIVE_FORMATS = List.of("zip", "cbz");
     public static final String[] SUPPORTED_FORMATS = Stream.concat(
             IMAGE_FORMATS.stream(),
             Stream.concat(ARCHIVE_FORMATS.stream(), Stream.of(PDF_EXTENSION))

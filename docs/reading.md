@@ -65,8 +65,9 @@ See the [illustrated toolbar guide](../README.md#toolbar-controls) for each butt
 - Vector navigation icons replace font-dependent symbols and emoji.
 - The toolbar has dedicated buttons for fit, zoom and reading direction. Hover over a button for its action and shortcut.
 - Scale, two-page spread, reading direction and fullscreen states stay synchronized between toolbar, menus and shortcuts.
-- Reading controls become available after a book opens. By default, Next on the last page or Previous on the first page keeps the current page and briefly shows “Last page” or “First page”. In Settings → Reading, choose Do nothing, wrap within the volume, or continue into the adjacent volume. At the ends of a series the reader stays on the page.
-- When you open a file directly, including through **Open With** or drag and drop, the file determines the sequence. JPEG, PNG and GIF pages share one natural order in their folder. ZIP, CBZ and PDF each have their own order among files in the same folder. Opening an archive directly keeps that local order even if the archive belongs to a library series.
+- Reading controls become available after a book opens. By default, Next on the last page or Previous on the first page keeps the current page and briefly shows “Last page” or “First page”. In **Settings → Reading**, choose **Do nothing**, **Wrap pages within the volume** or **Continue into the adjacent volume**.
+- **Previous Volume** and **Next Volume** stop at the ends of the book by default. Reader keeps your page and shows “Beginning of book” or “End of book”. Enable **Wrap volumes** in **Settings → Reading** to go from the last volume to the first and from the first to the last. The same rule applies when a page turn continues into the adjacent volume. The checkbox leaves your page setting unchanged.
+- When you open a file directly, including through **Open With** or drag and drop, the file determines the sequence. JPEG, PNG and GIF pages share one natural order in their folder. ZIP and CBZ archives share a sequence, while PDFs follow their own order. Opening an archive directly keeps that local order even if the archive belongs to a library series.
 - Press **Escape** to leave fullscreen and continue reading in the window.
 
 ## Page thumbnails
@@ -153,7 +154,7 @@ Choose **Add folder…** and confirm the directory. Reader starts importing in t
 It checks the selected folder and two levels below it, skips symbolic links and leaves your files in place.
 
 - Reader checks each folder separately. Keep one kind of source per folder. All supported loose
-  images count as one kind. ZIP, CBZ and PDF each count separately. Even a loose cover image
+  images count as one kind, ZIP and CBZ together form another, and PDFs form a third. Even a loose cover image
   next to a ZIP makes the folder mixed. Reader skips the files in a mixed folder, lists them in
   the report and continues with other folders, including its subfolders within the scan depth.
   Unsupported files such as RAR are skipped individually and do not make the folder mixed.
@@ -163,8 +164,8 @@ It checks the selected folder and two levels below it, skips symbolic links and 
   and sort in natural order. Selecting `title` itself makes each volume a separate work.
   Deeper subfolders are skipped.
 - Open a book with volume folders from Library, Home or Open Recent to follow its chapter list.
-  Previous and next volume cycle through available chapters of the same kind in shelf order.
-  Automatic continuation stops at either end of the book. For an older library, use **Refresh**
+  Previous and next volume follow available chapters of the same kind in shelf order.
+  Reader skips unavailable chapters and empty image folders. For an older library, use **Refresh**
   or import its folder again to enable this order for existing books.
 - While Reader finds files, the indicator at the top right shows activity. Once totals are known
   it shows the percentage of files processed. Open it for the current path, folder and file counts,

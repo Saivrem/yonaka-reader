@@ -454,8 +454,8 @@ public abstract class BackgroundImportFixture extends SwingFixture {
                 .toList();
     }
 
-    protected final void addDifferentArchiveFormat() throws IOException {
-        ImageTestFixtures.writeZip(series.resolve(data.getDifferentFormat()), data.getPage());
+    protected final void addLooseImage() throws IOException {
+        ImageTestFixtures.writeImage(series, data.getPage());
     }
 
     protected final void addNestedArchive() throws IOException {
