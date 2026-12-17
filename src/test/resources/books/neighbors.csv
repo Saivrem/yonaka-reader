@@ -1,9 +1,9 @@
-volume1.zip,,volume2.ZIP
-volume2.ZIP,volume1.zip,volume10.zip
-volume10.zip,volume2.ZIP,
-volume0.CbZ,,volume3.cbz
-volume3.cbz,volume0.CbZ,volume12.CBZ
-volume12.CBZ,volume3.cbz,
+volume0.CbZ,,volume1.zip
+volume1.zip,volume0.CbZ,volume2.ZIP
+volume2.ZIP,volume1.zip,volume3.cbz
+volume3.cbz,volume2.ZIP,volume10.zip
+volume10.zip,volume3.cbz,volume12.CBZ
+volume12.CBZ,volume10.zip,
 volume5.pdf,,volume9.PDF
 volume9.PDF,volume5.pdf,
 volume4.cbz,,volume7.PDF

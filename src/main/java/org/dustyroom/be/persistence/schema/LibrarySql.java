@@ -16,9 +16,9 @@ public class LibrarySql {
             SELECT c.source_path,c.title,c.directory FROM library_chapters c JOIN library_works w ON w.id=c.work_id
             WHERE c.source_path=? AND w.active=1
             """;
-    public static final String SELECT_SOURCE_WORK = """
-            SELECT w.* FROM library_works w JOIN library_chapters c ON c.work_id=w.id
-            WHERE c.source_path=? AND w.active=1
+    public static final String SELECT_SERIES_ID = """
+            SELECT w.id FROM library_works w JOIN library_chapters c ON c.work_id=w.id
+            WHERE c.source_path=? AND w.active=1 AND w.merge_subfolders=1
             """;
     public static final String MERGE_SUBFOLDERS = "UPDATE library_works SET merge_subfolders=1 WHERE id=?";
     public static final String SELECT_CHAPTERS = """

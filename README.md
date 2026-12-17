@@ -10,7 +10,7 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.27.0 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.27.1 include Java. Building from source requires JDK 25.
 The standalone JAR runs on Java 25.
 
 Download the installer or portable package from the [latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
@@ -65,6 +65,10 @@ While reading, use `←` / `→` or `Page Up` / `Page Down` to turn pages and `W
 Pan a magnified page with the wheel, trackpad or scrollbars, or drag the page with the left or middle mouse button. Ctrl/Command+wheel and macOS pinch zoom around the pointer on the page. Toolbar and keyboard zoom keep the center in view.
 Text fields keep their typing and editing keys. See [Keyboard shortcuts](docs/reading.md#keyboard-shortcuts) for the full list or change them in **Settings → Shortcuts**.
 
+By default, **Previous volume** and **Next volume** stop at the beginning and end of the book.
+Enable **Settings → Reading → Wrap volumes** to go from the last volume to the first and back.
+This also applies when you choose to continue into the adjacent volume by turning a page.
+
 ## Bookmarks
 
 Choose **Bookmarks → Add bookmark…** or click the ribbon with a plus beside the page grid.
@@ -85,8 +89,9 @@ chapters in different volume folders of one library book share a card.
 Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import books in the background.
 For `Manga/Title/Volume 1/04.zip` and `Manga/Title/Volume 2/05.zip`, add **Manga**.
 Open **Title** from Library or Home to step from chapter 4 to chapter 5.
-Keep loose images, ZIP, CBZ and PDF in separate folders. The scan skips files in folders
-that mix these formats and explains why in the report. [How the reader groups chapters](docs/reading.md#library).
+ZIP and CBZ archives can share a folder and follow one natural order. Keep PDFs and loose
+images in separate folders. The scan report explains which files were skipped in mixed folders.
+[How the reader groups chapters](docs/reading.md#library).
 You can read existing books and open new chapters as they appear. Click the progress indicator
 in the upper-right corner of Library to see counts, skipped paths and reasons or to stop the import.
 Reports stay available even at 100% until you quit. If you close Reader during an import

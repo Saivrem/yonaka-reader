@@ -42,6 +42,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         reopen();
 
         assertEquals(List.of(seriesBeforeUpgrade.setMergeSubfolders(false)), store().libraryWorks());
+        assertEquals(List.of(), store().seriesChapters(data.getSeries().getSources().getFirst().getPath()));
         assertNoRecentOwners();
     }
 
@@ -65,7 +66,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     protected final void assertMergedSeries() {
         assertEquals(List.of(seriesBeforeUpgrade), store().libraryWorks());
         for (LibrarySource source : data.getSeries().getSources()) {
-            assertEquals(seriesBeforeUpgrade, store().libraryWork(source.getPath()).orElseThrow());
+            assertEquals(seriesBeforeUpgrade.getChapters(), store().seriesChapters(source.getPath()));
         }
         assertRecentSeriesWindow();
     }

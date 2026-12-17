@@ -5,6 +5,7 @@ import org.dustyroom.be.utils.SqliteUtils;
 import org.dustyroom.be.persistence.schema.SqlitePragmas;
 import org.apache.commons.lang3.EnumUtils;
 import org.dustyroom.be.models.direction.ReadingMode;
+import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
@@ -302,8 +303,8 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public Optional<LibraryWork> libraryWork(String sourceId) {
-        return new SqliteLibraryStore(connection).libraryWork(sourceId);
+    public List<LibraryChapter> seriesChapters(String sourceId) {
+        return new SqliteLibraryStore(connection).seriesChapters(sourceId);
     }
 
     @Override

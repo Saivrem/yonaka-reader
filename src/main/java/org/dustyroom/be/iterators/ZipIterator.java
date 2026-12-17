@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -43,6 +44,12 @@ public class ZipIterator extends VolumePageIterator {
         super("zip.foreignSelection");
         this.pendingZipFilePath = normalize(zipFilePath);
         init();
+    }
+
+    @Override
+    public Predicate<File> volumeFilter() {
+        ensureCurrentVolumeAvailable();
+        return isZipFile;
     }
 
     @Override
@@ -191,18 +198,6 @@ public class ZipIterator extends VolumePageIterator {
     @Override
     public int initialPageIndex() {
         return 0;
-    }
-
-    @Override
-    public PageRef switchToNextVolume() {
-        ensureCurrentVolumeAvailable();
-        return super.switchToNextVolume();
-    }
-
-    @Override
-    public PageRef switchToPreviousVolume() {
-        ensureCurrentVolumeAvailable();
-        return super.switchToPreviousVolume();
     }
 
     @Override

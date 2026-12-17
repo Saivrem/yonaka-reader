@@ -73,6 +73,10 @@
   "messages": {
     "first": ["First page"],
     "both": ["First page", "Last page"],
+    "bookStart": ["Beginning of book"],
+    "bookEnd": ["End of book"],
+    "bookLimits": ["Beginning of book", "End of book"],
+    "none": [],
     "range": ["Page must be between 1 and 4", "Page must be between 1 and 4"],
     "source": ["Broken source"],
     "reopen": ["Failed to decode one"],
@@ -92,6 +96,6 @@
     "portrait": "landscape - portrait",
     "lastGood": "damaged - good"
   },
-  "volumes": ["1.zip", "2.zip"],
+  "volumes": ["1.zip", "2.cbz"],
   "pages": ["1.png", "2.png"]
 }

@@ -23,6 +23,7 @@ public final class ReaderSettings {
     @Setter(AccessLevel.NONE)
     private final Map<String, String> shortcuts;
     private VolumeBoundary volumeBoundary;
+    private boolean wrapVolumes;
     private ThemeMode themeMode;
     private ReadingMode defaultReadingMode;
     private boolean defaultTwoPageMode;
@@ -33,10 +34,12 @@ public final class ReaderSettings {
     public ReaderSettings(ViewerTheme theme, FitMode fitMode, double zoom, String lastDirectory,
                           boolean thumbnailsVisible, boolean groupRecentByFolder, ThemeMode themeMode,
                           ReadingMode defaultReadingMode, boolean defaultTwoPageMode, FitMode defaultFitMode,
-                          String libraryDirectory, VolumeBoundary volumeBoundary, Map<String, String> shortcuts, String language) {
+                          String libraryDirectory, VolumeBoundary volumeBoundary, boolean wrapVolumes,
+                          Map<String, String> shortcuts, String language) {
         this.language = language == null ? "en-US" : language;
         this.shortcuts = shortcuts == null ? Map.of() : Map.copyOf(shortcuts);
         this.volumeBoundary = volumeBoundary == null ? VolumeBoundary.STOP : volumeBoundary;
+        this.wrapVolumes = wrapVolumes;
         setTheme(theme);
         setFitMode(fitMode);
         setZoom(zoom);
@@ -58,7 +61,7 @@ public final class ReaderSettings {
     public ReaderSettings(ViewerTheme theme, FitMode fitMode, double zoom, String lastDirectory,
                           boolean thumbnailsVisible, boolean groupRecentByFolder) {
         this(theme, fitMode, zoom, lastDirectory, thumbnailsVisible, groupRecentByFolder,
-                null, ReadingMode.MANGA, false, fitMode, "", null, Map.of(), "en-US");
+                null, ReadingMode.MANGA, false, fitMode, "", null, false, Map.of(), "en-US");
     }
 
     public ReaderSettings(ViewerTheme theme, FitMode fitMode, double zoom, String lastDirectory, boolean thumbnailsVisible) {

@@ -1,6 +1,7 @@
 package org.dustyroom.be.utils;
 
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.models.book.BookFormat;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -27,24 +28,34 @@ public class FileUtils {
             };
     public final static Predicate<File> isZipFile =
             f -> f != null && f.isFile() && isSupportedArchive(f.getName());
-
-    public static boolean isSupportedPdf(String path) {
-        return allowedExtension(path).filter(PDF_EXTENSION::equals).isPresent();
-    }
-
     public static final Predicate<File> isPdf = f -> f != null && f.isFile() && isSupportedPdf(f.getName());
 
+    public static boolean isSupportedPdf(String path) {
+        return bookFormat(path) == BookFormat.PDF;
+    }
+
     public static boolean isSupportedImage(String path) {
-        return allowedExtension(path).filter(IMAGE_FORMATS::contains).isPresent();
+        return bookFormat(path) == BookFormat.IMAGE;
     }
 
     public static boolean isSupportedArchive(String path) {
-        return allowedExtension(path).filter(ARCHIVE_FORMATS::contains).isPresent();
+        return bookFormat(path) == BookFormat.ARCHIVE;
     }
 
-    /** Returns the final extension unless the path belongs to an ignored metadata entry. */
-    public static Optional<String> allowedExtension(String path) {
-        return isAllowedPath(path) ? extensionOf(path) : Optional.empty();
+    /** Use the file name on disk, or the entire ZIP entry name to exclude metadata directories. */
+    public static BookFormat bookFormat(String name) {
+        if (!isAllowedPath(name)) {
+            return BookFormat.UNKNOWN;
+        }
+
+        String extension = extensionOf(name).orElse("");
+        if (IMAGE_FORMATS.contains(extension)) {
+            return BookFormat.IMAGE;
+        }
+        if (ARCHIVE_FORMATS.contains(extension)) {
+            return BookFormat.ARCHIVE;
+        }
+        return PDF_EXTENSION.equals(extension) ? BookFormat.PDF : BookFormat.UNKNOWN;
     }
 
     public static Optional<String> extensionOf(String path) {

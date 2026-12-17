@@ -3,21 +3,17 @@ package org.dustyroom.be.iterators;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.animation.AnimationClip;
-import org.dustyroom.be.models.book.BookFormat;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.direction.Direction;
 import org.dustyroom.be.models.library.LibraryChapter;
-import org.dustyroom.be.models.library.LibrarySource;
-import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.utils.FileUtils;
 
 import java.io.File;
 import java.util.List;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-
-import static org.dustyroom.be.utils.FileUtils.getSortedFilesFromParent;
 
 public interface ImageIterator extends AutoCloseable {
     void init();
@@ -59,20 +55,19 @@ public interface ImageIterator extends AutoCloseable {
         return null;
     }
 
+    /** Matches volumes readable by this iterator, including the current one. */
+    Predicate<File> volumeFilter();
+
     default PageRef switchToNextVolume() {
-        return switchVolume(volumeFilter(), Direction.NEXT);
+        return switchVolume(adjacentVolume(Direction.NEXT, true, List.of()));
     }
 
     default PageRef switchToPreviousVolume() {
-        return switchVolume(volumeFilter(), Direction.PREV);
+        return switchVolume(adjacentVolume(Direction.PREV, true, List.of()));
     }
 
     @Override
     default void close() {
-    }
-
-    default PageRef switchVolume(Predicate<File> fileType, Direction dir) {
-        return switchVolume(findVolume(fileType, dir, true));
     }
 
     /** Opens the selected volume and returns its initial page, or null if there is no target or page. */
@@ -87,65 +82,47 @@ public interface ImageIterator extends AutoCloseable {
     }
 
     default File adjacentVolume(Direction direction) {
-        return findVolume(volumeFilter(), direction, false);
+        return adjacentVolume(direction, false, List.of());
     }
 
     /**
-     * Find a readable chapter in shelf order, skipping other formats and empty image folders.
-     * Manual volume changes wrap. Automatic continuation returns null at a boundary.
+     * Finds a compatible neighbor in shelf order, or local folder order when no series was supplied.
+     * Checks candidates on demand so a step does not probe every volume on the drive.
+     * Returns null at an unwrapped boundary or when no other volume is available.
      *
-     * @throws IllegalStateException if this iterator's source has disappeared from the work
+     * @throws ImageIteratorException if the current local volume disappeared
+     * @throws IllegalStateException if the selected chapter disappeared from the shelf
      */
-    default File adjacentChapter(LibraryWork work, Direction direction, boolean wrap) {
-        List<LibraryChapter> chapters = work.getChapters();
-        int index = LibraryInspector.availableChapterIndex(chapters, FileUtils.normalizedPath(getVolumeRoot()));
-        BookFormat format = chapters.get(index).getSource().getFormat();
+    default File adjacentVolume(Direction direction, boolean wrap, List<LibraryChapter> chapters) {
+        File current = getVolumeRoot();
+        Predicate<File> accepts = volumeFilter();
+        int index;
+        int size;
+        IntFunction<File> candidate;
+        if (chapters.isEmpty()) {
+            List<File> siblings = FileUtils.getSortedFilesFromParent(current, _ -> true);
+            index = siblings.indexOf(current);
+            if (!accepts.test(current) || (index < 0 && !siblings.isEmpty())) {
+                throw new ImageIteratorException(I18n.text("errors.current_volume_no_longer_exists"), current);
+            }
+            size = siblings.size();
+            candidate = siblings::get;
+        } else {
+            index = LibraryInspector.availableChapterIndex(chapters, FileUtils.normalizedPath(current));
+            size = chapters.size();
+            candidate = position -> LibraryInspector.availableFile(chapters.get(position).getSource());
+        }
 
-        for (int step = 1; step <= chapters.size(); step++) {
+        for (int step = 1; step < size; step++) {
             int target = index + direction.getShift() * step;
-            if (!wrap && (target < 0 || target >= chapters.size())) {
-                return null;
+            if (!wrap && (target < 0 || target >= size)) {
+                break;
             }
-            LibrarySource candidate = chapters.get(Math.floorMod(target, chapters.size())).getSource();
-            if (candidate.getFormat() != format || !LibraryInspector.isAvailable(candidate)) {
-                continue;
-            }
-            File file = new File(candidate.getPath());
-            if (!candidate.isDirectory() || FileUtils.containsImages.test(file)) {
+            File file = candidate.apply(Math.floorMod(target, size));
+            if (file != null && accepts.test(file)) {
                 return file;
             }
         }
         return null;
-    }
-
-    private Predicate<File> volumeFilter() {
-        BookFormat format = ImageIteratorFactory.formatOf(getVolumeRoot());
-        return switch (format) {
-            case IMAGE -> FileUtils.containsImages;
-            case PDF -> FileUtils.isPdf;
-            case ZIP, CBZ -> file -> file.isFile() && BookFormat.fromSource(file.getName(), false) == format;
-            case UNKNOWN -> _ -> false;
-        };
-    }
-
-    private File findVolume(Predicate<File> fileType, Direction dir, boolean wrap) {
-        File filePath = getVolumeRoot();
-        List<File> sortedFiles = getSortedFilesFromParent(filePath, fileType);
-        if (sortedFiles.isEmpty()) {
-            if (filePath == null || !fileType.test(filePath)) {
-                throw new ImageIteratorException(I18n.text("errors.current_volume_no_longer_exists"), filePath);
-            }
-            return null;
-        }
-
-        int currentIndex = sortedFiles.indexOf(filePath);
-        if (currentIndex < 0) {
-            throw new ImageIteratorException(I18n.text("errors.current_volume_no_longer_exists"), filePath);
-        }
-        int target = currentIndex + dir.getShift();
-        if (!wrap && (target < 0 || target >= sortedFiles.size())) {
-            return null;
-        }
-        return sortedFiles.get(Math.floorMod(target, sortedFiles.size()));
     }
 }

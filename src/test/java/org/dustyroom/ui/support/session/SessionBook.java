@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /** An image source with observable decodes and an optional gate for concurrency tests. */
@@ -149,12 +150,7 @@ final class SessionBook implements ImageIterator {
     }
 
     @Override
-    public PageRef switchToNextVolume() {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public PageRef switchToPreviousVolume() {
+    public Predicate<File> volumeFilter() {
         throw new UnsupportedOperationException();
     }
 }

@@ -8,6 +8,7 @@
   "groupRecentByFolder": true,
   "shortcuts": {},
   "volumeBoundary": "STOP",
+  "wrapVolumes": false,
   "themeMode": "SYSTEM",
   "defaultReadingMode": "MANGA",
   "defaultTwoPageMode": false,

@@ -39,8 +39,9 @@ public class RecentGroups {
         if (owner != null) {
             return "work:" + owner.getId();
         }
-        if (FileUtils.isSupportedArchive(source)) {
-            String parent = new File(source).getParent();
+        File file = new File(source);
+        if (FileUtils.isSupportedArchive(file.getName())) {
+            String parent = file.getParent();
             if (parent != null) {
                 return "folder:" + parent;
             }

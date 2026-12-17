@@ -51,7 +51,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
     @Test
     void refreshReportsEveryFileInAMixedFolderAndKeepsItsEarlierChapters() throws IOException {
         importFolder();
-        addDifferentArchiveFormat();
+        addLooseImage();
 
         refresh();
 

@@ -1,5 +1,6 @@
 package org.dustyroom.be.utils;
 
+import org.dustyroom.be.models.book.BookFormat;
 import org.dustyroom.support.files.MissingPath;
 import org.dustyroom.support.files.PathFixture;
 import org.junit.jupiter.api.Test;
@@ -15,20 +16,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FileUtilsTest extends PathFixture {
-    @ParameterizedTest(name = "[{index}] {0}")
+    @ParameterizedTest(name = "{0} → {1}")
     @CsvFileSource(resources = "/files/extensions.csv")
-    void classifiesOnlyEligibleFinalExtensions(String path, boolean image, boolean archive) {
-        assertEquals(image, FileUtils.isSupportedImage(path));
-        assertEquals(archive, FileUtils.isSupportedArchive(path));
+    void classifiesOnlyEligibleFinalExtensions(String name, BookFormat expected) {
+        assertEquals(expected, FileUtils.bookFormat(name));
     }
 
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/files/entries.csv")
     void filePredicatesRequireTheExpectedRealFileType(String name, boolean folder, boolean image,
-                                                       boolean archive) throws IOException {
+                                                       boolean archive, boolean pdf) throws IOException {
         File file = entry(name, folder);
         assertEquals(image, FileUtils.isImage.test(file));
         assertEquals(archive, FileUtils.isZipFile.test(file));
+        assertEquals(pdf, FileUtils.isPdf.test(file));
     }
 
     @Test

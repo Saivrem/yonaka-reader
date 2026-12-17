@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class SettingsCodecTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("org.dustyroom.support.storage.PreferenceCase#profiles")
-    void followsTheSystemUnlessTheProfileChoseAFixedTheme(PreferenceCase example) {
+    void decodesStoredPreferencesAndAppliesDefaults(PreferenceCase example) {
         assertEquals(example.getExpected(), SettingsCodec.decode(example.getValues()));
     }
 }

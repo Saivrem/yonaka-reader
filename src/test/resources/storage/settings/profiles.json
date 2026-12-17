@@ -1,0 +1,61 @@
+[
+  {
+    "name": "first launch",
+    "values": {},
+    "expected": "defaults"
+  },
+  {
+    "name": "legacy light and scale",
+    "values": {"theme": "LIGHT", "fit_mode": "FIT_WIDTH"},
+    "expected": "fit-width"
+  },
+  {
+    "name": "legacy dark",
+    "values": {"theme": "DARK"},
+    "expected": "dark"
+  },
+  {
+    "name": "explicit light without a cached palette",
+    "values": {"theme_mode": "LIGHT"},
+    "expected": "fallback"
+  },
+  {
+    "name": "explicit dark",
+    "values": {"theme_mode": "DARK", "theme": "DARK"},
+    "expected": "dark"
+  },
+  {
+    "name": "system with last resolved light palette",
+    "values": {"theme_mode": "SYSTEM", "theme": "LIGHT"},
+    "expected": "system-light"
+  },
+  {
+    "name": "legacy automatic page transition keeps volume wrapping off",
+    "values": {
+      "theme": "LIGHT",
+      "fit_mode": "ORIGINAL",
+      "zoom": "1.75",
+      "last_directory": "日本語 books",
+      "thumbnails_visible": "false",
+      "group_recent_by_folder": "false",
+      "volume_boundary": "NEXT_VOLUME"
+    },
+    "expected": "nested"
+  },
+  {
+    "name": "invalid volume wrapping stays off",
+    "values": {"wrap_volumes": "invalid"},
+    "expected": "defaults"
+  },
+  {
+    "name": "manual volume wrapping with page transitions off",
+    "values": {
+      "default_reading_mode": "COMICS",
+      "default_two_page": "true",
+      "default_fit_mode": "FIT_HEIGHT",
+      "library_directory": "日本語 books",
+      "wrap_volumes": "true"
+    },
+    "expected": "preferences"
+  }
+]

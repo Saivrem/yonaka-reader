@@ -22,6 +22,7 @@ import org.dustyroom.be.utils.FileUtils;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
@@ -42,6 +43,11 @@ final class PdfIterator implements ImageIterator {
     PdfIterator(File file) {
         setFile(file);
         init();
+    }
+
+    @Override
+    public Predicate<File> volumeFilter() {
+        return FileUtils.isPdf;
     }
 
     @Override
@@ -201,14 +207,12 @@ final class PdfIterator implements ImageIterator {
 
     @Override
     public Picture nextVol() {
-        switchToNextVolume();
-        return first();
+        return switchToNextVolume() == null ? null : first();
     }
 
     @Override
     public Picture prevVol() {
-        switchToPreviousVolume();
-        return first();
+        return switchToPreviousVolume() == null ? null : first();
     }
 
     @Override

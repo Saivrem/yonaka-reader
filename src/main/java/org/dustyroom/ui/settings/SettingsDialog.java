@@ -30,6 +30,7 @@ public final class SettingsDialog extends JDialog {
     private final JRadioButton stop = UiText.radio("ui.do_nothing");
     private final JRadioButton wrap = UiText.radio("ui.wrap_pages_within_the_volume");
     private final JRadioButton adjacent = UiText.radio("ui.continue_into_the_adjacent_volume");
+    private final JCheckBox wrapVolumes = UiText.checkbox("ui.wrap_volumes");
     private final JCheckBox thumbnails = UiText.checkbox("ui.show_thumbnails");
     private final JTextField library = new JTextField();
     private final JButton apply = UiText.button("ui.apply");
@@ -79,8 +80,8 @@ public final class SettingsDialog extends JDialog {
         setContentPane(content);
         getRootPane().setDefaultButton(ok);
         load(host.currentSettings());
-        setMinimumSize(new Dimension(760, 450));
         pack();
+        setMinimumSize(new Dimension(760, Math.max(450, getHeight())));
         setLocationRelativeTo(owner);
     }
 
@@ -127,6 +128,10 @@ public final class SettingsDialog extends JDialog {
         panel.row(stop);
         panel.row(wrap);
         panel.row(adjacent);
+
+        UiText.accessible(wrapVolumes, "ui.wrap_volumes");
+        UiText.tooltip(wrapVolumes, "settings.wrapVolumesHint");
+        panel.row(wrapVolumes);
         return top(panel);
     }
 
@@ -229,6 +234,7 @@ public final class SettingsDialog extends JDialog {
         stop.setSelected(settings.getVolumeBoundary() == VolumeBoundary.STOP);
         wrap.setSelected(settings.getVolumeBoundary() == VolumeBoundary.WRAP);
         adjacent.setSelected(settings.getVolumeBoundary() == VolumeBoundary.NEXT_VOLUME);
+        wrapVolumes.setSelected(settings.isWrapVolumes());
         thumbnails.setSelected(settings.isThumbnailsVisible());
         library.setText(settings.getLibraryDirectory());
     }
@@ -247,6 +253,7 @@ public final class SettingsDialog extends JDialog {
                 .language(((Language) language.getSelectedItem()).getId())
                 .shortcuts(shortcuts.overrides())
                 .volumeBoundary(boundary)
+                .wrapVolumes(wrapVolumes.isSelected())
                 .themeMode((ThemeMode) theme.getSelectedItem())
                 .defaultReadingMode(direction.getSelectedIndex() == 0 ? ReadingMode.MANGA : ReadingMode.COMICS)
                 .defaultTwoPageMode(spread.isSelected())

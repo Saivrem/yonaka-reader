@@ -14,7 +14,7 @@ public final class PreferenceCase {
     private String expected;
 
     public static PreferenceCase[] profiles() {
-        return json("/storage/settings/theme-and-scale.json", PreferenceCase[].class);
+        return json("/storage/settings/profiles.json", PreferenceCase[].class);
     }
 
     public ReaderSettings getExpected() {

@@ -12,39 +12,44 @@ import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
 
 class SeriesNavigationTest extends SeriesNavigationFixture {
     @Test
-    void manualSwitchesCycleAcrossAllVolumesInLibraryOrder() throws IOException {
-        importSeries();
+    void zipAndCbzSkipAnImportedPdfUnderAMacOsMetadataPrefix() throws IOException {
+        importSeriesWithPdf();
         selectChapter("fourth");
 
         reader.nextVolume();
         expectChapter("fifth");
         reader.previousVolume();
         expectChapter("fourth");
-        reader.previousVolume();
-        expectChapter("first");
-        reader.previousVolume();
-        expectChapter("last");
-        reader.nextVolume();
-        expectChapter("first");
-    }
 
-    @Test
-    void automaticSwitchesStopAtBothEndsOfTheSeries() throws IOException {
-        importSeries();
         setBoundary(NEXT_VOLUME);
-        selectChapter("fourth");
-
         turnPastEnd();
         expectChapter("fifth");
         reader.previous();
         expectLastPage("fourth");
+    }
 
+    @Test
+    void manualSwitchesStopAtBothEndsOfTheSeriesWithoutReloading() throws IOException {
+        importSeries();
         selectChapter("first");
-        reader.previous();
-        expectChapter("first");
+        reader.last();
+        expectLastPage("first");
+        expectBookBoundary(reader::previousVolume, "bookStart");
+
         selectChapter("last");
-        turnPastEnd();
-        expectLastPage("last");
+        expectBookBoundary(reader::nextVolume, "bookLimits");
+    }
+
+    @Test
+    void manualSwitchesWrapInLibraryOrderWhenEnabled() throws IOException {
+        importSeries();
+        selectChapter("first");
+        enableVolumeWrapping();
+
+        reader.previousVolume();
+        expectChapter("last");
+        reader.nextVolume();
+        expectChapter("first");
     }
 
     @Test
@@ -65,30 +70,32 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         selectChapter("fourth");
 
         openDirectly("fourth");
-        reader.nextVolume();
+        expectBookBoundary(reader::nextVolume, "bookEnd");
 
+        reader.previousVolume();
         expectChapter("first");
     }
 
     @Test
     void recentSelectionWithoutALibraryEntryUsesItsFolder() {
-        selectChapter("fourth");
+        selectChapter("first");
 
         reader.nextVolume();
 
-        expectChapter("first");
+        expectChapter("fourth");
     }
 
     @Test
     void aSingleImportedChapterDoesNotLeadToAnUnrelatedArchiveBesideIt() {
         registerOnly("first");
         selectChapter("first");
+        enableVolumeWrapping();
+        expectBookBoundary(reader::previousVolume, "bookStart");
 
-        reader.nextVolume();
-        expectChapter("first");
         setBoundary(NEXT_VOLUME);
-        turnPastEnd();
+        reader.last();
         expectLastPage("first");
+        expectBookBoundary(reader::next, "bookLimits");
     }
 
     @Test

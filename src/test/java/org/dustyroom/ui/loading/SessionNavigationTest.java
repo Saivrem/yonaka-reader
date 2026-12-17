@@ -13,37 +13,82 @@ import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
 
 class SessionNavigationTest extends NavigationFixture {
     @Test
-    void adjacentVolumeNavigationStopsAtBothEndsAndRespectsStopSetting() throws IOException {
+    void stopAndWrapStayInsideTheCurrentVolume() throws IOException {
         openFirstVolume();
+        expectVolume(1, "first");
         reader.previous();
         expectVolume(1, "first");
+        expectHints("first");
         reader.last();
         expectVolume(1, "second");
-        expectHints("first");
-
         reader.next();
         expectHintsAfterStop();
 
+        setBoundary(WRAP);
+        reader.next();
+        expectVolume(1, "first");
+        reader.previous();
+        expectVolume(1, "second");
+        expectHints("both");
+    }
+
+    @Test
+    void continuingAcrossArchivesStopsAtBothEndsOfTheFolder() throws IOException {
+        openFirstVolume();
         setBoundary(NEXT_VOLUME);
+        expectVolume(1, "first");
+
+        reader.previous();
+        expectVolume(1, "first");
+        expectHints("bookStart");
+        reader.last();
         reader.next();
         expectVolume(2, "first");
         reader.last();
+        expectVolume(2, "second");
         reader.next();
         expectVolume(2, "second");
+        expectHints("bookLimits");
+    }
 
-        reader.first();
-        reader.previous();
-        expectVolume(1, "second");
-        reader.first();
-        reader.previous();
+    @Test
+    void automaticVolumeWrappingUsesTheOppositeEndOfTheBook() throws IOException {
+        openFirstVolume();
+        enableAutomaticVolumeWrapping();
         expectVolume(1, "first");
 
-        setBoundary(WRAP);
         reader.previous();
-        expectVolume(1, "second");
+        expectVolume(2, "second");
         reader.next();
         expectVolume(1, "first");
-        expectHints("both");
+        expectHints("none");
+    }
+
+    @Test
+    void repeatedBoundaryCommandsKeepTheDisplayedFrame() throws IOException {
+        openFirstVolume();
+        expectVolume(1, "first");
+
+        reader.previousVolume();
+        reader.previousVolume();
+
+        expectVolume(1, "first");
+        expectFrames(1);
+        expectHints("bookStart");
+    }
+
+    @Test
+    void reachingTheBookBoundaryDoesNotLoseAPendingVolumeChange() throws IOException {
+        deferCallbacks();
+        openFirstVolume();
+        expectVolume(1, "first");
+
+        reader.nextVolume();
+        reader.nextVolume();
+
+        expectVolume(2, "first");
+        expectHints("bookEnd");
+        expectNoErrors();
     }
 
     @Test

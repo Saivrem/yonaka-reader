@@ -1,9 +1,9 @@
 {
-  "root": "manga",
+  "root": "Backup__MACOSX",
   "page": "only headers are inspected",
   "archives": {
-    "2.zip": "p.png", "10.ZIP": "p.jpg", "empty.zip": "text.txt",
-    "Mixed/1.zip": "p.png", "Mixed/2.cbz": "p.png"
+    "2.zip": "p.png", "10.ZIP": "p.jpg", "empty.zip": "__MACOSX/p.png",
+    "Novel/1.zip": "p.png", "Novel/2.cbz": "p.png"
   },
   "files": {
     "broken.zip": "bad", "ch00.rar": "unknown",

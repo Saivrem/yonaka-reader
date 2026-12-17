@@ -52,6 +52,13 @@ public abstract class NavigationFixture extends SessionFixture {
         reader.configureDefaults(ReaderSettings.defaults().setVolumeBoundary(mode));
     }
 
+    protected void enableAutomaticVolumeWrapping() {
+        ReaderSettings settings = ReaderSettings.defaults()
+                                                .setVolumeBoundary(VolumeBoundary.NEXT_VOLUME)
+                                                .setWrapVolumes(true);
+        reader.configureDefaults(settings);
+    }
+
     protected void expectVolume(int number, String spread) {
         expectSpread(spread);
         Path expected = directory.resolve(data.getVolumes().get(number - 1));
