@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.library;
 
+import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.ViewerTheme;
@@ -26,6 +27,8 @@ import java.util.stream.IntStream;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -42,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class LibraryPanelFixture extends SwingFixture {
     protected final LibrarySnapshot firstImport = json("/ui/first-import.json", LibrarySnapshot.class);
+    protected final LibrarySnapshot interrupted = json("/ui/library-interrupted.json", LibrarySnapshot.class);
     private final LibraryUpdateData updates = json("/ui/library-updates.json", LibraryUpdateData.class);
     protected final LibrarySnapshot existingSeries = updates.series();
     protected final LibrarySnapshot beforeImport = updates.getBeforeImport();
@@ -71,11 +75,65 @@ public abstract class LibraryPanelFixture extends SwingFixture {
 
     private JButton titleButton() {
         String title = firstImport.getWorks().getFirst().getTitle();
+        return button(panel, title);
+    }
+
+    private static JButton button(JComponent parent, String title) {
         return Components
-                .find(panel, JButton.class)
+                .find(parent, JButton.class)
                 .filter(button -> title.equals(button.getText()))
                 .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing button " + title));
+    }
+
+    protected void checkOfflineCard(String status, String refresh) {
+        BookCard card = inactiveCard(interrupted.getWorks().getFirst(), status);
+        assertFalse(card.isEnabled());
+        assertFalse(titleButton().isEnabled());
+        titleButton().doClick(0);
+        assertTrue(Components.find(panel, JTable.class).findAny().isEmpty());
+        assertTrue(button(panel, refresh).isEnabled());
+    }
+
+    protected void checkBrokenCard(String status, String action) {
+        LibraryWork work = interrupted.getWorks().getLast();
+        BookCard card = inactiveCard(work, status);
+        JButton title = button(card, work.getTitle());
+        assertTrue(title.isEnabled());
+        assertEquals(I18n.text("library.reimportTitle", work.getTitle()), title.getAccessibleContext().getAccessibleName());
+        assertTrue(button(card, action).isEnabled());
+    }
+
+    private BookCard inactiveCard(LibraryWork work, String expectedStatus) {
+        Components.layout(panel);
+        BookCard card = Components
+                .find(panel, BookCard.class)
+                .filter(item -> work.getTitle().equals(cardTitle(item)))
+                .findFirst()
                 .orElseThrow();
+        List<String> visibleLabels = Components
+                .find(card, JLabel.class)
+                .filter(JLabel::isVisible)
+                .map(JLabel::getText)
+                .filter(text -> !text.isBlank())
+                .toList();
+        assertEquals(List.of(expectedStatus, I18n.text("ui.unread")), visibleLabels);
+        assertFalse(Components.find(card, JProgressBar.class).findFirst().orElseThrow().isEnabled());
+        assertFalse(button(card, I18n.text("ui.start_reading")).isEnabled());
+        JButton remove = Components
+                .find(card, JButton.class)
+                .filter(button -> button.getIcon() instanceof ReaderIcon icon && icon.kind() == ReaderIconKind.TRASH)
+                .findFirst()
+                .orElseThrow();
+        assertTrue(remove.isEnabled());
+        return card;
+    }
+
+    protected void checkPartialSelection() {
+        JButton open = button(panel, I18n.text("ui.open_selected_chapter"));
+        assertFalse(open.isEnabled());
+        table().setRowSelectionInterval(1, 1);
+        assertTrue(open.isEnabled());
     }
 
     protected void selectChapterAndScroll() {

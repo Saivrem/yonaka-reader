@@ -7,7 +7,6 @@ import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.state.ReadingTarget;
-import org.dustyroom.be.utils.FileUtils;
 
 import java.io.File;
 import java.util.List;
@@ -37,15 +36,15 @@ public final class BookMap {
         });
     }
 
-    static BookMap library(File current, List<LibraryChapter> chapters, Predicate<File> accepts) {
-        int index = LibraryInspector.availableChapterIndex(chapters, FileUtils.normalizedPath(current));
+    static BookMap library(ReadingTarget current, List<LibraryChapter> chapters, Predicate<File> accepts) {
+        int index = LibraryInspector.availableChapterIndex(chapters, current);
         return new BookMap(index, chapters.size(), position -> {
             LibraryChapter chapter = chapters.get(position);
             File volume = LibraryInspector.availableFile(chapter.getSource());
             if (volume == null || !accepts.test(volume)) {
                 return null;
             }
-            return new ReadingTarget(volume.getPath(), chapter.getId(), null);
+            return chapter.getTarget();
         });
     }
 

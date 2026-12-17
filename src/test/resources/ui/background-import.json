@@ -22,6 +22,7 @@
   "volume": "vol2",
   "bonus": "bonus/next.zip",
   "standalone": "book.zip",
+  "pdf": "issue.pdf",
   "sibling": "second.zip",
   "expandedVolume": ["bonus/first.zip", "bonus/next.zip"],
   "expandedNovel": ["book.zip", "vol2/second.zip"],
@@ -72,6 +73,43 @@
       "outcome": "import.complete", "percent": 100,
       "added": 2, "known": 0, "skipped": 1, "processed": 3, "folders": 2, "totalFolders": 2, "totalFiles": 3,
       "rejections": [["manga/title/empty.zip", "No supported pages"]]
+    },
+    "moved": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 2, "skipped": 1, "processed": 3, "folders": 3, "totalFolders": 3, "totalFiles": 3,
+      "rejections": [["more manga/title/empty.zip", "No supported pages"]]
+    },
+    "deferred": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 3, "processed": 3, "folders": 3, "totalFolders": 3, "totalFiles": 3,
+      "rejections": [
+        ["manga", "Cannot read folder"],
+        ["more manga/title/10.zip", "The original location is unavailable. Reader will check again on the next refresh."],
+        ["more manga/title/2.cbz", "The original location is unavailable. Reader will check again on the next refresh."],
+        ["more manga/title/empty.zip", "No supported pages"]
+      ]
+    },
+    "changedSeries": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 3, "processed": 3, "folders": 2, "totalFolders": 2, "totalFiles": 3,
+      "rejections": [
+        ["manga/title/2.cbz", "The book’s structure has changed. Reimport it from its library card."],
+        ["manga/title/empty.zip", "No supported pages"],
+        ["manga/title/first.zip", "The book’s structure has changed. Reimport it from its library card."]
+      ]
+    },
+    "cachedDocuments": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 2, "skipped": 0, "processed": 2, "folders": 2, "totalFolders": 2, "totalFiles": 2,
+      "rejections": []
+    },
+    "changedDocuments": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 0, "skipped": 2, "processed": 2, "folders": 2, "totalFolders": 2, "totalFiles": 2,
+      "rejections": [
+        ["Shelf/Novel/issue.pdf", "Cannot open PDF"],
+        ["Shelf/book.zip", "Invalid or damaged archive"]
+      ]
     },
     "offline": {
       "outcome": "import.complete", "percent": 100,

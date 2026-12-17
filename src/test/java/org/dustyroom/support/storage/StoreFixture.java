@@ -50,8 +50,8 @@ public abstract class StoreFixture extends BasePersistenceTest {
     }
 
     protected final void saveIndependentBooks() {
-        store().saveBook(book("first"));
-        store().saveBook(book("other"));
+        store().saveBook(book("first"), true);
+        store().saveBook(book("other"), true);
     }
 
     protected final void assertOriginalBooks() {
@@ -60,7 +60,7 @@ public abstract class StoreFixture extends BasePersistenceTest {
     }
 
     protected final void updateFirstBook() {
-        store().saveBook(book("updated"));
+        store().saveBook(book("updated"), true);
     }
 
     protected final void assertOnlyFirstBookChanged() {
@@ -94,7 +94,7 @@ public abstract class StoreFixture extends BasePersistenceTest {
         progress.setSourceId(file.toString());
         expected = settings("fit-width").setLastDirectory(directory.toString());
         store().saveSettings(expected.toBuilder().build());
-        store().saveBook(book("reset").setSourceId(file.toString()));
+        store().saveBook(book("reset").setSourceId(file.toString()), true);
     }
 
     protected final void blockBookDeletion() throws SQLException {

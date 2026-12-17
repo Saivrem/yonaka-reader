@@ -16,11 +16,11 @@ final class LibraryBookCard extends BookCard {
     private final JButton read = new JButton();
     private LibraryChapter resume;
 
-    LibraryBookCard(LibraryWork work, Set<String> available, Runnable details, Consumer<LibraryChapter> open,
+    LibraryBookCard(LibraryWork work, Set<String> available, Runnable activate, Consumer<LibraryChapter> open,
                     Runnable edit, Runnable remove) {
-        super(work.getRoot(), details);
+        super(work.getRoot(), activate);
         chapters.putClientProperty("JButton.buttonType", "borderless");
-        chapters.addActionListener(_ -> details.run());
+        chapters.addActionListener(_ -> activate.run());
         read.addActionListener(_ -> open.accept(resume));
         Box actions = Box.createHorizontalBox();
         actions.add(read);
@@ -32,17 +32,42 @@ final class LibraryBookCard extends BookCard {
 
     void update(LibraryWork work, Set<String> available) {
         resume = work.getResumeChapter();
-        setHeading(work.getTitle(), resume.getSource().getTitle(), true, I18n.text("library.viewChapters", work.getTitle()));
+        boolean readable = canRead(work, available);
+        setEnabled(readable || work.isBroken());
+        String subtitle = resume.getSource().getTitle();
+        String description = I18n.text("library.viewChapters", work.getTitle());
+        String hint = null;
+        if (work.isBroken()) {
+            subtitle = I18n.text("library.reimportRequired");
+            description = I18n.text("library.reimportTitle", work.getTitle());
+            hint = I18n.text("scan.changed");
+        } else if (!readable) {
+            subtitle = I18n.text("library.unavailable");
+            description = work.getTitle() + " — " + subtitle;
+            hint = I18n.text("library.unavailableHint");
+        }
+        setHeading(work.getTitle(), subtitle, isEnabled(), description);
+        setDetailsEnabled(readable, hint);
         if (resume.isFinished()) {
             setProgress(resume.getProgress(), 1, 1);
         } else {
             setProgress(resume.getProgress(), resume.getPage(), resume.getPageCount());
         }
-        setAvailability(LibrarySnapshot.hasMissingChapters(work, available) ? I18n.text("ui.some_sources_are_unavailable") : "");
+        boolean partial = readable && LibrarySnapshot.hasMissingChapters(work, available);
+        setAvailability(partial ? I18n.text("ui.some_sources_are_unavailable") : "");
 
-        chapters.setText(I18n.text("library.chapterCount", work.getChapters().size(), work.getCompleted()));
-        chapters.setToolTipText(chapters.getText());
+        chapters.setText(work.isBroken() ? I18n.text("library.reimport")
+                : I18n.text("library.chapterCount", work.getChapters().size(), work.getCompleted()));
+        chapters.setToolTipText(hint == null ? chapters.getText() : hint);
+        chapters.setEnabled(isEnabled());
+        read.setVisible(!work.isBroken());
         read.setText(resume.getLastRead() > 0 ? I18n.text("ui.continue_reading") : I18n.text("ui.start_reading"));
-        read.setEnabled(available.contains(resume.getId()));
+        read.setEnabled(readable && available.contains(resume.getId()));
+    }
+
+    static boolean canRead(LibraryWork work, Set<String> available) {
+        return !work.isBroken() && work.getChapters()
+                .stream()
+                .anyMatch(chapter -> available.contains(chapter.getId()));
     }
 }

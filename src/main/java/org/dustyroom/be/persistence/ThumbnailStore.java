@@ -23,6 +23,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import static org.sqlite.SQLiteErrorCode.SQLITE_BUSY;
+import static org.sqlite.SQLiteErrorCode.SQLITE_LOCKED;
+
 /** Coordinates thumbnail ownership with the same transactions that edit metadata. */
 @RequiredArgsConstructor
 final class ThumbnailStore {
@@ -133,19 +136,29 @@ final class ThumbnailStore {
         if (!files.available()) {
             return;
         }
-        SqliteUtils.inTransaction(connection, () -> {
-            Set<String> referenced = new HashSet<>();
-            try (Statement sql = connection.createStatement()) {
-                // Reserve the SQLite writer before listing files so another Reader cannot
-                // create a PNG between the snapshot and deletion of unreferenced files.
-                sql.executeUpdate("UPDATE metadata SET thumbnail_id=NULL WHERE 0");
-                try (ResultSet rows = sql.executeQuery("SELECT thumbnail_id FROM metadata WHERE thumbnail_id IS NOT NULL")) {
-                    while (rows.next()) {
-                        referenced.add(rows.getString(1));
-                    }
+        try {
+            SqliteUtils.inTransaction(connection, this::removeOrphans);
+        } catch (SQLException failure) {
+            int code = failure.getErrorCode();
+            if ((code != SQLITE_BUSY.code && code != SQLITE_LOCKED.code) || connection.isClosed()) {
+                throw failure;
+            }
+            LOG.log(System.Logger.Level.WARNING, "Profile is busy. Deferring thumbnail cleanup until next startup.");
+        }
+    }
+
+    private void removeOrphans() throws SQLException {
+        Set<String> referenced = new HashSet<>();
+        try (Statement sql = connection.createStatement()) {
+            // Reserve the SQLite writer before listing files so another Reader cannot
+            // create a PNG between the snapshot and deletion of unreferenced files.
+            sql.executeUpdate("UPDATE metadata SET thumbnail_id=NULL WHERE 0");
+            try (ResultSet rows = sql.executeQuery("SELECT thumbnail_id FROM metadata WHERE thumbnail_id IS NOT NULL")) {
+                while (rows.next()) {
+                    referenced.add(rows.getString(1));
                 }
             }
-            files.retain(referenced);
-        });
+        }
+        files.retain(referenced);
     }
 }

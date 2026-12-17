@@ -41,7 +41,14 @@ public final class LibraryOwnership {
             source.setPath(path);
             owner = owners.get(path);
         }
-        work.setRoot(owner == null ? storedPath(work.getRoot()) : owner);
+        String scanned = work.getRoot();
+        String root = owner == null ? storedPath(scanned) : owner;
+        if (owner == null && !root.equals(scanned)) {
+            // New chapters must use the same verified spelling as the older volume.
+            Path relative = Path.of(scanned).relativize(Path.of(path));
+            source.setPath(Path.of(root).resolve(relative).toString());
+        }
+        work.setRoot(root);
         return roots.add(work.getRoot());
     }
 

@@ -86,6 +86,13 @@ public abstract class BookCard extends JPanel {
         bar.setValue((int) (100L * page / Math.max(1, count)));
     }
 
+    protected final void setDetailsEnabled(boolean enabled, String hint) {
+        cover.setEnabled(enabled);
+        progress.setEnabled(enabled);
+        bar.setEnabled(enabled);
+        subtitle.setToolTipText(hint);
+    }
+
     protected final void setAvailability(String message) {
         availability.setText(message);
         availability.setVisible(!message.isBlank());
@@ -102,5 +109,6 @@ public abstract class BookCard extends JPanel {
         this.image = image;
         cover.setIcon(image == null ? new ReaderIcon(ReaderIconKind.OPEN)
                 : new BookCoverIcon(image, cover.getPreferredSize()));
+        cover.setDisabledIcon(cover.getIcon());
     }
 }

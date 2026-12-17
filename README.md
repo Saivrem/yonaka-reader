@@ -109,7 +109,16 @@ Reports stay available even at 100% until you quit. If you close Reader during a
 or refresh, choose **Stop and quit** to keep the chapters already saved and exit, or **Cancel**
 to keep working. If the scan finishes while you decide, the dialog shows the result before Reader quits.
 
-Click **Refresh** to check all remembered folders for new titles and chapters in the background.
+Reader checks remembered folders once in the background at startup. Click **Refresh** to check again.
+If a drive is disconnected, its books stay on the shelf as **Unavailable**. Reconnect it and refresh.
+For a changed layout, click **Reimport** on the card. Reader keeps your edits. If any saved
+position or bookmark points to a missing page, confirming clears the book’s entire shelf
+progress, history, completion marks and bookmarks. Direct reads stay separate.
+
+On writable media, Reader creates a hidden [.yonaka identity file](docs/storage.md#book-identity)
+in the book folder or beside a standalone document. Move it with the book. If both copies
+are available, choose **Add copy** to give the new one a separate identity.
+
 The same progress indicator shows one report for all folders. If no folders are registered,
 Refresh uses the paths of books still on the shelf to find and remember their parent folders.
 Refresh keeps your edits and reading progress. Search by title, description or path.

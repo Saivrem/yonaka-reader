@@ -38,13 +38,13 @@ public abstract class ProgressFixture extends SessionFixture {
         BookState position = data.getPositions().get("folder")
                                  .setSourceId(directory.toString())
                                  .setPageId(second.toString());
-        store.saveBook(position);
+        store.saveBook(position, true);
         start(PageSourceFactory::create);
         reader.open(first.toFile());
     }
 
     protected void savePosition(String name) {
-        store.saveBook(data.getPositions().get(name));
+        store.saveBook(data.getPositions().get(name), true);
     }
 
     protected void openBookmark() {

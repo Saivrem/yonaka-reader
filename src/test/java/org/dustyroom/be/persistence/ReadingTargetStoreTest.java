@@ -48,6 +48,13 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
     }
 
     @Test
+    void reopeningTheSameFileRepairsMissingArtworkOncePerOpening() throws IOException {
+        loseDirectCover();
+
+        reopenDirectCover();
+    }
+
+    @Test
     void startupCollectsOnlyUnreferencedReaderFiles() throws IOException {
         leaveOrphanAndUnmanagedFile();
 
@@ -84,17 +91,6 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
 
         repeatImport();
         reopen();
-
-        assertEditedBook();
-    }
-
-    @Test
-    void aBookHiddenByTheEarlierV2BuildKeepsItsDataUntilExplicitRemoval() throws IOException, SQLException {
-        prepareRemoval();
-        hideInEarlierBuild();
-        reopen();
-
-        repeatImport();
 
         assertEditedBook();
     }

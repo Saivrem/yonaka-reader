@@ -23,9 +23,7 @@ import java.util.Locale;
 public class CoverImage {
     /** Match the file name only, including for nested entries in ZIP and CBZ files. */
     public static boolean isCover(String name) {
-        String leaf = fileName(name);
-        return leaf.toLowerCase(Locale.ROOT).contains("cover") && FileUtils.isBookEntry(leaf)
-                && FileUtils.isSupportedImage(name);
+        return fileName(name).toLowerCase(Locale.ROOT).contains("cover") && FileUtils.isSupportedImage(name);
     }
 
     private static String fileName(String entry) {
@@ -112,7 +110,7 @@ public class CoverImage {
                     if (image != null) {
                         return image;
                     }
-                } else if (first == null && FileUtils.isBookEntry(fileName(name))) {
+                } else if (first == null) {
                     first = page;
                 }
             }

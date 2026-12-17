@@ -15,12 +15,8 @@ import static org.dustyroom.be.utils.Constants.*;
 @UtilityClass
 public class FileUtils {
 
-    public final static Predicate<File[]> isNotEmpty = f -> f != null && f.length > 0;
     public static final Predicate<File> isImage = file -> file != null && isSupportedImage(file.getName())
             && !Files.isSymbolicLink(file.toPath()) && file.isFile();
-    public final static Predicate<File> isDirectory = f -> f != null && f.isDirectory();
-    public final static Predicate<File> isNotEmptyDirectory =
-            f -> isDirectory.test(f) && isNotEmpty.test(f.listFiles());
     public final static Predicate<File> containsImages =
             directory -> {
                 File[] children = directory == null ? null : directory.listFiles();
@@ -72,7 +68,10 @@ public class FileUtils {
     }
 
     public static boolean isBookEntry(String path) {
-        return path != null && !path.startsWith("._") && FILTERED_PATH_PARTS
+        if (path == null || path.startsWith("._") || path.contains("/._") || path.contains("\\._")) {
+            return false;
+        }
+        return FILTERED_PATH_PARTS
                 .stream()
                 .noneMatch(path::contains);
     }

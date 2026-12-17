@@ -50,7 +50,7 @@ final class SessionStore implements ReaderStore {
     }
 
     @Override
-    public void saveBook(BookState state) {
+    public void saveBook(BookState state, boolean opened) {
         assertFalse(closed, "Saved progress after closing store");
         if (unavailable) {
             throw new IllegalStateException("read only");

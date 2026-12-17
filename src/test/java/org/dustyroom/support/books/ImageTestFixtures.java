@@ -4,6 +4,8 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.dustyroom.support.TestResources;
 
 import java.awt.Color;
@@ -30,6 +32,15 @@ public final class ImageTestFixtures {
 
     public static Path writePdf(Path target, int count) throws IOException {
         return writePdf(target, new String[count]);
+    }
+
+    public static Path writeLockedPdf(Path target) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.addPage(new PDPage());
+            document.protect(new StandardProtectionPolicy("owner", "reader", new AccessPermission()));
+            document.save(target.toFile());
+        }
+        return target;
     }
 
     static Path writePdf(Path target, String[] pageColors) throws IOException {

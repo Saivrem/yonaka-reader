@@ -105,23 +105,27 @@ class SessionNavigationTest extends NavigationFixture {
 
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/session/damaged-volume.csv")
-    void aDamagedOpeningSpreadLeavesTheCurrentArchiveReadable(String name, boolean automatic, int brokenPage,
-                                                             boolean twoPage, String first, String last,
-                                                             String error) throws IOException {
+    void aDamagedOpeningSpreadLeavesTheCurrentArchiveReadable(String name, boolean automatic, int attempts,
+                                                             int brokenPage, boolean twoPage, String first,
+                                                             String last, String error) throws IOException {
         openBeforeDamagedArchive(brokenPage, twoPage);
-        expectVolume(1, first);
-        reader.last();
-        expectVolume(1, last);
+        readFirstVolume(first, last);
 
-        advanceToDamagedVolume(automatic);
-        expectVolume(1, last);
-        expectFrames(2);
-        expectErrors(error);
+        advanceToDamagedVolume(automatic, attempts);
 
-        reader.previous();
-        expectVolume(1, first);
-        expectFrames(3);
-        expectErrors(error);
+        checkFailedSwitch(first, last, error);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/rejected-volume.csv")
+    void failureToOpenAnotherDocumentLeavesTheCurrentVolumeReadable(String name, String first, String rejected,
+                                                                    boolean automatic, String error) throws IOException {
+        openBeforeRejectedDocument(first, rejected);
+        readFirstVolume("first", "second");
+
+        advanceToDamagedVolume(automatic, 1);
+
+        checkFailedSwitch("first", "second", error);
     }
 
     @Test

@@ -126,14 +126,10 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     public void open(File file) {
-        open(() -> BookProbe.select(file, false, store), null);
+        open(() -> BookProbe.select(file, store), null);
     }
 
-    public void openLibrary(File file) {
-        open(() -> BookProbe.select(file, true, store), null);
-    }
-
-    public void openRecent(ReadingTarget target) {
+    public void open(ReadingTarget target) {
         open(() -> target, null);
     }
 
@@ -141,9 +137,15 @@ public final class AsyncViewerSession implements AutoCloseable {
         open(() -> {
             ReadingTarget target = state.getTarget();
             // A bookmark already on the menu can outlive a shelf deletion and reimport.
-            if (target.getChapterId() != null && store.chapterId(target.getSourceId())
-                    .filter(target.getChapterId()::equals).isEmpty()) {
-                return new ReadingTarget(target.getSourceId(), null, null);
+            if (target.getChapterId() != null && store.librarySource(target.getChapterId()).isEmpty()) {
+                boolean detached = store.bookmarks()
+                        .stream()
+                        .map(Bookmark::state)
+                        .anyMatch(saved -> saved.getChapterId() == null && saved.getSourceId().equals(target.getSourceId())
+                                && saved.getPageId().equals(state.getPageId()));
+                if (detached) {
+                    return new ReadingTarget(target.getSourceId(), null, null);
+                }
             }
             return target;
         }, state);
@@ -214,14 +216,26 @@ public final class AsyncViewerSession implements AutoCloseable {
      * its next write, then publish the detached bookmarks and refresh the shelf on the EDT.
      */
     public void removeLibrary(String work, Runnable committed, Runnable reload, Consumer<String> failure) {
-        changeBookmarks(store -> {
+        changeLibrary(store -> {
             store.removeLibrary(work);
             committed.run();
-        }, entries -> {
+        }, reload, failure);
+    }
+
+    public void reimportLibrary(String work, Runnable reload, Consumer<String> failure) {
+        changeLibrary(store -> store.reimportLibrary(work), reload, failure);
+    }
+
+    private void changeLibrary(Consumer<ReaderStore> change, Runnable reload, Consumer<String> failure) {
+        changeBookmarks(change, entries -> {
             view.showBookmarks(entries);
             refreshRecentBooks();
             reload.run();
         }, failure);
+    }
+
+    public void refreshBookmarks() {
+        libraryTask(ReaderStore::bookmarks, view::showBookmarks, view::showPersistenceWarning);
     }
 
     public void changeBookmarks(Consumer<ReaderStore> change, Consumer<List<Bookmark>> success, Consumer<String> failure) {
@@ -253,8 +267,9 @@ public final class AsyncViewerSession implements AutoCloseable {
             if (target.equals(removedActiveSource)) {
                 return;
             }
-            persist(() -> store.saveBook(state));
-            if (!target.equals(lastRememberedSource)) {
+            boolean opened = !target.equals(lastRememberedSource);
+            persist(() -> store.saveBook(state, opened));
+            if (opened) {
                 lastRememberedSource = target;
                 refreshRecentBooks();
             }
@@ -647,18 +662,24 @@ public final class AsyncViewerSession implements AutoCloseable {
             navigator = next;
             shapes.clear();
             cache.clear();
+            boolean ready = false;
             try {
                 shapes.put(initialPage.getKey(), PageShape.from(initialImage));
                 cache.put(initialPage.getKey(), initialImage);
                 // Resolving the anchor or the facing page can still fail after the first decode.
                 renderAndPublish(targetGeneration, requestId, initialImage, saved.isEmpty());
-            } catch (RuntimeException error) {
-                source = previousSource;
-                navigator = previousNavigator;
-                frameRequest = previousFrame;
-                shapes.clear();
-                cache.clear();
-                throw error;
+                if (!isActive(targetGeneration)) {
+                    return;
+                }
+                ready = true;
+            } finally {
+                if (!ready) {
+                    source = previousSource;
+                    navigator = previousNavigator;
+                    frameRequest = previousFrame;
+                    shapes.clear();
+                    cache.clear();
+                }
             }
             lastSourceError = null;
             removedActiveSource = null;
@@ -780,10 +801,14 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     private void renderAndPublish(long targetGeneration, long requestId, BufferedImage initialImage, boolean useDefaultScale) {
+        // Queued turns can suppress a frame, but must still start from a fully decoded opening spread.
+        BooleanSupplier decode = initialImage == null
+                ? () -> isLatest(targetGeneration, requestId)
+                : () -> isActive(targetGeneration);
         frameRequest = requestId;
         int selected = navigator.getPageIndex();
         navigator.alignSpread();
-        if (!isLatest(targetGeneration, requestId)) {
+        if (!decode.getAsBoolean()) {
             return;
         }
         int pageIndex = navigator.getPageIndex();
@@ -792,11 +817,11 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
         PageRef current = navigator.current();
         BufferedImage currentImage = initialImage != null ? initialImage : loadImage(current);
-        if (!isLatest(targetGeneration, requestId)) {
+        if (!decode.getAsBoolean()) {
             return;
         }
         PageRef second = navigator.secondPage();
-        if (!isLatest(targetGeneration, requestId)) {
+        if (!decode.getAsBoolean()) {
             return;
         }
         BufferedImage secondImage = second == null ? null : loadImage(second);

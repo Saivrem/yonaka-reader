@@ -1,0 +1,4 @@
+Manual switch to a broken ZIP,1.cbz,2.zip,false,brokenArchive
+Automatic switch to a broken ZIP,1.cbz,2.zip,true,brokenArchive
+Manual switch to a password-protected PDF,1.pdf,2.pdf,false,lockedDocument
+Automatic switch to a password-protected PDF,1.pdf,2.pdf,true,lockedDocument

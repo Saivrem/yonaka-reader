@@ -20,7 +20,7 @@ final class DisabledReaderStore implements ReaderStore {
         return Optional.empty();
     }
 
-    public void saveBook(BookState state) {
+    public void saveBook(BookState state, boolean opened) {
     }
 
     public void reset() {

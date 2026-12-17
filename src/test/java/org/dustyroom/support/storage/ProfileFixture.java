@@ -4,6 +4,7 @@ import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.persistence.SqliteReaderStore;
+import org.dustyroom.be.persistence.schema.SqlitePragmas;
 import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.be.utils.SqliteUtils;
 import org.dustyroom.support.books.ImageTestFixtures;
@@ -138,6 +139,25 @@ public abstract class ProfileFixture {
         beforeTarget = Files.readAllBytes(selected);
     }
 
+    protected final void createIncompatibleProfile(int version) throws IOException, SQLException {
+        createBothProfiles();
+        changeVersion(selected, version);
+        beforeTarget = Files.readAllBytes(selected);
+    }
+
+    protected final void createIncompatibleSource(int version) throws IOException, SQLException {
+        createStandardProfile();
+        changeVersion(source, version);
+        beforeSource = Files.readAllBytes(source);
+    }
+
+    private static void changeVersion(Path database, int version) throws SQLException {
+        try (Connection connection = SqliteUtils.connect(database);
+             Statement statement = connection.createStatement()) {
+            statement.execute(SqlitePragmas.schemaVersion(version));
+        }
+    }
+
     private void createProfile(Path path, String name) {
         try (SqliteReaderStore store = new SqliteReaderStore(path)) {
             store.saveSettings(settings(name));
@@ -182,6 +202,36 @@ public abstract class ProfileFixture {
     protected final void copyThumbnailOnly() throws IOException {
         Files.createDirectories(target.resolve("thumbs"));
         Files.copy(cover(standard), cover(target));
+    }
+
+    protected final void replaceOldThumbnailDirectory() throws IOException {
+        // Simulate an inaccessible cleanup path without depending on platform permissions.
+        Path folder = standard.resolve("thumbs");
+        Files.move(folder, missing);
+        Files.write(folder, bytes("/books/samples/blue.png"));
+    }
+
+    protected final void assertMovedDespiteCleanupFailure() throws IOException {
+        assertCoverInActiveProfile(selected);
+        assertEquals(selected, resolve());
+        assertArrayEquals(bytes("/books/samples/blue.png"), Files.readAllBytes(standard.resolve("thumbs")));
+        assertArrayEquals(beforeThumbnail, Files.readAllBytes(missing.resolve(thumbnail + ".png")));
+    }
+
+    protected final void openWhileAnotherReaderWrites() throws IOException, SQLException {
+        Path orphan = standard.resolve("thumbs").resolve(expected.getSharedId() + ".png");
+        Files.copy(cover(standard), orphan);
+        try (Connection writer = SqliteUtils.connect(source);
+             Statement sql = writer.createStatement()) {
+            sql.execute(text("/storage/sql/hold-writer.sql"));
+            assertSettings(source, "preferences");
+            assertArrayEquals(beforeThumbnail, Files.readAllBytes(orphan));
+        }
+    }
+
+    protected final void assertCleanupRetried() throws IOException {
+        assertCoverInActiveProfile(source);
+        assertFalse(Files.exists(standard.resolve("thumbs").resolve(expected.getSharedId() + ".png")));
     }
 
     protected final void assertCoverInActiveProfile(Path database) throws IOException {
@@ -268,10 +318,31 @@ public abstract class ProfileFixture {
 
     protected final void assertBothUnchanged() throws IOException {
         assertEquals(selected, resolve());
+        assertProfileFilesIntact();
+        assertLayout(expected.getExisting());
+    }
+
+    protected final void assertOriginalStillSelected() throws IOException {
+        assertDefaultSelection();
+        assertProfileFilesIntact();
+    }
+
+    protected final void assertNoMoveStarted() throws IOException {
+        assertDefaultSelection();
+        assertArrayEquals(beforeSource, Files.readAllBytes(source));
+        assertFalse(Files.exists(selected));
+    }
+
+    private void assertDefaultSelection() {
+        assertEquals(source, resolve());
+        assertFalse(Files.exists(standard.resolve("reader-v2.path")));
+        assertFalse(Files.exists(standard.resolve("reader-v2-switch.properties")));
+    }
+
+    private void assertProfileFilesIntact() throws IOException {
         assertArrayEquals(beforeSource, Files.readAllBytes(source));
         assertArrayEquals(beforeTarget, Files.readAllBytes(selected));
         assertBothCoversIntact();
-        assertLayout(expected.getExisting());
     }
 
     protected final void assertOverrideSelected() {

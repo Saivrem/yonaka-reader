@@ -1,0 +1,14 @@
+[
+  {
+    "root": "Novel", "title": "Novel",
+    "sources": [
+      {"path": "Novel/01.zip", "title": "01.zip", "directory": false},
+      {"path": "Novel/Part2/02.cbz", "title": "Part2/02.cbz", "directory": false},
+      {"path": "Novel/Part10", "title": "Part10", "directory": true}
+    ]
+  },
+  {
+    "root": "standalone.pdf", "title": "standalone.pdf",
+    "sources": [{"path": "standalone.pdf", "title": "standalone.pdf", "directory": false}]
+  }
+]

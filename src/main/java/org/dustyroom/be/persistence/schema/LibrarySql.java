@@ -12,31 +12,33 @@ public class LibrarySql {
             """;
     private static final String WORK = """
             SELECT w.*,m.title,m.description,m.thumbnail_id
-            FROM library_works w JOIN metadata m ON m.work_id=w.id WHERE w.active=1
+            FROM library_works w JOIN metadata m ON m.work_id=w.id
             """;
     public static final String SELECT_WORKS = WORK + " ORDER BY added_at DESC,id";
-    public static final String SELECT_WORK = WORK + " AND w.id=?";
+    public static final String SELECT_WORK = WORK + " WHERE w.id=?";
     public static final String SELECT_SOURCE = """
-            SELECT c.* FROM library_chapters c JOIN library_works w ON w.id=c.work_id
-            WHERE c.source_path=? AND w.active=1
+            SELECT c.*,w.root,w.marker_id,w.repair_root FROM library_chapters c JOIN library_works w ON w.id=c.work_id
+            WHERE c.id=?
             """;
     public static final String SELECT_CHAPTERS = """
             SELECT c.*,p.page_number,p.page_count,p.updated_at FROM library_chapters c
             LEFT JOIN reading_positions p ON p.chapter_id=c.id WHERE c.work_id=?
             """;
     public static final String IMPORT_WORK = """
-            INSERT INTO library_works(id,root,added_at,active) VALUES(?,?,?,1)
-            ON CONFLICT(root) DO UPDATE SET active=1
+            INSERT INTO library_works(id,root,added_at,marker_id) VALUES(?,?,?,?)
             """;
-    public static final String FIND_WORK = "SELECT id FROM library_works WHERE root=?";
+    public static final String FIND_WORK = """
+            SELECT * FROM library_works WHERE root=? AND marker_id IS ?
+            """;
     public static final String IMPORT_METADATA = "INSERT INTO metadata(work_id,title) VALUES(?,?) ON CONFLICT(work_id) DO NOTHING";
     public static final String IMPORT_CHAPTER = """
-            INSERT INTO library_chapters(id,work_id,source_path,title,directory,finished)
-            VALUES(?,?,?,?,?,0) ON CONFLICT(work_id,source_path) DO NOTHING
+            INSERT INTO library_chapters(id,work_id,source_path,title,directory,finished,stamp)
+            VALUES(?,?,?,?,?,0,?) ON CONFLICT(work_id,source_path) DO NOTHING
             """;
-    public static final String CHAPTER_OWNER = "SELECT work_id FROM library_chapters WHERE source_path=?";
-    // Earlier V2 builds hid books without asking to delete progress. Keep those rows recoverable.
-    public static final String RESTORE_WORK = "UPDATE library_works SET active=1 WHERE id=? AND active=0";
+    public static final String CHAPTER_OWNER = """
+            SELECT c.work_id FROM library_chapters c JOIN library_works w ON w.id=c.work_id
+            WHERE c.source_path=? AND (w.root<>? OR w.marker_id IS ?)
+            """;
     public static final String REMOVE_WORK = "DELETE FROM library_works WHERE id=?";
     public static final String SET_CHAPTER_FINISHED = "UPDATE library_chapters SET finished=? WHERE id=?";
 }

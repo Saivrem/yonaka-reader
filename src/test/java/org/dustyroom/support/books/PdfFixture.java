@@ -5,8 +5,6 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
-import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.dustyroom.be.library.CoverImage;
@@ -124,12 +122,6 @@ public abstract class PdfFixture extends BookFixture {
     }
 
     protected Path lockedBook() throws IOException {
-        Path locked = directory.resolve(data.getLocked());
-        try (PDDocument document = new PDDocument()) {
-            document.addPage(new PDPage());
-            document.protect(new StandardProtectionPolicy("owner", "reader", new AccessPermission()));
-            document.save(locked.toFile());
-        }
-        return locked;
+        return ImageTestFixtures.writeLockedPdf(directory.resolve(data.getLocked()));
     }
 }

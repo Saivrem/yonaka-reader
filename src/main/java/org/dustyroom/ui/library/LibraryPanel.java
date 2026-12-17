@@ -1,7 +1,6 @@
 package org.dustyroom.ui.library;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.ui.i18n.UiText;
@@ -33,6 +32,7 @@ public final class LibraryPanel extends JPanel {
     private final Set<String> available = new HashSet<>();
     private final JTable chapters = new JTable();
     private final JScrollPane chapterScroll = new JScrollPane(chapters);
+    private final JButton openSelected = button("ui.open_selected_chapter", this::openChapter);
     private LibraryWork selectedWork;
 
     LibraryPanel(LibraryController controller) {
@@ -44,6 +44,7 @@ public final class LibraryPanel extends JPanel {
         collection.getVerticalScrollBar().setUnitIncrement(24);
         chapters.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         chapters.setRowHeight(32);
+        chapters.getSelectionModel().addListSelectionListener(_ -> openSelected.setEnabled(canOpenChapter()));
         chapters.addMouseListener(new MouseClickListener(event -> {
             if (event.getClickCount() == 2 && chapters.rowAtPoint(event.getPoint()) >= 0 && SwingUtilities.isLeftMouseButton(event)) {
                 openChapter();
@@ -173,7 +174,12 @@ public final class LibraryPanel extends JPanel {
         }
         if (selectedWork != null) {
             if (changed.contains(selectedWork.getId())) {
-                updateChapters(worksById.get(selectedWork.getId()));
+                LibraryWork updated = worksById.get(selectedWork.getId());
+                if (LibraryBookCard.canRead(updated, available)) {
+                    updateChapters(updated);
+                } else {
+                    render(null);
+                }
             }
             return;
         }
@@ -208,7 +214,7 @@ public final class LibraryPanel extends JPanel {
                 yield started && completed < work.getChapters().size();
             }
             case 3 -> !work.getChapters().isEmpty() && work.getCompleted() == work.getChapters().size();
-            case 4 -> LibrarySnapshot.hasMissingChapters(work, available);
+            case 4 -> work.isBroken() || LibrarySnapshot.hasMissingChapters(work, available);
             default -> true;
         };
     }
@@ -220,7 +226,7 @@ public final class LibraryPanel extends JPanel {
     private void render(LibraryWork selected) {
         controller.invalidateCovers();
         body.removeAll();
-        if (selected != null) {
+        if (selected != null && LibraryBookCard.canRead(selected, available)) {
             shelf.showWorks(List.of());
             details(selected);
         } else {
@@ -254,12 +260,20 @@ public final class LibraryPanel extends JPanel {
 
     private LibraryBookCard card(LibraryWork work) {
         String id = work.getId();
-        LibraryBookCard card = new LibraryBookCard(work, available, () -> render(worksById.get(id)),
+        LibraryBookCard card = new LibraryBookCard(work, available, () -> activate(worksById.get(id)),
                 controller::open, () -> controller.edit(worksById.get(id)), () -> controller.remove(worksById.get(id)));
         if (isShowing() && work.getThumbnailId() != null) {
             controller.cover(work, card::setCover);
         }
         return card;
+    }
+
+    private void activate(LibraryWork work) {
+        if (work.isBroken()) {
+            controller.reimport(work);
+        } else {
+            render(work);
+        }
     }
 
     private void details(LibraryWork work) {
@@ -288,7 +302,7 @@ public final class LibraryPanel extends JPanel {
         updateChapters(work);
         body.add(chapterScroll, BorderLayout.CENTER);
         JPanel actionsBottom = new JPanel();
-        actionsBottom.add(button("ui.open_selected_chapter", this::openChapter));
+        actionsBottom.add(openSelected);
         actionsBottom.add(button("ui.toggle_finished", () -> {
             int row = chapters.getSelectedRow();
             if (row >= 0) {
@@ -324,16 +338,20 @@ public final class LibraryPanel extends JPanel {
     }
 
     private String chapterId(int row) {
-        if (selectedWork == null || row < 0) {
+        if (selectedWork == null || row < 0 || row >= selectedWork.getChapters().size()) {
             return null;
         }
         return selectedWork.getChapters().get(row).getId();
     }
 
+    private boolean canOpenChapter() {
+        String id = chapterId(chapters.getSelectedRow());
+        return id != null && available.contains(id);
+    }
+
     private void openChapter() {
-        int row = chapters.getSelectedRow();
-        if (row >= 0) {
-            controller.open(selectedWork.getChapters().get(row));
+        if (canOpenChapter()) {
+            controller.open(selectedWork.getChapters().get(chapters.getSelectedRow()));
         }
     }
 }

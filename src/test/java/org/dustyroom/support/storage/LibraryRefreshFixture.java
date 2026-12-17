@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.TestResources.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,9 +40,9 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         store().finishChapter(work.getChapters().getFirst().getId(), true);
         String chapter = data.getSeries().getSources().getLast().getPath();
         String other = absolute(data.getVisible());
-        String id = store().chapterId(chapter).orElseThrow();
-        store().saveBook(book("library").setSourceId(chapter).setChapterId(id));
-        store().saveBook(book("library").setSourceId(other));
+        String id = shelfChapter(store(), chapter).getId();
+        store().saveBook(book("library").setSourceId(chapter).setChapterId(id), true);
+        store().saveBook(book("library").setSourceId(other), true);
         execute("set-chapter-time", 1, id);
         execute("set-timestamp", 2, other);
     }
@@ -50,7 +51,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         LibrarySource source = data.getSeries().getSources().getLast();
         String id = store().libraryWorks().getFirst().getId();
         ChapterOwner owner = new ChapterOwner(id, data.getRenamedTitle(), source.getTitle());
-        ReadingTarget library = new ReadingTarget(source.getPath(), store().chapterId(source.getPath()).orElseThrow(), null);
+        ReadingTarget library = new ReadingTarget(source.getPath(), shelfChapter(store(), source.getPath()).getId(), null);
         assertEquals(Map.of(directTarget(), directOwner()), store().recentOwners(1));
         assertEquals(Map.of(library, owner, directTarget(), directOwner()), store().recentOwners(2));
     }
@@ -176,7 +177,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     protected final void blockReset() throws SQLException {
-        store().saveBook(book("reset"));
+        store().saveBook(book("reset"), true);
         execute("block-book-delete");
     }
 

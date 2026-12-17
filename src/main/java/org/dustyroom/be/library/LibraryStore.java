@@ -4,6 +4,7 @@ import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
+import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
@@ -13,6 +14,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Synchronous storage; use the reader's serial worker.
@@ -27,16 +29,12 @@ public interface LibraryStore {
     }
 
     /** Returns the expected file or folder for an active chapter without loading its siblings. */
-    default Optional<LibrarySource> librarySource(String sourceId) {
-        return Optional.empty();
-    }
-
-    default Optional<String> chapterId(String sourceId) {
+    default Optional<LibrarySource> librarySource(String chapterId) {
         return Optional.empty();
     }
 
     /** Returns chapters in shelf order, or an empty list for a source outside the library. */
-    default List<LibraryChapter> seriesChapters(String sourceId) {
+    default List<LibraryChapter> seriesChapters(String chapterId) {
         return List.of();
     }
 
@@ -58,6 +56,30 @@ public interface LibraryStore {
      * @throws IllegalStateException if the library cannot be read or its folders cannot be saved
      */
     default LibraryRefresh libraryRefresh() {
+        throw unavailable();
+    }
+
+    /** File attributes from the last successful validation, keyed by absolute chapter path. */
+    default Map<String, String> libraryStamps() {
+        return Map.of();
+    }
+
+    /** Reconcile the marker and the prior book layout before admitting any chapters. */
+    default LibraryMatch matchLibrary(LibraryImport selection) {
+        return LibraryMatch.IMPORT;
+    }
+
+    /** Assign a fresh identity only after the user has confirmed this specific copy. */
+    default boolean assignCopy(Path root, String expected) {
+        throw unavailable();
+    }
+
+    /** Check works without a single accepted source after a completed refresh. */
+    default void reviewLibrary(Set<String> checkedRoots) {
+    }
+
+    /** Rebuild a changed work after explicit confirmation. */
+    default void reimportLibrary(String id) {
         throw unavailable();
     }
 

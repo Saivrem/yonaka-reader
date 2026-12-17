@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
+import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.image;
 import static org.dustyroom.support.TestResources.json;
@@ -65,14 +66,14 @@ public abstract class RecentFixture extends LanguageFixture {
         store.importLibrary(new LibraryImport(root.toString(), data.getBook(), chapters));
         String id = store.libraryWorks().getFirst().getId();
         store.updateLibrary(id, data.getTitle(), "", null);
-        String chapterId = store.chapterId(source.toString()).orElseThrow();
-        store.saveBook(data.getChapter().setSourceId(source.toString()).setChapterId(chapterId));
+        String chapterId = shelfChapter(store, source.toString()).getId();
+        store.saveBook(data.getChapter().setSourceId(source.toString()).setChapterId(chapterId), true);
         owner = new ChapterOwner(id, data.getTitle(), nested ? data.getRead() : data.getDirectLabel());
     }
 
     protected final void replaceCoverAndOpenDirectly() {
         replaceCover();
-        store.saveBook(position());
+        store.saveBook(position(), true);
     }
 
     protected final void replaceCover() {
@@ -152,7 +153,7 @@ public abstract class RecentFixture extends LanguageFixture {
 
     protected final void prepareMissingBook() {
         source = directory.resolve(data.getMissing());
-        store.saveBook(position());
+        store.saveBook(position(), true);
     }
 
     protected void restoreSource() throws IOException {
@@ -161,7 +162,7 @@ public abstract class RecentFixture extends LanguageFixture {
 
     protected final void prepareUnreadableArchive() throws IOException {
         source = Files.write(directory.resolve(data.getBroken()), bytes("/session/unreadable.zip"));
-        store.saveBook(position());
+        store.saveBook(position(), true);
     }
 
     private BookState position() {

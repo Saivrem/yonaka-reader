@@ -1,0 +1,9 @@
+{
+  "extra": "Volume 2/Second.cbz",
+  "extraPages": ["01.png", "02.png"],
+  "reordered": ["00.png", "01.png", "02.png", "03.png"],
+  "lostBookmark": ["02.png", "03.png"],
+  "lostPosition": ["01.png", "03.png"],
+  "bookmark": "First page",
+  "destination": "new shelf"
+}

@@ -8,6 +8,7 @@ import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.ui.loading.AsyncViewerSession;
 import org.dustyroom.ui.loading.BackgroundTask;
@@ -15,7 +16,6 @@ import org.dustyroom.ui.loading.BackgroundTask;
 import javax.swing.*;
 import java.awt.Component;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -36,7 +36,7 @@ import java.util.function.Consumer;
  */
 public final class LibraryController {
     private final AsyncViewerSession session;
-    private final Consumer<File> openBook;
+    private final Consumer<ReadingTarget> openBook;
     private final AtomicLong coverGeneration = new AtomicLong();
     @Getter
     @Accessors(fluent = true)
@@ -51,7 +51,7 @@ public final class LibraryController {
     private final Set<String> availableDuringRefresh = new HashSet<>();
     private SwingWorker<LibrarySnapshot, Void> availability;
 
-    public LibraryController(AsyncViewerSession session, Consumer<File> openBook) {
+    public LibraryController(AsyncViewerSession session, Consumer<ReadingTarget> openBook) {
         this.session = session;
         this.openBook = openBook;
         panel = new LibraryPanel(this);
@@ -137,7 +137,7 @@ public final class LibraryController {
     void open(LibraryChapter chapter) {
         // The normal reader validates the source and restores page, direction and spread mode.
         invalidateCovers();
-        openBook.accept(new File(chapter.getSource().getPath()));
+        openBook.accept(chapter.getTarget());
     }
 
     void edit(LibraryWork work) {
@@ -149,13 +149,19 @@ public final class LibraryController {
     }
 
     void remove(LibraryWork work) {
-        String title = I18n.text("library.removeTitle", work.getTitle());
-        String remove = I18n.text("ui.remove_from_library_label");
-        Object[] options = {remove, I18n.text("ui.cancel")};
-        if (JOptionPane.showOptionDialog(panel, I18n.text("library.remove"), title, JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE, null, options, options[1]) == 0) {
+        if (LibraryPrompt.remove(work).confirm(panel)) {
             removeConfirmed(work);
         }
+    }
+
+    void reimport(LibraryWork work) {
+        if (LibraryPrompt.reimport(work).confirm(panel)) {
+            session.reimportLibrary(work.getId(), this::reload, this::error);
+        }
+    }
+
+    boolean confirmCopy(Path copy) {
+        return LibraryPrompt.copy(copy).confirm(panel);
     }
 
     void removeConfirmed(LibraryWork work) {
@@ -205,15 +211,19 @@ public final class LibraryController {
         startImport(new ImportReport());
     }
 
+    /** A manual import started before the startup callback takes precedence. */
+    public void refreshOnStartup() {
+        if (imports.current() == null) {
+            refresh();
+        }
+    }
+
     private void startImport(ImportReport report) {
         if (importing != null) {
             imports.showReport(imports);
             return;
         }
 
-        if (report.isRefresh()) {
-            reload();
-        }
         imports.start(report);
         importing = new ImportWorker(this, session, report);
         importing.execute();
@@ -247,7 +257,7 @@ public final class LibraryController {
             boolean quit = exitPrompt.confirm(parent);
             if (!quit && importing == null) {
                 // The import finished while the exit question was open.
-                refreshRecentBooks();
+                refreshAfterImport();
             }
             return quit;
         } finally {
@@ -270,15 +280,15 @@ public final class LibraryController {
         if (exitPrompt != null) {
             exitPrompt.finished();
         } else if (!closing) {
-            refreshRecentBooks();
+            refreshAfterImport();
         }
     }
 
-    private void refreshRecentBooks() {
-        ImportReport report = imports.current();
-        if (report.getAdded() > 0 || report.getKnown() > 0) {
-            session.refreshRecentBooks();
-        }
+    private void refreshAfterImport() {
+        // Even a scan with no accepted chapters can change availability or flag a conflict.
+        reload();
+        session.refreshRecentBooks();
+        session.refreshBookmarks();
     }
 
     void committed(List<LibraryWork> works, Set<String> accepted) {

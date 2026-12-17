@@ -10,6 +10,7 @@
     ],
     "zip": [
       {"volume": "volume.ZIP", "page": "chapter2/page01.png", "directory": ""},
+      {"volume": "volume.ZIP", "page": "chapter2/page02._draft.png", "directory": ""},
       {"volume": "volume.ZIP", "page": "page1.png", "directory": ""},
       {"volume": "volume.ZIP", "page": "page2.jpg", "directory": ""},
       {"volume": "volume.ZIP", "page": "page10.PNG", "directory": ""}

@@ -33,7 +33,7 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
         bookFile = writeUserBook(saved.getSourceId());
         store().importLibrary(standalone(saved.getSourceId()));
         assertEquals(1, store().libraryWorks().getFirst().getChapters().size());
-        store().saveBook(saved.setSourceId(bookFile.toString()));
+        store().saveBook(saved.setSourceId(bookFile.toString()), true);
         closeStore();
     }
 
@@ -89,7 +89,8 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
     }
 
     private void assertNoBackups() throws IOException {
-        Set<Path> expected = bookFile == null ? Set.of(database) : Set.of(database, bookFile, directory.resolve("thumbs"));
+        Set<Path> expected = bookFile == null ? Set.of(database) : Set.of(database, bookFile,
+                directory.resolve("thumbs"), bookFile.resolveSibling("." + bookFile.getFileName() + ".yonaka"));
         try (Stream<Path> files = Files.list(directory)) {
             assertEquals(expected, files.collect(Collectors.toSet()));
         }

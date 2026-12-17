@@ -9,7 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-/** Independent V2 profile. Versions 1–3 predate V2. Version 4 was an unreleased inline-cover prototype. */
+/** Independent V2 profile. Never modifies a database from a different layout. */
 @UtilityClass
 public class ReaderSchema {
     public static final int VERSION = 5;
@@ -23,6 +23,7 @@ public class ReaderSchema {
                 version = result.getInt(1);
             }
             if (version == VERSION) {
+                verifyLayout(sql);
                 return;
             }
             if (version != 0) {
@@ -37,25 +38,36 @@ public class ReaderSchema {
         SqliteUtils.inTransaction(connection, () -> create(connection));
     }
 
+    /** Reject incomplete or foreign layouts before selecting a profile, even if their pragma matches. */
+    public static void verifyLayout(Statement sql) throws SQLException {
+        try (ResultSet ignored = sql.executeQuery("""
+                SELECT w.marker_id,w.repair_root,c.stamp,f.marker_id,m.thumbnail_id
+                FROM library_works w,library_chapters c,file_openings f,metadata m LIMIT 0
+                """)) {
+            // Preparing the projection checks the required columns without touching any rows.
+        }
+    }
+
     private static void create(Connection connection) throws SQLException {
         try (Statement sql = connection.createStatement()) {
             sql.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
             sql.execute("CREATE TABLE root_directories (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE)");
             sql.execute("""
                     CREATE TABLE library_works (
-                        id TEXT PRIMARY KEY NOT NULL, root TEXT NOT NULL UNIQUE,
-                        added_at INTEGER NOT NULL, active INTEGER NOT NULL CHECK(active IN (0,1)))
+                        id TEXT PRIMARY KEY NOT NULL, root TEXT NOT NULL,
+                        added_at INTEGER NOT NULL, marker_id TEXT UNIQUE, repair_root TEXT)
                     """);
+            sql.execute("CREATE INDEX work_root ON library_works(root)");
             sql.execute("""
                     CREATE TABLE library_chapters (
                         id TEXT PRIMARY KEY NOT NULL, work_id TEXT NOT NULL REFERENCES library_works ON DELETE CASCADE,
                         source_path TEXT NOT NULL, title TEXT NOT NULL, directory INTEGER NOT NULL CHECK(directory IN (0,1)),
-                        finished INTEGER NOT NULL CHECK(finished IN (0,1)), UNIQUE(work_id, source_path))
+                        finished INTEGER NOT NULL CHECK(finished IN (0,1)), stamp TEXT, UNIQUE(work_id, source_path))
                     """);
             sql.execute("CREATE INDEX chapters_path ON library_chapters(source_path)");
             sql.execute("""
                     CREATE TABLE file_openings (
-                        id INTEGER PRIMARY KEY, source_path TEXT NOT NULL, root TEXT NOT NULL,
+                        id INTEGER PRIMARY KEY, source_path TEXT NOT NULL, root TEXT NOT NULL, marker_id TEXT,
                         UNIQUE(root, source_path))
                     """);
             sql.execute("""

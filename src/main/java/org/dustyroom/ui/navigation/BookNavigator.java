@@ -13,8 +13,8 @@ import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.VolumeBoundary;
 
 import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /** The worker's only reading cursor. Looking up a page for a cover or preview never moves it. */
@@ -154,11 +154,20 @@ public final class BookNavigator {
 
     private int previousPage() {
         int previous = pageIndex - 1;
-        if (!twoPageMode) {
+        if (!twoPageMode || previous == 0) {
             return previous;
         }
         Integer visited = previousAnchors.get(pageIndex);
-        return visited == null ? anchor(previous) : visited;
+        if (visited != null) {
+            return visited;
+        }
+
+        // A restored spread may start on either parity after a landscape. If the preceding
+        // portrait would repeat the current page, try to pair it with its own predecessor.
+        if (!shiftedPairing && secondPage(previous) != null && secondPage(previous - 1) != null) {
+            return previous - 1;
+        }
+        return anchor(previous);
     }
 
     private int anchor(int index) {

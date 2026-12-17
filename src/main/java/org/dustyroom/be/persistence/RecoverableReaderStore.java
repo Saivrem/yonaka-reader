@@ -38,7 +38,7 @@ public final class RecoverableReaderStore implements ReaderStore {
     }
 
     @Override
-    public void saveBook(BookState state) {
+    public void saveBook(BookState state, boolean opened) {
     }
 
     @Override

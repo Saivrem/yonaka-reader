@@ -76,7 +76,7 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
 
     protected final void eraseReadingHistory() {
         BookState position = chapter("bookmark");
-        store().saveBook(position);
+        store().saveBook(position, true);
         store().removeRecent(List.of(position.getTarget()));
         assertTrue(store().book(position.getTarget()).isEmpty());
     }

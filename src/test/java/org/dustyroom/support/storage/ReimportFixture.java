@@ -1,0 +1,181 @@
+package org.dustyroom.support.storage;
+
+import org.dustyroom.be.library.BookMarker;
+import org.dustyroom.be.library.LibraryScanner;
+import org.dustyroom.be.models.library.LibraryChapter;
+import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.library.LibraryMatch;
+import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.Bookmark;
+import org.dustyroom.support.books.ImageTestFixtures;
+import org.junit.jupiter.api.BeforeEach;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.util.Comparator;
+import java.util.List;
+
+import static org.dustyroom.support.TestResources.json;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public abstract class ReimportFixture extends ReadingTargetFixture {
+    private final ReimportData change = json("/storage/targets/reimport.json", ReimportData.class);
+    private LibraryWork work;
+    private Path root;
+    private Path archive;
+    private List<BookState> recent;
+    private List<Bookmark> saved;
+
+    @BeforeEach
+    protected final void prepareTwoChapters() throws IOException, SQLException {
+        prepareRemoval();
+        LibraryChapter chapter = current().getResumeChapter();
+        root = Path.of(current().getRoot());
+        archive = Path.of(chapter.getSource().getPath());
+        ImageTestFixtures.writeZip(root.resolve(change.getExtra()), change.getExtraPages());
+        LibraryImport expanded = scan(root);
+        assertEquals(LibraryMatch.IMPORT, store().matchLibrary(expanded));
+        store().importLibrary(expanded);
+        LibraryChapter next = current().getChapters().getLast();
+        assertNotEquals(chapter.getId(), next.getId());
+        store().finishChapter(next.getId(), true);
+        saveOtherPage(chapter, false);
+        saveOtherPage(next, true);
+        work = current();
+        assertEquals(2, work.getChapters().size());
+        recent = store().recentBooks(20);
+        saved = store().bookmarks();
+        assertEquals(4, recent.size());
+        assertEquals(5, saved.size());
+    }
+
+    private LibraryWork current() {
+        return store().libraryWorks().getFirst();
+    }
+
+    private LibraryImport scan(Path path) throws IOException {
+        return new LibraryScanner().rescanWork(path);
+    }
+
+    private void saveOtherPage(LibraryChapter chapter, boolean second) {
+        BookState state = store().book(current().getChapters().getFirst().getTarget()).orElseThrow()
+                .setSourceId(chapter.getSource().getPath()).setChapterId(chapter.getId())
+                .setPageNumber(1).setPageId(change.getExtraPages()[0]);
+        if (second) {
+            state.setPageCount(change.getExtraPages().length);
+            store().saveBook(state, true);
+        }
+        store().addBookmark(change.getBookmark(), store().bookmarkWork(state.getTarget()), state);
+    }
+
+    protected final void changePages(String reason) throws IOException {
+        String[] replacement = switch (reason) {
+            case "bookmark" -> change.getLostBookmark();
+            case "cursor" -> change.getLostPosition();
+            case "reorder" -> change.getReordered();
+            default -> throw new IllegalArgumentException(reason);
+        };
+        ImageTestFixtures.writeZip(archive, replacement);
+        assertEquals(LibraryMatch.BROKEN, store().matchLibrary(scan(root)));
+        reopen();
+        expectUnchanged(true);
+    }
+
+    protected final void confirmReimport() {
+        store().reimportLibrary(work.getId());
+    }
+
+    protected final void rejectRebuildWrite() throws SQLException {
+        execute("reject-rebuild");
+    }
+
+    protected final void expectUnchanged(boolean broken) {
+        assertEquals(List.of(work.setBroken(broken)), store().libraryWorks());
+        assertEquals(saved, store().bookmarks());
+        assertEquals(recent, store().recentBooks(20));
+    }
+
+    protected final void expectOnlyDirectProgress() throws SQLException {
+        LibraryWork result = assertMetadata();
+        assertEquals(0, result.getLastRead());
+        assertEquals(0, result.getCompleted());
+        for (LibraryChapter chapter : result.getChapters()) {
+            assertTrue(store().book(chapter.getTarget()).isEmpty());
+        }
+        assertEquals(recent.stream().filter(state -> state.getChapterId() == null).toList(), store().recentBooks(20));
+        assertEquals(saved.stream().filter(bookmark -> bookmark.state().getChapterId() == null).toList(), store().bookmarks());
+    }
+
+    protected final void expectReorderedPositions() throws SQLException {
+        LibraryWork result = assertMetadata();
+        assertEquals(work.getCompleted(), result.getCompleted());
+        recent.forEach(this::adjust);
+        saved.forEach(bookmark -> adjust(bookmark.state()));
+        assertEquals(saved, store().bookmarks());
+        assertEquals(recent, store().recentBooks(20));
+    }
+
+    private void adjust(BookState expected) {
+        if (work.getChapters().getFirst().getId().equals(expected.getChapterId())) {
+            expected.setPageNumber(expected.getPageNumber() + 1).setPageCount(change.getReordered().length);
+        }
+    }
+
+    private LibraryWork assertMetadata() throws SQLException {
+        assertCurrentSchema();
+        LibraryWork result = current();
+        assertFalse(result.isBroken());
+        assertEquals(work.getId(), result.getId());
+        assertEquals(work.getTitle(), result.getTitle());
+        assertEquals(work.getDescription(), result.getDescription());
+        assertEquals(work.getThumbnailId(), result.getThumbnailId());
+        return result;
+    }
+
+    protected final void detectCopiedMarker() throws IOException {
+        Path copy = Files.createDirectories(directory.resolve(change.getDestination()).resolve(root.getFileName()));
+        Files.copy(root.resolve(".yonaka"), copy.resolve(".yonaka"));
+        Files.createDirectories(copy.resolve(root.relativize(archive)).getParent());
+        Files.copy(archive, copy.resolve(root.relativize(archive)));
+        assertEquals(LibraryMatch.COPY, store().matchLibrary(scan(copy)));
+        assertEquals(BookMarker.read(root), BookMarker.read(copy));
+    }
+
+    protected final void relocateSeries() throws IOException {
+        Path moved = Files.move(root, Files.createDirectory(directory.resolve(change.getDestination())).resolve(root.getFileName()));
+        assertEquals(LibraryMatch.IMPORT, store().matchLibrary(scan(moved)));
+        store().importLibrary(scan(moved));
+        assertEquals(1, store().libraryWorks().size());
+        for (BookState state : recent) {
+            relocate(state, moved);
+        }
+        saved = saved
+                .stream()
+                .map(bookmark -> relocate(bookmark, moved))
+                .sorted(Comparator.comparing(Bookmark::workPath).thenComparingLong(Bookmark::id))
+                .toList();
+        work.setRoot(moved.toString());
+        work.getChapters().forEach(chapter -> chapter.getSource()
+                .setPath(moved.resolve(root.relativize(Path.of(chapter.getSource().getPath()))).toString()));
+    }
+
+    private Bookmark relocate(Bookmark bookmark, Path moved) {
+        if (bookmark.state().getChapterId() == null) {
+            return bookmark;
+        }
+        relocate(bookmark.state(), moved);
+        return new Bookmark(bookmark.id(), bookmark.name(), moved.toString(), bookmark.workTitle(), bookmark.state());
+    }
+
+    private void relocate(BookState state, Path moved) {
+        if (state.getChapterId() != null) {
+            state.setSourceId(moved.resolve(root.relativize(Path.of(state.getSourceId()))).toString());
+        }
+    }
+}

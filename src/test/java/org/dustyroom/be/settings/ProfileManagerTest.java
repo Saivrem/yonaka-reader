@@ -4,6 +4,8 @@ import org.dustyroom.support.storage.ProfileFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -120,6 +122,63 @@ class ProfileManagerTest extends ProfileFixture {
         moveDatabaseOnly();
 
         assertCoverMoved();
+    }
+
+    @Test
+    void interruptedCrossVolumeCopyKeepsTheSourceAndBothSetsOfCovers() throws IOException {
+        createBothProfiles();
+        ProfileSwitchJournal.begin(standard, source, selected);
+
+        assertOriginalStillSelected();
+    }
+
+    @Test
+    void aRecreatedSourceDoesNotUndoAnAlreadyCommittedSwitch() throws IOException {
+        createBothProfiles();
+        ProfileSwitchJournal.begin(standard, source, selected);
+        ProfileManager.writePointer(standard, selected.getParent());
+
+        assertBothUnchanged();
+    }
+
+    @Test
+    void inaccessibleOldThumbnailsDoNotBlockTheRecoveredProfile() throws IOException {
+        createIllustratedProfile();
+        ProfileSwitchJournal.begin(standard, source, selected);
+        copyThumbnailOnly();
+        moveDatabaseOnly();
+        replaceOldThumbnailDirectory();
+
+        assertMovedDespiteCleanupFailure();
+    }
+
+    @Test
+    void aBusyWriterDefersCleanupWithoutPreventingStartup() throws IOException, SQLException {
+        createIllustratedProfile();
+
+        openWhileAnotherReaderWrites();
+
+        assertCleanupRetried();
+    }
+
+    @ParameterizedTest(name = "switch to {0}")
+    @CsvFileSource(resources = "/storage/sql/unrecognized.csv")
+    void incompatibleProfilesCannotReplaceTheCurrentSelection(String name, int version) throws IOException, SQLException {
+        createIncompatibleProfile(version);
+
+        assertThrows(IOException.class, this::selectExistingProfile);
+
+        assertOriginalStillSelected();
+    }
+
+    @ParameterizedTest(name = "move {0}")
+    @CsvFileSource(resources = "/storage/sql/unrecognized.csv")
+    void incompatibleSourcesCannotBeMovedOrCheckpointed(String name, int version) throws IOException, SQLException {
+        createIncompatibleSource(version);
+
+        assertThrows(IOException.class, this::moveProfile);
+
+        assertNoMoveStarted();
     }
 
     @Test

@@ -25,10 +25,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
+import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -125,6 +128,70 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         ImageTestFixtures.writeImage(work, data.getCover());
     }
 
+    protected final void emptySavedImageVolume() throws IOException {
+        List<String> volumes = data.getMixed().get("images");
+        firstVolume = work.resolve(volumes.getFirst());
+        secondVolume = work.resolve(volumes.getLast());
+        for (String volume : volumes) {
+            writeChapter("images", volume);
+        }
+        openSeriesFolder();
+        expectRemainingImageVolume();
+        reader.nextVolume();
+        expectPage(secondVolume, "first");
+        rememberPosition();
+        reader.unload();
+        tasks.drain();
+
+        for (String page : session.getPages()) {
+            Files.delete(secondVolume.resolve(page));
+        }
+    }
+
+    protected final void expectRemainingImageVolume() {
+        expectPage(firstVolume, "first");
+        assertEquals(work.toString(), frame().getOpeningRoot());
+    }
+
+    protected final void openLinkedArchive() throws IOException {
+        firstVolume = work.resolve(data.getFlat().getFirst());
+        secondVolume = work.resolve(data.getFlat().getLast());
+        Files.createSymbolicLink(firstVolume, chapter("first"));
+        Files.createSymbolicLink(work.resolve(data.getUnlisted()), chapter("fourth"));
+        writeChapter("archives", data.getFlat().getLast());
+
+        reader.open(firstVolume.toFile());
+        expectPage(firstVolume, "first");
+    }
+
+    protected final void expectSiblingOfLink() {
+        expectPage(secondVolume, "first");
+        assertNull(frame().getOpeningRoot());
+    }
+
+    protected final void reopenAfterLandscape() throws IOException {
+        Path archive = chapter("first");
+        Map<String, byte[]> pages = new LinkedHashMap<>();
+        data.getLandscapePages().forEach((page, sample) -> pages.put(page, bytes(sample)));
+        ImageTestFixtures.writeZip(archive, pages);
+        reader.configureDefaults(ReaderSettings.defaults().setDefaultTwoPageMode(true));
+        reader.open(archive.toFile());
+        expectPage(archive, "wideOpening");
+        reader.next();
+        expectSpreadAfterLandscape();
+        reader.next();
+        expectPage(archive, "finalPair");
+        rememberPosition();
+        reader.unload();
+
+        reader.open(archive.toFile());
+        expectPage(archive, "finalPair");
+    }
+
+    protected final void expectSpreadAfterLandscape() {
+        expectPage(chapter("first"), "afterWide");
+    }
+
     protected final void importSeries() throws IOException {
         LibraryScanner scanner = new LibraryScanner();
         scanner.scan(work.getParent(), () -> false, event -> {
@@ -139,7 +206,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         importSeries();
 
         String path = work.resolve(data.getSupplement()).toString();
-        assertTrue(store().librarySource(path).isPresent(), path);
+        assertTrue(store().librarySource(shelfChapter(store(), path).getId()).isPresent(), path);
         openPair(List.of(data.getChapters().get("fourth"), data.getChapters().get("fifth")));
     }
 
@@ -157,7 +224,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         writeChapter("archives", name);
         registerArchive(name);
         Path opening = work.resolve(name);
-        reader.openLibrary(opening.toFile());
+        reader.open(shelfChapter(store(), opening.toString()).getTarget());
         expectPage(opening, "first");
     }
 
@@ -199,7 +266,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     private void openPair(List<String> volumes) {
         firstVolume = work.resolve(volumes.getFirst());
         secondVolume = work.resolve(volumes.getLast());
-        reader.openLibrary(firstVolume.toFile());
+        reader.open(shelfChapter(store(), firstVolume.toString()).getTarget());
         expectPage(firstVolume, "first");
     }
 
@@ -225,8 +292,8 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         ImageTestFixtures.writeZip(target, data.getSavedPages());
         importSeries();
         saved.setSourceId(target.toString());
-        saved.setChapterId(store().chapterId(target.toString()).orElseThrow());
-        store().saveBook(saved);
+        saved.setChapterId(shelfChapter(store(), target.toString()).getId());
+        store().saveBook(saved, true);
         selectChapter(start);
     }
 
@@ -266,7 +333,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     }
 
     protected final void selectChapter(String name) {
-        reader.openLibrary(chapter(name).toFile());
+        reader.open(shelfChapter(store(), chapter(name).toString()).getTarget());
         expectChapter(name);
     }
 
@@ -285,7 +352,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     }
 
     protected final void openRecentArchive(String name) {
-        reader.openRecent(new ReadingTarget(chapter(name).toString(), null, null));
+        reader.open(new ReadingTarget(chapter(name).toString(), null, null));
     }
 
     protected final void checkManualSwitches() {

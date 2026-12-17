@@ -120,7 +120,7 @@ public abstract class NavigationFixture extends SessionFixture {
 
         int frames = view.frames.size();
         reader.unload();
-        reader.openRecent(target);
+        reader.open(target);
         expectVolume(volumes.size(), "second");
         expectFrames(frames + 1);
     }
@@ -154,12 +154,45 @@ public abstract class NavigationFixture extends SessionFixture {
                 data.getPages().getLast(), brokenPage == 2 ? broken : portrait));
     }
 
-    protected void advanceToDamagedVolume(boolean automatic) {
-        if (automatic) {
-            reader.next();
+    protected void openBeforeRejectedDocument(String first, String rejected) throws IOException {
+        volumes = List.of(first, rejected);
+        Path source = directory.resolve(first);
+        Path damaged = directory.resolve(rejected);
+        if (rejected.endsWith(".pdf")) {
+            ImageTestFixtures.writePdf(source, data.getPages().size());
+            ImageTestFixtures.writeLockedPdf(damaged);
         } else {
-            reader.nextVolume();
+            ImageTestFixtures.writeZip(source, data.getPages().toArray(String[]::new));
+            Files.write(damaged, bytes("/books/samples/broken.txt"));
         }
+        limitCacheToOneByte();
+        start(PageSourceFactory::create);
+        setBoundary(VolumeBoundary.NEXT_VOLUME);
+        reader.open(source.toFile());
+    }
+
+    protected void readFirstVolume(String first, String last) {
+        expectVolume(1, first);
+        reader.last();
+        expectVolume(1, last);
+    }
+
+    protected void advanceToDamagedVolume(boolean automatic, int attempts) {
+        Runnable command = automatic ? reader::next : reader::nextVolume;
+        for (int attempt = 0; attempt < attempts; attempt++) {
+            command.run();
+        }
+    }
+
+    protected void checkFailedSwitch(String first, String last, String error) {
+        expectVolume(1, last);
+        expectFrames(2);
+        expectErrors(error);
+
+        reader.previous();
+        expectVolume(1, first);
+        expectFrames(3);
+        expectErrors(error);
     }
 
     protected void setBoundary(VolumeBoundary mode) {

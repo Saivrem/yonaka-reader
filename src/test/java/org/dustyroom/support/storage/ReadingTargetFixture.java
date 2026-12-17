@@ -75,7 +75,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         store().importLibrary(selection);
         initial = store().libraryWorks().getFirst();
         workId = initial.getId();
-        chapterId = store().chapterId(file.toString()).orElseThrow();
+        chapterId = initial.getChapters().getFirst().getId();
         title = selection.getTitle();
 
         LibraryWork edited = data.getEdited();
@@ -95,7 +95,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         Map<String, BookState> input = archive().getPositions();
         resolvePositions(input);
         for (String opening : OPENINGS) {
-            store().saveBook(input.get(opening));
+            store().saveBook(input.get(opening), true);
         }
         execute("set-chapter-time", data.getEdited().getLastRead(), chapterId);
     }
@@ -171,6 +171,25 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         assertEquals(initial.getThumbnailId(), thumbnailId());
         expectCover(store().thumbnail(thumbnailId()), data.getFirstPage());
         assertThumbnailCount(1);
+    }
+
+    protected final void loseDirectCover() throws IOException {
+        BookState direct = data.getPositions().get("file");
+        store().saveBook(direct, true);
+        try (Stream<Path> images = Files.list(directory.resolve("thumbs"))) {
+            Path libraryCover = thumbnailPath(initial.getThumbnailId());
+            Path cover = images.filter(image -> !image.equals(libraryCover)).findFirst().orElseThrow();
+            Files.delete(cover);
+        }
+        store().saveBook(direct, false);
+        assertNull(store().recentCover(direct.getTarget()));
+    }
+
+    protected final void reopenDirectCover() throws IOException {
+        BookState direct = data.getPositions().get("file");
+        store().saveBook(direct, true);
+        expectCover(store().recentCover(direct.getTarget()), data.getFirstPage());
+        assertThumbnailCount(2);
     }
 
     protected final void removeAndRediscoverCover() throws IOException {
@@ -261,11 +280,6 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         execute("reject-work-removal");
     }
 
-    protected final void hideInEarlierBuild() throws SQLException {
-        execute("hide-work", workId);
-        assertEquals(List.of(), store().libraryWorks());
-    }
-
     protected final void removeWork() {
         store().removeLibrary(workId);
     }
@@ -273,7 +287,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     protected final void assertWorkRemoved() throws IOException, SQLException {
         assertTrue(store().libraryWorks().isEmpty());
         assertEquals(0, scalar("imported-rows"));
-        assertTrue(store().chapterId(file.toString()).isEmpty());
+        assertTrue(store().librarySource(chapterId).isEmpty());
         assertTrue(Files.notExists(thumbnailPath(data.getEdited().getThumbnailId())));
         assertThumbnailCount(2);
         assertPositions(List.of("folder", "file"));

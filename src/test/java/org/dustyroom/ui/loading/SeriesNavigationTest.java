@@ -3,6 +3,8 @@ package org.dustyroom.ui.loading;
 import org.dustyroom.be.models.direction.Direction;
 import org.dustyroom.ui.support.session.SeriesNavigationFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -128,6 +130,36 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         openSeriesFolder();
 
         expectLastPage("fourth");
+    }
+
+    @Test
+    void reopeningAFolderSkipsTheSavedImageVolumeWhenItHasLostItsPages() throws IOException {
+        emptySavedImageVolume();
+
+        openSeriesFolder();
+
+        expectRemainingImageVolume();
+        expectBookBoundary(reader::nextVolume, "bookEnd");
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void anExplicitArchiveLinkUsesItsOwnFolderAndSkipsOtherLinks() throws IOException {
+        openLinkedArchive();
+
+        reader.nextVolume();
+
+        expectSiblingOfLink();
+        expectBookBoundary(reader::nextVolume, "bookEnd");
+    }
+
+    @Test
+    void returningFromARestoredSpreadRespectsTheEarlierLandscape() throws IOException {
+        reopenAfterLandscape();
+
+        reader.previous();
+
+        expectSpreadAfterLandscape();
     }
 
     @Test

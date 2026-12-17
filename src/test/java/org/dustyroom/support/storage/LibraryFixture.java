@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
 
+import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -51,8 +52,8 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     private void saveProgress(String name) throws IOException, SQLException {
         progress = book(name);
         file = writeUserBook(progress.getSourceId());
-        progress.setSourceId(file.toString()).setChapterId(store().chapterId(file.toString()).orElseThrow());
-        store().saveBook(progress);
+        progress.setSourceId(file.toString()).setChapterId(shelfChapter(store(), file.toString()).getId());
+        store().saveBook(progress, true);
         execute("set-chapter-time", changes.getLastRead(), progress.getChapterId());
     }
 

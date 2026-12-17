@@ -39,7 +39,8 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
         return Optional.empty();
     }
 
-    void saveBook(BookState state);
+    /** Record a displayed frame. Only the first frame of a fresh opening triggers artwork discovery. */
+    void saveBook(BookState state, boolean opened);
 
     default List<BookState> recentBooks(int limit) {
         return List.of();

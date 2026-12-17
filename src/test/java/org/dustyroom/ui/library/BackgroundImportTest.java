@@ -62,7 +62,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void refreshAfterRestartFindsANewChapterAndATitleInAPreviouslyEmptyFolder()
+    void startupRefreshFindsANewChapterAndATitleInAPreviouslyEmptyFolderOnlyOnce()
             throws IOException, InterruptedException, SQLException {
         importFolder();
         importEmptyFolder();
@@ -70,10 +70,63 @@ class BackgroundImportTest extends BackgroundImportFixture {
         addNestedArchive();
         addNewTitle();
 
-        refresh();
+        runAndAwait(this::startAndRequestRefresh);
 
         checkReport("twoFolders");
         checkUpdatedFolders();
+        Edt.run(this::repeatStartup);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/ui/background-moves.csv")
+    void refreshRelocatesAMarkedSeriesOnlyWhenItsOldParentIsAvailable(String name, boolean connected, String report)
+            throws IOException {
+        importFolder();
+        importEmptyFolder();
+        personalizeSeries();
+        moveSeriesToSecondFolder(connected);
+
+        refresh();
+
+        checkReport(report);
+        checkRetainedSeries();
+    }
+
+    @Test
+    void refreshFlagsTheWholeSeriesWhenAChapterWasRenamed() throws IOException {
+        importFolder();
+        personalizeSeries();
+        renameChapter();
+
+        refresh();
+
+        checkReport("changedSeries");
+        checkRetainedSeries();
+    }
+
+    @Test
+    void refreshingUnchangedDocumentsDoesNotWriteToTheDatabase() throws IOException, SQLException {
+        importDocuments();
+
+        refreshWithoutWrites();
+
+        checkReport("cachedDocuments");
+        checkUnchangedDocuments();
+    }
+
+    @Test
+    void refreshReusesArchiveAndPdfValidationOnlyWhileTheirFileAttributesMatch() throws IOException {
+        importDocuments();
+        damageDocumentsWithoutChangingAttributes();
+
+        refresh();
+        checkReport("cachedDocuments");
+        checkUnchangedDocuments();
+
+        changeDocumentAttributes();
+        refresh();
+
+        checkReport("changedDocuments");
     }
 
     @ParameterizedTest(name = "{0}")
@@ -359,6 +412,20 @@ class BackgroundImportTest extends BackgroundImportFixture {
             request.run();
             assertSame(running, controller.currentReport());
         });
+    }
+
+    private void startAndRequestRefresh() {
+        controller.refreshOnStartup();
+        ImportReport running = controller.currentReport();
+        assertNull(running.getOutcome());
+        clickRefresh();
+        assertSame(running, controller.currentReport());
+    }
+
+    private void repeatStartup() {
+        ImportReport completed = controller.currentReport();
+        controller.refreshOnStartup();
+        assertSame(completed, controller.currentReport());
     }
 
     private void repeatFolderSelection() {

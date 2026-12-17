@@ -4,6 +4,7 @@ import lombok.experimental.UtilityClass;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.io.StagedFile;
 import org.dustyroom.be.persistence.schema.ProfileSql;
+import org.dustyroom.be.persistence.schema.ReaderSchema;
 import org.dustyroom.be.persistence.schema.SqlitePragmas;
 import org.dustyroom.be.utils.SqliteUtils;
 
@@ -76,6 +77,7 @@ public class ProfileManager {
             throw new IOException(I18n.text("profile.unfinished"));
         }
 
+        validateSqlite(existing ? database : currentDatabase);
         if (!existing) {
             ProfileThumbnails.validateMove(currentDatabase, database);
         }
@@ -89,7 +91,6 @@ public class ProfileManager {
         Path directory = validateTarget(currentDatabase, target, existing);
         Path destination = directory.resolve(DATABASE_NAME);
         if (existing) {
-            validateSqlite(destination);
             writePointer(standardDirectory, directory);
             return;
         }
@@ -121,11 +122,22 @@ public class ProfileManager {
         }
     }
 
-    private static void validateSqlite(Path database) throws IOException {
+    static void validateSqlite(Path database) throws IOException {
+        if (!Files.isRegularFile(database)) {
+            throw new IOException(I18n.text("profile.invalidDatabase"));
+        }
         try (Connection connection = SqliteUtils.connect(database);
-             Statement sql = connection.createStatement(); ResultSet result = sql.executeQuery(ProfileSql.CHECK_DATABASE)) {
-            if (!result.next() || !"ok".equals(result.getString(1))) {
-                throw new IOException(I18n.text("profile.invalidDatabase"));
+             Statement sql = connection.createStatement()) {
+            try (ResultSet rows = sql.executeQuery(SqlitePragmas.READ_VERSION)) {
+                if (!rows.next() || rows.getInt(1) != ReaderSchema.VERSION) {
+                    throw new IOException(I18n.text("database.unsupportedSchema"));
+                }
+            }
+            ReaderSchema.verifyLayout(sql);
+            try (ResultSet rows = sql.executeQuery(ProfileSql.CHECK_DATABASE)) {
+                if (!rows.next() || !"ok".equals(rows.getString(1))) {
+                    throw new IOException(I18n.text("profile.invalidDatabase"));
+                }
             }
         } catch (SQLException exception) {
             throw new IOException(I18n.text("errors.cannot_open_the_selected_profile"), exception);

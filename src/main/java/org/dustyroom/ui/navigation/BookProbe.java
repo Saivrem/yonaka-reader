@@ -16,33 +16,25 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 /** Discovers names on the worker without opening neighboring archives or rendering pages. */
 @UtilityClass
 public class BookProbe {
-    public static ReadingTarget select(File selection, boolean library, ReaderStore store) {
-        if (library) {
-            String path = FileUtils.normalizedPath(selection);
-            return new ReadingTarget(path, store.chapterId(path).orElseThrow(BookProbe::missing), null);
-        }
+    public static ReadingTarget select(File selection, ReaderStore store) {
         if (!selection.isDirectory()) {
             return new ReadingTarget(selection.getPath(), null, null);
         }
 
         File root = FileUtils.normalize(selection);
-        Optional<ReadingTarget> saved = store.lastVolume(root.getPath())
-                .map(path -> new ReadingTarget(path, null, root.getPath()))
-                .filter(target -> isAvailable(target, store));
-        if (saved.isPresent()) {
-            return saved.get();
-        }
-
         List<File> volumes = volumesIn(root);
         if (volumes.isEmpty()) {
             throw new IllegalStateException(I18n.text("errors.no_supported_images_found"));
         }
-        return new ReadingTarget(volumes.getFirst().getPath(), null, root.getPath());
+        File selected = store.lastVolume(root.getPath())
+                .map(File::new)
+                .filter(volumes::contains)
+                .orElse(volumes.getFirst());
+        return new ReadingTarget(selected.getPath(), null, root.getPath());
     }
 
     public static void validate(ReadingTarget target, ReaderStore store) {
@@ -53,8 +45,10 @@ public class BookProbe {
 
     public static boolean isAvailable(ReadingTarget target, ReaderStore store) {
         if (target.getChapterId() != null) {
-            return store.chapterId(target.getSourceId()).filter(target.getChapterId()::equals).isPresent()
-                    && store.librarySource(target.getSourceId()).filter(LibraryInspector::isAvailable).isPresent();
+            return store.librarySource(target.getChapterId())
+                    .filter(source -> source.getPath().equals(target.getSourceId()))
+                    .filter(LibraryInspector::isAvailable)
+                    .isPresent();
         }
         try {
             Path path = Path.of(target.getSourceId());
@@ -77,8 +71,8 @@ public class BookProbe {
     public static BookMap inspect(ReadingTarget target, PageSource source, ReaderStore store) {
         File current = source.getVolumeRoot();
         if (target.getChapterId() != null) {
-            List<LibraryChapter> chapters = store.seriesChapters(target.getSourceId());
-            return BookMap.library(current, chapters, source.volumeFilter());
+            List<LibraryChapter> chapters = store.seriesChapters(target.getChapterId());
+            return BookMap.library(target, chapters, source.volumeFilter());
         }
 
         List<File> volumes;
@@ -90,7 +84,8 @@ public class BookProbe {
             // An image selection grants access to the pages in its folder, never to its parent's contents.
             volumes = List.of(current);
         } else {
-            volumes = FileUtils.getSortedFilesFromParent(current, BookProbe::isDocument);
+            // An explicitly selected link anchors the order in its own folder. Skip other links.
+            volumes = FileUtils.getSortedFilesFromParent(current, file -> current.equals(file) || isDocument(file));
         }
         return BookMap.local(current, volumes, target.getOpeningRoot(), source.volumeFilter());
     }

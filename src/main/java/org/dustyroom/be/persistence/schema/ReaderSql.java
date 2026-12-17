@@ -37,8 +37,6 @@ public class ReaderSql {
             FROM reading_positions p JOIN recent r ON r.position_id=p.id
             LEFT JOIN file_openings f ON f.id=p.opening_id
             LEFT JOIN library_chapters c ON c.id=p.chapter_id
-            LEFT JOIN library_works w ON w.id=c.work_id
-            WHERE p.opening_id IS NOT NULL OR w.active=1
             ORDER BY p.updated_at DESC,p.id DESC LIMIT ?
             """;
     public static final String SELECT_RECENT_OWNERS = """

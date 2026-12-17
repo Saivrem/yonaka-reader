@@ -20,6 +20,8 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
  */
 @UtilityClass
 class ProfileSwitchJournal {
+    private static final System.Logger LOG = System.getLogger(ProfileSwitchJournal.class.getName());
+
     static Path file(Path standardDirectory) {
         return standardDirectory.resolve("reader-v2-switch.properties");
     }
@@ -45,13 +47,17 @@ class ProfileSwitchJournal {
     }
 
     static void finish(Path standardDirectory, Path inactive, Path active, Path staging) throws IOException {
-        // Never remove files from a folder now owned by another database.
-        if (!Files.notExists(inactive, NOFOLLOW_LINKS)) {
-            throw new IOException(I18n.text("profile.targetChanged"));
+        // A cross-volume move can leave both databases. Keep the current selector and both sets of covers.
+        if (Files.notExists(inactive, NOFOLLOW_LINKS)) {
+            try {
+                Files.deleteIfExists(staging);
+                ProfileThumbnails.discardCopies(inactive, active);
+            } catch (IOException failure) {
+                // Once the active profile is intact, a locked copy must not block startup.
+                LOG.log(System.Logger.Level.WARNING, "Cannot remove leftover profile copies", failure);
+            }
         }
-        Files.deleteIfExists(staging);
-        ProfileThumbnails.discardCopies(inactive, active);
-        Files.delete(file(standardDirectory));
+        Files.deleteIfExists(file(standardDirectory));
     }
 
     static void recover(Path standardDirectory) throws IOException {
@@ -74,9 +80,10 @@ class ProfileSwitchJournal {
             finish(standardDirectory, target, source, staging);
             return;
         }
-        if (!Files.isRegularFile(target, NOFOLLOW_LINKS)) {
+        if (!Files.notExists(source, NOFOLLOW_LINKS) || !Files.isRegularFile(target, NOFOLLOW_LINKS)) {
             throw new IOException(I18n.text("profile.recoveryFailed"));
         }
+        ProfileManager.validateSqlite(target);
         ProfileManager.writePointer(standardDirectory, target.getParent());
         finish(standardDirectory, source, target, staging);
     }

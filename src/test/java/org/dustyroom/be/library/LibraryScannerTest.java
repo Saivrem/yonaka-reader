@@ -1,5 +1,6 @@
 package org.dustyroom.be.library;
 
+import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.support.storage.ScanFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -18,6 +19,20 @@ class LibraryScannerTest extends ScanFixture {
     @CsvFileSource(resources = "/storage/library/scan-trees.csv")
     void reportsProgressAndGroupsAllSourcesInNaturalOrder(String name, String input, String expected) throws IOException {
         expectTree(input, expected);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rescanWorks")
+    void reimportVerifiesOnlyTheSelectedWork(LibraryImport expected) throws IOException {
+        expectRescan(expected);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/storage/library/scan-rejected-works.csv")
+    void reimportRejectsAnIncompleteReplacement(String name, String path) throws IOException {
+        prepareRescan(path);
+
+        assertThrows(IOException.class, this::rescan);
     }
 
     @ParameterizedTest(name = "{0}")

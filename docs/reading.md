@@ -213,8 +213,9 @@ A later **Refresh** or **Add folder…** can add it again as a new, unread book.
 Reader takes the title from the path, leaves the description empty and looks for a
 `cover` image or uses the first page. Readable chapters count as new in the import report.
 
-**Refresh** updates availability and reading progress while it scans the remembered folders
-for new titles and chapters in the background. Opening Library only checks the existing shelf.
+Reader runs **Refresh** once in the background at startup. You can open a book while the scan runs.
+Click **Refresh** to check again. During a scan this button opens the current report.
+Opening Library shows the existing shelf without starting another scan.
 
 - Reader remembers each folder you import with **Add folder…** or **Scan / refresh…** in Settings,
   including empty folders.
@@ -228,8 +229,20 @@ for new titles and chapters in the background. Opening Library only checks the e
   case-sensitive volume, Reader keeps the two folders separate.
 - Reader skips folders behind symbolic links, disconnected drives and paths from another operating
   system. The report lists the unavailable paths. Reconnect a drive and click **Refresh** to retry.
-- Missing chapters keep their saved progress. A folder can hold a chapter of one book
-  and a separate series. Refresh keeps the chapters of those books separate.
+- A folder can hold a chapter of one book and a separate series. Refresh keeps their chapters separate.
+- **Unavailable** means Reader cannot reach the book. Its card stays on the shelf with its
+  metadata and reading history. Reconnect the drive and refresh, or add the new parent folder
+  after a [move](storage.md#book-identity).
+- **Reimport required** means Reader found a change to a known chapter or its layout. New
+  chapters alone are added automatically. Click the card or **Reimport** to review the warning.
+  **Cancel** is selected by default. An unreadable or incomplete scan leaves the original data intact.
+- Confirming **Reimport** rebuilds the chapter list and keeps the title, description and cover.
+  Reader checks saved positions and bookmarks by chapter and page key. If all are still present,
+  Reader keeps them and updates page numbers. If even one page is missing, Reader clears
+  **all** shelf progress, completion marks, Recent history and bookmarks for that book.
+  This does not affect independent direct openings or their bookmarks.
+- If two accessible books carry the same UUID, choose **Add copy** to assign a separate UUID
+  to the copy. **Cancel** leaves the copy and the original alone.
 
 The [V2 profile](storage.md) starts empty and keeps the earlier profile intact.
 Reset affects only the active profile.

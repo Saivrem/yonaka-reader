@@ -26,19 +26,19 @@ Direct entries use the current folder or document path together with the explici
 root, when present. The same document can have independent positions in each context.
 Opening an image explicitly takes you to that image. Page names are used
 before numeric positions, so inserting earlier pages does not shift the bookmark.
-If the saved page was removed, its old position is clamped to the remaining pages.
-Moving or renaming a book creates a new history entry.
+A direct opening can fall back to the nearest remaining page number when a page is removed.
+Shelf reimport requires an exact page match. Direct history remains scoped to the selected paths.
 
 Named bookmarks live in a separate table in the same profile. Each entry stores its own reading state and work path. Removing a recent book or resuming elsewhere preserves its bookmarks.
 
 The `root_directories` table stores the folders used by **Refresh** in this profile. Explicit imports register their folders.
-If the table is still empty when you click **Refresh**, Reader saves the distinct parent
+If the table is still empty at startup or during manual **Refresh**, Reader saves the distinct parent
 directories of the books still on the shelf in one transaction, including paths on
 disconnected drives. Removing a book preserves registered folders.
 Paths from another operating system stay in the profile. Reader lists them as unavailable
 and continues refreshing local folders. Stopping a scan cancels queued folder registrations.
 A database write already in progress can finish.
-Reset clears the folder list along with the library and leaves the directories on disk untouched.
+Reset clears the folder list along with the library and keeps your documents and directories.
 
 The library keeps works and chapters in `library_works` and `library_chapters`.
 Direct file and directory sessions use `file_openings`. Each `reading_positions` row belongs
@@ -48,6 +48,32 @@ Removing a library entry from Recent keeps the book and its progress.
 Removing the book from the shelf deletes its metadata, chapters, chapter positions
 and associated Recent entries together. Bookmarks keep their saved pages and paths
 and lose the link to the deleted chapter. A later import assigns new book and chapter IDs.
+
+## Book identity
+
+When a book is imported or opened directly, Reader tries to save a small hidden marker.
+A folder uses `.yonaka`. A standalone archive or PDF uses a file beside it, for example
+`.Moon.cbz.yonaka`. On Windows Reader also sets the hidden attribute. The marker holds a UUID
+with a Reader signature. It contains no paths, titles, positions or personal details.
+Reader never needs to write inside a ZIP, CBZ or PDF. Read-only books work by path.
+
+Move the marker with the book and add the new parent folder if needed. During Refresh,
+Reader matches the UUID, relative chapter paths, source types and file attributes. It reuses
+the library entry when the previous path is gone under a reachable parent and the layout
+still matches. A disconnected original leaves the move pending. A copy with both locations
+available needs confirmation before it receives a fresh UUID. An unknown UUID identifies
+a new work even if the path was used before.
+
+Reader checks the size and last modification time of known archives and PDFs before
+reusing a previous validation. Changes that preserve both attributes can go unnoticed.
+Image folders use the names and sizes of their pages. A change to a known chapter can
+require [confirmed reimport](reading.md#library). Adding a chapter preserves existing progress.
+
+Direct openings and a shelf book can share the same marker. Removing a library card from
+Recent only hides its history. Removing a direct opening, deleting a shelf book or resetting
+a readable profile releases its marker after the last owner in that profile is gone.
+A disconnected or read-only drive can keep the file. Reader leaves unrecognized marker
+contents alone. The marker is separate from the UUID of the cover thumbnail.
 
 ## Cover thumbnails
 
@@ -72,7 +98,8 @@ A manually chosen image cannot be recovered from the database alone.
 
 Removing a direct entry or a library book deletes its thumbnail after the database change
 commits. On startup Reader checks for UUID-named PNGs without a metadata reference
-and removes them. Unrelated filenames and symbolic links are left alone.
+and removes them. If another writer holds SQLite, cleanup waits until a later startup.
+Unrelated filenames and symbolic links are left alone.
 
 ## Profile locations
 
@@ -100,8 +127,9 @@ Queued saves are drained before reset, and late loading callbacks cannot repopul
 This is an application reset, not secure erasure of SQLite pages. No automatic database copies are created.
 
 The SQLite schema version is independent of the application version. V2 starts at
-schema 5. Schema 4 belonged to a development build that kept cover bytes in SQLite. Reader creates all tables and indexes in one transaction, checks the schema
-version on startup and enables foreign keys and WAL journaling. SQLite can create adjacent
+schema 5. Reader creates the full layout in one transaction. It checks the schema
+version and layout on startup and before switching profiles. Earlier development layouts
+are incompatible and have no automatic migration. Reader enables foreign keys and WAL journaling. SQLite can create adjacent
 `-wal` and `-shm` files. Unknown versions are rejected without changing their data.
 You can continue reading without persistent storage after a database failure.
 **Help → Reset comic database…** requires explicit confirmation. A failed reset leaves

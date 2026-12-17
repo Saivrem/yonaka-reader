@@ -28,6 +28,7 @@ final class BackgroundImportData {
     private String volume;
     private String bonus;
     private String standalone;
+    private String pdf;
     private String sibling;
     private List<String> expandedVolume;
     private List<String> expandedNovel;

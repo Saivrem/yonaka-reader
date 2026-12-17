@@ -8,6 +8,47 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
 class LibraryPanelTest extends LibraryPanelFixture {
+    @ParameterizedTest(name = "Unavailable book in {0}")
+    @CsvFileSource(resources = "/ui/library-unavailable.csv")
+    void disconnectingTheOnlyChapterDisablesReadingUntilRefresh(String language, String status, String refresh) {
+        Edt.run(() -> {
+            openEmptyLibrary(ViewerTheme.DARK);
+            panel.showSnapshot(firstImport);
+            openChapters();
+
+            panel.showSnapshot(interrupted);
+            selectLanguage(language);
+            checkOfflineCard(status, refresh);
+
+            panel.showSnapshot(firstImport);
+            openChapters();
+        });
+    }
+
+    @ParameterizedTest(name = "Changed book in {0}")
+    @CsvFileSource(resources = "/ui/library-reimport.csv")
+    void changedStructureRequiresReimportEvenWhenTheFileExists(String language, String status, String action) {
+        Edt.run(() -> {
+            openEmptyLibrary(ViewerTheme.LIGHT);
+            panel.showSnapshot(interrupted);
+            selectLanguage(language);
+
+            checkBrokenCard(status, action);
+        });
+    }
+
+    @Test
+    void partialAvailabilityAllowsOpeningOnlyTheAccessibleChapter() {
+        Edt.run(() -> {
+            openEmptyLibrary(ViewerTheme.LIGHT);
+            importBatch(panel::mergeWorks);
+
+            openChapters();
+
+            checkPartialSelection();
+        });
+    }
+
     @ParameterizedTest(name = "Search for {0}")
     @CsvFileSource(resources = "/ui/library-search.csv")
     void searchesTitlesPathsAndDescriptions(String query, String expected) {

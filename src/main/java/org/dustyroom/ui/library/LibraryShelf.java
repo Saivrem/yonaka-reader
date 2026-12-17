@@ -49,7 +49,8 @@ final class LibraryShelf<T extends BookCard> extends JPanel {
         cards.forEach((index, card) -> {
             LibraryWork previous = works.get(index);
             Integer next = positions.get(previous.getId());
-            if (next == null || !Objects.equals(previous.getThumbnailId(), updated.get(next).getThumbnailId())) {
+            if (next == null || !Objects.equals(previous.getThumbnailId(), updated.get(next).getThumbnailId())
+                    || !Objects.equals(previous.getRoot(), updated.get(next).getRoot())) {
                 remove(card);
                 cancelCover.accept(previous);
                 return;

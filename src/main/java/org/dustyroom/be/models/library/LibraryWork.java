@@ -16,6 +16,9 @@ public final class LibraryWork {
     private String description = "";
     private String thumbnailId;
     private String root;
+    private boolean broken;
+    @EqualsAndHashCode.Exclude
+    private String markerId;
     private long addedAt;
     private List<LibraryChapter> chapters;
 
