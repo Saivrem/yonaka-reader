@@ -152,15 +152,12 @@ public final class LibraryPanel extends JPanel {
     }
 
     void mergeWorks(List<LibraryWork> works, Set<String> added) {
-        Set<String> newlyAvailable = new HashSet<>(added);
-        newlyAvailable.removeAll(available);
-        available.addAll(newlyAvailable);
-
+        boolean availabilityChanged = available.addAll(added);
         int previousCount = worksById.size();
         Set<String> changed = new HashSet<>();
         for (LibraryWork work : works) {
             LibraryWork previous = worksById.put(work.getId(), work);
-            if (!work.equals(previous) || !newlyAvailable.isEmpty()) {
+            if (!work.equals(previous) || availabilityChanged) {
                 changed.add(work.getId());
             }
         }
@@ -191,10 +188,6 @@ public final class LibraryPanel extends JPanel {
         shelf.mergeWorks(visible, (card, work) -> {
             if (changed.contains(work.getId())) {
                 card.update(work, available);
-                LibraryChapter first = work.getChapters().getFirst();
-                if (!work.isCustomCover() && newlyAvailable.contains(first.getId())) {
-                    requestCover(card, work);
-                }
             }
         });
     }
@@ -263,14 +256,10 @@ public final class LibraryPanel extends JPanel {
         String id = work.getId();
         LibraryBookCard card = new LibraryBookCard(work, available, () -> render(worksById.get(id)),
                 controller::open, () -> controller.edit(worksById.get(id)), () -> controller.remove(worksById.get(id)));
-        requestCover(card, work);
-        return card;
-    }
-
-    private void requestCover(LibraryBookCard card, LibraryWork work) {
-        if (isShowing() && (work.isCustomCover() || available.contains(work.getChapters().getFirst().getId()))) {
+        if (isShowing() && work.getThumbnailId() != null) {
             controller.cover(work, card::setCover);
         }
+        return card;
     }
 
     private void details(LibraryWork work) {

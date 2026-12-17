@@ -3,6 +3,8 @@ package org.dustyroom.be.persistence;
 import org.dustyroom.support.storage.ReadingTargetFixture;
 import org.dustyroom.support.storage.RecentRemoval;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -17,6 +19,58 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
         reopen();
 
         assertIndependentPositions();
+    }
+
+    @Test
+    void shelfAndBothFileContextsKeepTheirCoversWithoutTheOriginalVolume() throws IOException, SQLException {
+        saveAllPositions();
+        takeBookOffline();
+
+        reopen();
+
+        verifyGeneratedCovers();
+    }
+
+    @Test
+    void editingOnlyTheTextKeepsTheOriginalThumbnail() throws IOException {
+        renameOnly();
+
+        reopen();
+
+        assertSameArtwork();
+    }
+
+    @Test
+    void aRepeatImportRepairsAMissingPng() throws IOException {
+        removeAndRediscoverCover();
+    }
+
+    @Test
+    void startupCollectsOnlyUnreferencedReaderFiles() throws IOException {
+        leaveOrphanAndUnmanagedFile();
+
+        reopen();
+
+        expectOnlyManagedOrphanRemoved();
+    }
+
+    @Test
+    void failedThumbnailWriteRollsBackTheMetadataEdit() throws IOException {
+        failThumbnailWrite();
+
+        reopen();
+
+        assertSameArtwork();
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void redirectedThumbnailsCannotBeReadOverwrittenOrCleaned() throws IOException {
+        redirectThumbnails();
+
+        reopen();
+
+        assertRedirectIgnored();
     }
 
     @Test
@@ -52,6 +106,7 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
         bookmarkAllPositions();
 
         store().reset();
+        assertThumbnailCount(0);
         reopen();
 
         assertResetWithBookmarks();

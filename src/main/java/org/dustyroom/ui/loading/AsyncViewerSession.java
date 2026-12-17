@@ -1,6 +1,7 @@
 package org.dustyroom.ui.loading;
 
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.io.ThumbnailRenderer;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.be.models.animation.AnimatedPage;
@@ -25,7 +26,6 @@ import org.dustyroom.ui.navigation.BookNavigator;
 import org.dustyroom.ui.navigation.BookProbe;
 import org.dustyroom.ui.navigation.SpreadPlanner;
 import org.dustyroom.ui.rendering.SpreadRenderer;
-import org.dustyroom.ui.rendering.ThumbnailRenderer;
 
 import javax.swing.*;
 import java.awt.image.BufferedImage;

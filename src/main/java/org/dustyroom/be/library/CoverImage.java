@@ -1,0 +1,134 @@
+package org.dustyroom.be.library;
+
+import lombok.experimental.UtilityClass;
+import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.io.ImageDecoder;
+import org.dustyroom.be.io.ThumbnailRenderer;
+import org.dustyroom.be.models.book.PageRef;
+import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.sources.PageSource;
+import org.dustyroom.be.sources.PageSourceFactory;
+import org.dustyroom.be.utils.FileUtils;
+
+import javax.imageio.stream.FileImageInputStream;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Locale;
+
+/** Selects and scales one cover on the worker without changing the order of pages. */
+@UtilityClass
+public class CoverImage {
+    /** Match the file name only, including for nested entries in ZIP and CBZ files. */
+    public static boolean isCover(String name) {
+        String leaf = fileName(name);
+        return leaf.toLowerCase(Locale.ROOT).contains("cover") && FileUtils.isBookEntry(leaf)
+                && FileUtils.isSupportedImage(name);
+    }
+
+    private static String fileName(String entry) {
+        return entry.substring(Math.max(entry.lastIndexOf('/'), entry.lastIndexOf('\\')) + 1);
+    }
+
+    public static BufferedImage discover(LibraryWork work) {
+        LibrarySource first = work.getChapters().getFirst().getSource();
+        return LibraryInspector.isAvailable(first) ? discover(work.getRoot(), first.getPath()) : null;
+    }
+
+    /** Prefer artwork at the selected root, then beside the document, then inside this volume. */
+    public static BufferedImage discover(String root, String sourcePath) {
+        Path source = LibraryPaths.localPath(sourcePath).orElse(null);
+        if (source == null) {
+            return null;
+        }
+        boolean directory = LibraryPaths.isDirectory(source);
+        if (!directory && !LibraryPaths.isRegularFile(source)) {
+            return null;
+        }
+
+        Path folder = directory ? source : source.getParent();
+        Path parent = folder.getParent();
+        if (parent != null && parent.toString().equals(root)) {
+            BufferedImage artwork = besideDocument(parent);
+            if (artwork != null) {
+                return artwork;
+            }
+        }
+        if (!directory) {
+            BufferedImage artwork = besideDocument(folder);
+            if (artwork != null) {
+                return artwork;
+            }
+        }
+        return fromVolume(source.toFile(), true);
+    }
+
+    /** The editor's explicit first-page command ignores all named artwork. */
+    public static BufferedImage firstPage(LibraryWork work) {
+        File file = LibraryInspector.availableFile(work.getChapters().getFirst().getSource());
+        return file == null ? null : fromVolume(file, false);
+    }
+
+    /** @throws IllegalArgumentException if the chosen image is unsupported or cannot be decoded */
+    public static BufferedImage fromFile(File file) {
+        if (!FileUtils.isImage.test(file)) {
+            throw new IllegalArgumentException(I18n.text("library.invalidCover"));
+        }
+        try (FileImageInputStream input = new FileImageInputStream(file)) {
+            BufferedImage image = ImageDecoder.read(input);
+            if (image == null) {
+                throw new IOException("No image data");
+            }
+            return ThumbnailRenderer.renderCover(image);
+        } catch (IOException | RuntimeException failure) {
+            throw new IllegalArgumentException(I18n.text("library.invalidCover"), failure);
+        }
+    }
+
+    private static BufferedImage besideDocument(Path folder) {
+        for (File file : FileUtils.getSortedFiles(folder.toFile(), candidate -> isCover(candidate.getName()))) {
+            try {
+                return fromFile(file);
+            } catch (IllegalArgumentException ignored) {
+                // A damaged sidecar must not hide another cover or the book itself.
+            }
+        }
+        return null;
+    }
+
+    private static BufferedImage fromVolume(File file, boolean preferCover) {
+        try (PageSource source = PageSourceFactory.create(file)) {
+            if (!preferCover) {
+                return render(source, source.pages().getFirst());
+            }
+
+            PageRef first = null;
+            for (PageRef page : source.pages()) {
+                String name = page.getMetadata().getName();
+                if (isCover(name)) {
+                    BufferedImage image = render(source, page);
+                    if (image != null) {
+                        return image;
+                    }
+                } else if (first == null && FileUtils.isBookEntry(fileName(name))) {
+                    first = page;
+                }
+            }
+            return first == null ? null : render(source, first);
+        } catch (RuntimeException ignored) {
+            // The source may have disappeared since discovery.
+            return null;
+        }
+    }
+
+    private static BufferedImage render(PageSource source, PageRef page) {
+        try {
+            return ThumbnailRenderer.renderCover(source.load(page,
+                    ThumbnailRenderer.COVER_WIDTH, ThumbnailRenderer.COVER_HEIGHT).getImage());
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+}

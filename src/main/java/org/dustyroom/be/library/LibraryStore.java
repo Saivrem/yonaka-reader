@@ -8,6 +8,7 @@ import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 
+import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -80,11 +81,13 @@ public interface LibraryStore {
         throw unavailable();
     }
 
-    default byte[] libraryCover(String id) {
+    /** Reads only the profile PNG. A missing or unreadable thumbnail leaves the card empty. */
+    default BufferedImage thumbnail(String thumbnailId) {
         return null;
     }
 
-    default void updateLibrary(String id, String title, String description, byte[] cover) {
+    /** Commit a replacement with the edited text. Passing null preserves the stored thumbnail. */
+    default void updateLibrary(String id, String title, String description, BufferedImage replacement) {
         throw unavailable();
     }
 

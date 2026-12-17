@@ -80,6 +80,17 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     }
 
     @Test
+    void coverBesideChildVolumesDoesNotBecomeAnExtraImageVolume() throws IOException {
+        addSeriesCover();
+
+        openSeriesFolder();
+
+        expectChapter("first");
+        reader.nextVolume();
+        expectChapter("fourth");
+    }
+
+    @Test
     void reopeningTheSelectedDirectoryResumesItsVolumeIndependentlyOfTheShelf() throws IOException {
         importSeries();
         openSeriesFolder();

@@ -5,17 +5,21 @@ import org.dustyroom.be.models.library.LibrarySource;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.TreeMap;
 
 /** Matches scanner results against the paths already used by a profile. Used on the scan thread. */
 public final class LibraryOwnership {
     private final Map<String, String> owners;
+    private final Set<String> roots;
     private final Map<String, String> spellings = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
     public LibraryOwnership(Map<String, String> owners) {
         this.owners = Map.copyOf(owners);
+        roots = new HashSet<>(owners.values());
         owners.forEach((source, root) -> {
             spellings.put(source, source);
             spellings.put(root, root);
@@ -25,8 +29,10 @@ public final class LibraryOwnership {
     /**
      * Preserves the actual owner of a known chapter even when an overlapping folder
      * suggests a different grouping. A new chapter follows the scanner's grouping.
+     *
+     * @return true on the first encounter of a work absent from the original shelf
      */
-    public void match(LibraryImport work) {
+    public boolean match(LibraryImport work) {
         LibrarySource source = work.getSources().getFirst();
         String path = source.getPath();
         String owner = owners.get(path);
@@ -36,6 +42,7 @@ public final class LibraryOwnership {
             owner = owners.get(path);
         }
         work.setRoot(owner == null ? storedPath(work.getRoot()) : owner);
+        return roots.add(work.getRoot());
     }
 
     private String storedPath(String scanned) {

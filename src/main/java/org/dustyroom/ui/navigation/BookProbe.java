@@ -2,6 +2,7 @@ package org.dustyroom.ui.navigation;
 
 import lombok.experimental.UtilityClass;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.library.CoverImage;
 import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.state.ReadingTarget;
@@ -97,27 +98,31 @@ public class BookProbe {
     private static List<File> volumesIn(File root) {
         List<File> volumes = new ArrayList<>();
         List<File> children = FileUtils.getSortedFiles(root, BookProbe::visible);
-        addVolumes(root, children, volumes);
         for (File child : children) {
             if (child.isDirectory()) {
-                addVolumes(child, FileUtils.getSortedFiles(child, BookProbe::visible), volumes);
+                addVolumes(child, FileUtils.getSortedFiles(child, BookProbe::visible), volumes, false);
             }
         }
-        return volumes;
+        List<File> ordered = new ArrayList<>();
+        addVolumes(root, children, ordered, !volumes.isEmpty());
+        ordered.addAll(volumes);
+        return ordered;
     }
 
-    private static void addVolumes(File folder, List<File> children, List<File> volumes) {
-        boolean hasImages = children
+    private static void addVolumes(File folder, List<File> children, List<File> volumes, boolean hasChildVolumes) {
+        List<File> documents = children
                 .stream()
-                .anyMatch(FileUtils.isImage);
-        if (hasImages) {
+                .filter(BookProbe::isDocument)
+                .toList();
+        boolean standalone = !hasChildVolumes && documents.isEmpty();
+        boolean hasPages = children
+                .stream()
+                .filter(FileUtils.isImage)
+                .anyMatch(file -> standalone || !CoverImage.isCover(file.getName()));
+        if (hasPages) {
             volumes.add(folder);
         }
-        for (File child : children) {
-            if (isDocument(child)) {
-                volumes.add(child);
-            }
-        }
+        volumes.addAll(documents);
     }
 
     private static boolean visible(File file) {

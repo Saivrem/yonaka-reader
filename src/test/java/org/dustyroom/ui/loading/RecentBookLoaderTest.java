@@ -25,7 +25,7 @@ class RecentBookLoaderTest extends RecentFixture {
     void aDirectFileAndTheMatchingChapterKeepSeparateProgressAndCovers(String name, boolean grouped, boolean nested)
             throws IOException {
         prepareArchive(nested);
-        addCustomCoverAndOpenDirectly();
+        replaceCoverAndOpenDirectly();
 
         List<RecentBook> cards = loader.load(grouped);
 
@@ -45,7 +45,7 @@ class RecentBookLoaderTest extends RecentFixture {
 
     @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
-    void aRedirectedVolumeCannotSupplyACoverAfterTheCardAppears() throws IOException {
+    void aRedirectedVolumeKeepsTheStoredCoverAndBecomesUnavailable() throws IOException {
         prepareSeries();
         RecentBook card = latestCard();
         redirectVolume();
@@ -56,9 +56,9 @@ class RecentBookLoaderTest extends RecentFixture {
     }
 
     @Test
-    void anOfflineVolumeKeepsItsCustomCoverOnExistingAndRefreshedCards() throws IOException {
+    void anOfflineVolumeKeepsItsReplacementOnExistingAndRefreshedCards() throws IOException {
         prepareSeries();
-        addCustomCover();
+        replaceCover();
         RecentBook card = latestCard();
 
         disconnectVolume();

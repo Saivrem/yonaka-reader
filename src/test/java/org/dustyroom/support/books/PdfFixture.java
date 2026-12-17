@@ -9,11 +9,11 @@ import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.dustyroom.be.library.CoverImage;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.sources.PageSourceException;
 import org.dustyroom.support.TestResources;
 import org.dustyroom.support.storage.ScanFixture;
-import org.dustyroom.ui.loading.BookCoverLoader;
 
 import java.awt.Color;
 import java.awt.Rectangle;
@@ -72,7 +72,7 @@ public abstract class PdfFixture extends BookFixture {
     }
 
     protected void expectCoverSize(Path path) {
-        checkSize(data.getCoverSize(), BookCoverLoader.load(path.toString(), null));
+        checkSize(data.getCoverSize(), CoverImage.discover(null, path.toString()));
     }
 
     private void checkSize(List<Integer> expected, BufferedImage image) {

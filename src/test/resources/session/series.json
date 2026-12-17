@@ -1,6 +1,7 @@
 {
   "library": "Backup__MACOSX/Manga",
   "work": "Series",
+  "cover": "Series CoVer.png",
   "flat": ["00.zip", "02.cbz"],
   "unlisted": "01.zip",
   "supplement": "Том 2/insert.pdf",

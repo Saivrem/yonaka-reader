@@ -15,6 +15,9 @@ final class ReadingTargetData {
     private Map<String, BookState> positions;
     private List<String> recent;
     private LibraryWork edited;
+    private String firstPage;
+    private String orphan;
+    private String unmanaged;
     private String cover;
     private String fileTitle;
     private Map<String, String> bookmarkNames;

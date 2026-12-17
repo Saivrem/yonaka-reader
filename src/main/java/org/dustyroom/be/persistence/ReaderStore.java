@@ -10,6 +10,7 @@ import org.dustyroom.be.models.state.ReadingTarget;
 
 import org.dustyroom.be.i18n.I18n;
 
+import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,11 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
     /** Returns metadata by opening context for the same visible history window as recentBooks. */
     default Map<ReadingTarget, ChapterOwner> recentOwners(int limit) {
         return Map.of();
+    }
+
+    /** Returns the saved cover for this reading context even when its volume is offline. */
+    default BufferedImage recentCover(ReadingTarget target) {
+        return null;
     }
 
     default void removeRecent(List<ReadingTarget> targets) {

@@ -189,7 +189,7 @@ final class SqliteLibraryStore implements LibraryStore {
         return new LibraryWork(id, row.getString("title"), row.getString("root"),
                 row.getLong("added_at"), chapters(id))
                 .setDescription(row.getString("description"))
-                .setCustomCover(row.getBoolean("custom_cover"));
+                .setThumbnailId(row.getString("thumbnail_id"));
     }
 
     private List<LibraryChapter> chapters(String work) throws SQLException {
@@ -297,24 +297,6 @@ final class SqliteLibraryStore implements LibraryStore {
     @Override
     public void removeLibrary(String id) {
         update(LibrarySql.REMOVE_WORK, id);
-    }
-
-    @Override
-    public byte[] libraryCover(String id) {
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.COVER, id);
-             ResultSet row = sql.executeQuery()) {
-            return row.next() ? row.getBytes(1) : null;
-        } catch (SQLException exception) {
-            throw failure(exception);
-        }
-    }
-
-    @Override
-    public void updateLibrary(String id, String title, String description, byte[] cover) {
-        if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException(I18n.text("errors.a_title_is_required"));
-        }
-        update(LibrarySql.UPDATE_METADATA, title.strip(), description, cover, id);
     }
 
     @Override

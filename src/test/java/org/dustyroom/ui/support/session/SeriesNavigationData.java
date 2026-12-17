@@ -10,6 +10,7 @@ import java.util.Map;
 final class SeriesNavigationData {
     private String library;
     private String work;
+    private String cover;
     private List<String> flat;
     private String unlisted;
     private String supplement;

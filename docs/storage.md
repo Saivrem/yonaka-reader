@@ -45,8 +45,33 @@ The library keeps works and chapters in `library_works` and `library_chapters`.
 Direct file and directory sessions use `file_openings`. Each `reading_positions` row belongs
 to a chapter or a direct opening. Membership in `recent` is independent of chapter progress.
 Removing a direct opening also removes its position, card and private metadata.
-Custom library artwork is a thumbnail in `metadata`. The default first-page preview is generated
-on demand. Titles and descriptions stay in the profile when you refresh the shelf.
+Titles, descriptions and saved covers stay in the profile when you refresh the shelf.
+
+## Cover thumbnails
+
+Keep `thumbs/` beside `reader-v2.sqlite3` when copying the profile. Each book or direct opening
+owns one PNG named `thumbs/<uuid>.png`. The `metadata.thumbnail_id` column stores only the UUID.
+The shelf and Recent card for the same library work use the same image. Browsing these cards
+does not decode the original pages.
+
+On import or direct opening, Reader looks for a supported image whose filename contains
+`cover` in any letter case. It checks the work root, the folder beside a document and the
+pages of the selected volume (the first chapter for a library work), including entries inside
+ZIP and CBZ files. It tries matching names in natural order and skips unreadable artwork.
+If none is readable, Reader falls back to the first page. Opening an individual image limits
+the search to that image's folder.
+
+The same scaling and PNG encoding apply to every cover. Images keep their proportions and
+fit within 960 × 1152 pixels. Replacing a cover saves a new file and removes the old one after
+the database update succeeds. Editing text alone preserves the UUID. If a PNG goes missing,
+refreshing the library or reopening a direct entry can generate a new preview from the book.
+A manually chosen image cannot be recovered from the database alone.
+
+Removing a direct entry deletes its thumbnail. Hiding a library book preserves its thumbnail
+for the next import. On startup Reader checks for UUID-named PNGs without a metadata reference
+and removes them. Unrelated filenames and symbolic links are left alone.
+
+## Profile locations
 
 Reader stores V2 in these locations.
 
@@ -64,7 +89,7 @@ java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.28.0.jar
 
 ### Reset and compatibility
 
-Use **Help → Reset comic database…** to clear settings, library membership, completion marks and reading history. The
+Use **Help → Reset comic database…** to clear settings, library membership, completion marks, cover thumbnails and reading history. The
 confirmation defaults to Cancel. After a successful reset the app closes; the next
 launch uses defaults. Image files, PDFs, folders and ZIP/CBZ archives are never deleted.
 Reset is transactional: if clearing any table fails, all retain their data.
@@ -72,7 +97,7 @@ Queued saves are drained before reset, and late loading callbacks cannot repopul
 This is an application reset, not secure erasure of SQLite pages. No automatic database copies are created.
 
 The SQLite schema version is independent of the application version. V2 starts at
-schema 4. Reader creates all tables and indexes in one transaction, checks the schema
+schema 5. Schema 4 belonged to a development build that kept cover bytes in SQLite. Reader creates all tables and indexes in one transaction, checks the schema
 version on startup and enables foreign keys and WAL journaling. SQLite can create adjacent
 `-wal` and `-shm` files. Unknown versions are rejected without changing their data.
 You can continue reading without persistent storage after a database failure.
@@ -82,7 +107,10 @@ the original database in place.
 ## Switching profiles
 
 Profile selection is stored in `reader-v2.path` in the standard data directory. Moving a
-profile closes pending writes and SQLite first. A small `reader-v2-switch.properties`
-metadata journal permits completing an interrupted move; it is not a database backup.
+profile drains pending writes and closes SQLite first. Reader copies the thumbnails before
+moving the database and keeps the original files until the new profile is selected.
+A new destination must be free of Reader thumbnail files. An existing profile retains
+its own thumbnails. A small `reader-v2-switch.properties` journal lets Reader recover
+an interrupted move.
 A missing selected profile produces an error instead of silently creating an empty one.
 The explicit `yonaka.dataDir` launch option takes precedence and disables the folder switch.

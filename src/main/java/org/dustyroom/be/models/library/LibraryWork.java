@@ -14,7 +14,7 @@ public final class LibraryWork {
     private String id;
     private String title;
     private String description = "";
-    private boolean customCover;
+    private String thumbnailId;
     private String root;
     private long addedAt;
     private List<LibraryChapter> chapters;

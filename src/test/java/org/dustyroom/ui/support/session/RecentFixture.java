@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.function.UnaryOperator;
 
 import static org.dustyroom.support.TestResources.bytes;
+import static org.dustyroom.support.TestResources.image;
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.books.BookFixture.expectCover;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,13 +70,13 @@ public abstract class RecentFixture extends LanguageFixture {
         owner = new ChapterOwner(id, data.getTitle(), nested ? data.getRead() : data.getDirectLabel());
     }
 
-    protected final void addCustomCoverAndOpenDirectly() {
-        addCustomCover();
+    protected final void replaceCoverAndOpenDirectly() {
+        replaceCover();
         store.saveBook(position());
     }
 
-    protected final void addCustomCover() {
-        store.updateLibrary(owner.getId(), data.getTitle(), "", bytes("/books/samples/" + data.getCustomCover()));
+    protected final void replaceCover() {
+        store.updateLibrary(owner.getId(), data.getTitle(), "", image("/books/samples/" + data.getReplacement()));
     }
 
     protected final void expectIndependentCards(List<RecentBook> cards, UnaryOperator<RecentBook> loadCover) throws IOException {
@@ -89,7 +90,7 @@ public abstract class RecentFixture extends LanguageFixture {
         assertEquals(data.getDirectLabel(), file.getTitle());
         assertEquals(data.getShelfLabel(), chapter.getTitle());
         expectCover(file.getCover(), data.getFirstPage());
-        expectCover(chapter.getCover(), data.getCustomCover());
+        expectCover(chapter.getCover(), data.getReplacement());
     }
 
     protected final void replaceArchiveWithImageFolder() throws IOException {
@@ -109,13 +110,13 @@ public abstract class RecentFixture extends LanguageFixture {
     protected final void expectOfflineCover(RecentBook book) throws IOException {
         expectSeries(List.of(book));
         assertFalse(book.isAvailable());
-        expectCover(book.getCover(), data.getCustomCover());
+        expectCover(book.getCover(), data.getReplacement());
     }
 
-    protected final void expectUnavailableSeries(RecentBook book) {
-        List<RecentBook> cards = List.of(book);
-        expectUnavailableArchive(cards);
-        expectSeries(cards);
+    protected final void expectUnavailableSeries(RecentBook book) throws IOException {
+        assertFalse(book.isAvailable());
+        expectCover(book.getCover(), data.getFirstPage());
+        expectSeries(List.of(book));
     }
 
     protected final void expectUnavailableArchive(List<RecentBook> cards) {

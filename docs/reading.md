@@ -141,8 +141,9 @@ The trash button removes the entries on that card from Home and Open Recent.
   individually share the history of their page folder.
 - Your files, bookmarks and completion marks remain intact.
 
-Covers load in the background. A custom library thumbnail takes precedence over a first-page preview.
-An unreadable cover gets a placeholder. Reopen Home after reconnecting a drive to check availability again.
+Home and Library load [saved cover thumbnails](storage.md#cover-thumbnails) in the background.
+They can show a cover even when the book is offline. An unreadable thumbnail gets a placeholder.
+Reopen Home after reconnecting a drive to check availability again.
 Moving a file to another path creates a separate entry.
 
 ## Library
@@ -152,9 +153,11 @@ Choose **Add folder…** and confirm the directory. Reader starts importing in t
 It checks the selected folder and two levels below it, skips symbolic links and leaves your files in place.
 
 - Reader checks each folder separately. Keep one kind of source per folder. All supported loose
-  images count as one kind, ZIP and CBZ together form another, and PDFs form a third. Even a loose cover image
-  next to a ZIP makes the folder mixed. Reader skips the files in a mixed folder, lists them in
-  the report and continues with other folders, including its subfolders within the scan depth.
+  image pages count as one kind, ZIP and CBZ together form another, and PDFs form a third.
+  Images named with `cover` can sit beside documents or above volume folders without creating a
+  separate image chapter. In a folder of image pages they remain in reading order.
+  Reader skips the files in a mixed folder, lists them in the report and continues with other
+  folders, including its subfolders within the scan depth.
   Unsupported files such as RAR are skipped individually and do not make the folder mixed.
 - Each PDF, ZIP or CBZ directly in the selected folder becomes a book. Loose images there share one book.
 - Each immediate subfolder is a work. Importing `manga` groups `manga/title/vol1/chapter.zip` and
@@ -190,13 +193,14 @@ the last-read chapter with the existing page, reading direction and spread mode.
 Use **Toggle finished** for explicit completion; reaching the last page does not
 mark a chapter finished automatically. Search by title, description or path, filter by reading or
 availability status, and sort by title, last read or date added. When the search field contains
-text, the **×** on the right clears the query and keeps the filter and sort order. Covers are loaded
-in the background for at most 12 cards on the current shelf page.
+text, the **×** on the right clears the query and keeps the filter and sort order.
+Visible cards and nearby rows load their saved thumbnails in the background.
 
 Click the pencil beside the trash button on the book card, or choose **Edit book** in
 the chapter list. Import supplies the initial title. Enter a title and an optional
 description. **Choose image…** accepts JPEG, PNG or GIF. Reader stores a small PNG preview
-so you can move the original image later. **Use first page** restores the automatic cover.
+so you can move the original image later. **Use first page** selects the first page of the first
+chapter, even if another image in the book is named `cover`.
 Choose **Save** to apply your edits or **Cancel** to discard them. Refresh keeps manual edits.
 
 **Remove from library** hides the book and its associated history while retaining
@@ -242,7 +246,7 @@ Open **Options → Settings…** (Command+, on macOS, Ctrl+, elsewhere).
 - **Library:** choose a folder and use **Scan / refresh…** to start the same background import.
   **Apply** alone saves the folder preference. Close Settings to keep reading while the import runs.
 - **Data:** show/open the active folder or explicitly change it. An empty target receives
-  the current profile; an existing SQLite profile is opened separately without merging.
+  the current database and its cover thumbnails. Choosing an existing profile keeps the two collections separate.
   The reader closes after switching; launch it again. Books are never moved.
 
 ## Appearance and platform behavior

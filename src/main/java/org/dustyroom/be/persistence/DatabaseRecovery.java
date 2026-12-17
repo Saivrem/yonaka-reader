@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Explicit user-confirmed reset only. Never invoked by initialization or migration.
@@ -40,6 +41,7 @@ final class DatabaseRecovery {
                     sql.execute(SqlitePragmas.schemaVersion(0));
                 }
             });
+            new ThumbnailFiles(path).retain(Set.of());
         } catch (SQLException exception) {
             throw new IllegalStateException(I18n.text("reset.unsafe"), exception);
         }

@@ -1,3 +1,4 @@
 mixed images and loose archives,input,expected
 grouped volumes one level below a title,volumes-input,volumes
 ZIP and CBZ share a book while PDF and images have their own folders,separated-input,separated
+Cover artwork beside an archive and above nested volumes without losing a single-image book,covers-input,covers

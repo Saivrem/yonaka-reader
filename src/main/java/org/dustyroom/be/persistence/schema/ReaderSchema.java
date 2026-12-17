@@ -9,10 +9,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-/** Independent V2 profile. Versions 1–3 belong to the previous profile and must stay untouched. */
+/** Independent V2 profile. Versions 1–3 predate V2. Version 4 was an unreleased inline-cover prototype. */
 @UtilityClass
 public class ReaderSchema {
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
 
     public static void initialize(Connection connection) throws SQLException {
         try (Statement sql = connection.createStatement()) {
@@ -63,7 +63,7 @@ public class ReaderSchema {
                         work_id TEXT UNIQUE REFERENCES library_works ON DELETE CASCADE,
                         opening_id INTEGER UNIQUE REFERENCES file_openings ON DELETE CASCADE,
                         title TEXT NOT NULL CHECK(length(title) > 0), description TEXT NOT NULL DEFAULT '',
-                        cover_png BLOB, CHECK((work_id IS NULL) <> (opening_id IS NULL)))
+                        thumbnail_id TEXT UNIQUE, CHECK((work_id IS NULL) <> (opening_id IS NULL)))
                     """);
             sql.execute("""
                     CREATE TABLE reading_positions (

@@ -1,22 +1,23 @@
 package org.dustyroom.ui.library;
 
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.io.ThumbnailRenderer;
+import org.dustyroom.be.library.CoverImage;
 import org.dustyroom.be.models.library.LibraryWork;
-import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.utils.Constants;
 import org.dustyroom.ui.components.BookCoverIcon;
 import org.dustyroom.ui.components.ReaderIcon;
 import org.dustyroom.ui.components.ReaderIconKind;
 import org.dustyroom.ui.i18n.UiText;
 import org.dustyroom.ui.loading.AsyncViewerSession;
-import org.dustyroom.ui.rendering.ThumbnailRenderer;
 
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
 import java.io.File;
-import java.util.function.Function;
+import java.util.function.Supplier;
 
 final class LibraryEditor extends JDialog {
     private final AsyncViewerSession session;
@@ -29,7 +30,7 @@ final class LibraryEditor extends JDialog {
     private final JButton reset = UiText.button("library.firstPage");
     private final JButton cancel = UiText.button("ui.cancel");
     private final JButton save = UiText.button("library.save");
-    private LibraryCover cover;
+    private BufferedImage replacement;
 
     LibraryEditor(LibraryPanel parent, AsyncViewerSession session, LibraryWork work, Runnable saved) {
         super(SwingUtilities.getWindowAncestor(parent), ModalityType.APPLICATION_MODAL);
@@ -56,7 +57,13 @@ final class LibraryEditor extends JDialog {
         pack();
         UiText.bind(this, "size", dialog -> dialog.setMinimumSize(dialog.getPreferredSize()));
         setLocationRelativeTo(parent);
-        loadCover(store -> LibraryCover.load(store, work));
+        String id = work.getThumbnailId();
+        if (id == null) {
+            showCover(null);
+        } else {
+            enableActions(false);
+            session.libraryTask(store -> store.thumbnail(id), this::showCover, this::error);
+        }
     }
 
     private JPanel fields() {
@@ -89,7 +96,7 @@ final class LibraryEditor extends JDialog {
         UiText.accessible(preview, "library.cover");
         UiText.tooltip(choose, "library.images");
         choose.addActionListener(_ -> chooseCover());
-        reset.addActionListener(_ -> loadCover(_ -> LibraryCover.preview(work, null)));
+        reset.addActionListener(_ -> replaceCover(() -> CoverImage.firstPage(work)));
         JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 4));
         buttons.add(choose);
         buttons.add(reset);
@@ -107,27 +114,35 @@ final class LibraryEditor extends JDialog {
                 Constants.IMAGE_FORMATS.toArray(String[]::new)));
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             File selected = chooser.getSelectedFile();
-            loadCover(_ -> LibraryCover.fromFile(selected));
+            replaceCover(() -> CoverImage.fromFile(selected));
         }
     }
 
-    private void loadCover(Function<ReaderStore, LibraryCover> load) {
+    private void replaceCover(Supplier<BufferedImage> load) {
         enableActions(false);
-        session.libraryTask(load, loaded -> {
-            if (!isDisplayable()) {
+        session.libraryTask(_ -> load.get(), image -> {
+            if (image == null) {
+                error(I18n.text("library.firstPageFailed"));
                 return;
             }
-            cover = loaded;
-            preview.setIcon(cover.getImage() == null ? new ReaderIcon(ReaderIconKind.OPEN)
-                    : new BookCoverIcon(cover.getImage(), preview.getPreferredSize()));
-            enableActions(true);
+            replacement = image;
+            showCover(image);
         }, this::error);
+    }
+
+    private void showCover(BufferedImage image) {
+        if (!isDisplayable()) {
+            return;
+        }
+        preview.setIcon(image == null ? new ReaderIcon(ReaderIconKind.OPEN)
+                : new BookCoverIcon(image, preview.getPreferredSize()));
+        enableActions(true);
     }
 
     private void enableActions(boolean enabled) {
         choose.setEnabled(enabled);
-        reset.setEnabled(enabled && cover != null && cover.getData() != null);
-        save.setEnabled(enabled && cover != null);
+        reset.setEnabled(enabled);
+        save.setEnabled(enabled);
     }
 
     private void save() {
@@ -138,14 +153,14 @@ final class LibraryEditor extends JDialog {
             return;
         }
         String text = description.getText();
-        byte[] data = cover.getData();
+        BufferedImage image = replacement;
         enableActions(false);
         title.setEditable(false);
         description.setEditable(false);
         cancel.setEnabled(false);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         session.libraryTask(store -> {
-            store.updateLibrary(work.getId(), name, text, data);
+            store.updateLibrary(work.getId(), name, text, image);
             return true;
         }, _ -> {
             dispose();

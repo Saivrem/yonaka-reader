@@ -99,7 +99,11 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
 
     private void accept(ScanProgress event) {
         if (event.getAccepted() != null) {
-            ownership.match(event.getAccepted());
+            // Yield the reader queue between new books. A batch of known chapters can
+            // still share a single write without decoding a batch of new covers.
+            if (ownership.match(event.getAccepted())) {
+                flush();
+            }
             pending.add(event);
         }
         // SwingWorker coalesces these events before process() refreshes the indicator.

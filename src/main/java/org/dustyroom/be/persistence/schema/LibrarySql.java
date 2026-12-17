@@ -11,7 +11,7 @@ public class LibrarySql {
             SELECT c.source_path,w.root FROM library_chapters c JOIN library_works w ON w.id=c.work_id
             """;
     private static final String WORK = """
-            SELECT w.*,m.title,m.description,m.cover_png IS NOT NULL AS custom_cover
+            SELECT w.*,m.title,m.description,m.thumbnail_id
             FROM library_works w JOIN metadata m ON m.work_id=w.id WHERE w.active=1
             """;
     public static final String SELECT_WORKS = WORK + " ORDER BY added_at DESC,id";
@@ -37,7 +37,5 @@ public class LibrarySql {
     public static final String CHAPTER_OWNER = "SELECT work_id FROM library_chapters WHERE source_path=?";
     public static final String RESTORE_WORK = "UPDATE library_works SET active=1 WHERE id=? AND active=0";
     public static final String REMOVE_WORK = "UPDATE library_works SET active=0 WHERE id=?";
-    public static final String COVER = "SELECT cover_png FROM metadata WHERE work_id=?";
-    public static final String UPDATE_METADATA = "UPDATE metadata SET title=?,description=?,cover_png=? WHERE work_id=?";
     public static final String SET_CHAPTER_FINISHED = "UPDATE library_chapters SET finished=? WHERE id=?";
 }

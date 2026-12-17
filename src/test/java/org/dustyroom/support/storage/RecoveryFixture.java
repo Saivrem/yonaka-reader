@@ -80,13 +80,16 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
         assertTrue(store().recentBooks(12).isEmpty());
         assertTrue(store().book(book("reset").setSourceId(bookFile.toString()).getTarget()).isEmpty());
         assertCurrentSchema();
+        try (Stream<Path> files = Files.list(directory.resolve("thumbs"))) {
+            assertEquals(0, files.count());
+        }
         closeStore();
         assertNoBackups();
         assertBookUntouched(bookFile);
     }
 
     private void assertNoBackups() throws IOException {
-        Set<Path> expected = bookFile == null ? Set.of(database) : Set.of(database, bookFile);
+        Set<Path> expected = bookFile == null ? Set.of(database) : Set.of(database, bookFile, directory.resolve("thumbs"));
         try (Stream<Path> files = Files.list(directory)) {
             assertEquals(expected, files.collect(Collectors.toSet()));
         }

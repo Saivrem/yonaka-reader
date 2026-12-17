@@ -62,15 +62,8 @@ final class RecentBookLoader {
     RecentBook cover(RecentBook book) {
         BookState state = book.getState();
         ReadingTarget target = state.getTarget();
-        ChapterOwner owner = book.getOwners().get(target);
-        byte[] cover = owner == null || owner.getId() == null ? null : store.libraryCover(owner.getId());
-
-        // A delayed task may find that the selected file or a parent directory has changed.
+        BufferedImage image = store.recentCover(target);
         boolean available = book.isAvailable() && BookProbe.isAvailable(target, store);
-        BufferedImage image = BookCoverLoader.load(available ? target.getSourceId() : null, cover);
-        if (available && image == null) {
-            available = BookProbe.isAvailable(target, store);
-        }
         return new RecentBook(state, available, image, book.getChapters(), book.getOwners(), book.isAlsoDirect());
     }
 }

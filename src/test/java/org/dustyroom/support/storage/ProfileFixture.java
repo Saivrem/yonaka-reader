@@ -1,9 +1,12 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.be.utils.SqliteUtils;
+import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,6 +23,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.stream.Stream;
 
+import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.TestResources.text;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -40,6 +44,8 @@ public abstract class ProfileFixture {
     private final Map<Path, byte[]> legacyFiles = new LinkedHashMap<>();
     private byte[] beforeSource;
     private byte[] beforeTarget;
+    private String thumbnail;
+    private byte[] beforeThumbnail;
 
     @BeforeEach
     protected final void selectProfiles() throws IOException {
@@ -123,6 +129,11 @@ public abstract class ProfileFixture {
     protected final void createBothProfiles() throws IOException {
         createStandardProfile();
         createProfile(selected, "fit-width");
+        thumbnail = expected.getSharedId();
+        beforeThumbnail = bytes("/books/samples/blue.png");
+        Files.createDirectories(standard.resolve("thumbs"));
+        Files.write(cover(standard), beforeThumbnail);
+        addConflictingThumbnail();
         beforeSource = Files.readAllBytes(source);
         beforeTarget = Files.readAllBytes(selected);
     }
@@ -131,6 +142,85 @@ public abstract class ProfileFixture {
         try (SqliteReaderStore store = new SqliteReaderStore(path)) {
             store.saveSettings(settings(name));
         }
+    }
+
+    protected final void createIllustratedProfile() throws IOException {
+        createStandardProfile();
+        Path book = ImageTestFixtures.writeZip(root.resolve("Book.cbz"), "cover.png");
+        LibrarySource chapter = new LibrarySource(book.toString(), "Book", false);
+        try (SqliteReaderStore store = new SqliteReaderStore(source)) {
+            store.importLibrary(new LibraryImport(book.toString(), chapter.getTitle(), List.of(chapter)));
+            thumbnail = store.libraryWorks().getFirst().getThumbnailId();
+        }
+        beforeThumbnail = Files.readAllBytes(cover(standard));
+    }
+
+    private Path cover(Path folder) {
+        return folder.resolve("thumbs").resolve(thumbnail + ".png");
+    }
+
+    protected final void addUnrelatedFile() throws IOException {
+        Files.write(standard.resolve("thumbs/keep.png"), bytes("/books/samples/cover.png"));
+    }
+
+    protected final void addConflictingThumbnail() throws IOException {
+        Files.createDirectories(target.resolve("thumbs"));
+        Files.write(cover(target), bytes("/books/samples/cover.png"));
+    }
+
+    protected final void redirectThumbnails() throws IOException {
+        Path folder = standard.resolve("thumbs");
+        Files.move(folder, missing);
+        Files.createSymbolicLink(folder, missing);
+    }
+
+    protected final void interruptThumbnailCopy(Path staging) throws IOException {
+        copyThumbnailOnly();
+        Files.createFile(staging);
+    }
+
+    protected final void copyThumbnailOnly() throws IOException {
+        Files.createDirectories(target.resolve("thumbs"));
+        Files.copy(cover(standard), cover(target));
+    }
+
+    protected final void assertCoverInActiveProfile(Path database) throws IOException {
+        assertEquals(database, resolve());
+        assertFalse(Files.exists(standard.resolve("reader-v2-switch.properties")));
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            assertEquals(thumbnail, store.libraryWorks().getFirst().getThumbnailId());
+            assertArrayEquals(beforeThumbnail, Files.readAllBytes(cover(database.getParent())));
+        }
+    }
+
+    protected final void assertInterruptedCopyRemoved(Path staging) throws IOException {
+        assertCoverInActiveProfile(source);
+        assertCoverRolledBack();
+        assertFalse(Files.exists(staging));
+    }
+
+    protected final void assertCoverMoved() throws IOException {
+        assertCoverInActiveProfile(selected);
+        assertFalse(Files.exists(source));
+        assertFalse(Files.exists(cover(standard)));
+    }
+
+    protected final void assertCoverRolledBack() throws IOException {
+        assertTrue(Files.isRegularFile(source));
+        assertFalse(Files.exists(selected));
+        assertFalse(Files.exists(cover(target)));
+        assertFalse(Files.exists(standard.resolve("reader-v2-switch.properties")));
+        assertArrayEquals(beforeThumbnail, Files.readAllBytes(cover(standard)));
+    }
+
+    protected final void assertUnrelatedFileStayedInPlace() throws IOException {
+        assertArrayEquals(bytes("/books/samples/cover.png"), Files.readAllBytes(standard.resolve("thumbs/keep.png")));
+        assertFalse(Files.exists(target.resolve("thumbs/keep.png")));
+    }
+
+    protected final void assertBothCoversIntact() throws IOException {
+        assertArrayEquals(beforeThumbnail, Files.readAllBytes(cover(standard)));
+        assertArrayEquals(bytes("/books/samples/cover.png"), Files.readAllBytes(cover(target)));
     }
 
     protected final void blockSelector() throws IOException {
@@ -180,6 +270,7 @@ public abstract class ProfileFixture {
         assertEquals(selected, resolve());
         assertArrayEquals(beforeSource, Files.readAllBytes(source));
         assertArrayEquals(beforeTarget, Files.readAllBytes(selected));
+        assertBothCoversIntact();
         assertLayout(expected.getExisting());
     }
 

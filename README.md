@@ -100,7 +100,8 @@ Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to 
 For `Manga/Title/Volume 1/04.zip` and `Manga/Title/Volume 2/05.zip`, add **Manga**.
 Open **Title** from Library or Home to step from chapter 4 to chapter 5.
 ZIP and CBZ archives can share a folder and follow one natural order. Keep PDFs and loose
-images in separate folders. The scan report explains which files were skipped in mixed folders.
+image pages in separate folders. A cover image such as `Front Cover.jpg` can sit beside the archives.
+The scan report explains which files were skipped in mixed folders.
 [How the reader groups chapters](docs/reading.md#library).
 You can read existing books and open new chapters as they appear. Click the progress indicator
 in the upper-right corner of Library to see counts, skipped paths and reasons or to stop the import.
@@ -122,6 +123,10 @@ returns to the top of the shelf.
 <p align="center">
   <img src="docs/images/library-shelf.png" width="900" alt="Library shelf showing After the Rain as a folder and a CBZ archive">
 </p>
+
+Reader looks for an image with `cover` anywhere in its filename when importing or opening a book.
+If none is readable, it uses the first page. Library and Home show the saved thumbnail even when the
+book is offline. Keep the [profile's thumbs folder](docs/storage.md#cover-thumbnails) with its database.
 
 Click the <img src="docs/images/controls/edit.png" width="22" height="22" alt="pencil"> **Edit book** button beside the trash button.
 Edit the title and description, then choose an image for the cover or select **Use first page**.

@@ -76,6 +76,9 @@ public class ProfileManager {
             throw new IOException(I18n.text("profile.unfinished"));
         }
 
+        if (!existing) {
+            ProfileThumbnails.validateMove(currentDatabase, database);
+        }
         return directory;
     }
 
@@ -85,34 +88,36 @@ public class ProfileManager {
     public static void switchProfile(Path standardDirectory, Path currentDatabase, Path target, boolean existing) throws IOException {
         Path directory = validateTarget(currentDatabase, target, existing);
         Path destination = directory.resolve(DATABASE_NAME);
-        boolean moved = false;
-        boolean committed = false;
-        try {
-            if (!existing) {
-                finishJournal(currentDatabase);
-                ProfileSwitchJournal.begin(standardDirectory, currentDatabase, destination);
-                Files.move(currentDatabase, destination);
-                moved = true;
-            } else {
-                validateSqlite(destination);
-            }
+        if (existing) {
+            validateSqlite(destination);
             writePointer(standardDirectory, directory);
-            committed = true;
-            Files.deleteIfExists(ProfileSwitchJournal.file(standardDirectory));
+            return;
+        }
+
+        finishJournal(currentDatabase);
+        Path staging = ProfileSwitchJournal.begin(standardDirectory, currentDatabase, destination);
+        boolean moved = false;
+        try {
+            ProfileThumbnails.copy(currentDatabase, destination, staging);
+            Files.move(currentDatabase, destination);
+            moved = true;
+            writePointer(standardDirectory, directory);
         } catch (IOException exception) {
-            if (committed) {
-                // The selector already points at the intact destination. Startup cleans the metadata.
-                return;
-            }
-            if (moved) {
-                try {
+            try {
+                if (moved) {
                     Files.move(destination, currentDatabase);
-                    Files.deleteIfExists(ProfileSwitchJournal.file(standardDirectory));
-                } catch (IOException rollback) {
-                    exception.addSuppressed(rollback);
                 }
+                ProfileSwitchJournal.finish(standardDirectory, destination, currentDatabase, staging);
+            } catch (IOException rollback) {
+                exception.addSuppressed(rollback);
             }
             throw exception;
+        }
+
+        try {
+            ProfileSwitchJournal.finish(standardDirectory, currentDatabase, destination, staging);
+        } catch (IOException ignored) {
+            // The new profile is complete. Its journal retries cleanup on startup.
         }
     }
 

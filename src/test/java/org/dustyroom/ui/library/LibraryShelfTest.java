@@ -24,6 +24,15 @@ class LibraryShelfTest extends ShelfFixture {
         });
     }
 
+    @Test
+    void replacingTheLastThumbnailReloadsOnlyItsCard() {
+        Edt.run(() -> {
+            LibraryShelf<ShelfCard> shelf = openLastRow();
+            shelf.mergeWorks(worksWithNewThumbnail(), this::checkCard);
+            checkLastCoverReplaced();
+        });
+    }
+
     private LibraryShelf<ShelfCard> openLastRow() {
         LibraryShelf<ShelfCard> shelf = new LibraryShelf<>(viewport, this::createCard, this::cancelCover);
         mount(shelf);

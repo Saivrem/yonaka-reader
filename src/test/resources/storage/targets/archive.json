@@ -16,7 +16,6 @@
   "edited": {
     "title": "月の旅",
     "description": "Volume two\nA walk under the moon.",
-    "customCover": true,
     "root": "Series",
     "chapters": [
       {
@@ -27,6 +26,9 @@
       }
     ]
   },
+  "firstPage": "blue.png",
+  "orphan": "2055f35b-62de-4358-818a-089a5c1565f9",
+  "unmanaged": "keep.png",
   "cover": "/books/samples/cover.png",
   "fileTitle": "Moon",
   "bookmarkNames": {"shelf": "Shelf page", "file": "Opening spread", "folder": "Closing page"}

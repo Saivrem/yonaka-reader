@@ -78,6 +78,10 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         }
     }
 
+    protected final void addSeriesCover() throws IOException {
+        ImageTestFixtures.writeImage(work, data.getCover());
+    }
+
     protected final void importSeries() throws IOException {
         LibraryScanner scanner = new LibraryScanner();
         scanner.scan(work.getParent(), () -> false, event -> {

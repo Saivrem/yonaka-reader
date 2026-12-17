@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -130,6 +131,7 @@ public final class LibraryScanner {
 
     private static void verify(Path selected, Set<Path> roots, Map<Path, List<Path>> folders,
                                List<String> unreadable, BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
+        excludeArtwork(folders, cancelled);
         int total = folders.values()
                 .stream()
                 .mapToInt(List::size)
@@ -192,6 +194,38 @@ public final class LibraryScanner {
             progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total, group, images, null));
         }
         checkCancelled(cancelled);
+    }
+
+    // A cover beside documents or above volume folders is artwork, not an image chapter.
+    // When ordinary pages are present the cover remains a page and mixed-format checks still apply.
+    private static void excludeArtwork(Map<Path, List<Path>> folders, BooleanSupplier cancelled) {
+        Set<Path> volumes = new HashSet<>();
+        Set<Path> pages = new HashSet<>();
+        for (Map.Entry<Path, List<Path>> entry : folders.entrySet()) {
+            Path folder = entry.getKey();
+            for (Path file : entry.getValue()) {
+                checkCancelled(cancelled);
+                String name = name(file);
+                BookFormat format = FileUtils.bookFormat(name);
+                if (format == BookFormat.UNKNOWN) {
+                    continue;
+                }
+                volumes.add(folder.getParent());
+                if (format != BookFormat.IMAGE) {
+                    volumes.add(folder);
+                } else if (!CoverImage.isCover(name)) {
+                    pages.add(folder);
+                    break;
+                }
+            }
+        }
+        volumes.removeAll(pages);
+        for (Path folder : volumes) {
+            List<Path> files = folders.get(folder);
+            if (files != null) {
+                files.removeIf(file -> CoverImage.isCover(name(file)));
+            }
+        }
     }
 
     private static Path groupingRoot(Set<Path> roots, Path folder) {

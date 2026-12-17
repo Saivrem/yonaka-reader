@@ -2,8 +2,11 @@ package org.dustyroom.be.settings;
 
 import org.dustyroom.support.storage.ProfileFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -55,6 +58,68 @@ class ProfileManagerTest extends ProfileFixture {
         moveProfile();
 
         assertMovedProfile();
+    }
+
+    @Test
+    void movesStoredCoversWithoutTakingOtherFiles() throws IOException {
+        createIllustratedProfile();
+        addUnrelatedFile();
+
+        moveProfile();
+
+        assertCoverMoved();
+        assertUnrelatedFileStayedInPlace();
+    }
+
+    @Test
+    void rejectsAThumbnailCollisionWithoutReplacingEitherImage() throws IOException {
+        createIllustratedProfile();
+        addConflictingThumbnail();
+
+        assertThrows(IOException.class, this::moveProfile);
+
+        assertCoverInActiveProfile(source);
+        assertBothCoversIntact();
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void refusesToMoveThumbnailsFromASymbolicLink() throws IOException {
+        createIllustratedProfile();
+        redirectThumbnails();
+
+        assertThrows(IOException.class, this::moveProfile);
+
+        assertCoverRolledBack();
+    }
+
+    @Test
+    void removesThumbnailCopiesWhenTheSelectorFails() throws IOException {
+        createIllustratedProfile();
+        blockSelector();
+
+        assertThrows(IOException.class, this::moveProfile);
+
+        assertCoverRolledBack();
+    }
+
+    @Test
+    void interruptionBeforeMovingTheDatabaseRollsBackStagedThumbnails() throws IOException {
+        createIllustratedProfile();
+        Path staging = ProfileSwitchJournal.begin(standard, source, selected);
+        interruptThumbnailCopy(staging);
+
+        assertInterruptedCopyRemoved(staging);
+    }
+
+    @Test
+    void interruptionAfterMovingTheDatabaseCompletesThumbnailTransfer() throws IOException {
+        createIllustratedProfile();
+        ProfileSwitchJournal.begin(standard, source, selected);
+        copyThumbnailOnly();
+        moveDatabaseOnly();
+
+        assertCoverMoved();
     }
 
     @Test

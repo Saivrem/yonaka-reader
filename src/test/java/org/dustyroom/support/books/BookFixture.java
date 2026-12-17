@@ -91,6 +91,11 @@ public abstract class BookFixture extends LanguageFixture {
                 ImageTestFixtures.writeImage(folder, page);
             }
         }
+        for (Map.Entry<String, String> entry : files.getImages().entrySet()) {
+            Path image = directory.resolve(entry.getKey());
+            Files.createDirectories(image.getParent());
+            Files.write(image, sample(entry.getValue()));
+        }
         for (Map.Entry<String, Map<String, String>> entry : files.getArchives().entrySet()) {
             sampleArchive(entry.getKey(), entry.getValue());
         }
@@ -206,7 +211,7 @@ public abstract class BookFixture extends LanguageFixture {
         }
     }
 
-    private static int[] pixels(BufferedImage image) {
+    protected static int[] pixels(BufferedImage image) {
         return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
     }
 }

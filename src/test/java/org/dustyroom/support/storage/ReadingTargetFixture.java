@@ -22,12 +22,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static org.dustyroom.support.TestResources.bytes;
+import static org.dustyroom.support.TestResources.image;
+import static org.dustyroom.support.books.BookFixture.expectCover;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class ReadingTargetFixture extends BasePersistenceTest {
@@ -40,6 +47,9 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     private String workId;
     private String chapterId;
     private String title;
+    private LibraryWork initial;
+    private Path unrelated;
+    private Path outside;
 
     private static ReadingTargetData archive() {
         return json("/storage/targets/archive.json", ReadingTargetData.class);
@@ -63,13 +73,13 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         selection.setRoot(root.toString());
         chapter.setPath(file.toString());
         store().importLibrary(selection);
-        LibraryWork imported = store().libraryWorks().getFirst();
-        workId = imported.getId();
+        initial = store().libraryWorks().getFirst();
+        workId = initial.getId();
         chapterId = store().chapterId(file.toString()).orElseThrow();
         title = selection.getTitle();
 
         LibraryWork edited = data.getEdited();
-        edited.setId(workId).setAddedAt(imported.getAddedAt()).setRoot(directory.resolve(edited.getRoot()).toString());
+        edited.setId(workId).setAddedAt(initial.getAddedAt()).setRoot(directory.resolve(edited.getRoot()).toString());
         LibrarySource expected = edited.getChapters().getFirst().setId(chapterId).getSource();
         expected.setPath(directory.resolve(expected.getPath()).toString());
         resolvePositions(data.getPositions());
@@ -133,7 +143,108 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     protected final void editMetadata() {
         LibraryWork edited = data.getEdited();
         title = edited.getTitle();
-        store().updateLibrary(workId, title, edited.getDescription(), bytes(data.getCover()));
+        String previous = thumbnailId();
+        store().updateLibrary(workId, title, edited.getDescription(), image(data.getCover()));
+        edited.setThumbnailId(thumbnailId());
+        assertNotEquals(previous, edited.getThumbnailId());
+        assertTrue(Files.notExists(thumbnailPath(previous)));
+    }
+
+    protected final void verifyGeneratedCovers() throws IOException {
+        assertEquals(initial.getThumbnailId(), thumbnailId());
+        expectCover(store().thumbnail(thumbnailId()), data.getFirstPage());
+        for (String entry : OPENINGS) {
+            expectCover(store().recentCover(data.getPositions().get(entry).getTarget()), data.getFirstPage());
+        }
+        assertThumbnailCount(OPENINGS.size());
+    }
+
+    protected final void takeBookOffline() throws IOException {
+        Files.move(file, directory.resolve(file.getFileName()));
+    }
+
+    protected final void renameOnly() {
+        store().updateLibrary(workId, data.getEdited().getTitle(), data.getEdited().getDescription(), null);
+    }
+
+    protected final void assertSameArtwork() throws IOException {
+        assertEquals(initial.getThumbnailId(), thumbnailId());
+        expectCover(store().thumbnail(thumbnailId()), data.getFirstPage());
+        assertThumbnailCount(1);
+    }
+
+    protected final void removeAndRediscoverCover() throws IOException {
+        String originalId = thumbnailId();
+        Files.delete(thumbnailPath(originalId));
+        assertNull(store().thumbnail(originalId));
+        store().importLibrary(data.getSelection());
+        assertNotEquals(originalId, thumbnailId());
+        expectCover(store().thumbnail(thumbnailId()), data.getFirstPage());
+        assertThumbnailCount(1);
+    }
+
+    protected final void leaveOrphanAndUnmanagedFile() throws IOException {
+        Path valid = thumbnailPath(thumbnailId());
+        Files.copy(valid, thumbnailPath(data.getOrphan()));
+        unrelated = Files.copy(valid, valid.resolveSibling(data.getUnmanaged()));
+    }
+
+    protected final void expectOnlyManagedOrphanRemoved() throws IOException {
+        Path valid = thumbnailPath(initial.getThumbnailId());
+        expectCover(store().thumbnail(initial.getThumbnailId()), data.getFirstPage());
+        try (Stream<Path> files = Files.list(valid.getParent())) {
+            assertEquals(Set.of(valid, unrelated), files.collect(Collectors.toSet()));
+        }
+        assertArrayEquals(Files.readAllBytes(valid), Files.readAllBytes(unrelated));
+    }
+
+    protected final void redirectThumbnails() throws IOException {
+        Path folder = thumbnailPath(thumbnailId()).getParent();
+        outside = Files.move(folder, directory.resolve(data.getOrphan()));
+        Files.createSymbolicLink(folder, outside);
+    }
+
+    protected final void assertRedirectIgnored() throws IOException {
+        assertNull(store().thumbnail(initial.getThumbnailId()));
+        assertRejectedEdit();
+        store().reset();
+        Path original = outside.resolve(thumbnailPath(initial.getThumbnailId()).getFileName());
+        try (Stream<Path> files = Files.list(outside)) {
+            assertEquals(List.of(original), files.toList());
+        }
+    }
+
+    protected final void failThumbnailWrite() throws IOException {
+        Path folder = thumbnailPath(thumbnailId()).getParent();
+        Path moved = Files.move(folder, directory.resolve(data.getOrphan()));
+        try {
+            Files.createFile(folder);
+            assertRejectedEdit();
+        } finally {
+            Files.delete(folder);
+            Files.move(moved, folder);
+        }
+    }
+
+    private void assertRejectedEdit() {
+        assertThrowsExactly(IllegalStateException.class, this::editMetadata);
+        assertEquals(List.of(initial), store().libraryWorks());
+    }
+
+    protected final void assertThumbnailCount(int expected) throws IOException {
+        try (Stream<Path> files = Files.list(directory.resolve("thumbs"))) {
+            assertEquals(expected, files.count());
+        }
+    }
+
+    private String thumbnailId() {
+        String id = store().libraryWorks().getFirst().getThumbnailId();
+        assertEquals(id, UUID.fromString(id).toString());
+        return id;
+    }
+
+    private Path thumbnailPath(String id) {
+        return directory.resolve("thumbs").resolve(id + ".png");
     }
 
     protected final void reimportRemovedBook() {
@@ -151,7 +262,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
 
     private void assertMetadataAndArchive() throws IOException {
         assertEquals(List.of(data.getEdited()), store().libraryWorks());
-        assertArrayEquals(bytes(data.getCover()), store().libraryCover(workId));
+        expectCover(store().thumbnail(data.getEdited().getThumbnailId()), Path.of(data.getCover()).getFileName().toString());
         assertArrayEquals(original, Files.readAllBytes(file));
     }
 
@@ -178,13 +289,14 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         }
     }
 
-    protected final void removeHistory(RecentRemoval removal) {
+    protected final void removeHistory(RecentRemoval removal) throws IOException {
         List<ReadingTarget> selected = removal.getRemoved()
                 .stream()
                 .map(data.getPositions()::get)
                 .map(BookState::getTarget)
                 .toList();
         store().removeRecent(selected);
+        assertThumbnailCount(removal.getRetained().size());
     }
 
     protected final void assertRemainingTargets(RecentRemoval removal) throws IOException, SQLException {
@@ -195,6 +307,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     }
 
     protected final void assertResetWithBookmarks() throws IOException, SQLException {
+        assertThumbnailCount(0);
         assertPositions(List.of());
         assertRecent(List.of(), 12);
         bookmarks.getFirst().state().setChapterId(null);

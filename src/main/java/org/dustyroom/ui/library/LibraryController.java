@@ -121,7 +121,7 @@ public final class LibraryController {
             if (next.getGeneration() != coverGeneration.get()) {
                 return null;
             }
-            return LibraryCover.load(store, next.getWork()).getImage();
+            return store.thumbnail(next.getWork().getThumbnailId());
         }, image -> {
             coverPending = false;
             if (next.getGeneration() == coverGeneration.get()) {

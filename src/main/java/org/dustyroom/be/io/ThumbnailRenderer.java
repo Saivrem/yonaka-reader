@@ -1,4 +1,4 @@
-package org.dustyroom.ui.rendering;
+package org.dustyroom.be.io;
 
 import lombok.experimental.UtilityClass;
 

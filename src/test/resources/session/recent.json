@@ -5,7 +5,7 @@
   "title": "Renamed",
   "shelfLabel": "Renamed (Library)",
   "directLabel": "01.zip",
-  "customCover": "cover.png",
+  "replacement": "cover.png",
   "firstPage": "blue.png",
   "book": "Series",
   "sources": ["Том 1/01.zip", "Том 2/01.zip"],

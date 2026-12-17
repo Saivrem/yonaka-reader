@@ -5,7 +5,13 @@
     "standard/reader-v2.path", "standard/reader.sqlite3"
   ],
   "moved": ["selected/", "selected/reader-v2.sqlite3", "standard/", "standard/reader-v2.path"],
-  "existing": ["selected/", "selected/reader-v2.sqlite3", "standard/", "standard/reader-v2.path", "standard/reader-v2.sqlite3"],
+  "sharedId": "4b6986f3-db45-46d2-b4e9-2f2430bb754b",
+  "existing": [
+    "selected/", "selected/reader-v2.sqlite3", "selected/thumbs/",
+    "selected/thumbs/4b6986f3-db45-46d2-b4e9-2f2430bb754b.png",
+    "standard/", "standard/reader-v2.path", "standard/reader-v2.sqlite3", "standard/thumbs/",
+    "standard/thumbs/4b6986f3-db45-46d2-b4e9-2f2430bb754b.png"
+  ],
   "rolledBack": ["selected/", "standard/", "standard/reader-v2.path/", "standard/reader-v2.sqlite3"],
   "missing": ["standard/", "standard/reader-v2.path"]
 }

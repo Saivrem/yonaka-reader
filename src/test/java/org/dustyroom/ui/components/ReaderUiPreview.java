@@ -1,6 +1,7 @@
 package org.dustyroom.ui.components;
 
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.io.ThumbnailRenderer;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.book.PictureMetadata;
@@ -13,7 +14,6 @@ import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.ui.actions.ViewerActionState;
 import org.dustyroom.ui.actions.ViewerActions;
-import org.dustyroom.ui.rendering.ThumbnailRenderer;
 import org.dustyroom.ui.utils.BrandAssets;
 import org.dustyroom.ui.utils.DialogUtils;
 import org.dustyroom.ui.utils.UiUtils;

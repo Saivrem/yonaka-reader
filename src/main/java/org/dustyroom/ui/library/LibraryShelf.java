@@ -9,6 +9,7 @@ import java.awt.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -48,7 +49,7 @@ final class LibraryShelf<T extends BookCard> extends JPanel {
         cards.forEach((index, card) -> {
             LibraryWork previous = works.get(index);
             Integer next = positions.get(previous.getId());
-            if (next == null || !sameCover(previous, updated.get(next))) {
+            if (next == null || !Objects.equals(previous.getThumbnailId(), updated.get(next).getThumbnailId())) {
                 remove(card);
                 cancelCover.accept(previous);
                 return;
@@ -74,13 +75,6 @@ final class LibraryShelf<T extends BookCard> extends JPanel {
             }
         }
         return position;
-    }
-
-    private static boolean sameCover(LibraryWork previous, LibraryWork updated) {
-        if (previous.isCustomCover() || updated.isCustomCover()) {
-            return previous.isCustomCover() && updated.isCustomCover();
-        }
-        return previous.getChapters().getFirst().getId().equals(updated.getChapters().getFirst().getId());
     }
 
     private int rowHeight() {

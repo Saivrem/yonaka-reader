@@ -1,0 +1,14 @@
+{
+  "source": "volume.cbz",
+  "archives": {
+    "volume.cbz": {
+      "01.png": "blue.png",
+      "02 cover directory/page.png": "blue.png",
+      "__MACOSX/frontCover.png": "blue.png",
+      "pages/._cover.png": "blue.png",
+      "pages/Front CoVeR10.png": "blue.png",
+      "pages/Front CoVeR2.png": "second.png",
+      "pages/Front CoVeR1.png": "broken.txt"
+    }
+  }
+}
