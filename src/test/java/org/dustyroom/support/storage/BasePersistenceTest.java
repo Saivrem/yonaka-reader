@@ -10,6 +10,7 @@ import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.be.utils.SqliteUtils;
 import org.dustyroom.be.settings.ProfileManager;
@@ -67,7 +68,7 @@ public abstract class BasePersistenceTest {
     }
 
     protected final void withTransactionFailure(JdbcFault fault, String warning,
-            BiFunction<Path, Connection, SqliteReaderStore> factory,
+            BiFunction<Path, Connection, ReaderStore> factory,
             Consumer<ReadingSession> action) throws SQLException {
         closeStore();
         List<String> warnings = new ArrayList<>();

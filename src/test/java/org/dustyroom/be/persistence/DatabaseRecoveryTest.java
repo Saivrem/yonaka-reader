@@ -1,9 +1,12 @@
 package org.dustyroom.be.persistence;
 
+import org.dustyroom.support.storage.JdbcFault;
+import org.dustyroom.support.storage.ReadingSession;
 import org.dustyroom.support.storage.RecoveryFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -19,6 +22,19 @@ class DatabaseRecoveryTest extends RecoveryFixture {
         assertOpenRejectedWithoutChanges();
 
         withFallback(RecoverableReaderStore::reset);
+
+        assertFreshStartup();
+    }
+
+    @ParameterizedTest
+    @CsvFileSource(resources = "/storage/sql/reset-failures.csv")
+    @CsvSource("CLOSE,database.committed")
+    void recoveryReportsTheSameResetOutcomeAsAnOpenProfile(JdbcFault fault, String warning)
+            throws IOException, SQLException {
+        saveCurrentData();
+
+        withTransactionFailure(fault, warning, (path, connection) -> new RecoverableReaderStore(path, _ -> connection),
+                ReadingSession::resetAndClose);
 
         assertFreshStartup();
     }

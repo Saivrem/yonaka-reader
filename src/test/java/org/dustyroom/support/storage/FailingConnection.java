@@ -54,6 +54,15 @@ public final class FailingConnection extends JDBC4Connection {
     }
 
     @Override
+    public void close() throws SQLException {
+        boolean fail = !isClosed() && fault == JdbcFault.CLOSE;
+        super.close();
+        if (fail) {
+            throw failure;
+        }
+    }
+
+    @Override
     public void setAutoCommit(boolean autoCommit) throws SQLException {
         if (autoCommit && committed) {
             throw failure;

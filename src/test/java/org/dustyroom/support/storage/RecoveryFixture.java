@@ -26,7 +26,7 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
     private Path bookFile;
     private byte[] original;
 
-    private void saveCurrentData() throws IOException {
+    protected final void saveCurrentData() throws IOException {
         BookState saved = book("reset");
         String path = saved.getTarget().getSourceId();
         bookFile = writeUserBook(path);

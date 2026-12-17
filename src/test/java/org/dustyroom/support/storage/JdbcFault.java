@@ -10,7 +10,8 @@ public enum JdbcFault {
     BEGIN(TransactionOutcome.ROLLED_BACK),
     AFTER_ROLLBACK(TransactionOutcome.UNKNOWN),
     AFTER_COMMIT(TransactionOutcome.UNKNOWN),
-    CLEANUP(TransactionOutcome.COMMITTED);
+    CLEANUP(TransactionOutcome.COMMITTED),
+    CLOSE(TransactionOutcome.COMMITTED);
 
     private final TransactionOutcome expected;
 }

@@ -1,21 +1,32 @@
 package org.dustyroom.be.persistence;
 
-import org.dustyroom.be.i18n.I18n;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.function.FailableFunction;
+import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
-
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.utils.SqliteUtils;
+import org.dustyroom.be.utils.TransactionFailure;
+import org.dustyroom.be.utils.TransactionOutcome;
 
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.Optional;
 
 /**
  * Session-only reading after a storage failure, with an explicitly confirmed recovery path.
  */
-@RequiredArgsConstructor
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class RecoverableReaderStore implements ReaderStore {
     private final Path database;
+    private final FailableFunction<Path, Connection, SQLException> connect;
+
+    public RecoverableReaderStore(Path database) {
+        this(database, SqliteUtils::connect);
+    }
 
     @Override
     public Path databasePath() {
@@ -44,7 +55,16 @@ public final class RecoverableReaderStore implements ReaderStore {
 
     @Override
     public void reset() {
-        DatabaseRecovery.reset(database);
+        Path path = database.toAbsolutePath().normalize();
+        boolean committed = false;
+        try (Connection connection = connect.apply(path)) {
+            DatabaseRecovery.reset(connection, path);
+            committed = true;
+        } catch (SQLException failure) {
+            // The short-lived recovery connection can also fail when closing after a successful reset.
+            SQLException error = committed ? new TransactionFailure(TransactionOutcome.COMMITTED, failure) : failure;
+            throw new IllegalStateException(I18n.text(TransactionFailure.messageKey(error, "reset.unsafe")), error);
+        }
     }
 
     @Override

@@ -1,6 +1,5 @@
 package org.dustyroom.be.persistence;
 
-import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.utils.SqliteUtils;
 import org.dustyroom.be.persistence.schema.SqlitePragmas;
 import lombok.experimental.UtilityClass;
@@ -18,31 +17,26 @@ import java.util.Set;
 @UtilityClass
 final class DatabaseRecovery {
 
-    static void reset(Path database) {
-        Path path = database.toAbsolutePath().normalize();
-        try (Connection connection = SqliteUtils.connect(path)) {
-            try (Statement sql = connection.createStatement()) {
-                sql.execute(SqlitePragmas.BUSY_TIMEOUT);
-                sql.execute(RecoverySql.DISABLE_FOREIGN_KEYS);
-            }
-            SqliteUtils.inTransaction(connection, () -> {
-                try (Statement sql = connection.createStatement()) {
-                    List<String> drops = new ArrayList<>();
-                    try (ResultSet rows = sql.executeQuery(RecoverySql.SELECT_OBJECTS)) {
-                        while (rows.next()) {
-                            String kind = rows.getString(1).equals("view") ? "VIEW" : "TABLE";
-                            String name = rows.getString(2).replace("\"", "\"\"");
-                            drops.add(RecoverySql.DROP_OBJECT.formatted(kind, name));
-                        }
-                    }
-                    for (String drop : drops) {
-                        sql.execute(drop);
-                    }
-                    sql.execute(SqlitePragmas.schemaVersion(0));
-                }
-            }, () -> new ThumbnailFiles(path).retain(Set.of()));
-        } catch (SQLException exception) {
-            throw new IllegalStateException(I18n.text("reset.unsafe"), exception);
+    static void reset(Connection connection, Path path) throws SQLException {
+        try (Statement sql = connection.createStatement()) {
+            sql.execute(SqlitePragmas.BUSY_TIMEOUT);
+            sql.execute(RecoverySql.DISABLE_FOREIGN_KEYS);
         }
+        SqliteUtils.inTransaction(connection, () -> {
+            try (Statement sql = connection.createStatement()) {
+                List<String> drops = new ArrayList<>();
+                try (ResultSet rows = sql.executeQuery(RecoverySql.SELECT_OBJECTS)) {
+                    while (rows.next()) {
+                        String kind = rows.getString(1).equals("view") ? "VIEW" : "TABLE";
+                        String name = rows.getString(2).replace("\"", "\"\"");
+                        drops.add(RecoverySql.DROP_OBJECT.formatted(kind, name));
+                    }
+                }
+                for (String drop : drops) {
+                    sql.execute(drop);
+                }
+                sql.execute(SqlitePragmas.schemaVersion(0));
+            }
+        }, () -> new ThumbnailFiles(path).retain(Set.of()));
     }
 }

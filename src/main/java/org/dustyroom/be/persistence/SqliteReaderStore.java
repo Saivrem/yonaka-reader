@@ -98,21 +98,17 @@ public final class SqliteReaderStore implements ReaderStore {
         return failure("database.state", exception);
     }
 
-    private IllegalStateException failure(String message, SQLException exception) {
-        if (exception instanceof TransactionFailure transaction) {
-            message = switch (transaction.getOutcome()) {
-                case COMMITTED -> "database.committed";
-                case UNKNOWN -> "database.unknown";
-                case ROLLED_BACK -> message;
-            };
+    private IllegalStateException failure(String fallback, SQLException exception) {
+        String message = I18n.text(TransactionFailure.messageKey(exception, fallback));
+        if (exception instanceof TransactionFailure) {
             try {
                 reconnect();
             } catch (SQLException | RuntimeException unavailable) {
                 exception.addSuppressed(unavailable);
-                return new IllegalStateException(I18n.text(message) + "\n" + I18n.text("database.disconnected"), exception);
+                return new IllegalStateException(message + "\n" + I18n.text("database.disconnected"), exception);
             }
         }
-        return new IllegalStateException(I18n.text(message), exception);
+        return new IllegalStateException(message, exception);
     }
 
     @Override
