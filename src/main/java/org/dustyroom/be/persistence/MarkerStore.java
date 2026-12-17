@@ -1,6 +1,8 @@
 package org.dustyroom.be.persistence;
 
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.function.FailableBooleanSupplier;
+import org.dustyroom.be.utils.TransactionFailure;
 import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryPaths;
@@ -9,6 +11,7 @@ import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.persistence.schema.MarkerSql;
 import org.dustyroom.be.persistence.schema.ReaderSql;
 import org.dustyroom.be.utils.SqliteUtils;
+import org.dustyroom.be.utils.TransactionOutcome;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,6 +31,7 @@ import java.util.UUID;
 final class MarkerStore {
     private static final System.Logger LOG = System.getLogger(MarkerStore.class.getName());
     private final Connection connection;
+    private final Path database;
     private final Set<Map.Entry<Path, String>> pending = new LinkedHashSet<>();
 
     /** A single marker can cover individually opened images and several volumes under the same folder. */
@@ -83,7 +87,7 @@ final class MarkerStore {
         if (marker == null && previous == null) {
             return null;
         }
-        SqliteUtils.inTransaction(connection, () -> {
+        change(root, work, null, observed == null ? marker : null, () -> {
             if (work != null) {
                 bindWork(work, root, previous, marker);
             }
@@ -91,11 +95,8 @@ final class MarkerStore {
                 String prior = observed == null && previous == null ? previousMarker(root) : previous;
                 renew(root, prior, marker);
             }
-        }, () -> {
-            if (observed == null && marker != null) {
-                BookMarker.remove(root, marker);
-            }
-        }, SqliteUtils.NO_ACTION);
+            return true;
+        });
         return marker;
     }
 
@@ -206,32 +207,78 @@ final class MarkerStore {
         }
         UUID replacement = UUID.randomUUID();
         String next = replacement.toString();
-        SQLException refused = new SQLException("Copy marker changed or cannot be replaced");
+        return change(root, null, expected, next, () -> {
+            renew(root, expected, next);
+            return BookMarker.replace(root, expected, replacement);
+        });
+    }
+
+    private boolean change(Path root, String work, String original, String issued,
+                           FailableBooleanSupplier<SQLException> operation) throws SQLException {
+        TransactionOutcome outcome;
         try {
-            SqliteUtils.inTransaction(connection, () -> {
-                renew(root, expected, next);
-                if (!BookMarker.replace(root, expected, replacement)) {
-                    throw refused;
+            outcome = SqliteUtils.commitIf(connection, operation);
+        } catch (SQLException | RuntimeException failure) {
+            try {
+                if (issued != null && shouldRestore(failure, root, work, original, issued)) {
+                    restore(root, original, issued);
                 }
-            }, () -> {
-                if (next.equals(BookMarker.read(root)) && !BookMarker.replace(root, next, UUID.fromString(expected))) {
-                    throw new IOException("Cannot restore the original copy marker");
-                }
-            }, SqliteUtils.NO_ACTION);
-            return true;
-        } catch (SQLException failure) {
-            if (failure == refused && failure.getSuppressed().length == 0) {
-                return false;
+            } catch (SQLException | RuntimeException recovery) {
+                failure.addSuppressed(recovery);
             }
             throw failure;
         }
+        if (outcome == TransactionOutcome.ROLLED_BACK) {
+            restore(root, original, issued);
+            return false;
+        }
+        return true;
     }
 
-    void release() {
+    private boolean shouldRestore(Exception failure, Path root, String work, String original, String issued)
+            throws SQLException {
+        if (!(failure instanceof TransactionFailure transaction)) {
+            return true;
+        }
+        return switch (transaction.getOutcome()) {
+            case COMMITTED -> false;
+            case ROLLED_BACK -> true;
+            case UNKNOWN -> previousOwner(root, work, original, issued);
+        };
+    }
+
+    /** A lost savepoint can also mean SQLite rolled back by itself. Require evidence from a new snapshot. */
+    private boolean previousOwner(Path root, String work, String original, String issued) throws SQLException {
+        try (Connection observer = SqliteUtils.reconnect(database);
+             PreparedStatement sql = SqliteUtils.prepare(observer, MarkerSql.MARKER_AT_ROOT, root.toString(), work);
+             ResultSet rows = sql.executeQuery()) {
+            boolean found = false;
+            while (rows.next()) {
+                String stored = rows.getString(1);
+                if (issued.equals(stored)) {
+                    return false;
+                }
+                if (original == null || original.equals(stored)) {
+                    found = true;
+                }
+            }
+            return found;
+        }
+    }
+
+    private static void restore(Path root, String original, String issued) throws SQLException {
+        if (original == null) {
+            BookMarker.remove(root, issued);
+        } else if (issued.equals(BookMarker.read(root)) && !BookMarker.replace(root, issued, UUID.fromString(original))) {
+            throw new SQLException("Cannot restore the original copy marker");
+        }
+    }
+
+    void release(Connection active) {
         if (pending.isEmpty()) {
             return;
         }
-        try (PreparedStatement sql = connection.prepareStatement(MarkerSql.OWNER_ROOTS)) {
+        try (PreparedStatement sql = active.prepareStatement(MarkerSql.OWNER_ROOTS)) {
             for (Map.Entry<Path, String> marker : pending) {
                 SqliteUtils.bind(sql, marker.getValue());
                 if (!claimsRoot(sql, marker.getKey())) {

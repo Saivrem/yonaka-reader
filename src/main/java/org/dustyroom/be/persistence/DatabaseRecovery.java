@@ -40,7 +40,7 @@ final class DatabaseRecovery {
                     }
                     sql.execute(SqlitePragmas.schemaVersion(0));
                 }
-            }, SqliteUtils.NO_ACTION, () -> new ThumbnailFiles(path).retain(Set.of()));
+            }, () -> new ThumbnailFiles(path).retain(Set.of()));
         } catch (SQLException exception) {
             throw new IllegalStateException(I18n.text("reset.unsafe"), exception);
         }

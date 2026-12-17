@@ -1,6 +1,7 @@
 package org.dustyroom.be.persistence;
 
 import org.dustyroom.support.storage.ReimportFixture;
+import org.dustyroom.support.storage.JdbcFault;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -37,6 +38,16 @@ class ReimportTest extends ReimportFixture {
         changePages(lost);
 
         confirmReimport();
+        reopen();
+
+        expectOnlyDirectProgress();
+    }
+
+    @Test
+    void committedReimportWarnsAndReloadsOnTheSameSessionAfterCleanupFailure() throws IOException, SQLException {
+        changePages("cursor");
+
+        withTransactionFailure(JdbcFault.CLEANUP, "database.committed", SqliteReaderStore::new, this::reimportAndReload);
         reopen();
 
         expectOnlyDirectProgress();

@@ -5,7 +5,6 @@ import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.sources.PageSourceFactory;
-import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -35,8 +34,9 @@ public abstract class ProgressFixture extends SessionFixture {
     }
 
     protected void selectFirstImageWithSecondSaved() throws IOException {
-        Path first = ImageTestFixtures.writeImage(directory, data.getPages().getFirst());
-        Path second = ImageTestFixtures.writeImage(directory, data.getPages().getLast());
+        writePages(directory);
+        Path first = directory.resolve(data.getPages().getFirst());
+        Path second = directory.resolve(data.getPages().getLast());
         BookState position = data.getPositions().get("folder")
                                  .setTarget(new ReadingTarget(directory.toString(), null, null))
                                  .setPageId(second.toString());
@@ -53,8 +53,11 @@ public abstract class ProgressFixture extends SessionFixture {
         reader.remember(frame());
     }
 
-    protected void makeStoreUnavailable() {
+    protected void openFolderWithUnavailableStore() throws IOException {
+        writePages(directory);
+        start(PageSourceFactory::create);
         store.unavailable = true;
+        reader.open(directory.toFile());
     }
 
     protected void preventReset() {

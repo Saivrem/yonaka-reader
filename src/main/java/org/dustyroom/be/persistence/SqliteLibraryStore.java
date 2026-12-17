@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -49,9 +50,11 @@ final class SqliteLibraryStore implements LibraryStore {
     private static final Comparator<LibraryChapter> CHAPTER_ORDER =
             Comparator.comparing(chapter -> chapter.getSource().getTitle(), NaturalOrderComparator.INSTANCE);
     private final Connection connection;
+    private final Path database;
+    private final BiFunction<String, SQLException, IllegalStateException> databaseError;
 
-    private static IllegalStateException failure(SQLException exception) {
-        return new IllegalStateException(I18n.text("database.library"), exception);
+    private IllegalStateException failure(SQLException exception) {
+        return databaseError.apply("database.library", exception);
     }
 
     @Override
@@ -180,7 +183,7 @@ final class SqliteLibraryStore implements LibraryStore {
     @Override
     public LibraryMatch matchLibrary(LibraryImport selection) {
         try {
-            return new LibraryReconciliation(connection).match(selection);
+            return new LibraryReconciliation(connection, database).match(selection);
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -189,7 +192,7 @@ final class SqliteLibraryStore implements LibraryStore {
     @Override
     public void reviewLibrary(Set<String> checkedRoots) {
         try {
-            new LibraryReconciliation(connection).review(checkedRoots);
+            new LibraryReconciliation(connection, database).review(checkedRoots);
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -198,8 +201,10 @@ final class SqliteLibraryStore implements LibraryStore {
     @Override
     public void reimportLibrary(String id) {
         try {
-            new LibraryReconciliation(connection).reimport(id);
-        } catch (SQLException | IOException | RuntimeException exception) {
+            new LibraryReconciliation(connection, database).reimport(id);
+        } catch (SQLException exception) {
+            throw databaseError.apply("library.reimportFailed", exception);
+        } catch (IOException | RuntimeException exception) {
             throw new IllegalStateException(I18n.text("library.reimportFailed"), exception);
         }
     }
@@ -297,7 +302,7 @@ final class SqliteLibraryStore implements LibraryStore {
             return;
         }
         try {
-            work.setMarkerId(new MarkerStore(connection).attach(work.getId(), root, null, null));
+            work.setMarkerId(new MarkerStore(connection, database).attach(work.getId(), root, null, null));
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -345,6 +350,7 @@ final class SqliteLibraryStore implements LibraryStore {
             } else {
                 work = UUID.randomUUID().toString();
                 SqliteUtils.update(connection, LibrarySql.IMPORT_WORK, work, root, System.currentTimeMillis(), marker);
+                SqliteUtils.update(connection, LibrarySql.CLAIM_ROOT, work, root);
                 SqliteUtils.update(connection, LibrarySql.IMPORT_METADATA, work, selection.getTitle().strip());
             }
         }

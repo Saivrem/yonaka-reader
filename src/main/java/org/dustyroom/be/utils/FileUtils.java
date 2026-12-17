@@ -4,6 +4,7 @@ import lombok.experimental.UtilityClass;
 import org.dustyroom.be.models.book.BookFormat;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -92,6 +93,27 @@ public class FileUtils {
 
     public static List<File> getSortedFilesFromParent(File file, Predicate<File> predicate) {
         return file == null ? List.of() : getSortedFiles(file.getParentFile(), predicate);
+    }
+
+    /** Prefer the exact entry. Only the filesystem can confirm a different spelling of the same name. */
+    public static int indexOfFile(List<File> entries, File selected) {
+        int exact = entries.indexOf(selected);
+        if (exact >= 0 || Files.isSymbolicLink(selected.toPath())) {
+            return exact;
+        }
+        for (int index = 0; index < entries.size(); index++) {
+            File entry = entries.get(index);
+            if (entry.getPath().equalsIgnoreCase(selected.getPath())) {
+                try {
+                    if (!Files.isSymbolicLink(entry.toPath()) && Files.isSameFile(selected.toPath(), entry.toPath())) {
+                        return index;
+                    }
+                } catch (IOException | SecurityException unavailable) {
+                    // The entry may have disappeared since the directory was listed.
+                }
+            }
+        }
+        return -1;
     }
 
     public static List<File> getSortedFiles(File file, Predicate<File> predicate) {

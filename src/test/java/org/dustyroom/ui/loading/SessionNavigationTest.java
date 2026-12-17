@@ -25,6 +25,25 @@ class SessionNavigationTest extends NavigationFixture {
     }
 
     @Test
+    void aDifferentSpellingOfTheSelectedImageStillOpensThatPage() throws IOException {
+        openLastImageInUpperCase();
+
+        expectSpread("second");
+        expectNoErrors();
+    }
+
+    @Test
+    void aDifferentSpellingOfTheSelectedArchiveKeepsItsPlaceInTheSequence() throws IOException {
+        openFirstArchiveInUpperCase();
+        expectSpread("first");
+
+        reader.nextVolume();
+
+        expectVolume(2, "first");
+        expectNoErrors();
+    }
+
+    @Test
     void stopAndWrapStayInsideTheCurrentVolume() throws IOException {
         openFirstVolume();
         expectVolume(1, "first");
@@ -90,18 +109,21 @@ class SessionNavigationTest extends NavigationFixture {
         expectHints("bookStart");
     }
 
-    @Test
-    void reachingTheBookBoundaryDoesNotLoseAPendingVolumeChange() throws IOException {
-        deferCallbacks();
-        openFirstVolume();
-        expectVolume(1, "first");
-
-        reader.nextVolume();
-        reader.nextVolume();
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/pending-volume.csv")
+    void aSecondRequestKeepsTheLastReadableVolume(String name, String damaged, boolean waitForDecode,
+                                                 String hint, String error) throws IOException {
+        queueVolumeChanges(damaged, waitForDecode);
 
         expectVolume(2, "first");
-        expectHints("bookEnd");
-        expectNoErrors();
+        expectFrames(2);
+        expectHints(hint);
+        expectErrors(error);
+        expectSecondVolumeRemembered();
+
+        reader.next();
+        expectVolume(2, "second");
+        expectErrors(error);
     }
 
     @ParameterizedTest(name = "{0}")

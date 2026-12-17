@@ -175,10 +175,8 @@ public final class LibraryController {
     }
 
     void finish(LibraryChapter chapter) {
-        session.libraryTask(store -> {
-            store.finishChapter(chapter.getId(), !chapter.isFinished());
-            return true;
-        }, _ -> reload(), this::error);
+        session.libraryWrite(store -> store.finishChapter(chapter.getId(), !chapter.isFinished()),
+                this::reload, this::error);
     }
 
     void chooseFolder() {

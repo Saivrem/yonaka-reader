@@ -27,9 +27,18 @@ public class ReaderSql {
             SELECT p.*,f.marker_id,NULLIF(f.root,'') AS opening_root FROM file_openings f
             JOIN reading_positions p ON p.opening_id=f.id WHERE %s
             """.formatted(FILE_KEY);
+    // A chapter ID survives a move. Accept a pending frame only if its path is still current at write time.
+    static final String FROM_CURRENT_TARGET = """
+            FROM (SELECT ? AS chapter_id, ? AS source_id) t
+            WHERE t.chapter_id IS NULL OR EXISTS (
+                SELECT 1 FROM library_chapters c JOIN library_works w ON w.id=c.work_id
+                WHERE c.id=t.chapter_id AND c.source_path=t.source_id AND w.repair_root IS NULL AND w.marker_required=0)
+            """;
     public static final String SAVE_POSITION = """
             INSERT INTO reading_positions(chapter_id,opening_id,page_id,page_number,page_count,two_page,reading_mode,updated_at,shifted_pairing)
-            VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET
+            SELECT t.chapter_id,?,?,?,?,?,?,?,?
+            """ + FROM_CURRENT_TARGET + """
+            ON CONFLICT DO UPDATE SET
             page_id=excluded.page_id,page_number=excluded.page_number,page_count=excluded.page_count,
             two_page=excluded.two_page,reading_mode=excluded.reading_mode,updated_at=excluded.updated_at,
             shifted_pairing=excluded.shifted_pairing RETURNING id

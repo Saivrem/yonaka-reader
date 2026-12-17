@@ -78,12 +78,19 @@ data stays in the profile until you confirm the change. Reader checks the UUID,
 relative chapter paths, source types and file attributes. It reuses
 the library entry when the previous path is gone under a reachable parent and the layout
 still matches. A disconnected original leaves the move pending. A copy with both locations
-available needs confirmation before it receives a fresh UUID. If writing the new UUID
-to SQLite fails, Reader restores the copy’s old marker if it still owns the change.
-Once SQLite commits, the new UUID stays in the database and on disk even if
-Reader cannot restore the connection’s auto-commit mode.
-An unknown UUID identifies
-a new work even if the path was used before.
+available needs confirmation before it receives a fresh UUID.
+
+An unknown UUID identifies a new book even if the path was used before.
+Once another book has claimed a path, the displaced book needs its own UUID to return.
+Removing the replacement and scanning the same folder again cannot transfer the original
+book’s metadata or progress to the replacement. Reader rejects late page saves and bookmarks
+if the chapter has moved, another book owns the path or reimport is pending.
+
+Reader restores a copy’s previous marker only after a confirmed rollback or a separate
+check that finds the previous owner in SQLite. A confirmed commit keeps the new UUID
+even if resetting the connection fails. Reader warns about the failure, discards the
+connection and tries to reopen the existing profile. An uncertain write is never replayed
+automatically. Check the saved data before retrying it.
 
 Reader checks the owner's marker, file size and last modification time before reusing
 a previous archive or PDF validation. A different UUID always triggers a fresh check.
@@ -147,9 +154,10 @@ java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.28.0.jar
 ### Reset and compatibility
 
 Use **Help → Reset comic database…** to clear settings, library membership, completion marks, cover thumbnails and reading history. The
-confirmation defaults to Cancel. After a successful reset the app closes; the next
+confirmation defaults to Cancel. After a successful reset the app closes and the next
 launch uses defaults. Image files, PDFs, folders and ZIP/CBZ archives are never deleted.
-Reset is transactional: if clearing any table fails, all retain their data.
+A rolled-back reset preserves all tables. If Reader cannot confirm the result, it warns
+you and closes so the current session cannot overwrite a possibly cleared profile.
 Queued saves are drained before reset, and late loading callbacks cannot repopulate it.
 This is an application reset, not secure erasure of SQLite pages. No automatic database copies are created.
 
@@ -159,8 +167,7 @@ version and all required tables and columns on startup and before switching or m
 are incompatible and have no automatic migration. Reader enables foreign keys and WAL journaling. SQLite can create adjacent
 `-wal` and `-shm` files. Unknown versions are rejected without changing their data.
 You can continue reading without persistent storage after a database failure.
-**Help → Reset comic database…** requires explicit confirmation. A failed reset leaves
-the original database in place.
+**Help → Reset comic database…** requires explicit confirmation.
 
 ## Switching profiles
 

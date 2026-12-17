@@ -1,0 +1,3 @@
+The second request reaches the book boundary,,false,bookEnd,none
+The third archive is broken and both requests are queued,3.cbz,false,none,corruptEntry
+The third archive is broken while the second frame awaits display,3.cbz,true,none,corruptEntry

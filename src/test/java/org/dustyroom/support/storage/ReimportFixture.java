@@ -114,6 +114,10 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         store().reimportLibrary(work.getId());
     }
 
+    protected final void reimportAndReload(ReadingSession session) {
+        session.reimport(work.getId(), directBookmarks());
+    }
+
     protected final void rejectRebuildWrite() throws SQLException {
         execute("reject-rebuild");
     }
@@ -132,7 +136,14 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
             assertTrue(store().book(chapter.getTarget()).isEmpty());
         }
         assertEquals(recent.stream().filter(state -> state.getTarget().getChapterId() == null).toList(), store().recentBooks(20).getBooks());
-        assertEquals(saved.stream().filter(bookmark -> bookmark.getState().getTarget().getChapterId() == null).toList(), store().bookmarks());
+        assertEquals(directBookmarks(), store().bookmarks());
+    }
+
+    private List<Bookmark> directBookmarks() {
+        return saved
+                .stream()
+                .filter(bookmark -> bookmark.getState().getTarget().getChapterId() == null)
+                .toList();
     }
 
     protected final void expectReorderedPositions() throws SQLException {

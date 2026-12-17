@@ -1,68 +1,124 @@
 package org.dustyroom.be.utils;
 
 import lombok.experimental.UtilityClass;
+import org.apache.commons.lang3.function.FailableBooleanSupplier;
 import org.apache.commons.lang3.function.FailableRunnable;
 
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Savepoint;
+
+import static org.dustyroom.be.utils.TransactionOutcome.COMMITTED;
+import static org.dustyroom.be.utils.TransactionOutcome.ROLLED_BACK;
+import static org.dustyroom.be.utils.TransactionOutcome.UNKNOWN;
 
 @UtilityClass
 public class SqliteUtils {
-    public static final FailableRunnable<SQLException> NO_ACTION = () -> {};
-
     public static Connection connect(Path database) throws SQLException {
         return DriverManager.getConnection("jdbc:sqlite:" + database);
     }
 
-    public static void inTransaction(Connection connection, FailableRunnable<SQLException> operation) throws SQLException {
-        inTransaction(connection, operation, NO_ACTION, NO_ACTION);
+    /** Open a profile only if it still exists. Never silently replace a disconnected database. */
+    public static Connection reconnect(Path database) throws SQLException {
+        if (!Files.isRegularFile(database, LinkOption.NOFOLLOW_LINKS)) {
+            throw new SQLException("Reader profile unavailable");
+        }
+        return DriverManager.getConnection("jdbc:sqlite:" + database.toUri().toASCIIString() + "?mode=rw");
     }
 
-    /**
-     * Undo staged changes if starting, running or committing the transaction fails.
-     * Once commit returns, run only the committed cleanup, even if restoring auto-commit fails.
-     * Close an unusable connection and suppress secondary cleanup errors on the original failure.
-     */
+    public static void inTransaction(Connection connection, FailableRunnable<SQLException> operation) throws SQLException {
+        commitIf(connection, () -> {
+            operation.run();
+            return true;
+        });
+    }
+
+    /** Run file cleanup exactly once after a known commit, including when restoring auto-commit fails. */
     public static void inTransaction(Connection connection, FailableRunnable<SQLException> operation,
-                                     FailableRunnable<? extends Exception> onRollback,
                                      FailableRunnable<SQLException> afterCommit) throws SQLException {
         try {
-            commit(connection, operation);
-        } catch (SQLException | RuntimeException | Error failure) {
-            runSuppressed(onRollback, failure);
+            inTransaction(connection, operation);
+        } catch (TransactionFailure failure) {
+            if (failure.getOutcome() == COMMITTED) {
+                runSuppressed(afterCommit, failure);
+            }
             throw failure;
+        }
+        try {
+            afterCommit.run();
+        } catch (SQLException | RuntimeException failure) {
+            throw new TransactionFailure(COMMITTED, failure);
+        }
+    }
+
+    /** Returning false declines the write without throwing a synthetic SQL error. */
+    public static TransactionOutcome commitIf(Connection connection, FailableBooleanSupplier<SQLException> operation)
+            throws SQLException {
+        if (!connection.getAutoCommit()) {
+            throw new SQLException("Connection already has an active transaction");
+        }
+        try {
+            connection.setAutoCommit(false);
+        } catch (SQLException | RuntimeException failure) {
+            // Xerial changes its JDBC flag before SQLite accepts BEGIN.
+            runSuppressed(connection::close, failure);
+            throw new TransactionFailure(ROLLED_BACK, failure);
+        }
+
+        Savepoint original;
+        boolean accepted;
+        try {
+            original = connection.setSavepoint();
+            accepted = operation.getAsBoolean();
+        } catch (SQLException failure) {
+            runSuppressed(() -> rollback(connection), failure);
+            throw new TransactionFailure(ROLLED_BACK, failure);
+        } catch (RuntimeException | Error failure) {
+            runSuppressed(() -> rollback(connection), failure);
+            throw failure;
+        }
+        if (!accepted) {
+            rollback(connection);
+            return ROLLED_BACK;
+        }
+
+        try {
+            connection.commit();
+        } catch (SQLException | RuntimeException failure) {
+            // Xerial executes COMMIT and then BEGIN. A plain rollback can succeed on the next
+            // transaction. Only the original savepoint proves that our changes can still be undone.
+            try {
+                connection.rollback(original);
+            } catch (SQLException | RuntimeException uncertain) {
+                failure.addSuppressed(uncertain);
+                runSuppressed(connection::close, failure);
+                throw new TransactionFailure(UNKNOWN, failure);
+            }
+            runSuppressed(() -> rollback(connection), failure);
+            throw new TransactionFailure(ROLLED_BACK, failure);
         }
 
         try {
             connection.setAutoCommit(true);
-        } catch (SQLException | RuntimeException | Error failure) {
-            runSuppressed(afterCommit, failure);
+        } catch (SQLException | RuntimeException failure) {
             runSuppressed(connection::close, failure);
-            throw failure;
+            throw new TransactionFailure(COMMITTED, failure);
         }
-        afterCommit.run();
+        return COMMITTED;
     }
 
-    private static void commit(Connection connection, FailableRunnable<SQLException> operation) throws SQLException {
-        if (!connection.getAutoCommit()) {
-            throw new SQLException("Connection already has an active transaction");
-        }
-        connection.setAutoCommit(false);
+    private static void rollback(Connection connection) throws SQLException {
         try {
-            operation.run();
-            connection.commit();
-        } catch (SQLException | RuntimeException | Error failure) {
-            try {
-                connection.rollback();
-                connection.setAutoCommit(true);
-            } catch (SQLException | RuntimeException | Error cleanupFailure) {
-                failure.addSuppressed(cleanupFailure);
-                runSuppressed(connection::close, failure);
-            }
-            throw failure;
+            connection.rollback();
+            connection.setAutoCommit(true);
+        } catch (SQLException | RuntimeException failure) {
+            runSuppressed(connection::close, failure);
+            throw new TransactionFailure(ROLLED_BACK, failure);
         }
     }
 

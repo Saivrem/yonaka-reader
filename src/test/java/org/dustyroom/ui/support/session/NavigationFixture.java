@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -24,6 +25,7 @@ import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public abstract class NavigationFixture extends SessionFixture {
     @TempDir
@@ -49,21 +51,41 @@ public abstract class NavigationFixture extends SessionFixture {
     }
 
     private void openFirstVolume(ReaderSettings settings) throws IOException {
+        prepareArchives();
+        reader.configureDefaults(settings);
+        reader.open(directory.resolve(volumes.getFirst()).toFile());
+    }
+
+    private void prepareArchives() throws IOException {
         String[] pages = data.getPages().toArray(String[]::new);
         for (String name : volumes) {
             ImageTestFixtures.writeZip(directory.resolve(name), pages);
         }
         start(PageSourceFactory::create);
-        reader.configureDefaults(settings);
-        reader.open(directory.resolve(volumes.getFirst()).toFile());
+    }
+
+    protected void openFirstArchiveInUpperCase() throws IOException {
+        prepareArchives();
+        openInUpperCase(volumes.getFirst());
+    }
+
+    protected void openLastImageInUpperCase() throws IOException {
+        writePages(directory);
+        start(PageSourceFactory::create);
+        openInUpperCase(data.getPages().getLast());
+    }
+
+    private void openInUpperCase(String name) throws IOException {
+        Path alias = directory.resolve(name.toUpperCase(Locale.ROOT));
+        assumeTrue(Files.isRegularFile(alias) && Files.isSameFile(directory.resolve(name), alias),
+                "Requires a volume with case-insensitive names");
+        reader.open(alias.toFile());
     }
 
     protected void openSelection(DirectBook book) throws IOException {
         List<String> pages = data.getPages();
         for (String folder : book.getImageFolders()) {
-            for (String page : pages) {
-                ImageTestFixtures.writeImage(directory.resolve(folder), page);
-            }
+            writePages(directory.resolve(folder));
         }
         for (String name : book.getArchives()) {
             ImageTestFixtures.writeZip(createParent(name), pages.toArray(String[]::new));
@@ -134,12 +156,39 @@ public abstract class NavigationFixture extends SessionFixture {
                                        .setDefaultTwoPageMode(twoPage)
                                        .setVolumeBoundary(VolumeBoundary.NEXT_VOLUME));
 
-        Path damaged = directory.resolve(volumes.getLast());
+        damageArchive(volumes.getLast(), brokenPage);
+    }
+
+    private void damageArchive(String name, int brokenPage) throws IOException {
+        Path damaged = directory.resolve(name);
         byte[] broken = bytes("/books/samples/broken.txt");
         byte[] portrait = bytes("/books/samples/blue.png");
         ImageTestFixtures.writeZip(damaged, Map.of(
                 data.getPages().getFirst(), brokenPage == 1 ? broken : portrait,
                 data.getPages().getLast(), brokenPage == 2 ? broken : portrait));
+    }
+
+    protected void queueVolumeChanges(String damaged, boolean waitForDecode) throws IOException {
+        deferCallbacks();
+        openFirstVolume();
+        expectVolume(1, "first");
+        if (damaged != null) {
+            damageArchive(damaged, 1);
+        }
+
+        reader.nextVolume();
+        if (waitForDecode) {
+            runInteractive();
+        }
+        reader.nextVolume();
+    }
+
+    protected void expectSecondVolumeRemembered() {
+        reader.remember(frame());
+        finishRequests();
+        ReadingTarget target = new ReadingTarget(directory.resolve(volumes.getLast()).toString(), null, null);
+        assertEquals(Map.of(target, data.getPositions().get("folder").setTarget(target)
+                .setPageId(data.getPages().getFirst()).setPageNumber(1)), store.books);
     }
 
     protected void openBeforeRejectedDocument(String first, String rejected) throws IOException {

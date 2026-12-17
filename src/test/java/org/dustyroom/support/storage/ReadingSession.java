@@ -1,5 +1,7 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
@@ -9,8 +11,12 @@ import org.dustyroom.ui.loading.BoundedImageCache;
 import org.dustyroom.ui.loading.ViewerView;
 import org.dustyroom.ui.navigation.SpreadPlanner;
 import org.dustyroom.ui.rendering.SpreadRenderer;
+import org.junit.jupiter.api.Assertions;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -18,11 +24,31 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 public final class ReadingSession implements ViewerView, AutoCloseable {
     private final AsyncViewerSession session;
+    private final Consumer<String> warning;
     private ViewerFrame shown;
 
     ReadingSession(ReaderStore store) {
+        this(store, Assertions::fail);
+    }
+
+    ReadingSession(ReaderStore store, Consumer<String> warning) {
+        this.warning = warning;
         session = new AsyncViewerSession(this, PageSourceFactory::create, new DirectViewerExecutor(), Runnable::run,
                 new BoundedImageCache(12, 1024 * 1024), new SpreadPlanner(), new SpreadRenderer(), store);
+    }
+
+    void reimport(String work, List<Bookmark> expected) {
+        List<List<Bookmark>> reloads = new ArrayList<>();
+        session.reimportLibrary(work, () -> session.libraryTask(ReaderStore::bookmarks, reloads::add, Assertions::fail),
+                Assertions::fail);
+        assertEquals(List.of(expected), reloads);
+    }
+
+    public void resetAndClose() {
+        List<String> rejected = new ArrayList<>();
+        session.resetAndClose(() -> session.saveSettings(ReaderSettings.defaults(),
+                () -> fail("Session accepted a write after reset"), rejected::add), Assertions::fail);
+        assertEquals(List.of(I18n.text("ui.the_reader_is_closing")), rejected);
     }
 
     public void open(Path source) {
@@ -72,7 +98,7 @@ public final class ReadingSession implements ViewerView, AutoCloseable {
 
     @Override
     public void showPersistenceWarning(String message) {
-        fail(message);
+        warning.accept(message);
     }
 
     @Override

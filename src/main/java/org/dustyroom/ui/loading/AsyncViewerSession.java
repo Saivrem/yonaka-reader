@@ -21,6 +21,7 @@ import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.utils.FileUtils;
+import org.dustyroom.be.utils.TransactionOutcome;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.ui.navigation.BookMap;
@@ -128,7 +129,10 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     public void open(File file) {
-        beginOpen((generation, request) -> openOnWorker(BookProbe.select(file, store), generation, request, false, null));
+        beginOpen((generation, request) -> {
+            ReadingTarget target = BookProbe.select(file, root -> savedPosition(() -> store.lastVolume(root)));
+            openOnWorker(target, generation, request, false, null);
+        });
     }
 
     public void open(ReadingTarget target) {
@@ -167,7 +171,7 @@ public final class AsyncViewerSession implements AutoCloseable {
                 command.run(targetGeneration, requestId);
             } catch (RuntimeException error) {
                 lastSourceError = errorMessage(error);
-                postError(targetGeneration, requestId, error);
+                navigationFailed(targetGeneration, requestId, error);
             }
         });
     }
@@ -190,18 +194,29 @@ public final class AsyncViewerSession implements AutoCloseable {
         generation.incrementAndGet();
         latestRequest.set(requestSequence.incrementAndGet());
         boolean queued = tasks.execute(INTERACTIVE, () -> {
+            String warning = null;
             try {
                 store.reset();
-            } catch (RuntimeException exception) {
-                closed.set(false);
-                uiExecutor.execute(() -> onFailure.accept(I18n.text("reset.failed")));
-                return;
+            } catch (RuntimeException failure) {
+                if (!TransactionOutcome.COMMITTED.matches(failure) && !TransactionOutcome.UNKNOWN.matches(failure)) {
+                    closed.set(false);
+                    uiExecutor.execute(() -> onFailure.accept(I18n.text("reset.failed")));
+                    return;
+                }
+                // Old frames must never be written back into a possibly empty profile.
+                warning = failure.getMessage();
             }
             tasks.close();
+            String message = warning;
             try {
                 closeOnWorker();
             } finally {
-                uiExecutor.execute(afterReset);
+                uiExecutor.execute(() -> {
+                    if (message != null) {
+                        view.showPersistenceWarning(message);
+                    }
+                    afterReset.run();
+                });
             }
         });
         if (!queued) {
@@ -215,22 +230,17 @@ public final class AsyncViewerSession implements AutoCloseable {
      * its next write, then publish the detached bookmarks and refresh the shelf on the EDT.
      */
     public void removeLibrary(String work, Runnable committed, Runnable reload, Consumer<String> failure) {
-        changeLibrary(store -> {
-            store.removeLibrary(work);
-            committed.run();
-        }, reload, failure);
+        changeBookmarks(store -> store.removeLibrary(work), committed, entries -> reloadLibrary(entries, reload), failure);
     }
 
     public void reimportLibrary(String work, Runnable reload, Consumer<String> failure) {
-        changeLibrary(store -> store.reimportLibrary(work), reload, failure);
+        changeBookmarks(store -> store.reimportLibrary(work), entries -> reloadLibrary(entries, reload), failure);
     }
 
-    private void changeLibrary(Consumer<ReaderStore> change, Runnable reload, Consumer<String> failure) {
-        changeBookmarks(change, entries -> {
-            view.showBookmarks(entries);
-            refreshRecentBooks();
-            reload.run();
-        }, failure);
+    private void reloadLibrary(List<Bookmark> entries, Runnable reload) {
+        view.showBookmarks(entries);
+        refreshRecentBooks();
+        reload.run();
     }
 
     public void refreshBookmarks() {
@@ -238,12 +248,20 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     public void changeBookmarks(Consumer<ReaderStore> change, Consumer<List<Bookmark>> success, Consumer<String> failure) {
+        changeBookmarks(change, null, success, failure);
+    }
+
+    private void changeBookmarks(Consumer<ReaderStore> change, Runnable committed, Consumer<List<Bookmark>> success,
+                                 Consumer<String> failure) {
         if (closed.get()) {
             return;
         }
         tasks.execute(INTERACTIVE, () -> {
             try {
-                change.accept(store);
+                write(() -> change.accept(store));
+                if (committed != null) {
+                    committed.run();
+                }
                 List<Bookmark> entries = store.bookmarks();
                 uiExecutor.execute(() -> {
                     if (!closed.get()) {
@@ -282,14 +300,17 @@ public final class AsyncViewerSession implements AutoCloseable {
             if (removed || !isCurrent(selected)) {
                 return;
             }
-            persist(() -> {
-                String marker = store.saveBook(state, activeBook.getMarkerId(), !remembered);
-                if (!remembered) {
+            boolean opening = !remembered;
+            boolean saved = persist(() -> {
+                String marker = store.saveBook(state, activeBook.getMarkerId(), opening);
+                if (opening) {
                     activeBook = new BookSelection(state.getTarget(), marker);
                     remembered = true;
-                    refreshRecentBooks();
                 }
             });
+            if (saved && opening) {
+                refreshRecentBooks();
+            }
         });
     }
 
@@ -306,12 +327,9 @@ public final class AsyncViewerSession implements AutoCloseable {
         recentRequest.incrementAndGet();
         // Like a queued page save, a confirmed removal must drain before closing the store.
         tasks.execute(INTERACTIVE, () -> {
-            persist(() -> {
-                store.removeRecent(selections);
-                if (activeBook != null && selections.contains(activeBook)) {
-                    removed = true;
-                }
-            });
+            if (persist(() -> store.removeRecent(selections)) && activeBook != null && selections.contains(activeBook)) {
+                removed = true;
+            }
             refreshRecentBooks();
         });
     }
@@ -402,6 +420,13 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
     }
 
+    public void libraryWrite(Consumer<ReaderStore> change, Runnable success, Consumer<String> failure) {
+        libraryTask(store -> {
+            write(() -> change.accept(store));
+            return null;
+        }, _ -> success.run(), failure);
+    }
+
     public void saveSettings(ReaderSettings settings, Runnable success, Consumer<String> failure) {
         ReaderSettings snapshot = settings.toBuilder().build();
         if (closed.get()) {
@@ -413,7 +438,7 @@ public final class AsyncViewerSession implements AutoCloseable {
                 return;
             }
             try {
-                store.saveSettings(snapshot);
+                write(() -> store.saveSettings(snapshot));
                 uiExecutor.execute(() -> {
                     if (!closed.get()) {
                         success.run();
@@ -435,17 +460,35 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
     }
 
-    private void persist(Runnable write) {
+    /** A cleanup warning does not cancel a confirmed change or its UI callbacks. */
+    private void write(Runnable operation) {
         try {
-            write.run();
-        } catch (RuntimeException exception) {
-            warnPersistence();
+            operation.run();
+        } catch (RuntimeException failure) {
+            if (!TransactionOutcome.COMMITTED.matches(failure)) {
+                throw failure;
+            }
+            uiExecutor.execute(() -> view.showPersistenceWarning(failure.getMessage()));
         }
     }
 
-    private Optional<BookState> savedBook(ReadingTarget target) {
+    private boolean persist(Runnable operation) {
         try {
-            return store.book(target);
+            write(operation);
+            return true;
+        } catch (RuntimeException exception) {
+            if (TransactionOutcome.UNKNOWN.matches(exception)) {
+                uiExecutor.execute(() -> view.showPersistenceWarning(exception.getMessage()));
+            } else {
+                warnPersistence();
+            }
+            return false;
+        }
+    }
+
+    private <T> Optional<T> savedPosition(Supplier<Optional<T>> lookup) {
+        try {
+            return lookup.get();
         } catch (RuntimeException exception) {
             warnPersistence();
             return Optional.empty();
@@ -662,7 +705,8 @@ public final class AsyncViewerSession implements AutoCloseable {
             BookNavigator next = new BookNavigator(target, candidate.pages(), candidate.initialPageIndex(),
                     defaults, spreadPlanner, candidate::shape);
             BookSelection selection = BookIdentity.capture(next.getTarget());
-            Optional<BookState> saved = position == null ? savedBook(next.getTarget()) : Optional.of(position);
+            Optional<BookState> saved = position == null
+                    ? savedPosition(() -> store.book(next.getTarget())) : Optional.of(position);
             if (saved.isPresent()) {
                 next.restore(saved.get(), position == null && FileUtils.isImage.test(file));
             } else if (startAtEnd) {
@@ -772,9 +816,18 @@ public final class AsyncViewerSession implements AutoCloseable {
                 navigator.navigate(() -> command.run(targetGeneration, requestId));
             } catch (RuntimeException e) {
                 frameRequest = previousFrame;
-                postError(targetGeneration, requestId, e);
+                navigationFailed(targetGeneration, requestId, e);
             }
         });
+    }
+
+    private void navigationFailed(long targetGeneration, long requestId, RuntimeException error) {
+        try {
+            publishPendingFrame(targetGeneration, requestId);
+        } catch (RuntimeException redrawFailure) {
+            error.addSuppressed(redrawFailure);
+        }
+        postError(targetGeneration, requestId, error);
     }
 
     private void turnPage(Direction direction) {
@@ -791,19 +844,18 @@ public final class AsyncViewerSession implements AutoCloseable {
         });
     }
 
-    private void stopAtBoundary(long targetGeneration, long requestId, Direction direction, boolean book) {
-        if (!isLatest(targetGeneration, requestId)) {
-            return;
-        }
-
-        // Repeated boundary commands keep the current frame. A pending turn still needs to publish its own.
-        if (displayedRequest == frameRequest) {
-            if (!latestRequest.compareAndSet(requestId, frameRequest)) {
-                return;
-            }
-        } else {
+    /** A later command can suppress a successful turn's frame and then fail or reach the boundary. */
+    private void publishPendingFrame(long targetGeneration, long requestId) {
+        if (displayedRequest != frameRequest && isLatest(targetGeneration, requestId)) {
             postLoading(targetGeneration, requestId);
             renderAndPublish(targetGeneration, requestId);
+        }
+    }
+
+    private void stopAtBoundary(long targetGeneration, long requestId, Direction direction, boolean book) {
+        publishPendingFrame(targetGeneration, requestId);
+        if (!latestRequest.compareAndSet(requestId, frameRequest)) {
+            return;
         }
 
         String key;

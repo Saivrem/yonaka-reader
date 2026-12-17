@@ -19,8 +19,8 @@ public class BookmarkSql {
     public static final String INSERT = """
             INSERT INTO bookmarks(name,work_path,work_title,source_id,page_id,page_number,page_count,
                 two_page,reading_mode,shifted_pairing,chapter_id,opening_root,marker_id)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
-            """;
+            SELECT ?,?,?,t.source_id,?,?,?,?,?,?,t.chapter_id,?,?
+            """ + ReaderSql.FROM_CURRENT_TARGET;
     public static final String DELETE = "DELETE FROM bookmarks WHERE id=?";
     public static final String DELETE_ALL = "DELETE FROM bookmarks";
 }

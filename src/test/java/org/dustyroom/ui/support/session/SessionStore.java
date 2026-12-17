@@ -45,19 +45,27 @@ final class SessionStore implements ReaderStore {
     }
 
     @Override
-    public Optional<BookState> book(ReadingTarget target) {
+    public Optional<String> lastVolume(String root) {
+        checkAvailable();
+        return Optional.empty();
+    }
+
+    private void checkAvailable() {
         if (unavailable) {
             throw new IllegalStateException("unavailable");
         }
+    }
+
+    @Override
+    public Optional<BookState> book(ReadingTarget target) {
+        checkAvailable();
         return Optional.ofNullable(books.get(target));
     }
 
     @Override
     public String saveBook(BookState state, String expectedMarker, boolean opened) {
         assertFalse(closed, "Saved progress after closing store");
-        if (unavailable) {
-            throw new IllegalStateException("read only");
-        }
+        checkAvailable();
         books.put(state.getTarget(), state);
         return expectedMarker;
     }

@@ -3,7 +3,9 @@ package org.dustyroom.be.persistence;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.utils.SqliteUtils;
+import org.dustyroom.be.utils.TransactionFailure;
 import org.apache.commons.lang3.EnumUtils;
+import org.apache.commons.lang3.function.FailableConsumer;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.ChapterOwner;
@@ -28,45 +30,89 @@ import org.dustyroom.be.settings.SettingsCodec;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.*;
 import java.util.*;
 
 public final class SqliteReaderStore implements ReaderStore {
-    private final Connection connection;
     private final Path database;
-    private final SqliteLibraryStore library;
-    private final ThumbnailStore thumbnails;
+    private Connection connection;
+    private SqliteLibraryStore library;
+    private ThumbnailStore thumbnails;
 
     public SqliteReaderStore(Path database) {
-        this.database = database.toAbsolutePath().normalize();
-        Connection opened = null;
+        this(database, connect(database.toAbsolutePath().normalize()));
+    }
+
+    private static Connection connect(Path database) {
         try {
-            Files.createDirectories(this.database.getParent());
-            opened = SqliteUtils.connect(this.database);
-            connection = opened;
-            ReaderSchema.initialize(connection);
-            library = new SqliteLibraryStore(connection);
-            thumbnails = new ThumbnailStore(connection, new ThumbnailFiles(this.database));
-            try (Statement sql = connection.createStatement()) {
-                sql.execute(ReaderSql.ENABLE_WAL);
-            }
-            thumbnails.clean();
-        } catch (Exception exception) {
-            if (opened != null) {
-                try {
-                    opened.close();
-                } catch (SQLException closeError) {
-                    exception.addSuppressed(closeError);
-                }
-            }
-            throw new IllegalStateException(I18n.text("database.open", database), exception);
+            Files.createDirectories(database.getParent());
+            return SqliteUtils.connect(database);
+        } catch (SQLException | IOException failure) {
+            throw new IllegalStateException(I18n.text("database.open", database), failure);
         }
     }
 
-    private static IllegalStateException failure(SQLException exception) {
-        return new IllegalStateException(I18n.text("database.state"), exception);
+    SqliteReaderStore(Path database, Connection opened) {
+        this.database = database.toAbsolutePath().normalize();
+        try {
+            open(opened);
+        } catch (SQLException failure) {
+            throw new IllegalStateException(I18n.text("database.open", database), failure);
+        }
+    }
+
+    private void open(Connection opened) throws SQLException {
+        try {
+            ReaderSchema.initialize(opened, connection == null);
+            try (Statement sql = opened.createStatement()) {
+                sql.execute(ReaderSql.ENABLE_WAL);
+            }
+            ThumbnailStore covers = new ThumbnailStore(opened, new ThumbnailFiles(database));
+            if (connection == null) {
+                covers.clean();
+            }
+            connection = opened;
+            thumbnails = covers;
+            library = new SqliteLibraryStore(opened, database, this::failure);
+        } catch (SQLException | RuntimeException | Error failure) {
+            try {
+                opened.close();
+            } catch (SQLException closeError) {
+                failure.addSuppressed(closeError);
+            }
+            throw failure;
+        }
+    }
+
+    /** Recover only the existing file on the serial worker. Never replay an uncertain write. */
+    private void reconnect() throws SQLException {
+        if (connection.isClosed()) {
+            open(SqliteUtils.reconnect(database));
+        }
+    }
+
+    private IllegalStateException failure(SQLException exception) {
+        return failure("database.state", exception);
+    }
+
+    private IllegalStateException failure(String message, SQLException exception) {
+        if (exception instanceof TransactionFailure transaction) {
+            message = switch (transaction.getOutcome()) {
+                case COMMITTED -> "database.committed";
+                case UNKNOWN -> "database.unknown";
+                case ROLLED_BACK -> message;
+            };
+            try {
+                reconnect();
+            } catch (SQLException | RuntimeException unavailable) {
+                exception.addSuppressed(unavailable);
+                return new IllegalStateException(I18n.text(message) + "\n" + I18n.text("database.disconnected"), exception);
+            }
+        }
+        return new IllegalStateException(I18n.text(message), exception);
     }
 
     @Override
@@ -163,19 +209,20 @@ public final class SqliteReaderStore implements ReaderStore {
             if (BookIdentity.replaced(expectedMarker, marker)) {
                 throw new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"));
             }
-            MarkerStore markers = new MarkerStore(connection);
-            thumbnails.removeWithOwners(markers, removed -> {
+            MarkerStore markers = new MarkerStore(connection, database);
+            removeWithOwners(markers, removed -> {
                 if (direct && opened && marker != null) {
                     markers.discardReplaced(target, marker, removed);
                 }
                 Long opening = direct ? fileOpening(target, marker, opened) : null;
                 long position;
                 try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SAVE_POSITION,
-                        target.getChapterId(), opening, state.getPageId(), state.getPageNumber(), state.getPageCount(),
-                        state.isTwoPageMode(), state.getReadingMode().name(), System.currentTimeMillis(), state.isShiftedPairing());
+                        opening, state.getPageId(), state.getPageNumber(), state.getPageCount(), state.isTwoPageMode(),
+                        state.getReadingMode().name(), System.currentTimeMillis(), state.isShiftedPairing(),
+                        target.getChapterId(), target.getSourceId());
                      ResultSet row = sql.executeQuery()) {
                     if (!row.next()) {
-                        throw new SQLException("Missing saved reading position");
+                        throw new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"));
                     }
                     position = row.getLong(1);
                 }
@@ -279,10 +326,13 @@ public final class SqliteReaderStore implements ReaderStore {
     public void addBookmark(String name, BookmarkWork work, BookState state, String marker) {
         ReadingTarget target = state.getTarget();
         try {
-            SqliteUtils.update(connection, BookmarkSql.INSERT, name, work.getPath(), work.getTitle(), target.getSourceId(),
+            int inserted = SqliteUtils.update(connection, BookmarkSql.INSERT, name, work.getPath(), work.getTitle(),
                     state.getPageId(), state.getPageNumber(), state.getPageCount(), state.isTwoPageMode(),
-                    state.getReadingMode().name(), state.isShiftedPairing(), target.getChapterId(), target.getOpeningRoot(),
-                    marker);
+                    state.getReadingMode().name(), state.isShiftedPairing(), target.getOpeningRoot(), marker,
+                    target.getChapterId(), target.getSourceId());
+            if (inserted == 0) {
+                throw new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"));
+            }
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -342,11 +392,24 @@ public final class SqliteReaderStore implements ReaderStore {
         }
     }
 
+    /** The store owns both kinds of files. Never release either on an unconfirmed write. */
+    private void removeWithOwners(MarkerStore markers, FailableConsumer<List<String>, SQLException> change)
+            throws SQLException {
+        List<String> removed = new ArrayList<>();
+        SqliteUtils.inTransaction(connection, () -> change.accept(removed), () -> {
+            if (!removed.isEmpty()) {
+                thumbnails.remove(removed);
+                reconnect();
+                markers.release(connection);
+            }
+        });
+    }
+
     @Override
     public void removeRecent(List<BookSelection> selections) {
-        MarkerStore markers = new MarkerStore(connection);
+        MarkerStore markers = new MarkerStore(connection, database);
         try {
-            thumbnails.removeWithOwners(markers, removed -> {
+            removeWithOwners(markers, removed -> {
                 for (BookSelection selection : selections) {
                     ReadingTarget target = selection.getTarget();
                     if (target.getChapterId() != null) {
@@ -363,7 +426,7 @@ public final class SqliteReaderStore implements ReaderStore {
 
     @Override
     public void reset() {
-        MarkerStore markers = new MarkerStore(connection);
+        MarkerStore markers = new MarkerStore(connection, database);
         try {
             SqliteUtils.inTransaction(connection, () -> {
                 markers.collectAll();
@@ -373,8 +436,9 @@ public final class SqliteReaderStore implements ReaderStore {
                     sql.executeUpdate(ReaderSql.CLEAR_SETTINGS);
                     sql.executeUpdate(ReaderSql.CLEAR_OPENINGS);
                 }
-            }, SqliteUtils.NO_ACTION, () -> {
-                markers.release();
+            }, () -> {
+                reconnect();
+                markers.release(connection);
                 thumbnails.clean();
             });
         } catch (SQLException exception) {
@@ -415,7 +479,7 @@ public final class SqliteReaderStore implements ReaderStore {
     @Override
     public boolean assignCopy(Path root, String expected) {
         try {
-            return new MarkerStore(connection).assignCopy(root, expected);
+            return new MarkerStore(connection, database).assignCopy(root, expected);
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -446,9 +510,9 @@ public final class SqliteReaderStore implements ReaderStore {
 
     @Override
     public void removeLibrary(String id) {
-        MarkerStore markers = new MarkerStore(connection);
+        MarkerStore markers = new MarkerStore(connection, database);
         try {
-            thumbnails.removeWithOwners(markers, removed -> {
+            removeWithOwners(markers, removed -> {
                 markers.collectWork(id);
                 removed.add(thumbnails.forWork(id));
                 library.removeLibrary(id);

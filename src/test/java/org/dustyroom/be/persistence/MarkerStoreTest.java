@@ -1,17 +1,19 @@
 package org.dustyroom.be.persistence;
 
+import org.dustyroom.support.storage.JdbcFault;
 import org.dustyroom.support.storage.MarkerFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
 
-import static org.dustyroom.support.storage.CommitCleanupConnection.failAfterCommit;
+import static org.dustyroom.support.storage.FailingConnection.failTransaction;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 class MarkerStoreTest extends MarkerFixture {
@@ -86,26 +88,68 @@ class MarkerStoreTest extends MarkerFixture {
         assertNewDirectIdentity();
     }
 
-    @Test
-    void aCommittedCopyKeepsItsNewMarkerWhenRestoringAutoCommitFails() throws IOException, SQLException {
+    @ParameterizedTest
+    @EnumSource(value = JdbcFault.class, names = {"CLEANUP", "AFTER_COMMIT"})
+    void aCommittedCopyKeepsItsNewMarker(JdbcFault phase) throws IOException, SQLException {
         readCopiedDocument();
 
-        failAfterCommit(database, connection -> new MarkerStore(connection).assignCopy(file, originalMarkerId()));
+        assignCopyWithFailure(phase);
+
+        reopen();
+        assertNewDirectIdentity();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = JdbcFault.class, names = {"CLEANUP", "AFTER_COMMIT"})
+    void aRenewedMarkerSurvivesFailureAfterCommit(JdbcFault phase) throws IOException, SQLException {
+        loseDirectMarker();
+
+        renewWithFailure(phase);
 
         reopen();
         assertNewDirectIdentity();
     }
 
     @Test
-    void aRenewedMarkerSurvivesFailureAfterCommit() throws IOException, SQLException {
+    void driverRollbackRestoresTheConfirmedOwnerEvenWhenTheSavepointIsGone() throws IOException, SQLException {
+        readCopiedDocument();
+
+        assignCopyWithFailure(JdbcFault.AFTER_ROLLBACK);
+
+        assertOriginalCopyIdentity();
+    }
+
+    @Test
+    void aCopyWithNoDatabaseOwnerKeepsItsNewMarkerOnAnUncertainCommit() throws IOException, SQLException {
         writeKnownMarker();
-        openDirect();
-        loseMarker();
+        store();
 
-        failAfterCommit(database, connection -> new MarkerStore(connection).attach(direct.getTarget()));
+        assignCopyWithFailure(JdbcFault.AFTER_COMMIT);
 
+        assertChangedMarker();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = JdbcFault.class, names = {"BEGIN", "AFTER_ROLLBACK"})
+    void aFailedRenewalRemovesOnlyTheNewlyIssuedMarker(JdbcFault phase) throws IOException, SQLException {
+        loseDirectMarker();
+
+        renewWithFailure(phase);
+
+        assertMarkersGone();
         reopen();
+        openDirect();
         assertNewDirectIdentity();
+    }
+
+    private void assignCopyWithFailure(JdbcFault phase) throws SQLException {
+        failTransaction(database, phase, connection ->
+                new MarkerStore(connection, database).assignCopy(file, originalMarkerId()));
+    }
+
+    private void renewWithFailure(JdbcFault phase) throws SQLException {
+        failTransaction(database, phase, connection ->
+                new MarkerStore(connection, database).attach(direct.getTarget()));
     }
 
     @Test
@@ -123,17 +167,6 @@ class MarkerStoreTest extends MarkerFixture {
     @EnabledOnOs({OS.MAC, OS.LINUX})
     void readOnlyDocumentsCanStillSaveProgress() throws IOException {
         openReadOnlyFolder();
-    }
-
-    @Test
-    void reopeningAfterMarkerLossIssuesAFreshIdentity() throws IOException, SQLException {
-        writeKnownMarker();
-        openDirect();
-        loseMarker();
-
-        openDirect();
-
-        assertNewDirectIdentity();
     }
 
     @ParameterizedTest(name = "respect missing shelf marker when reading via {0}")

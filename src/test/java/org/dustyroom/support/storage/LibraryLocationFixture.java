@@ -10,6 +10,8 @@ import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.Bookmark;
+import org.dustyroom.be.models.state.BookmarkWork;
+import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.support.books.ImageTestFixtures;
 
 import java.io.IOException;
@@ -18,6 +20,7 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static java.nio.file.StandardOpenOption.CREATE_NEW;
 import static org.dustyroom.support.TestResources.json;
@@ -25,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class LibraryLocationFixture extends BasePersistenceTest {
@@ -33,6 +38,7 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
     private final String page = position.getPageId();
     private Path root;
     private LibraryWork original;
+    private BookmarkWork bookmarkWork;
     private long bookmarkId;
     private boolean oldNameResolves;
 
@@ -55,7 +61,8 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
         store().updateLibrary(work.getId(), data.getTitle(), data.getDescription(), null);
         saveOpening(position);
         store().finishChapter(position.getTarget().getChapterId(), true);
-        saveBookmark(data.getBookmark(), store().bookmarkWork(position.getTarget()), position);
+        bookmarkWork = store().bookmarkWork(position.getTarget());
+        saveBookmark(data.getBookmark(), bookmarkWork, position);
         original = store().libraryWorks().getFirst();
         bookmarkId = store().bookmarks().getFirst().getId();
         assertNotNull(original.getMarkerId());
@@ -69,8 +76,13 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
     }
 
     private void importBook() throws IOException {
-        LibraryImport selection = new LibraryScanner().rescanWork(root);
-        ShelfFixture.importScanned(store(), selection);
+        try (SqliteReaderStore scanner = openStore()) {
+            ShelfFixture.importScanned(scanner, scanBook());
+        }
+    }
+
+    private LibraryImport scanBook() throws IOException {
+        return new LibraryScanner().rescanWork(root);
     }
 
     protected final void renameBookWithMixedBookmarks() {
@@ -112,15 +124,24 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
         expectSameBook();
     }
 
-    protected final void renamePageAndConfirmReimport() throws IOException {
+    protected final void renamePageForRepair() throws IOException {
         Path previous = root.resolve(page);
         Path renamed = root.resolve(data.getRenamed());
         // A direct move can be a no-op when the two spellings name the same file.
         Path staged = Files.move(previous, root.resolveSibling(page));
         Files.move(staged, renamed);
         oldNameResolves = Files.exists(previous) && Files.isSameFile(previous, renamed);
-        LibraryImport selection = new LibraryScanner().rescanWork(root);
-        assertEquals(LibraryMatch.BROKEN, store().matchLibrary(selection));
+        try (SqliteReaderStore scanner = openStore()) {
+            assertEquals(LibraryMatch.BROKEN, scanner.matchLibrary(scanBook()));
+        }
+    }
+
+    protected final void rejectDelayedShelfWrites() {
+        assertThrowsExactly(IllegalStateException.class, () -> store().saveBook(position, null, false));
+        assertThrowsExactly(IllegalStateException.class, () -> saveBookmark(data.getBookmark(), bookmarkWork, position));
+    }
+
+    protected final void confirmReimport() {
         expectReadingData();
         store().reimportLibrary(original.getId());
     }
@@ -140,26 +161,71 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
         assertEquals(List.of(), store().recentBooks(2).getBooks());
     }
 
-    protected final void replaceBookAtSamePath() throws IOException {
+    protected final void replaceBookAtSamePath(boolean previouslyImported) throws IOException {
+        Path occupied = root;
         Files.move(root, root.resolveSibling(data.getDestination()));
+        if (previouslyImported) {
+            root = Files.createTempDirectory(directory, "incoming").toRealPath().resolve(data.getFolder());
+        }
         writeImages();
         Files.writeString(root.resolve(data.getFolderMarker()), data.getReplacementMarker(), CREATE_NEW);
         assertNotNull(BookMarker.read(root));
         assertNotEquals(original.getMarkerId(), BookMarker.read(root));
 
+        if (previouslyImported) {
+            importBook();
+            root = Files.move(root, occupied);
+        }
         importBook();
+    }
+
+    private static LibraryWork otherOwner(List<LibraryWork> works, LibraryWork expected) {
+        assertEquals(2, works.size());
+        assertTrue(works.contains(expected));
+        assertEquals(expected.getMarkerId(), works.get(works.indexOf(expected)).getMarkerId());
+        return works
+                .stream()
+                .filter(work -> !expected.getId().equals(work.getId()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    protected final void removeAndRediscoverReplacement() throws IOException {
+        LibraryWork previous = otherOwner(store().libraryWorks(), original);
+        store().removeLibrary(previous.getId());
+        assertTrue(BookMarker.missing(root));
+        reopen();
+
+        importBook();
+        assertNotEquals(previous.getId(), otherOwner(store().libraryWorks(), original).getId());
+        assertNotEquals(previous.getMarkerId(), BookMarker.read(root));
+    }
+
+    protected final void returnOriginalToItsPath() throws IOException {
+        Files.move(root, Files.createTempDirectory(directory, "offline").resolve(data.getFolder()));
+        Files.move(root.resolveSibling(data.getDestination()), root);
+        importBook();
+        assertEquals(Set.of(original.getResumeChapter().getId()),
+                LibraryInspector.inspect(store().libraryWorks()).getAvailable());
+        expectReadingData();
+    }
+
+    protected final void expectRemovalToProtectTheOtherOwner() throws IOException {
+        LibraryWork displaced = otherOwner(store().libraryWorks(), original);
+        store().removeLibrary(original.getId());
+        assertTrue(BookMarker.missing(root));
+        importBook();
+        reopen();
+
+        LibraryWork replacement = otherOwner(store().libraryWorks(), displaced);
+        assertEquals(BookMarker.read(root), replacement.getMarkerId());
+        assertTrue(store().librarySource(displaced.getResumeChapter().getId()).isEmpty());
     }
 
     protected final void expectSeparateOwners() throws SQLException {
         assertCurrentSchema();
         List<LibraryWork> works = store().libraryWorks();
-        assertEquals(2, works.size());
-        LibraryWork replacement = works
-                .stream()
-                .filter(work -> !original.getId().equals(work.getId()))
-                .findFirst()
-                .orElseThrow();
-        assertTrue(works.contains(original));
+        LibraryWork replacement = otherOwner(works, original);
         assertEquals(root.toString(), replacement.getRoot());
         assertEquals(BookMarker.read(root), replacement.getMarkerId());
         assertEquals(data.getFolder(), replacement.getTitle());
@@ -175,12 +241,54 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
         expectReadingData();
     }
 
-    private void expectSameBook() throws SQLException {
-        assertCurrentSchema();
+    protected final void changeUnmarkedBookAndOpenDirectly() throws IOException {
+        root = directory.toRealPath().resolve(data.getFolder());
+        ImageTestFixtures.writeImage(root, data.getFirstPage());
+        Path foreign = Files.createFile(root.resolve(data.getFolderMarker()));
+        importBook();
+        original = store().libraryWorks().getFirst();
+        assertNull(original.getMarkerId());
+
+        Files.delete(foreign);
+        ImageTestFixtures.writeImage(root, page);
+        position.setTarget(new ReadingTarget(root.toString(), null, root.toString()))
+                .setPageId(root.resolve(page).toString());
+        String marker = saveOpening(position);
+        assertNotNull(marker);
+        assertEquals(LibraryMatch.BROKEN, store().matchLibrary(scanBook()));
+        original.setBroken(true).setMarkerId(marker);
+    }
+
+    protected final void rejectSwappedMarker() {
+        String swap = MarkerFixture.replaceMarker(root, original.getMarkerId());
+        assertThrowsExactly(IllegalStateException.class, () -> store().reimportLibrary(original.getId()));
+        expectOnlyOriginal();
+        assertTrue(BookMarker.replace(root, swap, UUID.fromString(original.getMarkerId())));
+    }
+
+    protected final void reimportWithObservedMarker() {
+        store().reimportLibrary(original.getId());
+        reopen();
+    }
+
+    protected final void expectRepairedBookAndDirectPosition() {
+        original.setBroken(false);
+        expectOnlyOriginal();
+        assertEquals(original.getMarkerId(), BookMarker.read(root));
+        assertSaved(position);
+    }
+
+    private void expectOnlyOriginal() {
         List<LibraryWork> works = store().libraryWorks();
         assertEquals(List.of(original), works);
         assertEquals(original.getMarkerId(), works.getFirst().getMarkerId());
-        assertEquals(Set.of(position.getTarget().getChapterId()), LibraryInspector.inspect(works).getAvailable());
+    }
+
+    private void expectSameBook() throws SQLException {
+        assertCurrentSchema();
+        expectOnlyOriginal();
+        assertEquals(Set.of(position.getTarget().getChapterId()),
+                LibraryInspector.inspect(store().libraryWorks()).getAvailable());
         expectReadingData();
     }
 

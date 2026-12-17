@@ -9,10 +9,9 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 import static org.dustyroom.support.TestResources.text;
-import static org.dustyroom.support.storage.CommitCleanupConnection.failAfterCommit;
+import static org.dustyroom.support.storage.FailingConnection.failTransaction;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class BatchFixture extends BasePersistenceTest {
     private Connection connection;
@@ -41,9 +40,8 @@ public abstract class BatchFixture extends BasePersistenceTest {
 
     protected final void commitWithFailingCleanup() throws SQLException {
         SQLException cleanup = new SQLException("Committed cleanup failed");
-        SQLException failure = failAfterCommit(database, writer -> SqliteUtils.inTransaction(writer,
+        SQLException failure = failTransaction(database, JdbcFault.CLEANUP, writer -> SqliteUtils.inTransaction(writer,
                 () -> SqliteUtils.update(writer, sql("insert-sample"), value),
-                () -> fail("Cannot undo a committed row"),
                 () -> {
                     throw cleanup;
                 }));

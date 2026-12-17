@@ -2,7 +2,6 @@ package org.dustyroom.be.persistence;
 
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.ArrayUtils;
-import org.apache.commons.lang3.function.FailableConsumer;
 import org.dustyroom.be.library.CoverImage;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.ReadingTarget;
@@ -16,7 +15,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -119,16 +117,11 @@ final class ThumbnailStore {
             } catch (IOException failure) {
                 throw new SQLException("Cannot write thumbnail " + id, failure);
             }
-        }, SqliteUtils.NO_ACTION, () -> files.remove(previous));
+        }, () -> files.remove(previous));
     }
 
-    /** Read the UUIDs and delete their owners together. Release files only after commit. */
-    void removeWithOwners(MarkerStore markers, FailableConsumer<List<String>, SQLException> delete) throws SQLException {
-        List<String> removed = new ArrayList<>();
-        SqliteUtils.inTransaction(connection, () -> delete.accept(removed), SqliteUtils.NO_ACTION, () -> {
-            markers.release();
-            removed.forEach(files::remove);
-        });
+    void remove(List<String> obsolete) {
+        obsolete.forEach(files::remove);
     }
 
     void clean() throws SQLException {

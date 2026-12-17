@@ -1,6 +1,8 @@
 package org.dustyroom.be.persistence;
 
+import org.dustyroom.support.storage.ReadingSession;
 import org.dustyroom.support.storage.StoreFixture;
+import org.dustyroom.support.storage.JdbcFault;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
@@ -83,6 +85,17 @@ class SqliteReaderStoreTest extends StoreFixture {
 
         assertCleared();
         reopen();
+        assertCleared();
+    }
+
+    @ParameterizedTest
+    @CsvFileSource(resources = "/storage/sql/reset-failures.csv")
+    void resetWarnsAndClosesTheSessionAfterCommit(JdbcFault fault, String warning) throws IOException, SQLException {
+        seedCurrentDatabase();
+
+        withTransactionFailure(fault, warning, SqliteReaderStore::new, ReadingSession::resetAndClose);
+        reopen();
+
         assertCleared();
     }
 

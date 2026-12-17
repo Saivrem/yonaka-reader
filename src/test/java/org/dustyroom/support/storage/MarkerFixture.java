@@ -184,15 +184,25 @@ public abstract class MarkerFixture extends BasePersistenceTest {
         assertEquals(List.of(direct), store().recentBooks(2).getBooks());
     }
 
+    protected final void loseDirectMarker() throws IOException {
+        writeKnownMarker();
+        openDirect();
+        loseMarker();
+    }
+
     protected final void loseMarker() throws IOException {
         Files.delete(fileMarker);
     }
 
-    protected final void assertNewDirectIdentity() throws SQLException {
+    protected final void assertChangedMarker() {
         String id = BookMarker.read(file);
         assertNotNull(id);
         assertNotEquals(DATA.getId(), id);
-        assertEquals(id, scalar("direct-marker"));
+    }
+
+    protected final void assertNewDirectIdentity() throws SQLException {
+        assertChangedMarker();
+        assertEquals(BookMarker.read(file), scalar("direct-marker"));
         assertSaved(direct);
     }
 

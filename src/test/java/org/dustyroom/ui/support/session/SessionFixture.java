@@ -5,6 +5,7 @@ import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.sources.PageSourceException;
 import org.dustyroom.support.LanguageFixture;
+import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.support.storage.SpreadSnapshot;
 import org.dustyroom.ui.loading.AsyncViewerSession;
 import org.dustyroom.ui.loading.BoundedImageCache;
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.function.Executable;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -44,6 +47,12 @@ public abstract class SessionFixture extends LanguageFixture {
     SessionBook source;
     SessionBook replacement;
     protected AsyncViewerSession reader;
+
+    final void writePages(Path folder) throws IOException {
+        for (String page : data.getPages()) {
+            ImageTestFixtures.writeImage(folder, page);
+        }
+    }
 
     protected void prepare(String book) {
         source = new SessionBook(data, book);

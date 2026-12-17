@@ -11,7 +11,7 @@ public class LibrarySql {
     public static final String SELECT_OWNERS = """
             SELECT c.source_path,w.root,w.marker_id,c.stamp
             FROM library_chapters c JOIN library_works w ON w.id=c.work_id
-            ORDER BY w.repair_root IS NULL, w.rowid, c.rowid
+            ORDER BY w.marker_required DESC, w.repair_root IS NULL, w.rowid, c.rowid
             """;
     private static final String CHAPTER_FIELDS = """
             c.id,c.source_path,c.title,c.directory,c.finished,p.page_number,p.page_count,p.updated_at
@@ -34,6 +34,11 @@ public class LibrarySql {
             + POSITIONS + " WHERE c.work_id=? ORDER BY c.source_path";
     public static final String IMPORT_WORK = """
             INSERT INTO library_works(id,root,added_at,marker_id) VALUES(?,?,?,?)
+            """;
+    // Removing a replacement must never restore the prior occupant's right to match by path.
+    public static final String CLAIM_ROOT = """
+            UPDATE library_works SET marker_required=(id<>?1)
+            WHERE root=?2 AND marker_id IS NOT NULL AND marker_required<>(id<>?1)
             """;
     public static final String FIND_WORK = """
             SELECT id FROM library_works WHERE root=? AND marker_id IS ?
@@ -67,7 +72,8 @@ public class LibrarySql {
             UNION SELECT page_id FROM bookmarks WHERE chapter_id=?1
             """;
     public static final String MOVE_WORK = """
-            UPDATE library_works SET root=?,repair_root=NULL WHERE id=? AND root=? AND marker_id IS ?
+            UPDATE library_works SET root=?,repair_root=NULL
+            WHERE id=? AND root=? AND marker_id IS ? AND repair_root IS ?
             """;
     public static final String MOVE_CHAPTER = "UPDATE library_chapters SET source_path=? WHERE id=?";
     public static final String MOVE_POSITION = "UPDATE reading_positions SET page_id=? WHERE chapter_id=? AND page_id=?";
@@ -87,8 +93,8 @@ public class LibrarySql {
             """;
     public static final String MOVE_BOOKMARK_SOURCE = "UPDATE bookmarks SET work_path=?,source_id=? WHERE chapter_id=?";
     public static final String MATCH_WORK = """
-            SELECT id,root,marker_id,repair_root FROM library_works
-            WHERE marker_id=? OR (root=? AND (marker_id IS NULL OR ?1 IS NULL))
+            SELECT id,root,marker_id,repair_root,marker_required FROM library_works
+            WHERE marker_id=? OR (root=? AND marker_required=0 AND (marker_id IS NULL OR ?1 IS NULL))
             ORDER BY marker_id IS NULL,added_at DESC LIMIT 1
             """;
     public static final String SELECT_REPAIR = """
@@ -98,6 +104,9 @@ public class LibrarySql {
     public static final String UPDATE_STAMP = """
             UPDATE library_chapters SET stamp=? WHERE work_id=? AND source_path=? AND stamp=?
             """;
-    public static final String MARK_REPAIR = "UPDATE library_works SET repair_root=? WHERE id=? AND repair_root IS NOT ?1";
+    public static final String MARK_REPAIR = """
+            UPDATE library_works SET repair_root=?,marker_id=?
+            WHERE id=? AND root=? AND marker_id IS ? AND (repair_root IS NOT ?1 OR marker_id IS NOT ?2)
+            """;
     public static final String SELECT_HEALTHY = "SELECT id,root,marker_id FROM library_works WHERE repair_root IS NULL";
 }

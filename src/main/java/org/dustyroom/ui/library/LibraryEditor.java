@@ -159,10 +159,7 @@ final class LibraryEditor extends JDialog {
         description.setEditable(false);
         cancel.setEnabled(false);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        session.libraryTask(store -> {
-            store.updateLibrary(work.getId(), name, text, image);
-            return true;
-        }, _ -> {
+        session.libraryWrite(store -> store.updateLibrary(work.getId(), name, text, image), () -> {
             dispose();
             saved.run();
         }, this::error);

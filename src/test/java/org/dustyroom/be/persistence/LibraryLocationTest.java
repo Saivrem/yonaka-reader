@@ -4,6 +4,7 @@ import org.dustyroom.support.storage.LibraryLocationFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -16,6 +17,7 @@ class LibraryLocationTest extends LibraryLocationFixture {
         readBook(archive);
 
         moveBookWithMarker();
+        rejectDelayedShelfWrites();
         reopen();
 
         expectMovedBook();
@@ -35,19 +37,48 @@ class LibraryLocationTest extends LibraryLocationFixture {
     void aCaseOnlyRenameKeepsTheActualPageSpellingIfTheOldNameStillResolves() throws IOException, SQLException {
         readImageFolder();
 
-        renamePageAndConfirmReimport();
+        renamePageForRepair();
+        rejectDelayedShelfWrites();
+        confirmReimport();
         reopen();
 
         expectPageIdentityForThisFileSystem();
     }
 
-    @Test
-    void anUnknownMarkerAtTheSamePathLeavesTheOriginalBookOffline() throws IOException, SQLException {
+    @ParameterizedTest(name = "Replacement previously imported = {0}")
+    @ValueSource(booleans = {false, true})
+    void removingAndReimportingTheReplacementLeavesTheOriginalBookOffline(boolean previouslyImported)
+            throws IOException, SQLException {
         readImageFolder();
 
-        replaceBookAtSamePath();
+        replaceBookAtSamePath(previouslyImported);
+        rejectDelayedShelfWrites();
+        reopen();
+        expectSeparateOwners();
+
+        removeAndRediscoverReplacement();
+        reopen();
+        expectSeparateOwners();
+    }
+
+    @Test
+    void aReturningMarkerDisplacesTheOtherOwnerAtThatPath() throws IOException {
+        readImageFolder();
+        replaceBookAtSamePath(false);
+
+        returnOriginalToItsPath();
+
+        expectRemovalToProtectTheOtherOwner();
+    }
+
+    @Test
+    void reimportOfAPreviouslyUnmarkedBookRequiresTheMarkerSeenOnRefresh() throws IOException {
+        changeUnmarkedBookAndOpenDirectly();
         reopen();
 
-        expectSeparateOwners();
+        rejectSwappedMarker();
+        reimportWithObservedMarker();
+
+        expectRepairedBookAndDirectPosition();
     }
 }

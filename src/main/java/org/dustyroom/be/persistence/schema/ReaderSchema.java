@@ -14,7 +14,7 @@ import java.sql.Statement;
 public class ReaderSchema {
     public static final int VERSION = 5;
 
-    public static void initialize(Connection connection) throws SQLException {
+    public static void initialize(Connection connection, boolean allowCreation) throws SQLException {
         try (Statement sql = connection.createStatement()) {
             sql.execute(SqlitePragmas.BUSY_TIMEOUT);
             sql.execute("PRAGMA foreign_keys=ON");
@@ -26,7 +26,7 @@ public class ReaderSchema {
                 verifyLayout(sql);
                 return;
             }
-            if (version != 0) {
+            if (!allowCreation || version != 0) {
                 throw new SQLException(I18n.text("database.unsupportedSchema"));
             }
             try (ResultSet entries = sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'")) {
@@ -42,7 +42,7 @@ public class ReaderSchema {
     public static void verifyLayout(Statement sql) throws SQLException {
         try (ResultSet ignored = sql.executeQuery("""
                 SELECT s.key,s.value,d.id,d.path,
-                       w.id,w.root,w.added_at,w.marker_id,w.repair_root,
+                       w.id,w.root,w.added_at,w.marker_id,w.repair_root,w.marker_required,
                        c.id,c.work_id,c.source_path,c.title,c.directory,c.finished,c.stamp,
                        f.id,f.source_path,f.root,f.marker_id,
                        m.work_id,m.opening_id,m.title,m.description,m.thumbnail_id,
@@ -65,7 +65,8 @@ public class ReaderSchema {
             sql.execute("""
                     CREATE TABLE library_works (
                         id TEXT PRIMARY KEY NOT NULL, root TEXT NOT NULL,
-                        added_at INTEGER NOT NULL, marker_id TEXT UNIQUE, repair_root TEXT)
+                        added_at INTEGER NOT NULL, marker_id TEXT UNIQUE, repair_root TEXT,
+                        marker_required INTEGER NOT NULL DEFAULT 0 CHECK(marker_required IN (0,1)))
                     """);
             sql.execute("CREATE INDEX work_root ON library_works(root)");
             sql.execute("""

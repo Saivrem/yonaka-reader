@@ -60,10 +60,8 @@ class SessionProgressTest extends ProgressFixture {
     }
 
     @Test
-    void storageFailureDoesNotStopReadingAndIsReportedOnce() {
-        prepare("pair");
-        makeStoreUnavailable();
-        openBook();
+    void storageFailureDoesNotStopFolderReadingAndIsReportedOnce() throws IOException {
+        openFolderWithUnavailableStore();
         expectSpread("first");
 
         rememberFrame();

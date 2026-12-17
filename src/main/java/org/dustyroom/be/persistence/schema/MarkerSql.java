@@ -39,6 +39,11 @@ public class MarkerSql {
             SELECT %s FROM file_openings WHERE marker_id=?
             UNION SELECT %s FROM bookmarks WHERE chapter_id IS NULL AND marker_id=?1
             """.formatted(DIRECT_ROOT, BOOKMARK_ROOT);
+    public static final String MARKER_AT_ROOT = """
+            SELECT marker_id FROM library_works WHERE root=?1 AND id=?2
+            UNION SELECT marker_id FROM file_openings WHERE %s=?1
+            UNION SELECT marker_id FROM bookmarks WHERE chapter_id IS NULL AND %s=?1
+            """.formatted(DIRECT_ROOT, BOOKMARK_ROOT);
     public static final String RENEW_OPENINGS = """
             UPDATE file_openings SET marker_id=? WHERE %s=? AND (marker_id IS ? OR marker_id IS NULL)
             """.formatted(DIRECT_ROOT);

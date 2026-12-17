@@ -43,6 +43,7 @@ final class LibraryRebuild {
     private final String id;
     private final Path original;
     private final Path root;
+    private final String pendingRepair;
 
     /** An unchanged layout can be relocated without opening any documents. */
     void move(String marker) throws SQLException {
@@ -201,9 +202,10 @@ final class LibraryRebuild {
         if (!Objects.equals(marker, BookMarker.read(root))) {
             throw new SQLException("Marker changed during scan");
         }
-        if (update(connection, LibrarySql.MOVE_WORK, root.toString(), id, original.toString(), marker) != 1) {
+        if (update(connection, LibrarySql.MOVE_WORK, root.toString(), id, original.toString(), marker, pendingRepair) != 1) {
             throw new SQLException("Book changed during scan");
         }
+        update(connection, LibrarySql.CLAIM_ROOT, id, root.toString());
     }
 
     private void relocateBookmarks(String chapter, Path path) throws SQLException {

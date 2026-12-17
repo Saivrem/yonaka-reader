@@ -1,5 +1,6 @@
 package org.dustyroom.be.persistence;
 
+import org.dustyroom.support.storage.JdbcFault;
 import org.dustyroom.support.storage.ReadingTargetFixture;
 import org.dustyroom.support.storage.RecentRemoval;
 import org.junit.jupiter.api.Test;
@@ -12,7 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.sql.SQLException;
 
-import static org.dustyroom.support.storage.CommitCleanupConnection.failAfterCommit;
+import static org.dustyroom.support.storage.FailingConnection.failTransaction;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 class ReadingTargetStoreTest extends ReadingTargetFixture {
@@ -94,7 +95,7 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
     void aCommittedCoverReplacesTheEmptyFileAndReportsAConnectionFailure() throws IOException, SQLException {
         emptyShelfCover();
 
-        failAfterCommit(database, connection ->
+        failTransaction(database, JdbcFault.CLEANUP, connection ->
                 new ThumbnailStore(connection, new ThumbnailFiles(database)).ensure(initial));
 
         assertRegeneratedCover();

@@ -44,7 +44,7 @@ final class FolderSource implements PageSource {
             throw new PageSourceException(I18n.text("errors.no_supported_images_found"), source);
         }
 
-        initialPageIndex = selectedImage ? images.indexOf(source) : 0;
+        initialPageIndex = selectedImage ? FileUtils.indexOfFile(images, source) : 0;
         if (initialPageIndex < 0) {
             throw new PageSourceException(I18n.text("errors.current_volume_no_longer_exists"), source);
         }

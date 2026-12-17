@@ -19,11 +19,13 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 
 /** Discovers names on the worker without opening neighboring archives or rendering pages. */
 @UtilityClass
 public class BookProbe {
-    public static ReadingTarget select(File selection, ReaderStore store) {
+    public static ReadingTarget select(File selection, Function<String, Optional<String>> lastVolume) {
         if (!selection.isDirectory()) {
             return new ReadingTarget(selection.getPath(), null, null);
         }
@@ -33,9 +35,9 @@ public class BookProbe {
         if (volumes.isEmpty()) {
             throw new IllegalStateException(I18n.text("errors.no_supported_images_found"));
         }
-        File selected = store.lastVolume(root.getPath())
+        File selected = lastVolume.apply(root.getPath())
                 .map(File::new)
-                .filter(volumes::contains)
+                .filter(saved -> FileUtils.indexOfFile(volumes, saved) >= 0)
                 .orElse(volumes.getFirst());
         return new ReadingTarget(selected.getPath(), null, root.getPath());
     }

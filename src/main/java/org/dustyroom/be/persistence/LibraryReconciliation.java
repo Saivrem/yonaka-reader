@@ -27,6 +27,7 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 @RequiredArgsConstructor
 final class LibraryReconciliation {
     private final Connection connection;
+    private final Path database;
 
     LibraryMatch match(LibraryImport selection) throws SQLException {
         Path root = LibraryPaths.localPath(selection.getRoot()).orElse(null);
@@ -56,8 +57,12 @@ final class LibraryReconciliation {
             if (marker == null && known != null && !BookMarker.missing(root)) {
                 return LibraryMatch.DEFER;
             }
-            boolean pending = row.getString("repair_root") != null;
-            if (pending && original.equals(root) && hasDisplacedChapters(id, root)) {
+            if (original.equals(root) && row.getBoolean("marker_required")) {
+                // Its exact UUID has returned. Any other entry at this path is now displaced.
+                SqliteUtils.update(connection, LibrarySql.CLAIM_ROOT, id, root.toString());
+            }
+            String pending = row.getString("repair_root");
+            if (pending != null && original.equals(root) && hasDisplacedChapters(id, root)) {
                 return LibraryMatch.BROKEN;
             }
             if (changed(id, original, root)) {
@@ -65,14 +70,14 @@ final class LibraryReconciliation {
                     // A genuinely different, unmarked book has replaced a former occupant.
                     return LibraryMatch.IMPORT;
                 }
-                flag(id, root);
+                flag(id, original, root, known, marker);
                 return LibraryMatch.BROKEN;
             }
             if (!original.equals(root)) {
-                new LibraryRebuild(connection, id, original, root).move(marker);
+                new LibraryRebuild(connection, id, original, root, pending).move(marker);
             } else if (!Objects.equals(marker, known)) {
-                new MarkerStore(connection).attach(id, root, known, marker);
-            } else if (pending) {
+                new MarkerStore(connection, database).attach(id, root, known, marker);
+            } else if (pending != null) {
                 SqliteUtils.update(connection, LibrarySql.CLEAR_REPAIR, id);
             }
             return LibraryMatch.IMPORT;
@@ -139,8 +144,19 @@ final class LibraryReconciliation {
         return false;
     }
 
-    private void flag(String id, Path repair) throws SQLException {
-        SqliteUtils.update(connection, LibrarySql.MARK_REPAIR, repair.toString(), id);
+    /** A previously unmarked work may have acquired a UUID since import. Pin it to this repair. */
+    private void flag(String id, Path original, Path repair, String known, String observed) throws SQLException {
+        if (!Objects.equals(observed, BookMarker.read(repair))) {
+            throw new SQLException("Marker changed during scan");
+        }
+        SqliteUtils.inTransaction(connection, () -> {
+            int changed = SqliteUtils.update(connection, LibrarySql.MARK_REPAIR,
+                    repair.toString(), observed, id, original.toString(), known);
+            if (changed == 1 && !original.equals(repair)) {
+                // Removing this book before confirmation can already release the marker at the new path.
+                SqliteUtils.update(connection, LibrarySql.CLAIM_ROOT, id, repair.toString());
+            }
+        });
     }
 
     void review(Set<String> checkedRoots) throws SQLException {
@@ -152,12 +168,13 @@ final class LibraryReconciliation {
                     continue;
                 }
                 Path root = LibraryPaths.localPath(rows.getString(2)).orElse(null);
-                if (root == null || !Files.isReadable(root) || !Objects.equals(rows.getString(3), BookMarker.read(root))) {
+                String marker = rows.getString(3);
+                if (root == null || !Files.isReadable(root) || !Objects.equals(marker, BookMarker.read(root))) {
                     continue;
                 }
                 String id = rows.getString(1);
                 if (changed(id, root, root)) {
-                    flag(id, root);
+                    flag(id, root, root, marker, marker);
                 }
             }
         }
@@ -180,6 +197,6 @@ final class LibraryReconciliation {
             throw new IOException("Location changed");
         }
         LibraryImport verified = new LibraryScanner().rescanWork(root);
-        new LibraryRebuild(connection, id, original, Path.of(verified.getRoot())).rebuild(verified, marker);
+        new LibraryRebuild(connection, id, original, Path.of(verified.getRoot()), root.toString()).rebuild(verified, marker);
     }
 }

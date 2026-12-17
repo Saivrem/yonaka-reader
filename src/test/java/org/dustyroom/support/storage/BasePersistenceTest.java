@@ -1,5 +1,6 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.RecentHistory;
@@ -24,7 +25,10 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import static org.dustyroom.support.TestResources.json;
@@ -60,6 +64,20 @@ public abstract class BasePersistenceTest {
     protected final void reopen() {
         closeStore();
         current = openStore();
+    }
+
+    protected final void withTransactionFailure(JdbcFault fault, String warning,
+            BiFunction<Path, Connection, SqliteReaderStore> factory,
+            Consumer<ReadingSession> action) throws SQLException {
+        closeStore();
+        List<String> warnings = new ArrayList<>();
+        try (FailingConnection connection = new FailingConnection(database);
+             ReadingSession session = new ReadingSession(factory.apply(database, connection), warnings::add)) {
+            connection.failAt(fault);
+            action.accept(session);
+            assertTrue(connection.isClosed());
+            assertEquals(List.of(I18n.text(warning)), warnings);
+        }
     }
 
     @AfterEach
