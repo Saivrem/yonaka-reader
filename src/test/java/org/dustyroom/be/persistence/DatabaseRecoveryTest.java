@@ -13,9 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class DatabaseRecoveryTest extends RecoveryFixture {
     @ParameterizedTest(name = "reset {0}")
     @CsvFileSource(resources = "/storage/sql/unrecognized.csv")
-    void explicitResetOfFutureSchemaAllowsFreshStartupWithoutCreatingCopies(String name, int version)
+    void explicitResetOfRejectedSchemaAllowsFreshStartupWithoutCreatingCopies(String name, String change)
             throws IOException, SQLException {
-        unknownReaderVersion(version);
+        incompatibleDatabase(change);
         assertOpenRejectedWithoutChanges();
 
         withFallback(RecoverableReaderStore::reset);

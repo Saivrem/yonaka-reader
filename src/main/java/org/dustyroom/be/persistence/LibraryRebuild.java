@@ -2,6 +2,7 @@ package org.dustyroom.be.persistence;
 
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.be.library.BookMarker;
+import org.dustyroom.be.library.LibraryOwnership;
 import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.models.book.PageKey;
@@ -15,12 +16,14 @@ import org.dustyroom.be.utils.SqliteUtils;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -29,6 +32,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static org.dustyroom.be.utils.SqliteUtils.update;
 
 /** Rebinds only the selected shelf work. Direct reads have independent owners. */
@@ -72,15 +76,12 @@ final class LibraryRebuild {
     }
 
     /** Read all referenced page indexes before the write transaction. Never approximate a missing page by number. */
-    void rebuild(LibraryImport verified, String marker) throws SQLException {
+    void rebuild(LibraryImport verified, String marker) throws SQLException, IOException {
         Map<String, LibrarySource> previous = chapters();
-        Map<Path, LibrarySource> sources = new LinkedHashMap<>();
-        for (LibrarySource source : verified.getSources()) {
-            sources.put(Path.of(source.getPath()), source);
-        }
-
+        Map<Path, LibrarySource> additions = candidates(verified);
+        Map<String, LibrarySource> retained = matchChapters(previous, additions);
         Map<String, List<String>> indexes = new HashMap<>();
-        boolean keep = validateReferences(previous, sources, indexes);
+        boolean keep = validateReferences(previous, retained, indexes);
         SqliteUtils.inTransaction(connection, () -> {
             bindRoot(marker);
             if (!keep) {
@@ -90,30 +91,63 @@ final class LibraryRebuild {
             }
             for (Map.Entry<String, LibrarySource> entry : previous.entrySet()) {
                 String chapter = entry.getKey();
-                LibrarySource old = entry.getValue();
-                Path path = relocated(old);
-                LibrarySource next = sources.remove(path);
-                if (next == null || old.isDirectory() != next.isDirectory()) {
+                LibrarySource next = retained.get(chapter);
+                if (next == null) {
                     update(connection, "DELETE FROM library_chapters WHERE id=?", chapter);
-                    if (next != null) {
-                        sources.put(path, next);
-                    }
                     continue;
                 }
+                Path path = Path.of(next.getPath());
                 update(connection, "UPDATE library_chapters SET source_path=?,title=?,stamp=? WHERE id=?",
-                        next.getPath(), next.getTitle(), LibraryStamp.of(path), chapter);
+                        next.getPath(), next.getTitle(), LibraryStamp.forChapter(next), chapter);
                 if (keep && indexes.containsKey(chapter)) {
-                    restoreReferences(chapter, old, path, indexes.get(chapter));
+                    restoreReferences(chapter, entry.getValue(), path, indexes.get(chapter));
                 }
             }
-            for (LibrarySource added : sources.values()) {
+            for (LibrarySource added : additions.values()) {
                 update(connection, LibrarySql.IMPORT_CHAPTER, UUID.randomUUID().toString(), id, added.getPath(),
-                        added.getTitle(), added.isDirectory(), LibraryStamp.of(Path.of(added.getPath())));
+                        added.getTitle(), added.isDirectory(), LibraryStamp.forChapter(added));
             }
         });
     }
 
-    private boolean validateReferences(Map<String, LibrarySource> previous, Map<Path, LibrarySource> sources,
+    private Map<Path, LibrarySource> candidates(LibraryImport verified) throws SQLException, IOException {
+        Map<String, String> owners = new HashMap<>();
+        try (Statement sql = connection.createStatement()) {
+            SqliteLibraryStore.readOwners(sql, owners);
+        }
+        LibraryOwnership ownership = new LibraryOwnership(owners);
+        Map<Path, LibrarySource> sources = new LinkedHashMap<>();
+        for (LibrarySource source : verified.getSources()) {
+            String owner = ownership.ownerOf(source.getPath());
+            if (owner == null || owner.equals(original.toString()) || owner.equals(root.toString())) {
+                sources.put(Path.of(source.getPath()), source);
+            }
+        }
+        if (sources.isEmpty()) {
+            throw new IOException("No chapters available for this book");
+        }
+        return sources;
+    }
+
+    /** Resolve each old chapter once for both reference validation and the subsequent write. */
+    private Map<String, LibrarySource> matchChapters(Map<String, LibrarySource> previous,
+                                                     Map<Path, LibrarySource> additions) throws SQLException, IOException {
+        Map<String, LibrarySource> retained = new HashMap<>();
+        for (Map.Entry<String, LibrarySource> entry : previous.entrySet()) {
+            LibrarySource old = entry.getValue();
+            Path path = relocated(old);
+            if (!additions.containsKey(path) && !Files.notExists(path, NOFOLLOW_LINKS)) {
+                path = LibraryPaths.realPath(path);
+            }
+            LibrarySource next = additions.get(path);
+            if (next != null && old.isDirectory() == next.isDirectory()) {
+                retained.put(entry.getKey(), additions.remove(path));
+            }
+        }
+        return retained;
+    }
+
+    private boolean validateReferences(Map<String, LibrarySource> previous, Map<String, LibrarySource> retained,
                                        Map<String, List<String>> indexes) throws SQLException {
         for (Map.Entry<String, LibrarySource> entry : previous.entrySet()) {
             String chapter = entry.getKey();
@@ -122,12 +156,12 @@ final class LibraryRebuild {
                 continue;
             }
 
-            LibrarySource old = entry.getValue();
-            Path path = relocated(old);
-            LibrarySource next = sources.get(path);
-            if (next == null || old.isDirectory() != next.isDirectory()) {
+            LibrarySource next = retained.get(chapter);
+            if (next == null) {
                 return false;
             }
+            LibrarySource old = entry.getValue();
+            Path path = Path.of(next.getPath());
             try (PageSource source = PageSourceFactory.create(path.toFile())) {
                 List<String> pages = source.pages()
                         .stream()

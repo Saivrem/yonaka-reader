@@ -4,7 +4,6 @@ import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.persistence.SqliteReaderStore;
-import org.dustyroom.be.persistence.schema.SqlitePragmas;
 import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.be.utils.SqliteUtils;
 import org.dustyroom.support.books.ImageTestFixtures;
@@ -139,23 +138,22 @@ public abstract class ProfileFixture {
         beforeTarget = Files.readAllBytes(selected);
     }
 
-    protected final void createIncompatibleProfile(int version) throws IOException, SQLException {
+    protected final void createIncompatibleProfile(String change) throws IOException, SQLException {
         createBothProfiles();
-        changeVersion(selected, version);
-        beforeTarget = Files.readAllBytes(selected);
+        beforeTarget = changeLayout(selected, change);
     }
 
-    protected final void createIncompatibleSource(int version) throws IOException, SQLException {
+    protected final void createIncompatibleSource(String change) throws IOException, SQLException {
         createStandardProfile();
-        changeVersion(source, version);
-        beforeSource = Files.readAllBytes(source);
+        beforeSource = changeLayout(source, change);
     }
 
-    private static void changeVersion(Path database, int version) throws SQLException {
+    static byte[] changeLayout(Path database, String change) throws IOException, SQLException {
         try (Connection connection = SqliteUtils.connect(database);
              Statement statement = connection.createStatement()) {
-            statement.execute(SqlitePragmas.schemaVersion(version));
+            statement.execute(change);
         }
+        return Files.readAllBytes(database);
     }
 
     private void createProfile(Path path, String name) {
@@ -169,7 +167,7 @@ public abstract class ProfileFixture {
         Path book = ImageTestFixtures.writeZip(root.resolve("Book.cbz"), "cover.png");
         LibrarySource chapter = new LibrarySource(book.toString(), "Book", false);
         try (SqliteReaderStore store = new SqliteReaderStore(source)) {
-            store.importLibrary(new LibraryImport(book.toString(), chapter.getTitle(), List.of(chapter)));
+            store.importWorks(List.of(new LibraryImport(book.toString(), chapter.getTitle(), List.of(chapter))));
             thumbnail = store.libraryWorks().getFirst().getThumbnailId();
         }
         beforeThumbnail = Files.readAllBytes(cover(standard));

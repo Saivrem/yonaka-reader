@@ -7,6 +7,7 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -31,6 +32,29 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
         reopen();
 
         verifyGeneratedCovers();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"file", "folder"})
+    void changedMarkerStartsFreshAtTheSamePath(String opening) throws IOException, SQLException {
+        replaceDirectBook(opening);
+
+        checkReplacementBeforeOpening();
+        openReplacement();
+        reopen();
+
+        checkReplacementAfterOpening();
+    }
+
+    @Test
+    void aFailedReplacementKeepsThePreviousPositionAndArtwork() throws IOException, SQLException {
+        replaceDirectBook("file");
+        blockReplacement();
+
+        assertThrowsExactly(IllegalStateException.class, this::openReplacement);
+        reopen();
+
+        checkReplacementBeforeOpening();
     }
 
     @Test

@@ -63,7 +63,7 @@ public abstract class RecentFixture extends LanguageFixture {
             chapters.add(new LibrarySource(path.toString(), title, false));
         }
 
-        store.importLibrary(new LibraryImport(root.toString(), data.getBook(), chapters));
+        store.importWorks(List.of(new LibraryImport(root.toString(), data.getBook(), chapters)));
         String id = store.libraryWorks().getFirst().getId();
         store.updateLibrary(id, data.getTitle(), "", null);
         String chapterId = shelfChapter(store, source.toString()).getId();

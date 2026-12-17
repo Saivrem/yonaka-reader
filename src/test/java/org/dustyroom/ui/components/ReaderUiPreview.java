@@ -1,6 +1,5 @@
 package org.dustyroom.ui.components;
 
-import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.io.ThumbnailRenderer;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;

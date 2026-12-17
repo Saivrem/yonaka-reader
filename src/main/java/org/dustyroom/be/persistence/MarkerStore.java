@@ -35,25 +35,29 @@ final class MarkerStore {
     private final Connection connection;
     private final Set<Map.Entry<Path, String>> pending = new LinkedHashSet<>();
 
-    /** Attaches the selected root only to this direct opening. A chapter has its marker on its shelf work. */
+    /** A readable, different UUID proves replacement. Unmarked media still use the path. */
+    static boolean replaced(String saved, String current) {
+        return saved != null && current != null && !saved.equals(current);
+    }
+
+    static String current(ReadingTarget target) {
+        return LibraryPaths.localPath(Objects.requireNonNullElse(target.getOpeningRoot(), target.getSourceId()))
+                .map(BookMarker::read)
+                .orElse(null);
+    }
+
+    /** Only create a missing marker after the first frame was saved successfully. */
     void attach(ReadingTarget target) throws SQLException {
-        if (target.getChapterId() != null) {
-            return;
-        }
         String source = target.getSourceId();
         String root = Objects.toString(target.getOpeningRoot(), "");
         Path path = LibraryPaths.localPath(root.isEmpty() ? source : root).orElse(null);
-        if (path == null) {
+        if (path == null || claimedByShelf(path)) {
             return;
         }
 
-        String marker = BookMarker.read(path);
-        if (marker == null && !claimedByShelf(path)) {
-            marker = BookMarker.ensure(path);
-        }
+        String marker = BookMarker.ensure(path);
         if (marker != null) {
-            SqliteUtils.update(connection, "UPDATE file_openings SET marker_id=?" + OPENING + " AND marker_id IS NOT ?",
-                    marker, source, root, marker);
+            SqliteUtils.update(connection, "UPDATE file_openings SET marker_id=?" + OPENING, marker, source, root);
         }
     }
 

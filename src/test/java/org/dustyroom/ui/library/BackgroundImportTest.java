@@ -15,6 +15,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BackgroundImportTest extends BackgroundImportFixture {
@@ -123,6 +124,29 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         checkReport("cachedDocuments");
         checkUnchangedDocuments();
+    }
+
+    @Test
+    void refreshAcceptsUnchangedArchiveAndPdfWithNewTimestampsAndCachesThem() throws IOException, SQLException {
+        importDocuments();
+        touchDocuments();
+
+        refresh();
+
+        checkReport("cachedDocuments");
+        checkRenewedStamps();
+        refreshWithoutWrites();
+        checkUnchangedDocuments();
+    }
+
+    @Test
+    void refreshDetectsARenamedPageInAnArchiveOfTheSameSize() throws IOException {
+        importDocuments();
+        changeArchiveKeepingItsSize();
+
+        refresh();
+
+        checkChangedArchive();
     }
 
     @Test
@@ -242,6 +266,29 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         checkReport("oneNewOneKnown");
         checkReimportedBooks();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/ui/background-rebuild.csv")
+    void confirmedReimportPreservesTheOwnerOfAnOverlappingChapter(String name, boolean nested) throws IOException {
+        changeNovelWithOverlappingChapter(nested);
+        refresh();
+
+        confirmNovelReimport();
+
+        checkOriginalOwners();
+        refresh();
+        checkOriginalOwners();
+    }
+
+    @Test
+    void reimportWithOnlyAnotherBooksChaptersKeepsTheWarningAndBothBooks() throws IOException {
+        removeLastOwnedChapter();
+        refresh();
+
+        assertThrowsExactly(IllegalStateException.class, this::confirmNovelReimport);
+
+        checkOriginalOwners();
     }
 
     @Test

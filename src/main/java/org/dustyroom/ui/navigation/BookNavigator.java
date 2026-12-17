@@ -154,20 +154,14 @@ public final class BookNavigator {
 
     private int previousPage() {
         int previous = pageIndex - 1;
-        if (!twoPageMode || previous == 0) {
+        if (!twoPageMode) {
             return previous;
         }
+        if (shiftedPairing) {
+            return anchor(previous);
+        }
         Integer visited = previousAnchors.get(pageIndex);
-        if (visited != null) {
-            return visited;
-        }
-
-        // A restored spread may start on either parity after a landscape. If the preceding
-        // portrait would repeat the current page, try to pair it with its own predecessor.
-        if (!shiftedPairing && secondPage(previous) != null && secondPage(previous - 1) != null) {
-            return previous - 1;
-        }
-        return anchor(previous);
+        return visited != null ? visited : planner.previousAnchor(pages, pageIndex, shapeOf);
     }
 
     private int anchor(int index) {

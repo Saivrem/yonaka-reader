@@ -95,7 +95,7 @@ public final class LibraryScanner {
                     || rejection(root, format, Map.of(), () -> false) != null) {
                 throw new IOException(root.toString());
             }
-            return source(parent, parent, root);
+            return source(parent, parent, root, null);
         }
 
         Set<Path> roots = Set.of(parent);
@@ -227,7 +227,7 @@ public final class LibraryScanner {
                     if (format == BookFormat.IMAGE) {
                         images++;
                     } else {
-                        accepted = source(root, folder, file);
+                        accepted = source(root, folder, file, stamps.get(file.toString()));
                     }
                 }
                 files++;
@@ -237,7 +237,7 @@ public final class LibraryScanner {
 
             checkCancelled(cancelled);
             done++;
-            LibraryImport group = images == 0 ? null : source(root, folder, folder);
+            LibraryImport group = images == 0 ? null : source(root, folder, folder, null);
             progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total, group, images, null));
         }
         checkCancelled(cancelled);
@@ -365,7 +365,7 @@ public final class LibraryScanner {
         return filename == null || filename.toString().isBlank() ? path.toString() : filename.toString();
     }
 
-    private static LibraryImport source(Path root, Path folder, Path source) {
+    private static LibraryImport source(Path root, Path folder, Path source, String cached) {
         Path work = folder;
         String title = name(source);
         if (folder.equals(root)) {
@@ -378,6 +378,10 @@ public final class LibraryScanner {
         }
 
         LibrarySource chapter = new LibrarySource(source.toString(), title, source.equals(folder));
+        if (!chapter.isDirectory() && cached == null) {
+            // Fingerprint new documents on the scanner thread, before the reader reserves the SQLite writer.
+            chapter.setStamp(LibraryStamp.of(source));
+        }
         return new LibraryImport(work.toString(), name(work), List.of(chapter));
     }
 
@@ -387,7 +391,7 @@ public final class LibraryScanner {
         }
         if (format == BookFormat.ARCHIVE || format == BookFormat.PDF) {
             String saved = stamps.get(file.toString());
-            if (saved != null && saved.equals(LibraryStamp.of(file))) {
+            if (LibraryStamp.isCurrent(file, saved)) {
                 return null;
             }
         }

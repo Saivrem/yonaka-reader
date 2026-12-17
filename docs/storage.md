@@ -24,6 +24,9 @@ A local SQLite database stores theme, scale and last-directory preferences, plus
 page, page count, reading direction and spread mode for each book. Library chapters use their chapter IDs.
 Direct entries use the current folder or document path together with the explicitly selected
 root, when present. The same document can have independent positions in each context.
+If a different UUID occupies a direct path, Reader skips the old position and last volume.
+Saving the first displayed page replaces that path's direct history and artwork. A failed
+open leaves the old entry intact. Without a readable marker, Reader uses the path.
 Opening an image explicitly takes you to that image. Page names are used
 before numeric positions, so inserting earlier pages does not shift the bookmark.
 A direct opening can fall back to the nearest remaining page number when a page is removed.
@@ -65,7 +68,11 @@ available needs confirmation before it receives a fresh UUID. An unknown UUID id
 a new work even if the path was used before.
 
 Reader checks the size and last modification time of known archives and PDFs before
-reusing a previous validation. Changes that preserve both attributes can go unnoticed.
+reusing a previous validation. If either attribute changes, Reader compares the stored
+fingerprint with the current one. ZIP and CBZ use the image entries’ names, sizes and
+CRC values from the archive index. PDFs use a streaming SHA-256 digest. A timestamp
+change alone updates the cache without requiring reimport. Edits that preserve both
+attributes or the indexed checksums can go unnoticed.
 Image folders use the names and sizes of their pages. A change to a known chapter can
 require [confirmed reimport](reading.md#library). Adding a chapter preserves existing progress.
 
@@ -128,7 +135,7 @@ This is an application reset, not secure erasure of SQLite pages. No automatic d
 
 The SQLite schema version is independent of the application version. V2 starts at
 schema 5. Reader creates the full layout in one transaction. It checks the schema
-version and layout on startup and before switching profiles. Earlier development layouts
+version and all required tables and columns on startup and before switching or moving profiles. Earlier development layouts
 are incompatible and have no automatic migration. Reader enables foreign keys and WAL journaling. SQLite can create adjacent
 `-wal` and `-shm` files. Unknown versions are rejected without changing their data.
 You can continue reading without persistent storage after a database failure.

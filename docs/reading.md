@@ -217,6 +217,9 @@ Reader runs **Refresh** once at startup without showing a progress indicator. Yo
 Click **Refresh** or **Add folder…** while it runs to show the indicator and open the current report.
 After the scan finishes, either action starts a new scan with the indicator visible.
 Opening Library shows the existing shelf without starting another scan.
+Changing only the modification time of an archive or PDF does not require reimport.
+Reimport respects existing chapter ownership when import folders overlap. Changes in
+capitalization preserve reading data if the original path still resolves to the same chapter.
 
 - Reader remembers each folder you import with **Add folder…** or **Scan / refresh…** in Settings,
   including empty folders.

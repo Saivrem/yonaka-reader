@@ -18,12 +18,9 @@
     "pdf": ["Alpha/03.pdf", "Beta/07.pdf"]
   },
   "savedPages": ["1.png", "2.png", "3.png"],
-  "landscapePages": {
-    "1.png": "/motion/grid.png",
-    "2.png": "/books/samples/blue.png",
-    "3.png": "/books/samples/blue.png",
-    "4.png": "/books/samples/blue.png",
-    "5.png": "/books/samples/blue.png"
+  "spreadSamples": {
+    "wide": "/motion/grid.png",
+    "portrait": "/books/samples/blue.png"
   },
   "saved": {
     "sourceId": "Том 3/ch05.cbz",

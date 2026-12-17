@@ -17,7 +17,7 @@ final class SeriesNavigationData {
     private String emptyVolume;
     private Map<String, String> chapters;
     private Map<String, List<String>> mixed;
-    private Map<String, String> landscapePages;
+    private Map<String, String> spreadSamples;
     private String[] savedPages;
     private BookState saved;
 }

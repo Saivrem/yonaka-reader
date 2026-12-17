@@ -26,6 +26,11 @@ public final class LibraryOwnership {
         });
     }
 
+    /** Returns the owning shelf root, or null for a new chapter. Leaves the scan's spelling intact. */
+    public String ownerOf(String source) {
+        return owners.get(storedPath(source));
+    }
+
     /**
      * Preserves the actual owner of a known chapter even when an overlapping folder
      * suggests a different grouping. A new chapter follows the scanner's grouping.

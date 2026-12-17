@@ -115,8 +115,17 @@ final class LibraryReconciliation {
                     return true;
                 }
                 String stamp = rows.getString(3);
-                if (stamp != null && !stamp.equals(LibraryStamp.of(chapter))) {
+                if (stamp == null || LibraryStamp.isCurrent(chapter, stamp)) {
+                    continue;
+                }
+                String current = LibraryStamp.of(chapter);
+                if (!LibraryStamp.sameContent(stamp, current)) {
                     return true;
+                }
+                if (!stamp.equals(current)) {
+                    SqliteUtils.update(connection, """
+                            UPDATE library_chapters SET stamp=? WHERE work_id=? AND source_path=? AND stamp=?
+                            """, current, id, rows.getString(1), stamp);
                 }
             }
         }
@@ -166,6 +175,6 @@ final class LibraryReconciliation {
             throw new IOException("Location changed");
         }
         LibraryImport verified = new LibraryScanner().rescanWork(root);
-        new LibraryRebuild(connection, id, original, root).rebuild(verified, marker);
+        new LibraryRebuild(connection, id, original, Path.of(verified.getRoot())).rebuild(verified, marker);
     }
 }

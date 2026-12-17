@@ -5,6 +5,7 @@ import lombok.Getter;
 @Getter
 final class ReimportData {
     private String extra;
+    private String renamed;
     private String[] extraPages;
     private String[] reordered;
     private String[] lostBookmark;

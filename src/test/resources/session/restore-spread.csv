@@ -1,0 +1,5 @@
+Two portrait spreads after landscape,wide portrait portrait portrait portrait,false,wideOpening afterWide finalPair
+Pair between two landscapes,wide portrait portrait wide,false,wideOpening afterWide singleFour
+Three pairs between two landscapes,wide portrait portrait portrait portrait portrait portrait wide,false,wideOpening afterWide finalPair thirdPair singleEight
+Odd portrait run before a landscape,wide portrait portrait portrait wide,false,wideOpening afterWide singleFour singleFive
+Shifted pairing keeps fixed slots,portrait wide portrait portrait wide,true,shiftedCover shiftedLandscape afterLandscape shiftedFour shiftedFive

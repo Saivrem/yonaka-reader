@@ -31,6 +31,7 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
     private Path archive;
     private List<BookState> recent;
     private List<Bookmark> saved;
+    private boolean oldNameResolves;
 
     @BeforeEach
     protected final void prepareTwoChapters() throws IOException, SQLException {
@@ -40,8 +41,7 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         archive = Path.of(chapter.getSource().getPath());
         ImageTestFixtures.writeZip(root.resolve(change.getExtra()), change.getExtraPages());
         LibraryImport expanded = scan(root);
-        assertEquals(LibraryMatch.IMPORT, store().matchLibrary(expanded));
-        store().importLibrary(expanded);
+        ShelfFixture.importScanned(store(), expanded);
         LibraryChapter next = current().getChapters().getLast();
         assertNotEquals(chapter.getId(), next.getId());
         store().finishChapter(next.getId(), true);
@@ -87,6 +87,28 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         expectUnchanged(true);
     }
 
+    protected final void renameSecondChapterAndReorderFirst() throws IOException {
+        Path previous = root.resolve(change.getExtra());
+        Path renamed = root.resolve(change.getRenamed());
+        Path staged = Files.move(previous, root.resolve(previous.getFileName()));
+        Files.move(staged, renamed);
+        oldNameResolves = Files.exists(previous) && Files.isSameFile(previous, renamed);
+        changePages("reorder");
+    }
+
+    protected final void expectChapterIdentityForThisFileSystem() throws SQLException {
+        LibraryChapter chapter = current().getChapters().getLast();
+        assertEquals(root.resolve(change.getRenamed()).toString(), chapter.getSource().getPath());
+        String id = work.getChapters().getLast().getId();
+        if (!oldNameResolves) {
+            assertNotEquals(id, chapter.getId());
+            expectOnlyDirectProgress();
+            return;
+        }
+        assertEquals(id, chapter.getId());
+        expectReorderedPositions();
+    }
+
     protected final void confirmReimport() {
         store().reimportLibrary(work.getId());
     }
@@ -124,6 +146,8 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
     private void adjust(BookState expected) {
         if (work.getChapters().getFirst().getId().equals(expected.getChapterId())) {
             expected.setPageNumber(expected.getPageNumber() + 1).setPageCount(change.getReordered().length);
+        } else if (oldNameResolves && work.getChapters().getLast().getId().equals(expected.getChapterId())) {
+            expected.setSourceId(root.resolve(change.getRenamed()).toString());
         }
     }
 
@@ -149,8 +173,7 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
 
     protected final void relocateSeries() throws IOException {
         Path moved = Files.move(root, Files.createDirectory(directory.resolve(change.getDestination())).resolve(root.getFileName()));
-        assertEquals(LibraryMatch.IMPORT, store().matchLibrary(scan(moved)));
-        store().importLibrary(scan(moved));
+        ShelfFixture.importScanned(store(), scan(moved));
         assertEquals(1, store().libraryWorks().size());
         for (BookState state : recent) {
             relocate(state, moved);

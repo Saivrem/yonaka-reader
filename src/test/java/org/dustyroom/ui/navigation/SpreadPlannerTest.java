@@ -21,4 +21,11 @@ class SpreadPlannerTest extends PlannerFixture {
         assertEquals(pairAnchor(), planner.anchor(pages, selectedPortrait(), true, true, this::shape));
         expectLookups("shifted pair");
     }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/books/previous-anchor.csv")
+    void reconstructsOnlyTheNecessaryPartOfThePreviousSpread(String name, int current, int expected) {
+        assertEquals(expected, planner.previousAnchor(pages, current, this::shape));
+        expectLookups(name);
+    }
 }

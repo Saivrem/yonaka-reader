@@ -2,6 +2,7 @@ package org.dustyroom.be.persistence;
 
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.BookMarker;
+import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.utils.SqliteUtils;
 import org.apache.commons.lang3.EnumUtils;
 import org.dustyroom.be.models.direction.ReadingMode;
@@ -108,6 +109,10 @@ public final class SqliteReaderStore implements ReaderStore {
             if (!result.next()) {
                 return Optional.empty();
             }
+            if (target.getChapterId() == null
+                    && MarkerStore.replaced(result.getString("marker_id"), MarkerStore.current(target))) {
+                return Optional.empty();
+            }
             return Optional.of(readBook(result, target.getSourceId()));
         } catch (SQLException exception) {
             throw failure(exception);
@@ -135,7 +140,13 @@ public final class SqliteReaderStore implements ReaderStore {
     public Optional<String> lastVolume(String root) {
         try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.LAST_VOLUME, root);
              ResultSet row = sql.executeQuery()) {
-            return row.next() ? Optional.of(row.getString(1)) : Optional.empty();
+            String marker = LibraryPaths.localPath(root).map(BookMarker::read).orElse(null);
+            while (row.next()) {
+                if (!MarkerStore.replaced(row.getString("marker_id"), marker)) {
+                    return Optional.of(row.getString("source_path"));
+                }
+            }
+            return Optional.empty();
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -145,8 +156,10 @@ public final class SqliteReaderStore implements ReaderStore {
     public void saveBook(BookState state, boolean opened) {
         try {
             ReadingTarget target = state.getTarget();
-            SqliteUtils.inTransaction(connection, () -> {
-                Long opening = target.getChapterId() == null ? fileOpening(target) : null;
+            boolean direct = target.getChapterId() == null;
+            String marker = direct && opened ? MarkerStore.current(target) : null;
+            thumbnails.removeWithOwners(removed -> {
+                Long opening = direct ? fileOpening(target, marker, removed) : null;
                 long position;
                 try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SAVE_POSITION,
                         state.getChapterId(), opening, state.getPageId(), state.getPageNumber(), state.getPageCount(),
@@ -160,8 +173,10 @@ public final class SqliteReaderStore implements ReaderStore {
                 SqliteUtils.update(connection, ReaderSql.SHOW_RECENT, position);
             });
             // The progress transaction stands even when artwork cannot be written.
-            if (opened && target.getChapterId() == null) {
-                new MarkerStore(connection).attach(target);
+            if (opened && direct) {
+                if (marker == null) {
+                    new MarkerStore(connection).attach(target);
+                }
                 thumbnails.ensureDirect(target);
             }
         } catch (SQLException exception) {
@@ -169,18 +184,29 @@ public final class SqliteReaderStore implements ReaderStore {
         }
     }
 
-    private long fileOpening(ReadingTarget target) throws SQLException {
+    private long fileOpening(ReadingTarget target, String marker, List<String> removed) throws SQLException {
         String path = target.getSourceId();
         String root = Objects.toString(target.getOpeningRoot(), "");
         try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.FILE_ID, path, root);
              ResultSet row = sql.executeQuery()) {
             if (row.next()) {
-                return row.getLong(1);
+                String saved = row.getString("marker_id");
+                if (!MarkerStore.replaced(saved, marker)) {
+                    long id = row.getLong("id");
+                    if (saved == null && marker != null) {
+                        SqliteUtils.update(connection, "UPDATE file_openings SET marker_id=? WHERE id=?", marker, id);
+                    }
+                    return id;
+                }
+
+                // Replace the old position, Recent entry and artwork atomically on the first displayed frame.
+                removed.add(thumbnails.find(target));
+                SqliteUtils.update(connection, ReaderSql.DELETE_OPENING, path, root);
             }
         }
 
         long id;
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.OPEN_FILE, path, root);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.OPEN_FILE, path, root, marker);
              ResultSet row = sql.executeQuery()) {
             if (!row.next()) {
                 throw new SQLException("Missing file opening");

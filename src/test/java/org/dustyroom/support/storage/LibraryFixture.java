@@ -58,7 +58,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     }
 
     protected final void importSeries() {
-        store().importLibrary(selection());
+        store().importWorks(List.of(selection()));
         original = store().libraryWorks().getFirst();
         assertFalse(original.getId().isBlank());
         assertTrue(original.getAddedAt() > 0);
@@ -79,7 +79,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     }
 
     protected final void addUnrelatedWork() {
-        store().importLibrary(standalone(changes.getOverlappingSources().getLast()));
+        store().importWorks(List.of(standalone(changes.getOverlappingSources().getLast())));
         assertEquals(2, store().libraryWorks().size());
     }
 

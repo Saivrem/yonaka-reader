@@ -162,7 +162,7 @@ public abstract class MarkerFixture extends BasePersistenceTest {
     }
 
     protected final void importAndRead() {
-        store().importLibrary(standalone(directory.relativize(file).toString()));
+        store().importWorks(List.of(standalone(directory.relativize(file).toString())));
         work = store().libraryWorks().getFirst();
         shelf = book("library").setSourceId(file.toString()).setChapterId(work.getChapters().getFirst().getId());
         store().saveBook(shelf, true);

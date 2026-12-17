@@ -21,6 +21,16 @@ class ReimportTest extends ReimportFixture {
         expectReorderedPositions();
     }
 
+    @Test
+    void caseOnlyChapterRenameKeepsProgressOnlyWhenTheOldPathStillResolves() throws IOException, SQLException {
+        renameSecondChapterAndReorderFirst();
+
+        confirmReimport();
+        reopen();
+
+        expectChapterIdentityForThisFileSystem();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"bookmark", "cursor"})
     void oneMissingReferenceResetsAllChaptersButKeepsDirectReads(String lost) throws IOException, SQLException {

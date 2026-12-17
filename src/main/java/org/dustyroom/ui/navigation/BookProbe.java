@@ -38,12 +38,17 @@ public class BookProbe {
     }
 
     public static void validate(ReadingTarget target, ReaderStore store) {
-        if ((target.getChapterId() != null || target.getOpeningRoot() != null) && !isAvailable(target, store)) {
+        if ((target.getChapterId() != null || target.getOpeningRoot() != null) && !readable(target, store)) {
             throw missing();
         }
     }
 
+    /** A Recent card can resume only its own position. A fresh file selection can start a new one. */
     public static boolean isAvailable(ReadingTarget target, ReaderStore store) {
+        return readable(target, store) && (target.getChapterId() != null || store.book(target).isPresent());
+    }
+
+    private static boolean readable(ReadingTarget target, ReaderStore store) {
         if (target.getChapterId() != null) {
             return store.librarySource(target.getChapterId())
                     .filter(source -> source.getPath().equals(target.getSourceId()))

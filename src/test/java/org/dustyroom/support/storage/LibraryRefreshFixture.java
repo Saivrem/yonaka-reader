@@ -77,7 +77,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         prepareRemovedWork();
         LibraryWork series = importSeries(data.getSeries());
         store().updateLibrary(series.getId(), data.getRenamedTitle(), "", null);
-        store().importLibrary(standalone(data.getSibling()));
+        store().importWorks(List.of(standalone(data.getSibling())));
         importSeries(data.getImages());
         expectOwners(data.getAdditionalOwners());
         visible = store().libraryWorks();
@@ -87,7 +87,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     protected final void prepareRemovedWork() {
-        store().importLibrary(standalone(data.getVisible()));
+        store().importWorks(List.of(standalone(data.getVisible())));
         visible = store().libraryWorks();
         assertEquals(1, visible.size());
 
@@ -120,7 +120,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         List<String> works = File.separatorChar == '/' ? data.getWindowsWorks() : data.getUnixWorks();
         for (String path : works) {
             LibrarySource source = new LibrarySource(path, path, false);
-            store().importLibrary(new LibraryImport(path, path, List.of(source)));
+            store().importWorks(List.of(new LibraryImport(path, path, List.of(source))));
             owners.put(path, path);
         }
         addLocalWork();
@@ -135,7 +135,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     private void addLocalWork() {
-        store().importLibrary(standalone(data.getVisible()));
+        store().importWorks(List.of(standalone(data.getVisible())));
         String path = absolute(data.getVisible());
         owners.put(path, path);
     }
@@ -156,7 +156,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         Path folder = directory.resolve(data.getVisible()).getParent();
         Files.createDirectories(folder);
         writeUserBook(data.getVisible());
-        store().importLibrary(standalone(data.getVisible()));
+        store().importWorks(List.of(standalone(data.getVisible())));
         visible = store().libraryWorks();
 
         Path target = Files.move(folder, directory.resolve(data.getRenamedTitle()));

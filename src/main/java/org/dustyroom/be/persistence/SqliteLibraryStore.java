@@ -93,7 +93,7 @@ final class SqliteLibraryStore implements LibraryStore {
         return new LibraryRefresh(folders, unreadable, owners);
     }
 
-    private static void readOwners(Statement sql, Map<String, String> owners) throws SQLException {
+    static void readOwners(Statement sql, Map<String, String> owners) throws SQLException {
         try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_OWNERS)) {
             while (rows.next()) {
                 owners.put(rows.getString(1), rows.getString(2));
@@ -352,7 +352,7 @@ final class SqliteLibraryStore implements LibraryStore {
                         source.getPath(),
                         source.getTitle(),
                         source.isDirectory(),
-                        LibraryPaths.localPath(source.getPath()).map(LibraryStamp::of).orElse(null));
+                        LibraryStamp.forChapter(source));
             }
             sql.executeBatch();
         }

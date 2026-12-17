@@ -14,6 +14,7 @@ final class BackgroundImportData {
     private String description;
     private BookState progress;
     private String page;
+    private String newPage;
     private List<String> archives;
     private String empty;
     private String additional;

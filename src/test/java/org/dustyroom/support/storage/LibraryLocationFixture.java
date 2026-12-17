@@ -70,8 +70,7 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
 
     private void importBook() throws IOException {
         LibraryImport selection = new LibraryScanner().rescanWork(root);
-        assertEquals(LibraryMatch.IMPORT, store().matchLibrary(selection));
-        store().importLibrary(selection);
+        ShelfFixture.importScanned(store(), selection);
     }
 
     protected final void moveBookWithMarker() throws IOException {

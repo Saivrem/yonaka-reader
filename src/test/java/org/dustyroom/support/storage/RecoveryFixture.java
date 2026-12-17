@@ -3,15 +3,12 @@ package org.dustyroom.support.storage;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.persistence.RecoverableReaderStore;
 import org.dustyroom.be.persistence.SqliteReaderStore;
-import org.dustyroom.be.persistence.schema.SqlitePragmas;
-import org.dustyroom.be.utils.SqliteUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -31,19 +28,15 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
     private void saveCurrentData() throws IOException {
         BookState saved = book("reset");
         bookFile = writeUserBook(saved.getSourceId());
-        store().importLibrary(standalone(saved.getSourceId()));
+        store().importWorks(List.of(standalone(saved.getSourceId())));
         assertEquals(1, store().libraryWorks().getFirst().getChapters().size());
         store().saveBook(saved.setSourceId(bookFile.toString()), true);
         closeStore();
     }
 
-    protected final void unknownReaderVersion(int version) throws IOException, SQLException {
+    protected final void incompatibleDatabase(String change) throws IOException, SQLException {
         saveCurrentData();
-        try (Connection connection = SqliteUtils.connect(database);
-             Statement statement = connection.createStatement()) {
-            statement.execute(SqlitePragmas.schemaVersion(version));
-        }
-        original = Files.readAllBytes(database);
+        original = ProfileFixture.changeLayout(database, change);
     }
 
     protected final void unreadableDatabase() throws IOException {

@@ -1,38 +1,115 @@
 package org.dustyroom.be.library;
 
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.utils.FileUtils;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Enumeration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
-/** Cheap evidence of a change. Never used to establish identity on its own. */
+/** Evidence of a layout or content change. Never used to establish identity on its own. */
 @UtilityClass
 public class LibraryStamp {
+    /** The fast path must never open a previously validated document. */
+    public static boolean isCurrent(Path file, String saved) {
+        if (saved == null) {
+            return false;
+        }
+        try {
+            BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class, NOFOLLOW_LINKS);
+            return attributes.isRegularFile() && saved.startsWith(prefix(attributes));
+        } catch (IOException | SecurityException unavailable) {
+            return false;
+        }
+    }
+
+    private static String prefix(BasicFileAttributes attributes) {
+        return attributes.size() + ":" + attributes.lastModifiedTime().toMillis() + ":";
+    }
+
+    public static boolean sameContent(String saved, String current) {
+        if (current == null) {
+            return false;
+        }
+        return saved.substring(saved.lastIndexOf(':') + 1).equals(current.substring(current.lastIndexOf(':') + 1));
+    }
+
+    /** Recheck file attributes before committing a fingerprint prepared during discovery. */
+    public static String forChapter(LibrarySource source) {
+        Path path = LibraryPaths.localPath(source.getPath()).orElse(null);
+        if (path == null) {
+            return null;
+        }
+        String saved = source.getStamp();
+        return isCurrent(path, saved) ? saved : of(path);
+    }
+
     public static String of(Path source) {
         try {
             BasicFileAttributes attributes = Files.readAttributes(source, BasicFileAttributes.class, NOFOLLOW_LINKS);
             if (attributes.isRegularFile()) {
-                return attributes.size() + ":" + attributes.lastModifiedTime().toMillis();
+                return prefix(attributes) + documentDigest(source);
             }
             if (attributes.isDirectory()) {
                 return imageLayout(source);
             }
-        } catch (IOException | UncheckedIOException | SecurityException ignored) {
+        } catch (IOException | UncheckedIOException | SecurityException | IllegalArgumentException ignored) {
             // A failed stat cannot justify a cache hit or a destructive change.
         }
         return null;
+    }
+
+    private static MessageDigest newDigest() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    /** ZIP already indexes its entries and their checksums. A PDF needs a streaming digest. */
+    private static String documentDigest(Path file) throws IOException {
+        MessageDigest digest = newDigest();
+        if (FileUtils.isZipFile.test(file.toFile())) {
+            try (ZipFile zip = new ZipFile(file.toFile())) {
+                Enumeration<? extends ZipEntry> entries = zip.entries();
+                while (entries.hasMoreElements()) {
+                    ZipEntry entry = entries.nextElement();
+                    if (!entry.isDirectory() && FileUtils.isSupportedImage(entry.getName())) {
+                        update(digest, entry.getName(), entry.getSize());
+                        update(digest, "crc", entry.getCrc());
+                    }
+                }
+            }
+        } else {
+            try (DigestOutputStream output = new DigestOutputStream(OutputStream.nullOutputStream(), digest)) {
+                Files.copy(file, output);
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static void update(MessageDigest digest, String name, long value) {
+        digest.update(name.getBytes(StandardCharsets.UTF_8));
+        digest.update((byte) 0);
+        digest.update(Long.toString(value).getBytes(StandardCharsets.UTF_8));
+        digest.update((byte) 0);
     }
 
     private static String imageLayout(Path directory) throws IOException {
@@ -43,17 +120,9 @@ public class LibraryStamp {
                     .sorted()
                     .toList();
         }
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException(error);
-        }
+        MessageDigest digest = newDigest();
         for (Path file : images) {
-            digest.update(file.getFileName().toString().getBytes(StandardCharsets.UTF_8));
-            digest.update((byte) 0);
-            digest.update(Long.toString(Files.size(file)).getBytes(StandardCharsets.UTF_8));
-            digest.update((byte) 0);
+            update(digest, file.getFileName().toString(), Files.size(file));
         }
         return HexFormat.of().formatHex(digest.digest());
     }

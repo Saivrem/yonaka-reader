@@ -59,7 +59,7 @@ public interface LibraryStore {
         throw unavailable();
     }
 
-    /** File attributes from the last successful validation, keyed by absolute chapter path. */
+    /** Document attributes and fingerprints from the last successful validation, keyed by absolute chapter path. */
     default Map<String, String> libraryStamps() {
         return Map.of();
     }
@@ -81,10 +81,6 @@ public interface LibraryStore {
     /** Rebuild a changed work after explicit confirmation. */
     default void reimportLibrary(String id) {
         throw unavailable();
-    }
-
-    default void importLibrary(LibraryImport selection) {
-        importWorks(List.of(selection));
     }
 
     /**

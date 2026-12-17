@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.session;
 
+import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.models.direction.Direction;
 import org.dustyroom.be.models.library.LibraryImport;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.dustyroom.support.storage.ShelfFixture.importScanned;
 import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
@@ -48,6 +50,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     private Path firstVolume;
     private Path secondVolume;
     private BookState captured;
+    private List<String> spreadOrder;
     protected AsyncViewerSession reader;
 
     private static SeriesNavigationData series() {
@@ -128,6 +131,22 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         ImageTestFixtures.writeImage(work, data.getCover());
     }
 
+    protected final void replaceSeriesAfterReadingTwoVolumes() {
+        openSeriesFolder();
+        expectChapter("first");
+        reader.last();
+        expectLastPage("first");
+        rememberPosition();
+        reader.nextVolume();
+        expectChapter("fourth");
+        reader.last();
+        expectLastPage("fourth");
+        rememberPosition();
+        reader.unload();
+        tasks.drain();
+        assertTrue(BookMarker.replace(work, BookMarker.read(work)));
+    }
+
     protected final void emptySavedImageVolume() throws IOException {
         List<String> volumes = data.getMixed().get("images");
         firstVolume = work.resolve(volumes.getFirst());
@@ -169,34 +188,45 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         assertNull(frame().getOpeningRoot());
     }
 
-    protected final void reopenAfterLandscape() throws IOException {
+    protected final void readSpreads(String layout, boolean shifted, String spreads) throws IOException {
         Path archive = chapter("first");
         Map<String, byte[]> pages = new LinkedHashMap<>();
-        data.getLandscapePages().forEach((page, sample) -> pages.put(page, bytes(sample)));
+        for (String sample : layout.split(" ")) {
+            pages.put((pages.size() + 1) + ".png", bytes(data.getSpreadSamples().get(sample)));
+        }
         ImageTestFixtures.writeZip(archive, pages);
         reader.configureDefaults(ReaderSettings.defaults().setDefaultTwoPageMode(true));
         reader.open(archive.toFile());
-        expectPage(archive, "wideOpening");
-        reader.next();
-        expectSpreadAfterLandscape();
-        reader.next();
-        expectPage(archive, "finalPair");
+        if (shifted) {
+            reader.shiftPairing();
+        }
+
+        spreadOrder = List.of(spreads.split(" "));
+        expectPage(archive, spreadOrder.getFirst());
+        for (String spread : spreadOrder.subList(1, spreadOrder.size())) {
+            reader.next();
+            expectPage(archive, spread);
+        }
+    }
+
+    protected final void reopenCurrentSpread() {
+        Path archive = chapter("first");
         rememberPosition();
         reader.unload();
 
         reader.open(archive.toFile());
-        expectPage(archive, "finalPair");
+        expectPage(archive, spreadOrder.getLast());
     }
 
-    protected final void expectSpreadAfterLandscape() {
-        expectPage(chapter("first"), "afterWide");
+    protected final void expectPreviousSpread() {
+        expectPage(chapter("first"), spreadOrder.get(spreadOrder.size() - 2));
     }
 
     protected final void importSeries() throws IOException {
         LibraryScanner scanner = new LibraryScanner();
         scanner.scan(work.getParent(), () -> false, event -> {
             if (event.getAccepted() != null) {
-                store().importLibrary(event.getAccepted());
+                importScanned(store(), event.getAccepted());
             }
         });
     }
@@ -216,7 +246,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
 
     private void registerArchive(String name) {
         LibrarySource source = new LibrarySource(work.resolve(name).toString(), name, false);
-        store().importLibrary(new LibraryImport(work.toString(), data.getWork(), List.of(source)));
+        store().importWorks(List.of(new LibraryImport(work.toString(), data.getWork(), List.of(source))));
     }
 
     protected final void openFlatBook() throws IOException {
@@ -259,7 +289,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
                 chapters.add(new LibrarySource(work.resolve(name).toString(), name, group.getKey().equals("images")));
             }
         }
-        store().importLibrary(new LibraryImport(work.toString(), data.getWork(), chapters));
+        store().importWorks(List.of(new LibraryImport(work.toString(), data.getWork(), chapters)));
         openPair(data.getMixed().get(format));
     }
 

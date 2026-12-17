@@ -38,11 +38,21 @@ public class ReaderSchema {
         SqliteUtils.inTransaction(connection, () -> create(connection));
     }
 
-    /** Reject incomplete or foreign layouts before selecting a profile, even if their pragma matches. */
+    /** Check every required table and column before opening or selecting a profile. */
     public static void verifyLayout(Statement sql) throws SQLException {
         try (ResultSet ignored = sql.executeQuery("""
-                SELECT w.marker_id,w.repair_root,c.stamp,f.marker_id,m.thumbnail_id
-                FROM library_works w,library_chapters c,file_openings f,metadata m LIMIT 0
+                SELECT s.key,s.value,d.id,d.path,
+                       w.id,w.root,w.added_at,w.marker_id,w.repair_root,
+                       c.id,c.work_id,c.source_path,c.title,c.directory,c.finished,c.stamp,
+                       f.id,f.source_path,f.root,f.marker_id,
+                       m.work_id,m.opening_id,m.title,m.description,m.thumbnail_id,
+                       p.id,p.chapter_id,p.opening_id,p.page_id,p.page_number,p.page_count,
+                       p.two_page,p.reading_mode,p.shifted_pairing,p.updated_at,r.position_id,
+                       b.id,b.name,b.work_path,b.work_title,b.source_id,b.chapter_id,b.opening_root,
+                       b.page_id,b.page_number,b.page_count,b.two_page,b.reading_mode,b.shifted_pairing
+                FROM settings s,root_directories d,library_works w,library_chapters c,file_openings f,
+                     metadata m,reading_positions p,recent r,bookmarks b
+                LIMIT 0
                 """)) {
             // Preparing the projection checks the required columns without touching any rows.
         }

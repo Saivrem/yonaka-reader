@@ -133,6 +133,17 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     }
 
     @Test
+    void anotherSeriesAtTheSamePathStartsOnTheFirstPageOfEachVolume() {
+        replaceSeriesAfterReadingTwoVolumes();
+
+        openSeriesFolder();
+
+        expectChapter("first");
+        reader.nextVolume();
+        expectChapter("fourth");
+    }
+
+    @Test
     void reopeningAFolderSkipsTheSavedImageVolumeWhenItHasLostItsPages() throws IOException {
         emptySavedImageVolume();
 
@@ -153,13 +164,16 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         expectBookBoundary(reader::nextVolume, "bookEnd");
     }
 
-    @Test
-    void returningFromARestoredSpreadRespectsTheEarlierLandscape() throws IOException {
-        reopenAfterLandscape();
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/restore-spread.csv")
+    void previousRestoresTheLastSpreadBeforeReopening(String name, String pages, boolean shifted, String spreads)
+            throws IOException {
+        readSpreads(pages, shifted, spreads);
+        reopenCurrentSpread();
 
         reader.previous();
 
-        expectSpreadAfterLandscape();
+        expectPreviousSpread();
     }
 
     @Test
