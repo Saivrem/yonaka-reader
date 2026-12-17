@@ -5,8 +5,7 @@
     "four": ["one", "two", "three", "four"],
     "five": ["one", "two", "three", "four", "five"],
     "expanded": ["inserted", "one", "two", "three"],
-    "cover": ["cover", "wide", "portrait"],
-    "landscape": ["wide", "portrait"],
+    "landscape": ["wide", "one", "two", "three", "four"],
     "animated": ["one.gif", "two.gif", "three.png"],
     "broken": ["broken-page"],
     "badPreview": ["one", "two", "bad"],
@@ -32,12 +31,12 @@
   "positions": {
     "folder": {"pageNumber":2, "pageCount":2, "readingMode":"MANGA"},
     "bookmark": {"pageId":"2.png", "pageNumber":1, "pageCount":3, "twoPageMode":false, "shiftedPairing":true, "readingMode":"COMICS"},
-    "beforeInsertion": {"sourceId":"expanded", "pageId":"two", "pageNumber":2, "pageCount":3, "twoPageMode":true, "readingMode":"COMICS"},
-    "afterInsertion": {"sourceId":"expanded", "pageId":"two", "pageNumber":3, "pageCount":4, "twoPageMode":true, "readingMode":"COMICS"},
-    "removedPage": {"sourceId":"pair", "pageId":"deleted", "pageNumber":50, "pageCount":100, "readingMode":"MANGA"},
-    "nextChapter": {"sourceId":"trilogy", "pageId":"two", "pageNumber":2, "pageCount":3, "readingMode":"MANGA"},
-    "missing": {"sourceId":"missing.zip", "pageId":"p", "pageNumber":2, "pageCount":5, "readingMode":"COMICS"},
-    "earlier": {"sourceId":"missing.zip", "pageId":"p", "pageNumber":1, "pageCount":5, "readingMode":"MANGA"}
+    "beforeInsertion": {"target":{"sourceId":"expanded"}, "pageId":"two", "pageNumber":2, "pageCount":3, "twoPageMode":true, "readingMode":"COMICS"},
+    "afterInsertion": {"target":{"sourceId":"expanded"}, "pageId":"two", "pageNumber":3, "pageCount":4, "twoPageMode":true, "readingMode":"COMICS"},
+    "removedPage": {"target":{"sourceId":"pair"}, "pageId":"deleted", "pageNumber":50, "pageCount":100, "readingMode":"MANGA"},
+    "nextChapter": {"target":{"sourceId":"trilogy"}, "pageId":"two", "pageNumber":2, "pageCount":3, "readingMode":"MANGA"},
+    "missing": {"target":{"sourceId":"missing.zip"}, "pageId":"p", "pageNumber":2, "pageCount":5, "readingMode":"COMICS"},
+    "earlier": {"target":{"sourceId":"missing.zip"}, "pageId":"p", "pageNumber":1, "pageCount":5, "readingMode":"MANGA"}
   },
   "spreads": {
     "bookmark": {"firstPage":2, "lastPage":2, "twoPageMode":false, "shiftedPairing":true, "readingMode":"COMICS"},
@@ -48,6 +47,7 @@
     "wideOpening": {"firstPage":1, "lastPage":1, "twoPageMode":true, "shiftedPairing":false, "readingMode":"MANGA"},
     "afterWide": {"firstPage":2, "lastPage":3, "twoPageMode":true, "shiftedPairing":false, "readingMode":"MANGA"},
     "finalPair": {"firstPage":4, "lastPage":5, "twoPageMode":true, "shiftedPairing":false, "readingMode":"MANGA"},
+    "shiftedFinalPair": {"firstPage":4, "lastPage":5, "twoPageMode":true, "shiftedPairing":true, "readingMode":"MANGA"},
     "thirdPair": {"firstPage":6, "lastPage":7, "twoPageMode":true, "shiftedPairing":false, "readingMode":"MANGA"},
     "singleThree": {"firstPage":3, "lastPage":3, "twoPageMode":true, "shiftedPairing":false, "readingMode":"MANGA"},
     "singleFour": {"firstPage":4, "lastPage":4, "twoPageMode":true, "shiftedPairing":false, "readingMode":"MANGA"},
@@ -73,7 +73,7 @@
     "reloaded": [2,1],
     "stalePrefetch": [1,1,0],
     "currentPrefetch": [1,1,1],
-    "landscapeOnly": [1,0],
+    "landscapeOnly": [1,0,0,0,0],
     "originalCached": [1,0]
   },
   "callbacks": {
@@ -109,9 +109,8 @@
     "pairSecond": "pair - two",
     "replacement": "single - only",
     "pairFirst": "pair - one",
-    "portraits": "trilogy - one + two",
+    "portraits": "landscape - one + two",
     "wide": "landscape - wide",
-    "portrait": "landscape - portrait",
     "lastGood": "damaged - good"
   },
   "volumes": ["1.zip", "2.cbz"],

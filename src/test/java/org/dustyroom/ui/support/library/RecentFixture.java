@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.library;
 
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
@@ -26,7 +27,7 @@ public abstract class RecentFixture extends SwingFixture {
     private final RecentData data = json("/ui/recent.json", RecentData.class);
     private final RecentSeries series = RecentSeries.load();
     private final List<ReadingTarget> opened = new ArrayList<>();
-    private final List<List<ReadingTarget>> removed = new ArrayList<>();
+    private final List<List<BookSelection>> removed = new ArrayList<>();
     private RecentBooksPanel panel;
     private JButton title;
 
@@ -68,7 +69,7 @@ public abstract class RecentFixture extends SwingFixture {
             panel.showBooks(List.of());
             assertTrue(Components.find(panel, JButton.class).findAny().isEmpty());
             assertEquals(data.getBookTargets(), opened);
-            assertEquals(List.of(data.getBookTargets()), removed);
+            expectRemoved(data.getBookTargets());
         });
     }
 
@@ -147,6 +148,14 @@ public abstract class RecentFixture extends SwingFixture {
         });
     }
 
+    private void expectRemoved(List<ReadingTarget> targets) {
+        List<BookSelection> selections = targets
+                .stream()
+                .map(target -> new BookSelection(target, null))
+                .toList();
+        assertEquals(List.of(selections), removed);
+    }
+
     private void remove(String label, List<ReadingTarget> expected) {
         JButton trash = Components.find(panel, JButton.class)
                 .filter(button -> label.equals(button.getToolTipText()))
@@ -154,7 +163,7 @@ public abstract class RecentFixture extends SwingFixture {
                 .orElseThrow(() -> new AssertionError(label));
         assertEquals(label, trash.getAccessibleContext().getAccessibleName());
         trash.doClick(0);
-        assertEquals(List.of(expected), removed);
+        expectRemoved(expected);
         assertTrue(opened.isEmpty(), opened::toString);
     }
 }

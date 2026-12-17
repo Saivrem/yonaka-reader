@@ -52,11 +52,9 @@ public final class RecentGroupCase {
         return chapters
                 .stream()
                 .map(this::target)
-                .map(target -> new BookState(target.getSourceId(), position.getPageId(), position.getPageNumber(),
+                .map(target -> new BookState(target, position.getPageId(), position.getPageNumber(),
                         position.getPageCount(), position.isTwoPageMode(), position.getReadingMode())
-                        .setShiftedPairing(position.isShiftedPairing())
-                        .setChapterId(target.getChapterId())
-                        .setOpeningRoot(target.getOpeningRoot()))
+                        .setShiftedPairing(position.isShiftedPairing()))
                 .toList();
     }
 

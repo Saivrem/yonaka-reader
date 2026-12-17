@@ -6,6 +6,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -72,6 +73,18 @@ class MarkerStoreTest extends MarkerFixture {
         assertMarkersGone();
     }
 
+    @ParameterizedTest(name = "failure during {0}")
+    @ValueSource(strings = {"update", "commit"})
+    void aFailedCopyAssignmentLeavesTheMarkerAndProgressReadyForRetry(String phase) throws IOException, SQLException {
+        readCopiedDocument();
+
+        failCopyAssignment(phase);
+        assertOriginalCopyIdentity();
+        confirmCopyAndRemoveShelfEntry();
+
+        assertNewDirectIdentity();
+    }
+
     @Test
     void deletingAnOfflineEntryLeavesItsFilesAlone() throws IOException {
         writeKnownMarker();
@@ -106,9 +119,22 @@ class MarkerStoreTest extends MarkerFixture {
         useDirectSpelling(spelling);
         writeKnownMarker();
         importAndRead();
+        openDirect();
         loseMarker();
 
+        resumeWithoutWritableMarker();
+
+        assertMarkersGone();
+    }
+
+    @Test
+    void replacingADocumentAlsoClearsItsPreviousFilesystemSpelling() throws IOException {
+        useDirectSpelling(alternateSpelling());
+        writeKnownMarker();
         openDirect();
+
+        replaceViaOriginalSpelling();
+        forgetDocument();
 
         assertMarkersGone();
     }

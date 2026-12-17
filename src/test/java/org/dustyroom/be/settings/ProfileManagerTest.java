@@ -6,6 +6,7 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -84,15 +85,16 @@ class ProfileManagerTest extends ProfileFixture {
         assertBothCoversIntact();
     }
 
-    @Test
+    @ParameterizedTest(name = "redirected {0}")
+    @ValueSource(strings = {"database", "thumbnails"})
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
-    void refusesToMoveThumbnailsFromASymbolicLink() throws IOException {
+    void refusesToMoveLinkedProfileData(String part) throws IOException {
         createIllustratedProfile();
-        redirectThumbnails();
+        redirectProfilePart(part);
 
         assertThrows(IOException.class, this::moveProfile);
 
-        assertCoverRolledBack();
+        assertProfileUnmoved();
     }
 
     @Test

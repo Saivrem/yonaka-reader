@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.session;
 
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
@@ -30,8 +31,8 @@ final class SessionStore implements ReaderStore {
     }
 
     @Override
-    public void removeRecent(List<ReadingTarget> targets) {
-        targets.forEach(books::remove);
+    public void removeRecent(List<BookSelection> selections) {
+        selections.forEach(selection -> books.remove(selection.getTarget()));
     }
 
     @Override
@@ -52,12 +53,13 @@ final class SessionStore implements ReaderStore {
     }
 
     @Override
-    public void saveBook(BookState state, boolean opened) {
+    public String saveBook(BookState state, String expectedMarker, boolean opened) {
         assertFalse(closed, "Saved progress after closing store");
         if (unavailable) {
             throw new IllegalStateException("read only");
         }
         books.put(state.getTarget(), state);
+        return expectedMarker;
     }
 
     @Override

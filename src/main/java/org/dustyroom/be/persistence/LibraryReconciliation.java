@@ -7,6 +7,7 @@ import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryMatch;
+import org.dustyroom.be.persistence.schema.LibrarySql;
 import org.dustyroom.be.utils.SqliteUtils;
 
 import java.io.IOException;
@@ -59,6 +60,10 @@ final class LibraryReconciliation {
             if (marker == null && known != null && !BookMarker.missing(root)) {
                 return LibraryMatch.DEFER;
             }
+            boolean pending = row.getString("repair_root") != null;
+            if (pending && original.equals(root) && hasDisplacedChapters(id, root)) {
+                return LibraryMatch.BROKEN;
+            }
             if (changed(id, original, root)) {
                 if (marker == null && known != null) {
                     // A genuinely different, unmarked book has replaced a former occupant.
@@ -69,10 +74,19 @@ final class LibraryReconciliation {
             }
             if (!original.equals(root)) {
                 new LibraryRebuild(connection, id, original, root).move(marker);
-            } else if (row.getString("repair_root") != null || !Objects.equals(marker, known)) {
-                SqliteUtils.update(connection, "UPDATE library_works SET repair_root=NULL,marker_id=? WHERE id=?", marker, id);
+            } else if (!Objects.equals(marker, known)) {
+                new MarkerStore(connection).attach(id, root, known, marker);
+            } else if (pending) {
+                SqliteUtils.update(connection, "UPDATE library_works SET repair_root=NULL WHERE id=?", id);
             }
             return LibraryMatch.IMPORT;
+        }
+    }
+
+    private boolean hasDisplacedChapters(String id, Path root) throws SQLException {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.DISPLACED_WORKS, id, root.toString());
+             ResultSet rows = sql.executeQuery()) {
+            return rows.next();
         }
     }
 

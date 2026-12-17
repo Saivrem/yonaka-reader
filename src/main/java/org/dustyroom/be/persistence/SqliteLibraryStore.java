@@ -3,7 +3,6 @@ package org.dustyroom.be.persistence;
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.BookIdentity;
-import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.library.LibraryStore;
@@ -269,14 +268,12 @@ final class SqliteLibraryStore implements LibraryStore {
     }
 
     private void attachMarker(LibraryWork work) {
-        String marker = LibraryPaths.localPath(work.getRoot()).map(BookMarker::ensure).orElse(null);
-        if (marker == null) {
+        Path root = LibraryPaths.localPath(work.getRoot()).orElse(null);
+        if (root == null) {
             return;
         }
         try {
-            SqliteUtils.update(connection, "UPDATE library_works SET marker_id=? WHERE id=? AND marker_id IS NULL",
-                    marker, work.getId());
-            work.setMarkerId(marker);
+            work.setMarkerId(new MarkerStore(connection).attach(work.getId(), root, null, null));
         } catch (SQLException exception) {
             throw failure(exception);
         }

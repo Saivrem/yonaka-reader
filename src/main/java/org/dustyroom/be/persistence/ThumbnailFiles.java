@@ -8,7 +8,9 @@ import java.io.InputStream;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -43,9 +45,31 @@ public final class ThumbnailFiles {
         return Files.isDirectory(folder, NOFOLLOW_LINKS);
     }
 
-    boolean contains(String id) {
+    private boolean contains(String id) {
         return id != null && ID.matcher(id).matches() && available()
                 && Files.isRegularFile(folder.resolve(id + EXTENSION), NOFOLLOW_LINKS);
+    }
+
+    /** Missing or empty artwork can be recreated. An unreadable custom cover must be left intact. */
+    boolean needsGeneration(String id) {
+        if (id == null) {
+            return true;
+        }
+        if (!ID.matcher(id).matches()) {
+            return false;
+        }
+        if (!available()) {
+            return Files.notExists(folder, NOFOLLOW_LINKS);
+        }
+        try {
+            BasicFileAttributes file = Files.readAttributes(folder.resolve(id + EXTENSION),
+                    BasicFileAttributes.class, NOFOLLOW_LINKS);
+            return file.isRegularFile() && file.size() == 0;
+        } catch (NoSuchFileException missing) {
+            return true;
+        } catch (IOException unavailable) {
+            return false;
+        }
     }
 
     BufferedImage read(String id) {

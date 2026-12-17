@@ -1,5 +1,6 @@
 package org.dustyroom.be.models.view;
 
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import lombok.*;
 import lombok.experimental.Accessors;
@@ -25,12 +26,11 @@ public final class ViewerFrame {
     private boolean shiftedPairing;
     private ReadingMode readingMode;
     private PageKey pageKey;
-    private String chapterId;
-    private String openingRoot;
+    private BookSelection selection;
 
     public BookState bookState() {
-        return new BookState(pageKey.sourceId(), pageKey.pageId(), firstPage, pageCount, twoPageMode, readingMode)
-                .setShiftedPairing(shiftedPairing).setChapterId(chapterId).setOpeningRoot(openingRoot);
+        return new BookState(selection.getTarget(), pageKey.pageId(), firstPage, pageCount, twoPageMode, readingMode)
+                .setShiftedPairing(shiftedPairing);
     }
 
     @Builder

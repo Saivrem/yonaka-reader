@@ -14,7 +14,6 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Enumeration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Stream;
@@ -87,15 +86,12 @@ public class LibraryStamp {
     private static String documentDigest(Path file) throws IOException {
         MessageDigest digest = newDigest();
         if (FileUtils.isZipFile.test(file.toFile())) {
-            try (ZipFile zip = new ZipFile(file.toFile())) {
-                Enumeration<? extends ZipEntry> entries = zip.entries();
-                while (entries.hasMoreElements()) {
-                    ZipEntry entry = entries.nextElement();
-                    if (!entry.isDirectory() && FileUtils.isSupportedImage(entry.getName())) {
-                        update(digest, entry.getName(), entry.getSize());
-                        update(digest, "crc", entry.getCrc());
-                    }
-                }
+            try (ZipFile zip = new ZipFile(file.toFile());
+                 Stream<? extends ZipEntry> entries = FileUtils.sortedImages(zip)) {
+                entries.forEachOrdered(entry -> {
+                    update(digest, entry.getName(), entry.getSize());
+                    update(digest, "crc", entry.getCrc());
+                });
             }
         } else {
             try (DigestOutputStream output = new DigestOutputStream(OutputStream.nullOutputStream(), digest)) {

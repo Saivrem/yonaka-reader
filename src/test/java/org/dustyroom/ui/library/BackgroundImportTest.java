@@ -7,6 +7,7 @@ import org.dustyroom.ui.support.library.BackgroundImportReport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -103,6 +104,31 @@ class BackgroundImportTest extends BackgroundImportFixture {
         checkRetainedSeries();
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/ui/background-move-conflict.csv")
+    void aKnownMarkerTakesPriorityOverThePreviousOccupant(String name, boolean additional) throws IOException {
+        moveOverExistingChapter(additional);
+
+        refresh();
+        checkRetainedSeries();
+        refresh();
+        checkRetainedSeries();
+
+        reimportDisplacedParent();
+        refresh();
+        checkRetainedSeries();
+    }
+
+    @Test
+    void refreshingAMissingShelfMarkerPreservesDirectReadsOfTheSameBook() {
+        importFolder();
+        readFolderAndLoseMarker();
+
+        refresh();
+
+        checkRenewedMarker();
+    }
+
     @Test
     void refreshFlagsTheWholeSeriesWhenAChapterWasRenamed() throws IOException {
         importFolder();
@@ -125,10 +151,11 @@ class BackgroundImportTest extends BackgroundImportFixture {
         checkUnchangedDocuments();
     }
 
-    @Test
-    void refreshAcceptsUnchangedArchiveAndPdfWithNewTimestampsAndCachesThem() throws IOException, SQLException {
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"timestamps only", "repacked"})
+    void refreshCachesUnchangedDocuments(String change) throws IOException, SQLException {
         importDocuments();
-        touchDocuments();
+        updateUnchangedDocuments(change);
 
         refresh();
 
@@ -138,10 +165,11 @@ class BackgroundImportTest extends BackgroundImportFixture {
         checkUnchangedDocuments();
     }
 
-    @Test
-    void refreshDetectsARenamedPageInAnArchiveOfTheSameSize() throws IOException {
+    @ParameterizedTest(name = "{0} page")
+    @ValueSource(strings = {"renamed", "repainted"})
+    void refreshDetectsAChangedPageInAnArchiveOfTheSameSize(String change) throws IOException {
         importDocuments();
-        changeArchiveKeepingItsSize();
+        changeArchiveKeepingItsSize(change);
 
         refresh();
 

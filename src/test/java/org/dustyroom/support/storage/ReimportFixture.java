@@ -7,6 +7,7 @@ import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,13 +66,13 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
 
     private void saveOtherPage(LibraryChapter chapter, boolean second) {
         BookState state = store().book(current().getChapters().getFirst().getTarget()).orElseThrow()
-                .setSourceId(chapter.getSource().getPath()).setChapterId(chapter.getId())
+                .setTarget(chapter.getTarget())
                 .setPageNumber(1).setPageId(change.getExtraPages()[0]);
         if (second) {
             state.setPageCount(change.getExtraPages().length);
-            store().saveBook(state, true);
+            saveOpening(state);
         }
-        store().addBookmark(change.getBookmark(), store().bookmarkWork(state.getTarget()), state);
+        saveBookmark(change.getBookmark(), store().bookmarkWork(state.getTarget()), state);
     }
 
     protected final void changePages(String reason) throws IOException {
@@ -130,24 +131,25 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         for (LibraryChapter chapter : result.getChapters()) {
             assertTrue(store().book(chapter.getTarget()).isEmpty());
         }
-        assertEquals(recent.stream().filter(state -> state.getChapterId() == null).toList(), store().recentBooks(20).getBooks());
-        assertEquals(saved.stream().filter(bookmark -> bookmark.state().getChapterId() == null).toList(), store().bookmarks());
+        assertEquals(recent.stream().filter(state -> state.getTarget().getChapterId() == null).toList(), store().recentBooks(20).getBooks());
+        assertEquals(saved.stream().filter(bookmark -> bookmark.getState().getTarget().getChapterId() == null).toList(), store().bookmarks());
     }
 
     protected final void expectReorderedPositions() throws SQLException {
         LibraryWork result = assertMetadata();
         assertEquals(work.getCompleted(), result.getCompleted());
         recent.forEach(this::adjust);
-        saved.forEach(bookmark -> adjust(bookmark.state()));
+        saved.forEach(bookmark -> adjust(bookmark.getState()));
         assertEquals(saved, store().bookmarks());
         assertEquals(recent, store().recentBooks(20).getBooks());
     }
 
     private void adjust(BookState expected) {
-        if (work.getChapters().getFirst().getId().equals(expected.getChapterId())) {
+        ReadingTarget target = expected.getTarget();
+        if (work.getChapters().getFirst().getId().equals(target.getChapterId())) {
             expected.setPageNumber(expected.getPageNumber() + 1).setPageCount(change.getReordered().length);
-        } else if (oldNameResolves && work.getChapters().getLast().getId().equals(expected.getChapterId())) {
-            expected.setSourceId(root.resolve(change.getRenamed()).toString());
+        } else if (oldNameResolves && work.getChapters().getLast().getId().equals(target.getChapterId())) {
+            expected.setTarget(target.withSourceId(root.resolve(change.getRenamed()).toString()));
         }
     }
 
@@ -181,7 +183,7 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         saved = saved
                 .stream()
                 .map(bookmark -> relocate(bookmark, moved))
-                .sorted(Comparator.comparing(Bookmark::workPath).thenComparingLong(Bookmark::id))
+                .sorted(Comparator.comparing(Bookmark::getWorkPath).thenComparingLong(Bookmark::getId))
                 .toList();
         work.setRoot(moved.toString());
         work.getChapters().forEach(chapter -> chapter.getSource()
@@ -189,16 +191,18 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
     }
 
     private Bookmark relocate(Bookmark bookmark, Path moved) {
-        if (bookmark.state().getChapterId() == null) {
+        if (bookmark.getState().getTarget().getChapterId() == null) {
             return bookmark;
         }
-        relocate(bookmark.state(), moved);
-        return new Bookmark(bookmark.id(), bookmark.name(), moved.toString(), bookmark.workTitle(), bookmark.state());
+        relocate(bookmark.getState(), moved);
+        return new Bookmark(bookmark.getId(), bookmark.getName(), bookmark.getWorkId(), moved.toString(), bookmark.getWorkTitle(), bookmark.getState());
     }
 
     private void relocate(BookState state, Path moved) {
-        if (state.getChapterId() != null) {
-            state.setSourceId(moved.resolve(root.relativize(Path.of(state.getSourceId()))).toString());
+        ReadingTarget target = state.getTarget();
+        if (target.getChapterId() != null) {
+            Path path = moved.resolve(root.relativize(Path.of(target.getSourceId())));
+            state.setTarget(target.withSourceId(path.toString()));
         }
     }
 }

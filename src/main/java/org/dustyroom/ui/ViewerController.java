@@ -12,7 +12,7 @@ import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
-import org.dustyroom.be.models.state.RecentSelection;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.ThemeMode;
 import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.be.models.view.RecentBook;
@@ -232,7 +232,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         session.open(file);
     }
 
-    private void openRecent(RecentSelection selection) {
+    private void openRecent(BookSelection selection) {
         imageComponent.setAnimationPaused(true);
         session.openRecent(selection);
     }
@@ -312,7 +312,7 @@ public class ViewerController implements SettingsHost, ViewerView {
                     I18n.text("bookmarks.add"), JOptionPane.PLAIN_MESSAGE, null, null,
                     work.defaultName(state.getPageNumber()));
             if (name != null && !name.isBlank()) {
-                changeBookmarks(store -> store.addBookmark(name.strip(), work, state));
+                session.addBookmark(selected, name.strip(), work);
             }
         }, this::showPersistenceWarning);
     }
@@ -331,7 +331,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         if (menuBar instanceof MenuBar menu) {
             menu.showBookmarks(entries, bookmark -> {
                 imageComponent.setAnimationPaused(true);
-                session.openBookmark(bookmark.id());
+                session.openBookmark(bookmark.getId());
             });
         }
         if (bookmarkPanel != null) {

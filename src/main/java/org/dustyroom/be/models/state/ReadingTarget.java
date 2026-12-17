@@ -2,9 +2,11 @@ package org.dustyroom.be.models.state;
 
 import lombok.NonNull;
 import lombok.Value;
+import lombok.With;
 
 /** A chapter on the shelf, a volume under an explicitly opened folder, or a single direct source. */
 @Value
+@With
 public class ReadingTarget {
     @NonNull String sourceId;
     String chapterId;

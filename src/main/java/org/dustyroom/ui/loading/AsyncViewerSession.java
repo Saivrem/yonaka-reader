@@ -1,18 +1,19 @@
 package org.dustyroom.ui.loading;
 
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.io.ThumbnailRenderer;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.animation.AnimationClip;
-import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.direction.Direction;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.Bookmark;
+import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.VolumeBoundary;
@@ -21,7 +22,7 @@ import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.models.state.ReadingTarget;
-import org.dustyroom.be.models.state.RecentSelection;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.ui.navigation.BookMap;
 import org.dustyroom.ui.navigation.BookNavigator;
 import org.dustyroom.ui.navigation.BookProbe;
@@ -69,7 +70,6 @@ public final class AsyncViewerSession implements AutoCloseable {
     private final AtomicBoolean closed = new AtomicBoolean();
     private final Object closeMonitor = new Object();
     private final List<Runnable> closeCallbacks = new ArrayList<>();
-    private final Map<PageKey, PageShape> shapes = new HashMap<>();
     private final AtomicLong recentRequest = new AtomicLong();
     private boolean persistenceWarningShown;
     private boolean cleanupComplete;
@@ -80,9 +80,10 @@ public final class AsyncViewerSession implements AutoCloseable {
     private long frameRequest = -1;
     private ReaderSettings defaults = ReaderSettings.defaults();
     private String lastSourceError;
-    private ReadingTarget lastRememberedSource;
+    private BookSelection activeBook;
+    private boolean remembered;
     private volatile boolean groupRecentByFolder = true;
-    private ReadingTarget removedActiveSource;
+    private boolean removed;
 
     public AsyncViewerSession(ViewerView view) {
         this(view, ReaderStore.disabled());
@@ -134,7 +135,7 @@ public final class AsyncViewerSession implements AutoCloseable {
         beginOpen((generation, request) -> openOnWorker(target, generation, request, false, null));
     }
 
-    public void openRecent(RecentSelection selection) {
+    public void openRecent(BookSelection selection) {
         openSaved(() -> BookProbe.resumeRecent(selection, store));
     }
 
@@ -255,21 +256,40 @@ public final class AsyncViewerSession implements AutoCloseable {
         });
     }
 
+    public void addBookmark(ViewerFrame frame, String name, BookmarkWork work) {
+        BookSelection selected = frame.getSelection();
+        BookState state = frame.bookState();
+        changeBookmarks(store -> {
+            if (!isCurrent(selected) || !BookIdentity.matches(activeBook)) {
+                throw new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"));
+            }
+            store.addBookmark(name, work, state, activeBook.getMarkerId());
+        }, view::showBookmarks, view::showPersistenceWarning);
+    }
+
+    private boolean isCurrent(BookSelection selected) {
+        return activeBook != null && activeBook.getTarget().equals(selected.getTarget())
+                && !BookIdentity.replaced(selected.getMarkerId(), activeBook.getMarkerId());
+    }
+
     public void remember(ViewerFrame frame) {
         if (closed.get() || frame.getPageKey() == null) {
             return;
         }
         BookState state = frame.bookState();
-        ReadingTarget target = state.getTarget();
+        BookSelection selected = frame.getSelection();
         tasks.execute(INTERACTIVE, () -> {
-            if (target.equals(removedActiveSource)) {
+            if (removed || !isCurrent(selected)) {
                 return;
             }
-            boolean opened = !target.equals(lastRememberedSource);
-            if (persist(() -> store.saveBook(state, opened)) && opened) {
-                lastRememberedSource = target;
-                refreshRecentBooks();
-            }
+            persist(() -> {
+                String marker = store.saveBook(state, activeBook.getMarkerId(), !remembered);
+                if (!remembered) {
+                    activeBook = new BookSelection(state.getTarget(), marker);
+                    remembered = true;
+                    refreshRecentBooks();
+                }
+            });
         });
     }
 
@@ -278,18 +298,18 @@ public final class AsyncViewerSession implements AutoCloseable {
         refreshRecentBooks();
     }
 
-    public void removeRecentBooks(List<ReadingTarget> targets) {
+    public void removeRecentBooks(List<BookSelection> targets) {
         if (closed.get()) {
             return;
         }
-        List<ReadingTarget> ids = List.copyOf(targets);
+        List<BookSelection> selections = List.copyOf(targets);
         recentRequest.incrementAndGet();
         // Like a queued page save, a confirmed removal must drain before closing the store.
         tasks.execute(INTERACTIVE, () -> {
             persist(() -> {
-                store.removeRecent(ids);
-                if (navigator != null && ids.contains(navigator.getTarget())) {
-                    removedActiveSource = navigator.getTarget();
+                store.removeRecent(selections);
+                if (activeBook != null && selections.contains(activeBook)) {
+                    removed = true;
                 }
             });
             refreshRecentBooks();
@@ -415,13 +435,11 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
     }
 
-    private boolean persist(Runnable write) {
+    private void persist(Runnable write) {
         try {
             write.run();
-            return true;
         } catch (RuntimeException exception) {
             warnPersistence();
-            return false;
         }
     }
 
@@ -569,13 +587,13 @@ public final class AsyncViewerSession implements AutoCloseable {
         } finally {
             source = null;
             navigator = null;
-            shapes.clear();
             cache.clear();
             displayedRequest = -1;
             frameRequest = -1;
             lastSourceError = null;
-            lastRememberedSource = null;
-            removedActiveSource = null;
+            activeBook = null;
+            remembered = false;
+            removed = false;
         }
     }
 
@@ -642,12 +660,13 @@ public final class AsyncViewerSession implements AutoCloseable {
                 return;
             }
             BookNavigator next = new BookNavigator(target, candidate.pages(), candidate.initialPageIndex(),
-                    defaults, spreadPlanner, this::shapeOf);
+                    defaults, spreadPlanner, candidate::shape);
+            BookSelection selection = BookIdentity.capture(next.getTarget());
             Optional<BookState> saved = position == null ? savedBook(next.getTarget()) : Optional.of(position);
             if (saved.isPresent()) {
                 next.restore(saved.get(), position == null && FileUtils.isImage.test(file));
             } else if (startAtEnd) {
-                next.last();
+                next.lastSpread();
             }
             PageRef initialPage = next.current();
             BufferedImage initialImage = decodeImage(candidate, initialPage);
@@ -657,14 +676,15 @@ public final class AsyncViewerSession implements AutoCloseable {
 
             PageSource previousSource = source;
             BookNavigator previousNavigator = navigator;
+            BookSelection previousBook = activeBook;
             long previousFrame = frameRequest;
             source = candidate;
             navigator = next;
-            shapes.clear();
+            activeBook = selection;
             cache.clear();
             boolean ready = false;
             try {
-                shapes.put(initialPage.getKey(), PageShape.from(initialImage));
+                next.rememberShape(initialPage, PageShape.from(initialImage));
                 cache.put(initialPage.getKey(), initialImage);
                 // Resolving the anchor or the facing page can still fail after the first decode.
                 renderAndPublish(targetGeneration, requestId, initialImage, saved.isEmpty());
@@ -676,14 +696,14 @@ public final class AsyncViewerSession implements AutoCloseable {
                 if (!ready) {
                     source = previousSource;
                     navigator = previousNavigator;
+                    activeBook = previousBook;
                     frameRequest = previousFrame;
-                    shapes.clear();
                     cache.clear();
                 }
             }
             lastSourceError = null;
-            removedActiveSource = null;
-            lastRememberedSource = null;
+            removed = false;
+            remembered = false;
             if (previousSource != source) {
                 closeSource(previousSource);
             }
@@ -706,7 +726,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     private void changeVolume(Direction direction, boolean continuing, long generation, long request) {
-        BookMap book = BookProbe.inspect(navigator.getTarget(), source, store);
+        BookMap book = BookProbe.inspect(activeBook, source, store);
         ReadingTarget adjacent = navigator.adjacentVolume(book, direction, defaults.isWrapVolumes());
         if (!isActive(generation)) {
             return;
@@ -747,12 +767,11 @@ public final class AsyncViewerSession implements AutoCloseable {
             if (showLoading) {
                 postLoading(targetGeneration, requestId);
             }
-            BookNavigator previous = navigator;
-            int page = previous.getPageIndex() + 1;
+            long previousFrame = frameRequest;
             try {
-                command.run(targetGeneration, requestId);
+                navigator.navigate(() -> command.run(targetGeneration, requestId));
             } catch (RuntimeException e) {
-                previous.goToPage(page);
+                frameRequest = previousFrame;
                 postError(targetGeneration, requestId, e);
             }
         });
@@ -844,9 +863,9 @@ public final class AsyncViewerSession implements AutoCloseable {
                 pageIndex + 1, pageIndex + (second == null ? 1 : 2), navigator.getPages().size(),
                 navigator.isTwoPageMode(), navigator.getReadingMode(), current.getKey()
         ).setShiftedPairing(navigator.isShiftedPairing())
-         .setChapterId(navigator.getTarget().getChapterId())
-         .setOpeningRoot(navigator.getTarget().getOpeningRoot());
+         .setSelection(activeBook);
         postFrame(targetGeneration, requestId, frame, useDefaultScale);
+        navigator.rememberSpread(frame.getLastPage());
         scheduleAnimations(targetGeneration, requestId, current, second, currentImage, secondImage, navigator.getReadingMode() == MANGA);
         schedulePrefetch(targetGeneration, requestId, pageIndex, second != null);
     }
@@ -896,19 +915,14 @@ public final class AsyncViewerSession implements AutoCloseable {
         });
     }
 
-    private PageShape shapeOf(PageRef page) {
-        return shapes.computeIfAbsent(page.getKey(), _ -> source.shape(page));
-    }
-
     private BufferedImage loadImage(PageRef page) {
         BufferedImage cached = cache.get(page.getKey());
         if (cached != null) {
-            shapes.putIfAbsent(page.getKey(), PageShape.from(cached));
             return cached;
         }
 
         BufferedImage image = decodeImage(source, page);
-        shapes.put(page.getKey(), PageShape.from(image));
+        navigator.rememberShape(page, PageShape.from(image));
         cache.put(page.getKey(), image);
         return image;
     }

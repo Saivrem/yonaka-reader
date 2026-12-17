@@ -13,10 +13,10 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.dustyroom.support.TestResources.bytes;
+import static org.dustyroom.support.storage.MarkerFixture.replaceMarker;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class CoverFixture extends BookFixture {
     protected void expectDiscovered(String example, String root, String expected) throws IOException {
@@ -49,8 +49,8 @@ public abstract class CoverFixture extends BookFixture {
     protected LibraryWork replacedBook() throws IOException {
         LibraryWork work = work("named-cover");
         Path root = Path.of(work.getRoot());
-        work.setMarkerId(BookMarker.ensure(root));
-        assertTrue(BookMarker.replace(root, work.getMarkerId()));
+        work.setMarkerId(BookMarker.create(root));
+        replaceMarker(root, work.getMarkerId());
         return work;
     }
 

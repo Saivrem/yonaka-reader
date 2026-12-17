@@ -24,7 +24,7 @@
     "portrait": "/books/samples/blue.png"
   },
   "saved": {
-    "sourceId": "Том 3/ch05.cbz",
+    "target": {"sourceId": "Том 3/ch05.cbz"},
     "pageId": "2.png",
     "pageNumber": 2,
     "pageCount": 3,

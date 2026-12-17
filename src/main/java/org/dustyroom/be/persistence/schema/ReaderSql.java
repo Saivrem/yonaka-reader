@@ -30,7 +30,6 @@ public class ReaderSql {
             """;
     public static final String SHOW_RECENT = "INSERT INTO recent(position_id) VALUES(?) ON CONFLICT DO NOTHING";
     public static final String HIDE_CHAPTER = "DELETE FROM recent WHERE position_id=(SELECT id FROM reading_positions WHERE chapter_id=?)";
-    public static final String DELETE_OPENING = "DELETE FROM file_openings WHERE source_path=? AND root=?";
     public static final String SELECT_RECENTS = """
             SELECT p.*,coalesce(c.source_path,f.source_path) AS source_id,NULLIF(f.root,'') AS opening_root,
                    c.work_id,f.marker_id,c.title AS chapter,coalesce(w.title,d.title) AS title

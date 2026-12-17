@@ -1,6 +1,7 @@
 package org.dustyroom.support.storage;
 
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.ReaderSettings;
 
 import java.io.IOException;
@@ -50,8 +51,8 @@ public abstract class StoreFixture extends BasePersistenceTest {
     }
 
     protected final void saveIndependentBooks() {
-        store().saveBook(book("first"), true);
-        store().saveBook(book("other"), true);
+        saveOpening(book("first"));
+        saveOpening(book("other"));
     }
 
     protected final void assertOriginalBooks() {
@@ -60,7 +61,7 @@ public abstract class StoreFixture extends BasePersistenceTest {
     }
 
     protected final void updateFirstBook() {
-        store().saveBook(book("updated"), true);
+        saveOpening(book("updated"));
     }
 
     protected final void assertOnlyFirstBookChanged() {
@@ -90,11 +91,11 @@ public abstract class StoreFixture extends BasePersistenceTest {
 
     protected final void seedCurrentDatabase() throws IOException {
         progress = book("reset");
-        file = writeUserBook(progress.getSourceId());
-        progress.setSourceId(file.toString());
+        file = writeUserBook(progress.getTarget().getSourceId());
+        progress.setTarget(new ReadingTarget(file.toString(), null, null));
         expected = settings("fit-width").setLastDirectory(directory.toString());
         store().saveSettings(expected.toBuilder().build());
-        store().saveBook(book("reset").setSourceId(file.toString()), true);
+        saveOpening(book("reset").setTarget(progress.getTarget()));
     }
 
     protected final void blockBookDeletion() throws SQLException {

@@ -143,6 +143,7 @@ public final class LibraryController {
     void edit(LibraryWork work) {
         LibraryEditor editor = new LibraryEditor(panel, session, work, () -> {
             reload();
+            session.refreshBookmarks();
             session.refreshRecentBooks();
         });
         editor.setVisible(true);

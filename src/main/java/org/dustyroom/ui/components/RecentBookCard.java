@@ -3,8 +3,7 @@ package org.dustyroom.ui.components;
 import org.dustyroom.ui.i18n.UiText;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.state.BookState;
-import org.dustyroom.be.models.state.ReadingTarget;
-import org.dustyroom.be.models.state.RecentSelection;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.view.RecentBook;
 
 import javax.swing.*;
@@ -17,12 +16,12 @@ final class RecentBookCard extends BookCard {
     private final JButton chapters = new JButton();
     private RecentBook current;
 
-    RecentBookCard(RecentSelection selection, Consumer<RecentSelection> open,
-                   Consumer<List<ReadingTarget>> remove) {
+    RecentBookCard(BookSelection selection, Consumer<BookSelection> open,
+                   Consumer<List<BookSelection>> remove) {
         super(selection.getTarget().getSourceId(), () -> open.accept(selection));
         trash = iconButton(ReaderIconKind.TRASH, I18n.text("ui.remove_from_recent"), () -> remove.accept(current.getChapters()
                 .stream()
-                .map(BookState::getTarget)
+                .map(current::selection)
                 .toList()));
         chapters.putClientProperty("JButton.buttonType", "borderless");
         chapters.setHorizontalAlignment(SwingConstants.LEADING);
@@ -31,21 +30,20 @@ final class RecentBookCard extends BookCard {
         UiText.bind(this, "content", RecentBookCard::refreshLanguage);
     }
 
-    private void showChapters(Consumer<RecentSelection> open, Consumer<List<ReadingTarget>> remove) {
+    private void showChapters(Consumer<BookSelection> open, Consumer<List<BookSelection>> remove) {
         JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), current.getTitle(),
                 Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         JPanel rows = new JPanel(new GridLayout(0, 1, 0, 4));
         for (BookState chapter : current.getChapters()) {
-            ReadingTarget target = chapter.getTarget();
             String name = current.chapterTitle(chapter);
             JButton entry = new JButton();
             entry.putClientProperty("html.disable", true);
             entry.setText(name + " — " + chapter.getPageNumber() + "/" + chapter.getPageCount());
-            entry.setToolTipText(target.getSourceId());
+            entry.setToolTipText(chapter.getTarget().getSourceId());
             entry.setHorizontalAlignment(SwingConstants.LEADING);
             entry.setEnabled(current.canSelect(chapter));
-            RecentSelection selection = current.selection(chapter);
+            BookSelection selection = current.selection(chapter);
             entry.addActionListener(_ -> {
                 dialog.dispose();
                 open.accept(selection);
@@ -54,7 +52,7 @@ final class RecentBookCard extends BookCard {
             row.add(entry, BorderLayout.CENTER);
             row.add(iconButton(ReaderIconKind.TRASH, I18n.text("recent.clearBook", name), () -> {
                 dialog.dispose();
-                remove.accept(List.of(target));
+                remove.accept(List.of(selection));
             }), BorderLayout.EAST);
             rows.add(row);
         }

@@ -1,5 +1,5 @@
 {
-  "sourceId": "10.zip",
+  "target": {"sourceId": "10.zip"},
   "pageId": "page",
   "pageNumber": 3,
   "pageCount": 9,

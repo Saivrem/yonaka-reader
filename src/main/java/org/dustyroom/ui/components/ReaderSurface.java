@@ -2,8 +2,7 @@ package org.dustyroom.ui.components;
 
 import org.dustyroom.ui.i18n.UiText;
 import org.dustyroom.be.i18n.I18n;
-import org.dustyroom.be.models.state.ReadingTarget;
-import org.dustyroom.be.models.state.RecentSelection;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.utils.BrandAssets;
 
@@ -118,7 +117,7 @@ public final class ReaderSurface extends JPanel {
         recent.setGrouping(grouped, change);
     }
 
-    public void setRecentHandlers(Consumer<RecentSelection> open, Consumer<List<ReadingTarget>> remove) {
+    public void setRecentHandlers(Consumer<BookSelection> open, Consumer<List<BookSelection>> remove) {
         recent.setHandlers(open, remove);
     }
 

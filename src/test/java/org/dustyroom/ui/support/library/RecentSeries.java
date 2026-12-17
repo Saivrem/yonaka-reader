@@ -40,7 +40,7 @@ public final class RecentSeries {
     public RecentBook original() {
         Map<ReadingTarget, ChapterOwner> initial = new HashMap<>();
         for (BookState state : chapters) {
-            ChapterOwner owner = owners.get(state.getSourceId());
+            ChapterOwner owner = owners.get(state.getTarget().getSourceId());
             initial.put(state.getTarget(), new ChapterOwner(owner.getWorkId(), null, previousTitle, owner.getChapter()));
         }
         return new RecentBook(chapters, initial, false, true, null);
@@ -61,7 +61,7 @@ public final class RecentSeries {
     private RecentBook card(List<BookState> states, boolean alsoDirect) {
         Map<ReadingTarget, ChapterOwner> labels = new HashMap<>();
         for (BookState state : states) {
-            labels.put(state.getTarget(), owners.get(state.getSourceId()));
+            labels.put(state.getTarget(), owners.get(state.getTarget().getSourceId()));
         }
         return new RecentBook(states, labels, alsoDirect, true, null);
     }

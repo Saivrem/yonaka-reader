@@ -5,13 +5,17 @@ import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.utils.SqliteUtils;
 import org.junit.jupiter.api.BeforeEach;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -24,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -46,8 +51,8 @@ public abstract class MarkerFixture extends BasePersistenceTest {
         file = writeUserBook(folder.resolve(DATA.getFilename()).toString());
         fileMarker = folder.resolve(DATA.getFileMarker());
         folderMarker = folder.resolve(DATA.getFolderMarker());
-        direct = book("reset").setSourceId(file.toString());
-        inFolder = book("library").setSourceId(file.toString()).setOpeningRoot(folder.toString());
+        direct = book("reset").setTarget(new ReadingTarget(file.toString(), null, null));
+        inFolder = book("library").setTarget(direct.getTarget().withOpeningRoot(folder.toString()));
     }
 
     protected static String[] foreignContents() {
@@ -56,7 +61,11 @@ public abstract class MarkerFixture extends BasePersistenceTest {
 
     protected static String[] folderSpellings() {
         String name = DATA.getFolder();
-        return new String[]{name, name.toLowerCase(Locale.ROOT)};
+        return new String[]{name, alternateSpelling()};
+    }
+
+    protected static String alternateSpelling() {
+        return DATA.getFolder().toLowerCase(Locale.ROOT);
     }
 
     protected final void useDirectSpelling(String name) throws IOException {
@@ -65,7 +74,7 @@ public abstract class MarkerFixture extends BasePersistenceTest {
             assumeTrue(Files.isRegularFile(spelling) && Files.isSameFile(spelling, file),
                     "Requires a volume with case-insensitive names");
         }
-        direct.setSourceId(spelling.toString());
+        direct.setTarget(direct.getTarget().withSourceId(spelling.toString()));
     }
 
     protected final void writeKnownMarker() throws IOException {
@@ -73,23 +82,28 @@ public abstract class MarkerFixture extends BasePersistenceTest {
     }
 
     protected final void assertSeparateMarkers() throws IOException {
-        String fileId = assertNewMarker(file, fileMarker);
-        String folderId = assertNewMarker(folder, folderMarker);
+        String fileId = BookMarker.create(file);
+        String folderId = BookMarker.create(folder);
+        assertNewMarker(file, fileMarker, fileId);
+        assertNewMarker(folder, folderMarker, folderId);
         assertNotEquals(fileId, folderId);
         assertBookUntouched(file);
     }
 
-    private String assertNewMarker(Path root, Path marker) throws IOException {
-        String id = BookMarker.ensure(root);
+    private void assertNewMarker(Path root, Path marker, String id) throws IOException {
         assertNotNull(id);
         assertEquals(id, UUID.fromString(id).toString());
         assertEquals(DATA.getContent().replace(DATA.getId(), id), Files.readString(marker));
         assertNull(BookMarker.create(root));
-        assertEquals(id, BookMarker.ensure(root));
         assertEquals(id, BookMarker.read(root));
         assertTrue(BookMarker.isMarker(marker.getFileName().toString()));
         assertTrue(Files.isHidden(marker));
-        return id;
+    }
+
+    public static String replaceMarker(Path root, String expected) {
+        UUID replacement = UUID.randomUUID();
+        assertTrue(BookMarker.replace(root, expected, replacement), root.toString());
+        return replacement.toString();
     }
 
     protected final void rejectConflictingFile(String content) throws IOException {
@@ -132,23 +146,38 @@ public abstract class MarkerFixture extends BasePersistenceTest {
 
     private void assertUnmanaged(Path root) {
         assertNull(BookMarker.read(root));
-        assertNull(BookMarker.ensure(root));
-        assertFalse(BookMarker.replace(root, DATA.getId()));
+        assertNull(BookMarker.create(root));
+        assertFalse(BookMarker.replace(root, DATA.getId(), UUID.randomUUID()));
         BookMarker.remove(root, DATA.getId());
     }
 
     protected final void replaceConfirmedCopy() throws IOException {
-        assertTrue(BookMarker.replace(file, DATA.getId()));
-        String replacement = assertNewMarker(file, fileMarker);
+        String replacement = replaceMarker(file, DATA.getId());
+        assertNewMarker(file, fileMarker, replacement);
         assertNotEquals(DATA.getId(), replacement);
-        assertFalse(BookMarker.replace(file, DATA.getId()));
+        assertFalse(BookMarker.replace(file, DATA.getId(), UUID.randomUUID()));
         BookMarker.remove(file, DATA.getId());
         assertEquals(replacement, BookMarker.read(file));
         assertBookUntouched(file);
     }
 
     protected final void openDirect() {
-        store().saveBook(direct, true);
+        saveOpening(direct);
+    }
+
+    protected final void resumeWithoutWritableMarker() {
+        String owner = saveOpening(direct);
+        assertEquals(DATA.getId(), owner);
+        BookState next = book("library").setTarget(direct.getTarget());
+        store().saveBook(next, owner, false);
+        assertSaved(next);
+    }
+
+    protected final void replaceViaOriginalSpelling() {
+        replaceMarker(file, DATA.getId());
+        direct.setTarget(new ReadingTarget(file.toString(), null, null));
+        saveOpening(direct);
+        assertEquals(List.of(direct), store().recentBooks(2).getBooks());
     }
 
     protected final void loseMarker() throws IOException {
@@ -165,8 +194,8 @@ public abstract class MarkerFixture extends BasePersistenceTest {
     protected final void importAndRead() {
         store().importWorks(List.of(standalone(directory.relativize(file).toString())));
         work = store().libraryWorks().getFirst();
-        shelf = book("library").setSourceId(file.toString()).setChapterId(work.getChapters().getFirst().getId());
-        store().saveBook(shelf, true);
+        shelf = book("library").setTarget(work.getChapters().getFirst().getTarget());
+        saveOpening(shelf);
     }
 
     protected final void shareDocument() throws IOException, SQLException {
@@ -179,7 +208,7 @@ public abstract class MarkerFixture extends BasePersistenceTest {
     }
 
     protected final void openFolder() {
-        store().saveBook(inFolder, true);
+        saveOpening(inFolder);
     }
 
     protected final void removeShelf() {
@@ -187,17 +216,17 @@ public abstract class MarkerFixture extends BasePersistenceTest {
     }
 
     protected final void hideChapter() {
-        store().removeRecent(List.of(shelf.getTarget()));
+        removeRecent(List.of(shelf.getTarget()));
         assertSaved(shelf);
         assertEquals(List.of(), store().recentBooks(1).getBooks());
     }
 
     protected final void forgetDocument() {
-        store().removeRecent(List.of(direct.getTarget()));
+        removeRecent(List.of(direct.getTarget()));
     }
 
     protected final void forgetFolder() {
-        store().removeRecent(List.of(inFolder.getTarget()));
+        removeRecent(List.of(inFolder.getTarget()));
     }
 
     protected final void assertKnownMarker() throws IOException {
@@ -236,8 +265,30 @@ public abstract class MarkerFixture extends BasePersistenceTest {
         Files.copy(fileMarker, copy.resolve(fileMarker.getFileName()));
         file = copy.resolve(file.getFileName());
         fileMarker = copy.resolve(fileMarker.getFileName());
-        direct.setSourceId(file.toString());
+        direct.setTarget(direct.getTarget().withSourceId(file.toString()));
         openDirect();
+    }
+
+    protected final void failCopyAssignment(String phase) throws SQLException {
+        try (Connection writer = SqliteUtils.connect(database);
+             Statement statement = writer.createStatement()) {
+            if ("commit".equals(phase)) {
+                statement.executeUpdate(sql("reject-copy-commit"));
+            } else {
+                statement.execute(sql("hold-writer"));
+            }
+            assertThrowsExactly(IllegalStateException.class, () -> store().assignCopy(file, DATA.getId()));
+            if ("commit".equals(phase)) {
+                statement.execute(sql("allow-copy"));
+            }
+        }
+    }
+
+    protected final void assertOriginalCopyIdentity() throws IOException, SQLException {
+        reopen();
+        assertKnownMarker();
+        assertEquals(DATA.getId(), scalar("direct-marker"));
+        assertSaved(direct);
     }
 
     protected final void confirmCopyAndRemoveShelfEntry() {
@@ -260,7 +311,7 @@ public abstract class MarkerFixture extends BasePersistenceTest {
         disconnect();
         String moved = offline.resolve(file.getFileName()).toString();
         execute("set-repair-root", moved, work.getId());
-        direct.setSourceId(moved);
+        direct.setTarget(direct.getTarget().withSourceId(moved));
         openDirect();
         assertEquals(DATA.getId(), scalar("direct-marker"));
     }

@@ -3,6 +3,7 @@ package org.dustyroom.be.persistence;
 import org.dustyroom.be.library.LibraryStore;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
@@ -40,8 +41,11 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
         return Optional.empty();
     }
 
-    /** Record a displayed frame. Only the first frame of a fresh opening triggers artwork discovery. */
-    void saveBook(BookState state, boolean opened);
+    /**
+     * Save a displayed position for the observed owner. Only an opening may replace a previous book.
+     * @return the direct marker to retain for later frames, including a newly created one
+     */
+    String saveBook(BookState state, String expectedMarker, boolean opened);
 
     /** The most recent visible positions and their metadata in reading order. */
     default RecentHistory recentBooks(int limit) {
@@ -53,7 +57,7 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
         return null;
     }
 
-    default void removeRecent(List<ReadingTarget> targets) {
+    default void removeRecent(List<BookSelection> selections) {
     }
 
     default List<Bookmark> bookmarks() {
@@ -69,7 +73,7 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
         throw new IllegalStateException(I18n.text("settings.storageUnavailable"));
     }
 
-    default void addBookmark(String name, BookmarkWork work, BookState state) {
+    default void addBookmark(String name, BookmarkWork work, BookState state, String marker) {
         throw new IllegalStateException(I18n.text("settings.storageUnavailable"));
     }
 

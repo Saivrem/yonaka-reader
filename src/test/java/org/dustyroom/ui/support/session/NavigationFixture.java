@@ -192,11 +192,11 @@ public abstract class NavigationFixture extends SessionFixture {
         reader.configureDefaults(ReaderSettings.defaults().setVolumeBoundary(mode));
     }
 
-    protected void enableAutomaticVolumeWrapping() {
-        ReaderSettings settings = ReaderSettings.defaults()
-                                                .setVolumeBoundary(VolumeBoundary.NEXT_VOLUME)
-                                                .setWrapVolumes(true);
-        reader.configureDefaults(settings);
+    protected void openWrappingVolumes(boolean twoPages) throws IOException {
+        openFirstVolume(ReaderSettings.defaults()
+                                       .setDefaultTwoPageMode(twoPages)
+                                       .setVolumeBoundary(VolumeBoundary.NEXT_VOLUME)
+                                       .setWrapVolumes(true));
     }
 
     protected void expectVolume(int number, String spread) {
@@ -226,6 +226,19 @@ public abstract class NavigationFixture extends SessionFixture {
     protected void enableSpread() {
         reader.toggleTwoPageMode();
         runInteractive();
+    }
+
+    protected void openBeforeBrokenPage() {
+        prepare("damaged");
+        breakPage(2);
+        openAndDecode();
+        expectFrames(1);
+    }
+
+    protected void openLandscapeInSpreadMode() {
+        prepare("landscape");
+        openAndDecode();
+        enableSpread();
     }
 
     protected void expectAnimation(String layout) {

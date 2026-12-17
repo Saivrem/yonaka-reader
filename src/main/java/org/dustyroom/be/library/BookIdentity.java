@@ -3,7 +3,7 @@ package org.dustyroom.be.library;
 import lombok.experimental.UtilityClass;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.ReadingTarget;
-import org.dustyroom.be.models.state.RecentSelection;
+import org.dustyroom.be.models.state.BookSelection;
 
 import java.util.Objects;
 
@@ -14,8 +14,16 @@ public class BookIdentity {
         return LibraryPaths.localPath(root).map(BookMarker::read).orElse(null);
     }
 
+    public static String root(ReadingTarget target) {
+        return Objects.requireNonNullElse(target.getOpeningRoot(), target.getSourceId());
+    }
+
+    public static BookSelection capture(ReadingTarget target) {
+        return new BookSelection(target, current(target));
+    }
+
     public static String current(ReadingTarget target) {
-        return at(Objects.requireNonNullElse(target.getOpeningRoot(), target.getSourceId()));
+        return target.getChapterId() == null ? at(root(target)) : null;
     }
 
     /** Direct openings fall back to the path unless a readable UUID proves replacement. */
@@ -23,8 +31,8 @@ public class BookIdentity {
         return saved != null && current != null && !saved.equals(current);
     }
 
-    /** A stale Recent entry must not select a different book that has already replaced it on disk. */
-    public static boolean matches(RecentSelection selection) {
+    /** Selections may outlive the book at their path. */
+    public static boolean matches(BookSelection selection) {
         String expected = selection.getMarkerId();
         return expected == null || !replaced(expected, current(selection.getTarget()));
     }

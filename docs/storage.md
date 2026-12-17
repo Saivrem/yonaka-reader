@@ -27,14 +27,21 @@ root, when present. The same document can have independent positions in each con
 If a different UUID occupies a direct path, Reader skips the old position and last volume.
 Saving the first displayed page replaces the previous book’s direct history and artwork.
 For a selected folder this covers all its volumes, including those you have yet to open
-in the new book. A failed save keeps the previous entries intact. Reader retries on the
-next displayed page. Without a readable marker, Reader uses the path.
+in the new book. An image and its containing folder have separate positions but share
+the same physical marker. Replacing the album retires both sets of direct positions.
+A failed save keeps the previous entries intact. Reader retries on the next displayed page. Without a readable marker, Reader uses the path.
 Opening an image explicitly takes you to that image. Page names are used
 before numeric positions, so inserting earlier pages does not shift the bookmark.
 A direct opening can fall back to the nearest remaining page number when a page is removed.
 Shelf reimport requires an exact page match. Direct history remains scoped to the selected paths.
 
-Named bookmarks live in a separate table in the same profile. Each entry stores its own reading state and work path. Removing a recent book or resuming elsewhere preserves its bookmarks.
+Named bookmarks store their own reading state and work path. A direct bookmark also
+remembers the book’s UUID when available. Removing a Recent card preserves bookmarks.
+Reader checks the saved identity before following a bookmark or continuing into another
+volume. A stale card or reading session cannot delete or overwrite the replacement’s progress.
+
+Bookmarks on the shelf use the current book title in both the menu and the bookmark manager.
+Direct bookmarks group by path, separately from any shelf book at the same location.
 
 The `root_directories` table stores the folders used by **Refresh** in this profile. Explicit imports register their folders.
 If the table is still empty at startup or during manual **Refresh**, Reader saves the distinct parent
@@ -65,18 +72,23 @@ Reader never needs to write inside a ZIP, CBZ or PDF. Read-only books work by pa
 Move the marker with the book and add the new parent folder if needed. During Refresh,
 Reader checks for a known marker inside the scanned folders before grouping new paths.
 For example, moving `Series/01.cbz` together with `Series/.yonaka` into `Author/Series`
-keeps the series separate from other books under `Author`. Reader checks the UUID,
+keeps the series separate from other books under `Author`. If a chapter at the destination
+previously belonged to another book, Reader flags that book for reimport. Its saved
+data stays in the profile until you confirm the change. Reader checks the UUID,
 relative chapter paths, source types and file attributes. It reuses
 the library entry when the previous path is gone under a reachable parent and the layout
 still matches. A disconnected original leaves the move pending. A copy with both locations
-available needs confirmation before it receives a fresh UUID. An unknown UUID identifies
+available needs confirmation before it receives a fresh UUID. If writing the new UUID
+to SQLite fails, Reader restores the copy’s old marker if it still owns the change.
+An unknown UUID identifies
 a new work even if the path was used before.
 
 Reader checks the owner's marker, file size and last modification time before reusing
 a previous archive or PDF validation. A different UUID always triggers a fresh check.
 If the size or timestamp changes, Reader compares the stored
 fingerprint with the current one. ZIP and CBZ use the image entries’ names, sizes and
-CRC values from the archive index. PDFs use a streaming SHA-256 digest. A timestamp
+CRC values in the same natural order used for reading. Repacking the same images
+in a different archive order preserves progress. PDFs use a streaming SHA-256 digest. A timestamp
 change alone updates the cache without requiring reimport. Edits that preserve both
 attributes or the indexed checksums can go unnoticed.
 Image folders use the names and sizes of their pages. A change to a known chapter can
@@ -105,7 +117,7 @@ the search to that image's folder.
 The same scaling and PNG encoding apply to every cover. New and replacement thumbnails
 keep their proportions and fit within 640 × 768 pixels. Reader reuses existing PNGs at their
 original size. Replacing a cover saves a new file and removes the old one after
-the database update succeeds. Editing text alone preserves the UUID. If a PNG goes missing,
+the database update succeeds. Editing text alone preserves the UUID. If a PNG is missing or empty,
 refreshing the library or reopening a direct entry can generate a new preview from the book.
 A manually chosen image cannot be recovered from the database alone.
 
@@ -153,6 +165,7 @@ the original database in place.
 Profile selection is stored in `reader-v2.path` in the standard data directory. Moving a
 profile drains pending writes and closes SQLite first. Reader copies the thumbnails before
 moving the database and keeps the original files until the new profile is selected.
+Reader rejects a symbolic link in place of the database file before a profile switch.
 A new destination must be free of Reader thumbnail files. An existing profile retains
 its own thumbnails. A small `reader-v2-switch.properties` journal lets Reader recover
 an interrupted move.

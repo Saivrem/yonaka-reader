@@ -73,6 +73,7 @@ final class LibraryRebuild {
                 }
                 relocateBookmarks(chapter, next);
             }
+            flagDisplacedWorks();
         });
     }
 
@@ -108,7 +109,14 @@ final class LibraryRebuild {
                 update(connection, LibrarySql.IMPORT_CHAPTER, UUID.randomUUID().toString(), id, added.getPath(),
                         added.getTitle(), added.isDirectory(), LibraryStamp.forChapter(added));
             }
+            flagDisplacedWorks();
         });
+    }
+
+    private void flagDisplacedWorks() throws SQLException {
+        // Keep the previous owner's progress and bookmarks until the reader confirms reimport.
+        update(connection, "UPDATE library_works SET repair_root=root WHERE id IN (" + LibrarySql.DISPLACED_WORKS + ")",
+                id, root.toString());
     }
 
     private Map<Path, LibrarySource> candidates(LibraryImport verified) throws SQLException, IOException {
@@ -119,8 +127,8 @@ final class LibraryRebuild {
         LibraryOwnership ownership = new LibraryOwnership(owners);
         Map<Path, LibrarySource> sources = new LinkedHashMap<>();
         for (LibrarySource source : verified.getSources()) {
-            String owner = ownership.ownerOf(source.getPath());
-            if (owner == null || owner.equals(original.toString()) || owner.equals(root.toString())) {
+            Path owner = ownership.ownerOf(source, root);
+            if (owner.equals(original) || owner.equals(root)) {
                 sources.put(Path.of(source.getPath()), source);
             }
         }

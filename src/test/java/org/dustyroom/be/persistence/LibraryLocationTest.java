@@ -22,6 +22,16 @@ class LibraryLocationTest extends LibraryLocationFixture {
     }
 
     @Test
+    void renamedShelfBookmarksShareTheCurrentTitleAndStaySeparateFromTheDirectFolder() throws IOException {
+        readImageFolder();
+
+        renameBookWithMixedBookmarks();
+        reopen();
+
+        expectIndependentGroupsWithCurrentTitle();
+    }
+
+    @Test
     void aCaseOnlyRenameKeepsTheActualPageSpellingIfTheOldNameStillResolves() throws IOException, SQLException {
         readImageFolder();
 

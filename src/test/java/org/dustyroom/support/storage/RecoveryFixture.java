@@ -1,6 +1,7 @@
 package org.dustyroom.support.storage;
 
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.persistence.RecoverableReaderStore;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 
@@ -27,10 +28,11 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
 
     private void saveCurrentData() throws IOException {
         BookState saved = book("reset");
-        bookFile = writeUserBook(saved.getSourceId());
-        store().importWorks(List.of(standalone(saved.getSourceId())));
+        String path = saved.getTarget().getSourceId();
+        bookFile = writeUserBook(path);
+        store().importWorks(List.of(standalone(path)));
         assertEquals(1, store().libraryWorks().getFirst().getChapters().size());
-        store().saveBook(saved.setSourceId(bookFile.toString()), true);
+        saveOpening(saved.setTarget(new ReadingTarget(bookFile.toString(), null, null)));
         closeStore();
     }
 
@@ -71,7 +73,7 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
         assertEquals(settings("defaults"), store().settings());
         assertTrue(store().libraryWorks().isEmpty());
         assertTrue(store().recentBooks(12).getBooks().isEmpty());
-        assertTrue(store().book(book("reset").setSourceId(bookFile.toString()).getTarget()).isEmpty());
+        assertTrue(store().book(new ReadingTarget(bookFile.toString(), null, null)).isEmpty());
         assertCurrentSchema();
         try (Stream<Path> files = Files.list(directory.resolve("thumbs"))) {
             assertEquals(0, files.count());

@@ -1,5 +1,5 @@
 {
-  "sourceId": "日本語 book.zip",
+  "target": {"sourceId": "日本語 book.zip"},
   "pageId": "page-3",
   "pageNumber": 3,
   "pageCount": 10,

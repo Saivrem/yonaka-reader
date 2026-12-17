@@ -5,7 +5,7 @@ import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.RecentHistory;
-import org.dustyroom.be.models.state.RecentSelection;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.ui.navigation.BookProbe;
@@ -30,10 +30,11 @@ final class RecentBookLoader {
         Set<String> folders = new HashSet<>();
         for (List<BookState> group : groups) {
             for (BookState state : group) {
-                if (state.getChapterId() == null) {
-                    direct.add(state.getSourceId());
-                    if (state.getOpeningRoot() != null) {
-                        folders.add(state.getSourceId());
+                ReadingTarget target = state.getTarget();
+                if (target.getChapterId() == null) {
+                    direct.add(target.getSourceId());
+                    if (target.getOpeningRoot() != null) {
+                        folders.add(target.getSourceId());
                     }
                 }
             }
@@ -60,13 +61,13 @@ final class RecentBookLoader {
                 shared |= folders.contains(target.getSourceId());
             }
         }
-        RecentSelection latest = RecentSelection.from(chapters.getFirst(), labels);
+        BookSelection latest = BookSelection.from(chapters.getFirst(), labels);
         boolean available = BookProbe.isAvailable(latest, store);
         return new RecentBook(chapters, labels, shared, available, null);
     }
 
     RecentBook cover(RecentBook book) {
-        RecentSelection latest = book.getSelection();
+        BookSelection latest = book.getSelection();
         BufferedImage image = store.recentCover(latest.getTarget());
         boolean available = book.isAvailable() && BookProbe.isAvailable(latest, store);
         return new RecentBook(book.getChapters(), book.getOwners(), book.isSharedPath(), available, image);

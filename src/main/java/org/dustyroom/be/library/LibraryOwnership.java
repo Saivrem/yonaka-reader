@@ -22,6 +22,7 @@ public final class LibraryOwnership {
     private final Map<String, String> markerRoots = new HashMap<>();
     private final Map<String, Optional<String>> observed = new HashMap<>();
     private final Map<String, String> spellings = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    private boolean hasStandaloneBooks;
 
     public LibraryOwnership(List<StoredChapter> stored) {
         for (StoredChapter chapter : stored) {
@@ -29,6 +30,7 @@ public final class LibraryOwnership {
             roots.add(chapter.getRoot());
             if (chapter.getMarkerId() != null) {
                 markerRoots.put(chapter.getMarkerId(), chapter.getRoot());
+                hasStandaloneBooks |= chapter.getRoot().equals(chapter.getPath());
             }
             spellings.put(chapter.getPath(), chapter.getPath());
             spellings.put(chapter.getRoot(), chapter.getRoot());
@@ -46,50 +48,51 @@ public final class LibraryOwnership {
         if (chapter == null || !Objects.equals(chapter.getMarkerId(), marker(chapter.getRoot()))) {
             return null;
         }
-        return chapter.getStamp();
-    }
-
-    public String ownerOf(String source) {
-        StoredChapter chapter = chapters.get(storedPath(source));
-        return chapter == null ? null : chapter.getRoot();
+        Path root = Path.of(chapter.getRoot());
+        return root.equals(markedRoot(file, root, false)) ? chapter.getStamp() : null;
     }
 
     /**
-     * Preserve existing ownership across overlapping imports. For a new path, check for a known
-     * book nested inside the proposed group before treating the source as an extra chapter.
+     * Resolve ownership before admitting a chapter, including a path occupied by an earlier book.
      *
      * @return true on the first encounter of a work absent from the original shelf
      */
     public boolean match(LibraryImport work) {
         LibrarySource source = work.getSources().getFirst();
-        String path = storedPath(source.getPath());
-        source.setPath(path);
-        StoredChapter chapter = chapters.get(path);
-        if (chapter != null) {
-            work.setRoot(chapter.getRoot());
-            return false;
-        }
-
+        Path path = Path.of(storedPath(source.getPath()));
+        source.setPath(path.toString());
         Path scanned = Path.of(work.getRoot());
-        Path book = markedRoot(Path.of(path), scanned);
+        Path book = ownerOf(path, scanned, source.isDirectory());
         if (!book.equals(scanned)) {
             work.setTitle(book.getFileName().toString());
-            source.setTitle(Path.of(path).getFileName().toString());
+            source.setTitle(path.getFileName().toString());
         }
         String root = storedPath(book.toString());
         if (!root.equals(book.toString())) {
-            Path relative = book.relativize(Path.of(path));
+            Path relative = book.relativize(path);
             source.setPath(Path.of(root).resolve(relative).toString());
         }
         work.setRoot(root);
         return roots.add(root);
     }
 
-    private Path markedRoot(Path source, Path group) {
-        if (markerRoots.isEmpty()) {
+    /** A known marker nested inside the previous grouping wins over the old path, also during reimport. */
+    public Path ownerOf(LibrarySource source, Path proposed) {
+        return ownerOf(Path.of(storedPath(source.getPath())), proposed, source.isDirectory());
+    }
+
+    private Path ownerOf(Path source, Path proposed, boolean directory) {
+        StoredChapter chapter = chapters.get(source.toString());
+        Path group = chapter == null ? proposed : Path.of(chapter.getRoot());
+        return markedRoot(source, group, directory);
+    }
+
+    private Path markedRoot(Path source, Path group, boolean directory) {
+        if (markerRoots.isEmpty() || source.equals(group)) {
             return group;
         }
-        Path candidate = source;
+        // No individual books on the shelf means no known document sidecar to probe for each archive.
+        Path candidate = directory || hasStandaloneBooks ? source : source.getParent();
         while (!candidate.equals(group) && candidate.startsWith(group)) {
             String previous = markerRoots.get(marker(candidate.toString()));
             // Overlapping roots can give one directory two roles. Its existing book may own

@@ -45,12 +45,6 @@ public class BookMarker {
         return file != null && Files.notExists(file, NOFOLLOW_LINKS);
     }
 
-    /** Reuses an existing marker or creates one exclusively. A conflicting file is left untouched. */
-    public static String ensure(Path root) {
-        String created = create(root);
-        return created == null ? read(root) : created;
-    }
-
     /** Return only an identity issued by this call. Never adopt a marker created by a concurrent replacement. */
     public static String create(Path root) {
         try {
@@ -67,8 +61,8 @@ public class BookMarker {
         }
     }
 
-    /** Gives a confirmed copy a new identity only while its original marker still matches. */
-    public static boolean replace(Path root, String expected) {
+    /** Change only the expected Reader marker, including when restoring a failed copy assignment. */
+    public static boolean replace(Path root, String expected, UUID replacement) {
         try {
             Path file = location(root);
             if (expected == null || !expected.equals(readFile(file))) {
@@ -76,7 +70,7 @@ public class BookMarker {
             }
             Path staged = Files.createTempFile(file.getParent(), ".yonaka-", ".tmp");
             try {
-                Files.writeString(staged, content(UUID.randomUUID().toString()), US_ASCII, WRITE, NOFOLLOW_LINKS);
+                Files.writeString(staged, content(replacement.toString()), US_ASCII, WRITE, NOFOLLOW_LINKS);
                 hide(staged);
                 if (!expected.equals(read(root))) {
                     return false;

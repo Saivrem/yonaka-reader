@@ -1,7 +1,7 @@
 {
   "chapters": [
-    {"sourceId": "/shelf/Series/Том 2/01.zip", "chapterId": "chapter-2", "pageId": "p2", "pageNumber": 2, "pageCount": 7, "readingMode": "MANGA"},
-    {"sourceId": "/shelf/Series/Том 1/01.zip", "chapterId": "chapter-1", "pageId": "p3", "pageNumber": 3, "pageCount": 8, "readingMode": "MANGA"}
+    {"target": {"sourceId": "/shelf/Series/Том 2/01.zip", "chapterId": "chapter-2"}, "pageId": "p2", "pageNumber": 2, "pageCount": 7, "readingMode": "MANGA"},
+    {"target": {"sourceId": "/shelf/Series/Том 1/01.zip", "chapterId": "chapter-1"}, "pageId": "p3", "pageNumber": 3, "pageCount": 8, "readingMode": "MANGA"}
   ],
   "owners": {
     "/shelf/Series/Том 2/01.zip": {"workId": "work", "title": "Renamed", "chapter": "Том 2/01.zip"},
@@ -13,7 +13,7 @@
   "accessibleName": "Continue Renamed, Том 2/01.zip, Page 2 / 7",
   "continueHint": "Show recently read chapters. Continue: Том 2/01.zip",
   "target": {"sourceId": "/shelf/Series/Том 2/01.zip", "chapterId": "chapter-2"},
-  "direct": {"sourceId": "/shelf/Series/Том 2/01.zip", "pageId": "p4", "pageNumber": 4, "pageCount": 7, "readingMode": "COMICS"},
+  "direct": {"target": {"sourceId": "/shelf/Series/Том 2/01.zip"}, "pageId": "p4", "pageNumber": 4, "pageCount": 7, "readingMode": "COMICS"},
   "directTarget": {"sourceId": "/shelf/Series/Том 2/01.zip"},
   "directHeading": "Том 2",
   "shelfHeading": "Renamed (Library)",

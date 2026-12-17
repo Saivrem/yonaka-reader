@@ -42,7 +42,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
 
     protected final void saveHiddenProgress() throws IOException, SQLException {
         saveProgress("library");
-        store().removeRecent(List.of(progress.getTarget()));
+        removeRecent(List.of(progress.getTarget()));
     }
 
     protected final void saveVisibleProgress() throws IOException, SQLException {
@@ -51,10 +51,10 @@ public abstract class LibraryFixture extends BasePersistenceTest {
 
     private void saveProgress(String name) throws IOException, SQLException {
         progress = book(name);
-        file = writeUserBook(progress.getSourceId());
-        progress.setSourceId(file.toString()).setChapterId(shelfChapter(store(), file.toString()).getId());
-        store().saveBook(progress, true);
-        execute("set-chapter-time", changes.getLastRead(), progress.getChapterId());
+        file = writeUserBook(progress.getTarget().getSourceId());
+        progress.setTarget(shelfChapter(store(), file.toString()).getTarget());
+        saveOpening(progress);
+        execute("set-chapter-time", changes.getLastRead(), progress.getTarget().getChapterId());
     }
 
     protected final void importSeries() {
@@ -244,7 +244,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     protected final void assertStandaloneChapter() throws IOException {
         LibraryWork current = result.getWorks().getFirst();
         assertNotEquals(original.getId(), current.getId());
-        assertNotEquals(progress.getChapterId(), current.getChapters().getFirst().getId());
+        assertNotEquals(progress.getTarget().getChapterId(), current.getChapters().getFirst().getId());
         assertNotNull(current.getThumbnailId());
         LibraryWork expected = expectedWork("released", current).setThumbnailId(current.getThumbnailId());
         assertFirstPathAdded(expected);

@@ -19,17 +19,17 @@ public abstract class HistoryFixture extends BasePersistenceTest {
 
     protected final void saveThreeBooks() throws IOException {
         BookState first = book("removed");
-        file = writeUserBook(first.getSourceId());
-        first.setSourceId(file.toString());
+        file = writeUserBook(first.getTarget().getSourceId());
+        first.setTarget(new ReadingTarget(file.toString(), null, null));
         BookState second = book("second");
         selection = List.of(first.getTarget(), second.getTarget());
-        store().saveBook(first, true);
-        store().saveBook(second, true);
-        store().saveBook(book("unrelated"), true);
+        saveOpening(first);
+        saveOpening(second);
+        saveOpening(book("unrelated"));
     }
 
     protected final void removeSelected() {
-        store().removeRecent(selection);
+        removeRecent(selection);
     }
 
     protected final void assertOnlyUnrelatedBookRemains() throws IOException {
@@ -45,8 +45,8 @@ public abstract class HistoryFixture extends BasePersistenceTest {
     protected final void seedOrderedHistory() throws SQLException {
         int timestamp = 0;
         for (BookState entry : data.getInitial()) {
-            store().saveBook(entry, true);
-            execute("set-timestamp", timestamp++, entry.getSourceId());
+            saveOpening(entry);
+            execute("set-timestamp", timestamp++, entry.getTarget().getSourceId());
         }
     }
 
@@ -55,7 +55,7 @@ public abstract class HistoryFixture extends BasePersistenceTest {
     }
 
     protected final void updateOldest() {
-        store().saveBook(data.getUpdate(), true);
+        saveOpening(data.getUpdate());
     }
 
     protected final void assertUpdatedHistory() {

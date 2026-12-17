@@ -16,6 +16,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.sql.*;
 
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
+
 /**
  * Resolves and switches V2 profiles independently of legacy databases and their selectors.
  */
@@ -69,7 +71,7 @@ public class ProfileManager {
             throw new IOException(I18n.text("errors.the_selected_folder_is_not_writable"));
         }
         Path database = directory.resolve(DATABASE_NAME);
-        if (existing != Files.exists(database)) {
+        if (existing != Files.exists(database, NOFOLLOW_LINKS)) {
             throw new IOException(I18n.text("profile.targetChanged"));
         }
         if (!existing && (Files.exists(directory.resolve(DATABASE_NAME + "-wal"))
@@ -123,7 +125,7 @@ public class ProfileManager {
     }
 
     static void validateSqlite(Path database) throws IOException {
-        if (!Files.isRegularFile(database)) {
+        if (!Files.isRegularFile(database, NOFOLLOW_LINKS)) {
             throw new IOException(I18n.text("profile.invalidDatabase"));
         }
         try (Connection connection = SqliteUtils.connect(database);

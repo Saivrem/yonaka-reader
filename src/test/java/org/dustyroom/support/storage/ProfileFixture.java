@@ -186,10 +186,21 @@ public abstract class ProfileFixture {
         Files.write(cover(target), bytes("/books/samples/cover.png"));
     }
 
-    protected final void redirectThumbnails() throws IOException {
+    protected final void redirectProfilePart(String part) throws IOException {
+        if ("database".equals(part)) {
+            Path original = Files.move(source, standard.resolve("data.sqlite3"));
+            Files.createSymbolicLink(source, original.getFileName());
+            return;
+        }
         Path folder = standard.resolve("thumbs");
         Files.move(folder, missing);
         Files.createSymbolicLink(folder, missing);
+    }
+
+    protected final void assertProfileUnmoved() throws IOException {
+        assertEquals(source, resolve());
+        assertFalse(Files.exists(standard.resolve("reader-v2.path")));
+        assertCoverRolledBack();
     }
 
     protected final void interruptThumbnailCopy(Path staging) throws IOException {

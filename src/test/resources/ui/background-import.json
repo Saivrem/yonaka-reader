@@ -4,7 +4,7 @@
   "renamed": "Test",
   "description": "Notes for this edition",
   "progress": {
-    "sourceId": "10.zip", "pageId": "page.png", "pageNumber": 1, "pageCount": 1,
+    "target": {"sourceId": "10.zip"}, "pageId": "page.png", "pageNumber": 1, "pageCount": 1,
     "readingMode": "MANGA", "twoPageMode": false, "shiftedPairing": false
   },
   "page": "page.png",

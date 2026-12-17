@@ -35,7 +35,7 @@ Paired pages are displayed at a common height while preserving each page's aspec
 ratio, even when their source resolutions differ. **Fit to window** fits the complete
 spread and adjusts its scale when the window or thumbnail sidebar changes size.
 
-In two-page mode, press **Shift+P** or select **View → Shift spread by one page** to show the cover alone and pair pages 2–3, 4–5, and so on. Landscape pages stay single. The reader remembers this choice for each book in either reading direction.
+In two-page mode, press **Shift+P** or select **View → Shift spread by one page** to show the cover alone and pair pages 2–3, 4–5, and so on. Landscape pages stay single. Turning off the shift restores the usual pairs starting after each landscape page. The reader remembers this choice for each book in either reading direction.
 
 Turning back across the end of a volume restores the last spread when page wrapping is enabled.
 After reopening, Reader can inspect earlier page dimensions to recover the correct pairing.
@@ -73,7 +73,7 @@ See the [illustrated toolbar guide](../README.md#toolbar-controls) for each butt
 - **Previous Volume** and **Next Volume** stop at the ends of the book by default. Reader keeps your page and shows “Beginning of book” or “End of book”. Enable **Wrap volumes** in **Settings → Reading** to go from the last volume to the first and from the first to the last. The same rule applies when a page turn continues into the adjacent volume. The checkbox leaves your page setting unchanged.
 - When you open a file directly, including through **Open With** or drag and drop, the file determines the sequence. JPEG, PNG and GIF pages share one natural order in their folder. ZIP and CBZ archives share a sequence, while PDFs follow their own order. Opening an archive directly keeps that local order even if the archive belongs to a library series.
 - An individual image stays in its page folder. Opening a folder explicitly includes its root and immediate child folders in natural order. Reader starts with loose pages in the root if present, then considers root documents and child volumes. The first selected source determines which compatible volumes you can visit. Reader opens archives and PDFs only as you reach them.
-- **Previous Volume** opens an unread volume on its first page. Turning backward across a page boundary opens an unread volume on its last page. Saved positions take priority in either direction. With only one available volume, even **Wrap volumes** leaves you in place.
+- **Previous Volume** opens an unread volume on its first page. Turning backward across a page boundary opens an unread volume on its last page or its last spread in two-page mode. Saved positions take priority in either direction. With only one available volume, even **Wrap volumes** leaves you in place.
 - Press **Escape** to leave fullscreen and continue reading in the window.
 
 ## Page thumbnails

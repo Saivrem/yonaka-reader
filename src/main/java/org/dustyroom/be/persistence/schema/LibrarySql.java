@@ -7,10 +7,11 @@ public class LibrarySql {
     public static final String REMEMBER_FOLDER = "INSERT INTO root_directories(path) VALUES(?) ON CONFLICT(path) DO NOTHING";
     public static final String SELECT_FOLDERS = "SELECT path FROM root_directories ORDER BY id";
     public static final String SELECT_WORK_ROOTS = "SELECT root FROM library_works ORDER BY rowid";
+    // The active owner supersedes the displaced owner's pending snapshot in LibraryOwnership.
     public static final String SELECT_OWNERS = """
             SELECT c.source_path,w.root,w.marker_id,c.stamp
             FROM library_chapters c JOIN library_works w ON w.id=c.work_id
-            ORDER BY w.rowid,c.rowid
+            ORDER BY w.repair_root IS NULL, w.rowid, c.rowid
             """;
     private static final String WORK = """
             SELECT w.*,m.title,m.description,m.thumbnail_id
@@ -40,6 +41,14 @@ public class LibrarySql {
     public static final String CHAPTER_OWNER = """
             SELECT c.work_id FROM library_chapters c JOIN library_works w ON w.id=c.work_id
             WHERE c.source_path=? AND (w.root<>? OR w.marker_id IS ?)
+            ORDER BY w.root=?2 DESC
+            """;
+    /** A move can displace part of a larger book. A different UUID at the same root may simply be offline. */
+    public static final String DISPLACED_WORKS = """
+            SELECT w.id FROM library_chapters moved
+            JOIN library_chapters previous ON previous.source_path=moved.source_path
+            JOIN library_works w ON w.id=previous.work_id
+            WHERE moved.work_id=? AND w.root<>? AND w.repair_root IS NULL
             """;
     public static final String REMOVE_WORK = "DELETE FROM library_works WHERE id=?";
     public static final String SET_CHAPTER_FINISHED = "UPDATE library_chapters SET finished=? WHERE id=?";

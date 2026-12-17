@@ -9,6 +9,9 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import static org.dustyroom.be.utils.Constants.*;
 
@@ -33,6 +36,17 @@ public class FileUtils {
 
     public static boolean isSupportedImage(String path) {
         return bookFormat(path) == BookFormat.IMAGE;
+    }
+
+    public static boolean isImageEntry(ZipEntry entry) {
+        return !entry.isDirectory() && isSupportedImage(entry.getName());
+    }
+
+    /** Reading and validation use the same page order, independent of the ZIP central directory. */
+    public static Stream<? extends ZipEntry> sortedImages(ZipFile archive) {
+        return archive.stream()
+                .filter(FileUtils::isImageEntry)
+                .sorted(Comparator.comparing(ZipEntry::getName, NaturalOrderComparator.INSTANCE));
     }
 
     public static boolean isSupportedArchive(String path) {

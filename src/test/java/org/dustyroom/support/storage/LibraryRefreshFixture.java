@@ -42,19 +42,19 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         store().updateLibrary(work.getId(), data.getRenamedTitle(), "", null);
         store().finishChapter(work.getChapters().getFirst().getId(), true);
         String chapter = data.getSeries().getSources().getLast().getPath();
-        String other = absolute(data.getVisible());
-        String id = shelfChapter(store(), chapter).getId();
-        store().saveBook(book("library").setSourceId(chapter).setChapterId(id), true);
-        store().saveBook(book("library").setSourceId(other), true);
-        execute("set-chapter-time", 1, id);
-        execute("set-timestamp", 2, other);
+        ReadingTarget library = shelfChapter(store(), chapter).getTarget();
+        ReadingTarget direct = directTarget();
+        saveOpening(book("library").setTarget(library));
+        saveOpening(book("library").setTarget(direct));
+        execute("set-chapter-time", 1, library.getChapterId());
+        execute("set-timestamp", 2, direct.getSourceId());
     }
 
     protected final void assertRecentSeriesWindow() {
         LibrarySource source = data.getSeries().getSources().getLast();
         String id = store().libraryWorks().getFirst().getId();
         ChapterOwner owner = new ChapterOwner(id, null, data.getRenamedTitle(), source.getTitle());
-        ReadingTarget library = new ReadingTarget(source.getPath(), shelfChapter(store(), source.getPath()).getId(), null);
+        ReadingTarget library = shelfChapter(store(), source.getPath()).getTarget();
         assertEquals(Map.of(directTarget(), directOwner()), store().recentBooks(1).getOwners());
         assertEquals(Map.of(library, owner, directTarget(), directOwner()), store().recentBooks(2).getOwners());
     }
@@ -180,7 +180,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     protected final void blockReset() throws SQLException {
-        store().saveBook(book("reset"), true);
+        saveOpening(book("reset"));
         execute("block-book-delete");
     }
 

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -131,6 +132,65 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         replaceRecentVolume(grouped, saved);
 
         openCapturedRecent();
+
+        expectUnavailableSelection("missingVolume");
+    }
+
+    @ParameterizedTest(name = "Replacement opened through {0}")
+    @ValueSource(strings = {"image", "folder"})
+    void replacingAnAlbumRetiresBothDirectPositions(String opening) throws IOException {
+        rememberAlbumBothWays();
+
+        replaceAlbum(opening);
+        rememberPosition();
+        expectOnlyReplacement();
+        removeCurrentVolume();
+
+        expectNoEarlierVolumes();
+    }
+
+    @Test
+    void removingAnOldCardCannotDeleteTheReplacement() {
+        replaceRecentVolume(false, true);
+
+        removeCapturedRecent();
+
+        expectReplacementStillSaved();
+    }
+
+    @Test
+    void aLateSaveCannotOverwriteAnotherReadersReplacement() {
+        replaceInSecondReader();
+
+        saveOldPage();
+
+        expectReplacementStillSaved();
+    }
+
+    @Test
+    void aBookmarkDialogCannotAttachTheDisplayedPageToAReplacement() {
+        openSeriesFolder();
+        expectChapter("first");
+        rememberPosition();
+
+        tryBookmarkingReplacedFolder();
+    }
+
+    @Test
+    void aBookmarkCannotResumeAnotherBookInTheSameFolder() {
+        bookmarkFolderAndReplaceIt();
+
+        openCapturedBookmark();
+
+        expectUnavailableSelection("missingSelection");
+    }
+
+    @ParameterizedTest(name = "Continuing automatically = {0}")
+    @ValueSource(booleans = {false, true})
+    void changingVolumesCannotEnterTheReplacementBook(boolean automatic) {
+        replaceActiveFolder();
+
+        changeFromLastPage(automatic);
 
         expectUnavailableSelection("missingVolume");
     }

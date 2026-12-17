@@ -8,7 +8,7 @@ import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
-import org.dustyroom.be.models.state.RecentSelection;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.utils.FileUtils;
@@ -47,12 +47,12 @@ public class BookProbe {
     }
 
     /** Direct cards already carry the saved UUID. Inspecting a history snapshot need not reload every position. */
-    public static boolean isAvailable(RecentSelection selection, ReaderStore store) {
+    public static boolean isAvailable(BookSelection selection, ReaderStore store) {
         return readable(selection.getTarget(), store) && BookIdentity.matches(selection);
     }
 
     /** Resolve the clicked position once, also rejecting menus left open across a replacement. */
-    public static BookState resumeRecent(RecentSelection selection, ReaderStore store) {
+    public static BookState resumeRecent(BookSelection selection, ReaderStore store) {
         if (!BookIdentity.matches(selection)) {
             throw missing();
         }
@@ -84,7 +84,11 @@ public class BookProbe {
     }
 
     /** Refresh the order on a volume change so an import or a reconnected disk is immediately visible. */
-    public static BookMap inspect(ReadingTarget target, PageSource source, ReaderStore store) {
+    public static BookMap inspect(BookSelection selection, PageSource source, ReaderStore store) {
+        if (!BookIdentity.matches(selection)) {
+            throw missing();
+        }
+        ReadingTarget target = selection.getTarget();
         File current = source.getVolumeRoot();
         if (target.getChapterId() != null) {
             List<LibraryChapter> chapters = store.seriesChapters(target.getChapterId());

@@ -6,15 +6,15 @@ import org.dustyroom.be.models.library.ChapterOwner;
 
 import java.util.Map;
 
-/** The target shown in Recent and the direct book's UUID at that time. Shelf chapters have their own IDs. */
+/** A reading context bound to the direct book observed when it was selected. Shelf chapters have stable IDs. */
 @Value
-public class RecentSelection {
+public class BookSelection {
     @NonNull ReadingTarget target;
     String markerId;
 
-    public static RecentSelection from(BookState chapter, Map<ReadingTarget, ChapterOwner> owners) {
+    public static BookSelection from(BookState chapter, Map<ReadingTarget, ChapterOwner> owners) {
         ReadingTarget target = chapter.getTarget();
         ChapterOwner owner = owners.get(target);
-        return new RecentSelection(target, owner == null ? null : owner.getMarkerId());
+        return new BookSelection(target, owner == null ? null : owner.getMarkerId());
     }
 }

@@ -71,9 +71,10 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
         removeAndRediscoverCover();
     }
 
-    @Test
-    void reopeningTheSameFileRepairsMissingArtworkOncePerOpening() throws IOException {
-        loseDirectCover();
+    @ParameterizedTest(name = "{0} PNG")
+    @ValueSource(strings = {"missing", "empty"})
+    void reopeningTheSameFileRepairsArtworkOncePerOpening(String condition) throws IOException {
+        loseDirectCover(condition);
 
         reopenDirectCover();
     }

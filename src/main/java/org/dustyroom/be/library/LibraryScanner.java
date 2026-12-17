@@ -416,7 +416,7 @@ public final class LibraryScanner {
             while (entries.hasNext()) {
                 checkCancelled(cancelled);
                 ZipEntry entry = entries.next();
-                if (!entry.isDirectory() && FileUtils.isSupportedImage(entry.getName())) {
+                if (FileUtils.isImageEntry(entry)) {
                     return null;
                 }
             }

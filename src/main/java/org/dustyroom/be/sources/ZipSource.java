@@ -15,13 +15,11 @@ import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.book.PictureMetadata;
 import org.dustyroom.be.utils.FileUtils;
-import org.dustyroom.be.utils.NaturalOrderComparator;
 
 import javax.imageio.stream.ImageInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -46,10 +44,8 @@ final class ZipSource implements PageSource {
             throw new PageSourceException(I18n.text("zip.open", file.getName()), file, e);
         }
 
-        try (Stream<? extends ZipEntry> entries = archive.stream()) {
+        try (Stream<? extends ZipEntry> entries = FileUtils.sortedImages(archive)) {
             pages = entries
-                    .filter(entry -> !entry.isDirectory() && FileUtils.isSupportedImage(entry.getName()))
-                    .sorted(Comparator.comparing(ZipEntry::getName, NaturalOrderComparator.INSTANCE))
                     .map(this::pageRef)
                     .toList();
             if (pages.isEmpty()) {

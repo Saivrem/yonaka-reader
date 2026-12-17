@@ -1,18 +1,15 @@
 package org.dustyroom.be.models.state;
 
-import lombok.*;
+import lombok.Data;
+import lombok.NonNull;
 import lombok.experimental.Accessors;
 import org.dustyroom.be.models.direction.ReadingMode;
 
-@Getter
-@EqualsAndHashCode
-@ToString
-@Setter
+/** Cursor and presentation for one reading context. Physical identity belongs to BookSelection. */
+@Data
 @Accessors(chain = true)
 public final class BookState {
-    private String sourceId;
-    private String chapterId;
-    private String openingRoot;
+    @NonNull private ReadingTarget target;
     private String pageId;
     private int pageNumber;
     private int pageCount;
@@ -20,18 +17,13 @@ public final class BookState {
     private boolean shiftedPairing;
     private ReadingMode readingMode;
 
-    public ReadingTarget getTarget() {
-        return new ReadingTarget(sourceId, chapterId, openingRoot);
-    }
-
-    @Builder
-    public BookState(String sourceId, String pageId, int pageNumber, int pageCount, boolean twoPageMode, ReadingMode readingMode) {
-        this.sourceId = sourceId;
+    public BookState(@NonNull ReadingTarget target, String pageId, int pageNumber, int pageCount,
+                     boolean twoPageMode, ReadingMode readingMode) {
+        this.target = target;
         this.pageId = pageId;
         this.pageNumber = pageNumber;
         this.pageCount = pageCount;
         this.twoPageMode = twoPageMode;
         this.readingMode = readingMode;
     }
-
 }

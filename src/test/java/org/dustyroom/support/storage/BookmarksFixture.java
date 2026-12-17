@@ -51,33 +51,34 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
     private void saveBookmarks(String firstPage, String secondPage) throws IOException {
         BookState first = chapter(firstPage);
         BookState second = chapter(secondPage);
-        Files.createDirectories(Path.of(first.getSourceId()));
+        Files.createDirectories(Path.of(first.getTarget().getSourceId()));
         BookmarkWork group = store().bookmarkWork(first.getTarget());
         String name = text("/storage/books/bookmark-name.txt").stripTrailing();
-        store().addBookmark(name, group, first);
-        store().addBookmark(name, group, second);
+        saveBookmark(name, group, first);
+        saveBookmark(name, group, second);
 
         List<Bookmark> snapshots = store().bookmarks();
         assertEquals(2, snapshots.size());
-        long firstId = snapshots.getFirst().id();
-        long secondId = snapshots.getLast().id();
+        long firstId = snapshots.getFirst().getId();
+        long secondId = snapshots.getLast().getId();
         assertTrue(firstId < secondId, snapshots.toString());
         BookmarkWork work = expectedGroup("bookmark-group");
         expected = List.of(
-                new Bookmark(firstId, name, work.path(), work.title(), chapter(firstPage)),
-                new Bookmark(secondId, name, work.path(), work.title(), chapter(secondPage)));
+                new Bookmark(firstId, name, null, work.path(), work.title(), chapter(firstPage)),
+                new Bookmark(secondId, name, null, work.path(), work.title(), chapter(secondPage)));
         assertEquals(expected, snapshots);
     }
 
     private BookState chapter(String name) {
         BookState state = book(name);
-        return state.setSourceId(directory.resolve(state.getSourceId()).toString());
+        Path path = directory.resolve(state.getTarget().getSourceId());
+        return state.setTarget(new ReadingTarget(path.toString(), null, null));
     }
 
     protected final void eraseReadingHistory() {
         BookState position = chapter("bookmark");
-        store().saveBook(position, true);
-        store().removeRecent(List.of(position.getTarget()));
+        saveOpening(position);
+        removeRecent(List.of(position.getTarget()));
         assertTrue(store().book(position.getTarget()).isEmpty());
     }
 
@@ -86,7 +87,7 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
     }
 
     protected final void deleteBookmarkAt(int index) {
-        store().deleteBookmark(expected.get(index).id());
+        store().deleteBookmark(expected.get(index).getId());
     }
 
     protected final void assertOnlyBookmarkRemains(int index) {

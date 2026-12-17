@@ -6,7 +6,7 @@ import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.ThemeMode;
-import org.dustyroom.be.models.state.RecentSelection;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.actions.ViewerActions;
 import org.dustyroom.ui.listeners.MenuOpenListener;
@@ -27,7 +27,7 @@ public class MenuBar extends JMenuBar {
     private final JMenuItem home;
     private final Map<ThemeMode, JRadioButtonMenuItem> themeItems = new EnumMap<>(ThemeMode.class);
     private ThemeMode selectedTheme;
-    private Consumer<RecentSelection> openRecent = _ -> {
+    private Consumer<BookSelection> openRecent = _ -> {
     };
     private List<RecentBook> recentBooks = List.of();
 
@@ -100,22 +100,20 @@ public class MenuBar extends JMenuBar {
         add.setIcon(new ReaderIcon(ReaderIconKind.ADD_BOOKMARK, 16));
         bookmarks.add(add);
         bookmarks.addSeparator();
-        JMenu group = null;
-        String previous = null;
-        for (Bookmark bookmark : entries) {
-            if (!bookmark.workPath().equals(previous)) {
-                previous = bookmark.workPath();
-                group = new JMenu();
-                group.putClientProperty("html.disable", true);
-                group.setText(bookmark.workTitle());
-                group.setToolTipText(previous);
-                bookmarks.add(group);
+        for (List<Bookmark> members : Bookmark.byWork(entries)) {
+            Bookmark first = members.getFirst();
+            JMenu group = new JMenu();
+            group.putClientProperty("html.disable", true);
+            group.setText(first.getWorkTitle());
+            group.setToolTipText(first.getWorkPath());
+            bookmarks.add(group);
+            for (Bookmark bookmark : members) {
+                JMenuItem entry = new JMenuItem();
+                entry.putClientProperty("html.disable", true);
+                entry.setText(bookmark.getName());
+                entry.addActionListener(_ -> open.accept(bookmark));
+                group.add(entry);
             }
-            JMenuItem entry = new JMenuItem();
-            entry.putClientProperty("html.disable", true);
-            entry.setText(bookmark.name());
-            entry.addActionListener(_ -> open.accept(bookmark));
-            group.add(entry);
         }
         if (entries.isEmpty()) {
             bookmarks.add(noBookmarks);
@@ -206,7 +204,7 @@ public class MenuBar extends JMenuBar {
         themeItems.get(theme).setSelected(true);
     }
 
-    public void setRecentHandlers(Consumer<RecentSelection> open, Runnable refresh) {
+    public void setRecentHandlers(Consumer<BookSelection> open, Runnable refresh) {
         openRecent = open;
 
         recentMenu.addMenuListener(new MenuOpenListener(refresh));
@@ -233,7 +231,7 @@ public class MenuBar extends JMenuBar {
         for (RecentBook book : books) {
             JMenuItem item = new JMenuItem();
             item.putClientProperty("html.disable", true);
-            item.setToolTipText(book.getState().getSourceId());
+            item.setToolTipText(book.getSelection().getTarget().getSourceId());
             item.setEnabled(book.isAvailable());
             item.addActionListener(_ -> openRecent.accept(book.getSelection()));
             if (book.getChapters().size() > 1) {
@@ -247,7 +245,7 @@ public class MenuBar extends JMenuBar {
                     JMenuItem entry = new JMenuItem();
                     entry.putClientProperty("html.disable", true);
                     entry.setText(book.chapterTitle(chapter));
-                    entry.setToolTipText(chapter.getSourceId());
+                    entry.setToolTipText(chapter.getTarget().getSourceId());
                     entry.setEnabled(book.canSelect(chapter));
                     entry.addActionListener(_ -> openRecent.accept(book.selection(chapter)));
                     group.add(entry);

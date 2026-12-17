@@ -1,5 +1,10 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.library.BookIdentity;
+import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentHistory;
+import org.dustyroom.be.models.state.BookSelection;
+import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.state.BookState;
@@ -73,8 +78,27 @@ public abstract class BasePersistenceTest {
         return json("/storage/books/" + name + ".json", BookState.class);
     }
 
+    protected final void saveBookmark(String name, BookmarkWork work, BookState state) {
+        store().addBookmark(name, work, state, BookIdentity.current(state.getTarget()));
+    }
+
+    protected final String saveOpening(BookState state) {
+        return store().saveBook(state, BookIdentity.current(state.getTarget()), true);
+    }
+
+    protected final void removeRecent(List<ReadingTarget> targets) {
+        RecentHistory history = store().recentBooks(1000);
+        List<BookSelection> selections = history.getBooks()
+                .stream()
+                .filter(state -> targets.contains(state.getTarget()))
+                .map(state -> BookSelection.from(state, history.getOwners()))
+                .toList();
+        assertEquals(targets.size(), selections.size());
+        store().removeRecent(selections);
+    }
+
     protected final void assertSaved(BookState expected) {
-        assertEquals(expected, store().book(expected.getTarget()).orElseThrow(), expected.getSourceId());
+        assertEquals(expected, store().book(expected.getTarget()).orElseThrow(), expected.getTarget().getSourceId());
     }
 
     protected final LibraryImport standalone(String name) {

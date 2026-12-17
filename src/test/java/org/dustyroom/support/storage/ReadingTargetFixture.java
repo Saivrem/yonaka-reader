@@ -11,7 +11,7 @@ import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.RecentHistory;
-import org.dustyroom.be.models.state.RecentSelection;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.ui.navigation.BookProbe;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +35,7 @@ import java.util.stream.Stream;
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.image;
 import static org.dustyroom.support.books.BookFixture.expectCover;
+import static org.dustyroom.support.storage.MarkerFixture.replaceMarker;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -94,16 +95,17 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     }
 
     private void resolvePositions(Map<String, BookState> positions) {
-        positions.values().forEach(state -> state.setSourceId(file.toString()));
-        positions.get("shelf").setChapterId(chapterId);
-        positions.get("folder").setOpeningRoot(root.toString());
+        ReadingTarget direct = new ReadingTarget(file.toString(), null, null);
+        positions.get("file").setTarget(direct);
+        positions.get("shelf").setTarget(direct.withChapterId(chapterId));
+        positions.get("folder").setTarget(direct.withOpeningRoot(root.toString()));
     }
 
     protected final void saveAllPositions() throws SQLException {
         Map<String, BookState> input = archive().getPositions();
         resolvePositions(input);
         for (String opening : OPENINGS) {
-            store().saveBook(input.get(opening), true);
+            saveOpening(input.get(opening));
         }
         execute("set-chapter-time", data.getEdited().getLastRead(), chapterId);
     }
@@ -168,11 +170,10 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
 
     protected final void replaceDirectBook(String opening) throws IOException {
         replaced = data.getPositions().get(opening);
-        store().saveBook(replaced, true);
-        Path location = replaced.getOpeningRoot() == null ? file : root;
-        assertTrue(BookMarker.replace(location, BookMarker.read(location)));
-        replacement = archive().getPositions().get("shelf").setSourceId(file.toString())
-                .setOpeningRoot(replaced.getOpeningRoot());
+        saveOpening(replaced);
+        Path location = replaced.getTarget().getOpeningRoot() == null ? file : root;
+        replaceMarker(location, BookMarker.read(location));
+        replacement = archive().getPositions().get("shelf").setTarget(replaced.getTarget());
         Map<String, byte[]> pages = new LinkedHashMap<>();
         for (String page : data.getPages()) {
             pages.put(page, bytes(data.getCover()));
@@ -192,7 +193,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     private void assertRecentDirect(BookState expected, boolean available) {
         RecentHistory history = store().recentBooks(12);
         assertEquals(List.of(expected), history.getBooks());
-        RecentSelection selection = RecentSelection.from(history.getBooks().getFirst(), history.getOwners());
+        BookSelection selection = BookSelection.from(history.getBooks().getFirst(), history.getOwners());
         assertEquals(available, BookProbe.isAvailable(selection, store()));
     }
 
@@ -201,7 +202,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     }
 
     protected final void openReplacement() {
-        store().saveBook(replacement, true);
+        saveOpening(replacement);
     }
 
     protected final void checkReplacementAfterOpening() throws IOException, SQLException {
@@ -227,21 +228,25 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         assertThumbnailCount(1);
     }
 
-    protected final void loseDirectCover() throws IOException {
+    protected final void loseDirectCover(String condition) throws IOException {
         BookState direct = data.getPositions().get("file");
-        store().saveBook(direct, true);
+        String marker = saveOpening(direct);
         try (Stream<Path> images = Files.list(directory.resolve("thumbs"))) {
             Path libraryCover = thumbnailPath(initial.getThumbnailId());
             Path cover = images.filter(image -> !image.equals(libraryCover)).findFirst().orElseThrow();
-            Files.delete(cover);
+            if ("empty".equals(condition)) {
+                Files.write(cover, new byte[0]);
+            } else {
+                Files.delete(cover);
+            }
         }
-        store().saveBook(direct, false);
+        store().saveBook(direct, marker, false);
         assertNull(store().recentCover(direct.getTarget()));
     }
 
     protected final void reopenDirectCover() throws IOException {
         BookState direct = data.getPositions().get("file");
-        store().saveBook(direct, true);
+        saveOpening(direct);
         expectCover(store().recentCover(direct.getTarget()), data.getFirstPage());
         assertThumbnailCount(2);
     }
@@ -383,7 +388,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
             BookState state = data.getPositions().get(opening);
             BookmarkWork group = store().bookmarkWork(state.getTarget());
             assertEquals(groups.get(opening), group, opening);
-            store().addBookmark(data.getBookmarkNames().get(opening), group, state);
+            saveBookmark(data.getBookmarkNames().get(opening), group, state);
         }
 
         bookmarks = store().bookmarks();
@@ -392,8 +397,8 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
             String opening = OPENINGS.get(index);
             BookmarkWork group = groups.get(opening);
             Bookmark actual = bookmarks.get(index);
-            Bookmark expected = new Bookmark(actual.id(), data.getBookmarkNames().get(opening),
-                    group.path(), group.title(), data.getPositions().get(opening));
+            Bookmark expected = new Bookmark(actual.getId(), data.getBookmarkNames().get(opening),
+                    "shelf".equals(opening) ? workId : null, group.path(), group.title(), data.getPositions().get(opening));
             assertEquals(expected, actual, opening);
         }
     }
@@ -404,7 +409,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
                 .map(data.getPositions()::get)
                 .map(BookState::getTarget)
                 .toList();
-        store().removeRecent(selected);
+        removeRecent(selected);
         assertThumbnailCount(removal.getRetained().size());
     }
 
@@ -423,7 +428,11 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     }
 
     private void assertDetachedBookmarks() throws IOException {
-        bookmarks.getFirst().state().setChapterId(null);
+        Bookmark shelf = bookmarks.getFirst();
+        BookState detached = shelf.getState();
+        detached.setTarget(detached.getTarget().withChapterId(null));
+        bookmarks = List.of(new Bookmark(shelf.getId(), shelf.getName(), null, shelf.getWorkPath(),
+                shelf.getWorkTitle(), detached), bookmarks.get(1), bookmarks.getLast());
         assertEquals(bookmarks, store().bookmarks());
         assertArrayEquals(original, Files.readAllBytes(file));
     }

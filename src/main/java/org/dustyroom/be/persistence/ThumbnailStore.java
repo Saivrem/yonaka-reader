@@ -70,7 +70,7 @@ final class ThumbnailStore {
     }
 
     private String generate(String previous, Supplier<BufferedImage> discover, String owner, Object... keys) {
-        if (files.contains(previous)) {
+        if (!files.needsGeneration(previous)) {
             return previous;
         }
         BufferedImage image = discover.get();
@@ -82,6 +82,7 @@ final class ThumbnailStore {
         try {
             String update = "UPDATE metadata SET thumbnail_id=? WHERE thumbnail_id IS ? AND " + owner;
             save(id, image, update, ArrayUtils.addAll(new Object[]{id, previous}, keys));
+            files.remove(previous);
             return id;
         } catch (SQLException failure) {
             // The book or position has already committed. A later import/open can retry.

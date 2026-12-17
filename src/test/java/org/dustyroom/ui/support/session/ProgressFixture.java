@@ -1,6 +1,8 @@
 package org.dustyroom.ui.support.session;
 
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.support.books.ImageTestFixtures;
@@ -36,15 +38,15 @@ public abstract class ProgressFixture extends SessionFixture {
         Path first = ImageTestFixtures.writeImage(directory, data.getPages().getFirst());
         Path second = ImageTestFixtures.writeImage(directory, data.getPages().getLast());
         BookState position = data.getPositions().get("folder")
-                                 .setSourceId(directory.toString())
+                                 .setTarget(new ReadingTarget(directory.toString(), null, null))
                                  .setPageId(second.toString());
-        store.saveBook(position, true);
+        store.saveBook(position, null, true);
         start(PageSourceFactory::create);
         reader.open(first.toFile());
     }
 
     protected void savePosition(String name) {
-        store.saveBook(data.getPositions().get(name), true);
+        store.saveBook(data.getPositions().get(name), null, true);
     }
 
     protected void rememberFrame() {
@@ -64,7 +66,7 @@ public abstract class ProgressFixture extends SessionFixture {
     }
 
     protected void hideMissingBook() {
-        reader.removeRecentBooks(List.of(data.getPositions().get("missing").getTarget()));
+        reader.removeRecentBooks(List.of(BookIdentity.capture(data.getPositions().get("missing").getTarget())));
     }
 
     protected void expectOnlyEmptyHistory() {

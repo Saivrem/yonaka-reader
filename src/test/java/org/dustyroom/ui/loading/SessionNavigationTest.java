@@ -63,16 +63,17 @@ class SessionNavigationTest extends NavigationFixture {
         expectHints("bookLimits");
     }
 
-    @Test
-    void automaticVolumeWrappingUsesTheOppositeEndOfTheBook() throws IOException {
-        openFirstVolume();
-        enableAutomaticVolumeWrapping();
-        expectVolume(1, "first");
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/wrap-volume.csv")
+    void automaticVolumeWrappingUsesTheOppositeEndOfTheBook(String name, boolean twoPages, String first, String last)
+            throws IOException {
+        openWrappingVolumes(twoPages);
+        expectVolume(1, first);
 
         reader.previous();
-        expectVolume(2, "second");
+        expectVolume(2, last);
         reader.next();
-        expectVolume(1, "first");
+        expectVolume(1, first);
         expectHints("none");
     }
 
@@ -200,51 +201,51 @@ class SessionNavigationTest extends NavigationFixture {
     }
 
     @Test
-    void shiftedLandscapePairIsSplitIntoTwoSinglePages() {
-        prepare("cover");
-        openBook();
-        reader.toggleTwoPageMode();
-        reader.shiftPairing();
-        expectSpread("shiftedCover");
-        reader.next();
-        expectSpread("shiftedLandscape");
-        reader.next();
-        expectSpread("afterLandscape");
-        reader.previous();
-        expectSpread("shiftedLandscape");
+    void aFailedFacingPageLeavesTheSinglePageModeIntact() {
+        openBeforeBrokenPage();
+
+        enableSpread();
+        expectErrors("navigation");
+        expectFrames(1);
+
+        showFirst();
+        expectFrames(2);
+        expectSpread("first");
+        expectErrors("navigation");
     }
 
     @Test
-    void portraitSpreadAdvancesByTwoAndPreviousRestoresItsAnchor() {
-        prepare("trilogy");
-        openAndDecode();
-        enableSpread();
-        expectTitle("portraits");
-
+    void disablingShiftRestoresTheNaturalPairsAfterALandscape() {
+        openLandscapeInSpreadMode();
         turnForward();
-        expectTitle("latest");
+        expectSpread("afterWide");
+        turnForward();
+        expectSpread("finalPair");
+
+        reader.shiftPairing();
+        expectSpread("shiftedFinalPair");
+        reader.shiftPairing();
+        expectSpread("finalPair");
+
         turnBack();
-        expectTitle("portraits");
+        expectSpread("afterWide");
+        turnForward();
+        expectSpread("finalPair");
     }
 
     @Test
     void landscapePageRemainsSingleInTwoPageMode() {
-        prepare("landscape");
-        openAndDecode();
-        enableSpread();
+        openLandscapeInSpreadMode();
         expectDecodes("landscapeOnly");
         expectTitle("wide");
 
         turnForward();
-        expectTitle("portrait");
+        expectTitle("portraits");
     }
 
     @Test
     void decodingFailureKeepsTheLastGoodFrameAndRollsBackNavigation() {
-        prepare("damaged");
-        breakPage(2);
-        openAndDecode();
-        expectFrames(1);
+        openBeforeBrokenPage();
 
         turnForward();
         expectFrames(1);

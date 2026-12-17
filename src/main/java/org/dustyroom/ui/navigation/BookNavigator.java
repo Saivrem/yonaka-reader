@@ -3,6 +3,7 @@ package org.dustyroom.ui.navigation;
 import lombok.Getter;
 import lombok.Setter;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.direction.Direction;
@@ -20,6 +21,7 @@ import java.util.function.Function;
 /** The worker's only reading cursor. Looking up a page for a cover or preview never moves it. */
 public final class BookNavigator {
     private final SpreadPlanner planner;
+    private final Map<PageKey, PageShape> shapes = new HashMap<>();
     // Remember actual spreads, including pairs started by an explicit page selection.
     private final Map<Integer, Integer> previousAnchors = new HashMap<>();
     @Getter
@@ -48,9 +50,9 @@ public final class BookNavigator {
 
         this.pages = List.copyOf(pages);
         this.pageIndex = initialIndex;
-        target = new ReadingTarget(current().getKey().sourceId(), selection.getChapterId(), selection.getOpeningRoot());
+        target = selection.withSourceId(current().getKey().sourceId());
         this.planner = planner;
-        this.shapeOf = shapeOf;
+        this.shapeOf = page -> shapes.computeIfAbsent(page.getKey(), _ -> shapeOf.apply(page));
         twoPageMode = defaults.isDefaultTwoPageMode();
         readingMode = defaults.getDefaultReadingMode();
     }
@@ -81,12 +83,46 @@ public final class BookNavigator {
         return planner.secondPage(pages, pageIndex, twoPageMode, shiftedPairing, shapeOf);
     }
 
+    public void rememberShape(PageRef page, PageShape shape) {
+        shapes.put(page.getKey(), shape);
+    }
+
+    /** Record only displayed spreads. Failed turns must not change the return path. */
+    public void rememberSpread(int lastPage) {
+        if (shiftedPairing) {
+            previousAnchors.clear();
+        } else if (twoPageMode) {
+            previousAnchors.put(lastPage, pageIndex);
+        }
+    }
+
+    /** Keep all cursor settings together when a frame cannot be rendered. */
+    public void navigate(Runnable command) {
+        int index = pageIndex;
+        boolean paired = twoPageMode;
+        boolean shifted = shiftedPairing;
+        ReadingMode mode = readingMode;
+        try {
+            command.run();
+        } catch (RuntimeException failure) {
+            pageIndex = index;
+            twoPageMode = paired;
+            shiftedPairing = shifted;
+            readingMode = mode;
+            throw failure;
+        }
+    }
+
     public void first() {
         pageIndex = 0;
     }
 
     public void last() {
         pageIndex = pages.size() - 1;
+    }
+
+    public void lastSpread() {
+        pageIndex = previousPage(pages.size());
     }
 
     public void goToPage(int number) {
@@ -101,7 +137,6 @@ public final class BookNavigator {
     }
 
     public void shiftPairing() {
-        previousAnchors.clear();
         shiftedPairing = !shiftedPairing;
         pageIndex = anchor(pageIndex);
     }
@@ -118,9 +153,6 @@ public final class BookNavigator {
             int next = pageIndex + (secondPage() == null ? 1 : 2);
             if (next == pages.size() && boundary != VolumeBoundary.WRAP) {
                 return false;
-            }
-            if (twoPageMode && !shiftedPairing) {
-                previousAnchors.put(next, pageIndex);
             }
             pageIndex = next % pages.size();
         } else {
