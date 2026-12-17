@@ -5,6 +5,7 @@ import org.dustyroom.ui.loading.BoundedImageCache;
 
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,10 @@ public abstract class ImageCacheFixture {
     private BoundedImageCache cache;
 
     protected void prepareCache(String name) {
-        example = json("/session/cache/" + name + ".json", CacheCase.class);
+        example = Arrays.stream(json("/session/cache.json", CacheCase[].class))
+                        .filter(scenario -> name.equals(scenario.getName()))
+                        .findFirst()
+                        .orElseThrow();
         cache = new BoundedImageCache(example.getCapacity(), example.getLimit());
         example.getInitial().forEach(this::put);
     }

@@ -2,7 +2,6 @@ package org.dustyroom.support.storage;
 
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
-import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.be.utils.SqliteUtils;
@@ -26,6 +25,7 @@ import java.util.stream.Stream;
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.TestResources.text;
+import static org.dustyroom.support.storage.BasePersistenceTest.settings;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -319,10 +319,6 @@ public abstract class ProfileFixture {
         try (SqliteReaderStore store = new SqliteReaderStore(path)) {
             assertEquals(settings(name), store.settings());
         }
-    }
-
-    private ReaderSettings settings(String name) {
-        return json("/storage/settings/" + name + ".json", ReaderSettings.class);
     }
 
     protected final void assertBothUnchanged() throws IOException {

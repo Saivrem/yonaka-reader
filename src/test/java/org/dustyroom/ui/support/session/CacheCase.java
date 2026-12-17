@@ -8,6 +8,7 @@ import java.util.Map;
 
 @Getter
 final class CacheCase {
+    private String name;
     private String sharedPageId;
     private int capacity;
     private long limit;

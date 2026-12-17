@@ -3,6 +3,8 @@ package org.dustyroom.ui.components;
 import org.dustyroom.ui.support.paint.AnimationFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AnimationRenderingTest {
     private final AnimationFixture animation = new AnimationFixture();
@@ -22,19 +24,12 @@ class AnimationRenderingTest {
         animation.replaceImage();
     }
 
-    @Test
-    void pausedComponentDoesNotStartDecodingWhileAnotherFileIsLoading() throws InterruptedException {
+    @ParameterizedTest(name = "Replace queued clip while paused = {0}")
+    @ValueSource(booleans = {false, true})
+    void decodingStartsWithTheCurrentClipOnlyAfterResuming(boolean replaceClip) throws InterruptedException {
         animation.showImage();
         animation.pause();
-        animation.queueWhilePaused();
-        animation.resume();
-    }
-
-    @Test
-    void queuedClipIsResolvedOnlyWhenPlaybackResumes() throws InterruptedException {
-        animation.showImage();
-        animation.pause();
-        animation.updateClipWhilePaused();
+        animation.queueWhilePaused(replaceClip);
         animation.resume();
     }
 }

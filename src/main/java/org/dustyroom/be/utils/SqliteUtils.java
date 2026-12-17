@@ -1,6 +1,7 @@
 package org.dustyroom.be.utils;
 
 import lombok.experimental.UtilityClass;
+import org.apache.commons.lang3.function.FailableRunnable;
 
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -14,12 +15,7 @@ public class SqliteUtils {
         return DriverManager.getConnection("jdbc:sqlite:" + database);
     }
 
-    @FunctionalInterface
-    public interface Transaction {
-        void run() throws SQLException;
-    }
-
-    public static void inTransaction(Connection connection, Transaction operation) throws SQLException {
+    public static void inTransaction(Connection connection, FailableRunnable<SQLException> operation) throws SQLException {
         if (!connection.getAutoCommit()) {
             throw new SQLException("Connection already has an active transaction");
         }
@@ -59,9 +55,9 @@ public class SqliteUtils {
         }
     }
 
-    public static void update(Connection connection, String query, Object... values) throws SQLException {
+    public static int update(Connection connection, String query, Object... values) throws SQLException {
         try (PreparedStatement statement = prepare(connection, query, values)) {
-            statement.executeUpdate();
+            return statement.executeUpdate();
         }
     }
 
@@ -70,7 +66,8 @@ public class SqliteUtils {
         statement.addBatch();
     }
 
-    private static void bind(PreparedStatement statement, Object[] values) throws SQLException {
+    /** Bind every parameter on each reuse so an incomplete row cannot inherit stale values. */
+    public static void bind(PreparedStatement statement, Object... values) throws SQLException {
         int expected = statement.getParameterMetaData().getParameterCount();
         if (values.length != expected) {
             throw new SQLException("Expected " + expected + " SQL parameters, received " + values.length);

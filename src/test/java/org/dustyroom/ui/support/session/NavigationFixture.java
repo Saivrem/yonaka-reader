@@ -1,6 +1,7 @@
 package org.dustyroom.ui.support.session;
 
 import org.dustyroom.be.models.animation.AnimatedPage;
+import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.VolumeBoundary;
@@ -27,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public abstract class NavigationFixture extends SessionFixture {
     @TempDir
     Path directory;
-    private SpreadCase pairing;
     private List<String> volumes = data.getVolumes();
 
     protected static Stream<Named<DirectBook>> directBooks() {
@@ -35,18 +35,13 @@ public abstract class NavigationFixture extends SessionFixture {
                      .map(book -> Named.of(book.getName(), book));
     }
 
-    protected static Stream<Named<SpreadCase>> pairings() {
-        return Arrays.stream(json("/session/pairing.json", SpreadCase[].class))
-                     .map(pairing -> Named.of(pairing.getName(), pairing));
-    }
-
-    protected void preparePairs(SpreadCase pairing) {
-        this.pairing = pairing;
-        prepare(pairing.getBook());
+    protected void openPairs(String book, ReadingMode mode) {
+        prepare(book);
         ReaderSettings settings = ReaderSettings.defaults()
-                                                .setDefaultReadingMode(pairing.getMode())
+                                                .setDefaultReadingMode(mode)
                                                 .setDefaultTwoPageMode(true);
         reader.configureDefaults(settings);
+        openBook();
     }
 
     protected void openFirstVolume() throws IOException {
@@ -217,10 +212,6 @@ public abstract class NavigationFixture extends SessionFixture {
 
     protected void expectPageCount(int count) {
         assertEquals(count, frame().getPageCount(), "Book size");
-    }
-
-    protected void expectPair(String step) {
-        expectSpread(step, pairing.getExpected().get(step));
     }
 
     protected void enableSpread() {

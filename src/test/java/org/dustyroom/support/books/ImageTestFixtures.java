@@ -25,6 +25,10 @@ public final class ImageTestFixtures {
     private ImageTestFixtures() {
     }
 
+    public static int[] pixels(BufferedImage image) {
+        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+    }
+
     public static Path writeImage(Path directory, String name) throws IOException {
         Files.createDirectories(directory);
         return Files.write(directory.resolve(name), pngBytes());

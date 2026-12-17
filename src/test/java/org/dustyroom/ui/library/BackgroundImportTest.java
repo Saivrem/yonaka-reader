@@ -65,13 +65,17 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void startupRefreshLeavesTheIndicatorHiddenUntilAManualScan() {
+    void emptyRefreshShowsProgressOnlyOnManualRequest() {
         runAndAwait(this::startQuietly);
         assertFalse(progressVisible());
+        checkReport("noFolders");
+        checkEmptyShelf();
 
         refresh();
 
         assertTrue(progressVisible());
+        checkReport("noFolders");
+        checkEmptyShelf();
     }
 
     @Test
@@ -141,16 +145,6 @@ class BackgroundImportTest extends BackgroundImportFixture {
         checkRetainedSeries();
     }
 
-    @Test
-    void refreshingUnchangedDocumentsDoesNotWriteToTheDatabase() throws IOException, SQLException {
-        importDocuments();
-
-        refreshWithoutWrites();
-
-        checkReport("cachedDocuments");
-        checkUnchangedDocuments();
-    }
-
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"timestamps only", "repacked"})
     void refreshCachesUnchangedDocuments(String change) throws IOException, SQLException {
@@ -161,8 +155,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         checkReport("cachedDocuments");
         checkRenewedStamps();
-        refreshWithoutWrites();
-        checkUnchangedDocuments();
+        checkCachedRefresh();
     }
 
     @ParameterizedTest(name = "{0} page")
@@ -189,13 +182,12 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void refreshReusesArchiveAndPdfValidationOnlyWhileTheirFileAttributesMatch() throws IOException {
+    void refreshReusesArchiveAndPdfValidationOnlyWhileTheirFileAttributesMatch() throws IOException, SQLException {
         importDocuments();
-        damageDocumentsWithoutChangingAttributes();
+        checkCachedRefresh();
 
-        refresh();
-        checkReport("cachedDocuments");
-        checkUnchangedDocuments();
+        damageDocumentsWithoutChangingAttributes();
+        checkCachedRefresh();
 
         changeDocumentAttributes();
         refresh();
@@ -362,14 +354,6 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void refreshWithoutImportedFoldersFinishesWithoutScanningNeighbours() {
-        refresh();
-
-        checkReport("noFolders");
-        checkEmptyShelf();
-    }
-
-    @Test
     void addingAFolderOfKnownChaptersEnablesRefreshForAnExistingLibrary() throws IOException, SQLException {
         prepareUnregisteredSeries();
         importFolder();
@@ -429,49 +413,35 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void refreshDuringAnImportKeepsTheRunningReport() {
-        whileImporting(this::clickRefresh);
-
-        checkReport("initial");
-    }
-
-    @Test
-    void competingRequestKeepsTheRunningImportAndItsReport() {
-        whileImporting(this::repeatFolderSelection);
+    void competingRequestsKeepTheRunningImportAndItsReport() {
+        runAndAwait(this::repeatRequestsDuringImport);
 
         checkReport("initial");
         checkInitialSeries();
     }
 
     @Test
-    void repeatingAnUnchangedFolderCountsKnownChaptersOnly() {
+    void repeatedImportsCountKnownChaptersAndAddOnlyNewOnes() throws IOException {
         importFolder();
         checkReport("initial");
+        checkInitialSeries();
 
         importFolder();
-
         checkReport("known");
         checkInitialSeries();
-    }
 
-    @Test
-    void repeatingImportAddsOnlyTheNewNestedChapterToTheExistingSeries() throws IOException {
-        importFolder();
-        checkReport("initial");
-        checkInitialSeries();
         addNestedArchive();
-
         importFolder();
-
         checkReport("expanded");
         checkExpandedSeries();
     }
 
     @Test
-    void resumingAfterAStopKeepsTheFirstChapterAndAddsTheRest() {
+    void stoppedImportLeavesTheFirstChapterReadableAndResumesWithTheRest() {
         stopOnFirstWork(controller::stopImport);
         importFolder();
         checkReport("stoppedAfterFirst");
+        checkFirstChapterOpens();
 
         importFolder();
 
@@ -492,26 +462,6 @@ class BackgroundImportTest extends BackgroundImportFixture {
         });
     }
 
-    @Test
-    void stoppingOnTheFirstShelfUpdateKeepsThatChapterReadable() {
-        stopOnFirstWork(controller::stopImport);
-
-        importFolder();
-
-        checkReport("stoppedAfterFirst");
-        checkFirstChapterOpens();
-    }
-
-    private void whileImporting(Runnable request) {
-        runAndAwait(() -> {
-            controller.importFolder(root);
-            ImportReport running = controller.currentReport();
-            assertNull(running.getOutcome());
-            request.run();
-            assertSame(running, controller.currentReport());
-        });
-    }
-
     private boolean progressVisible() {
         return Edt.call(() -> controller.importButton().isVisible());
     }
@@ -523,6 +473,10 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
     private void startAndRequestRefresh() {
         startQuietly();
+        requestRefreshWhileBusy();
+    }
+
+    private void requestRefreshWhileBusy() {
         ImportReport running = controller.currentReport();
         assertNull(running.getOutcome());
         clickRefresh();
@@ -536,11 +490,14 @@ class BackgroundImportTest extends BackgroundImportFixture {
         assertSame(completed, controller.currentReport());
     }
 
-    private void repeatFolderSelection() {
+    private void repeatRequestsDuringImport() {
+        controller.importFolder(root);
+        requestRefreshWhileBusy();
         ImportReport running = controller.currentReport();
         controller.importFolder(root);
         assertSame(running, controller.currentReport());
         controller.importFolder(series);
+        assertSame(running, controller.currentReport());
     }
 
     @Override

@@ -38,7 +38,7 @@ class RecentBookLoaderTest extends RecentFixture {
         expectDistinctGroups(cards);
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "Direct and shelf progress for {0}")
     @CsvFileSource(resources = "/session/recent-replacements.csv")
     void aDirectFileAndTheMatchingChapterKeepSeparateProgressAndCovers(String name, boolean grouped, boolean nested)
             throws IOException {
@@ -50,7 +50,7 @@ class RecentBookLoaderTest extends RecentFixture {
         expectIndependentCards(cards, loader::cover);
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "Folder replacing archive for {0}")
     @CsvFileSource(resources = "/session/recent-replacements.csv")
     void aFolderCannotReplaceAnArchiveOnTheShelf(String name, boolean grouped, boolean nested) throws IOException {
         prepareArchive(nested);

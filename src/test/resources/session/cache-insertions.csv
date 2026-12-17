@@ -1,0 +1,4 @@
+Evict the oldest page to stay under the byte limit,byte-limit,second
+Reject an oversized image in an empty cache,oversized,oversized
+Reject an oversized image without evicting existing pages,skip-oversized,oversized
+Keep identically named pages from different books separate,same-page,second-book

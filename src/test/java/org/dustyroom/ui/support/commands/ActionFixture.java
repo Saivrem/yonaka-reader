@@ -12,7 +12,6 @@ import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public abstract class ActionFixture extends CommandFixture {
     protected final LocalizedCommand library = commands.getLibraryCommand();
@@ -22,12 +21,7 @@ public abstract class ActionFixture extends CommandFixture {
     }
 
     protected KeyStroke accelerator(String shortcut) {
-        if (shortcut == null) {
-            return null;
-        }
-        KeyStroke key = KeyStroke.getKeyStroke(shortcut);
-        assertNotNull(key, shortcut);
-        return key;
+        return shortcut == null ? null : stroke(shortcut);
     }
 
     protected void checkPresentation(Action action, String id, String title, String hint, String shortcut) {
@@ -49,7 +43,7 @@ public abstract class ActionFixture extends CommandFixture {
         KeyBindings bindings = new KeyBindings(viewer);
         bindings.apply(new JRootPane(), commands.getLibrary(), KeyBindings.Context.READING);
 
-        KeyStroke shortcut = accelerator(library.getExpectedKey());
+        KeyStroke shortcut = stroke(library.getExpectedKey());
         assertEquals(shortcut, command.getValue(Action.ACCELERATOR_KEY));
         library.getHints().forEach((language, description) -> {
             if (!language.equals(I18n.language().getId())) {

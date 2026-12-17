@@ -16,6 +16,7 @@ import java.util.function.Consumer;
 import javax.swing.Icon;
 
 import static org.dustyroom.support.TestResources.json;
+import static org.dustyroom.support.books.ImageTestFixtures.pixels;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,10 +60,6 @@ public class PaintFixture {
         int[] expected = new int[image.getWidth() * image.getHeight()];
         Arrays.fill(expected, color.getRGB());
         assertArrayEquals(expected, pixels(image), "Full image color " + color);
-    }
-
-    private static int[] pixels(BufferedImage image) {
-        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
     }
 
     public static void checkGridIcon() {

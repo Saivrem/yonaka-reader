@@ -1,5 +1,8 @@
 {
   "source": "volume1.zip",
+  "images": {
+    "conflicting-markers.jpg": "conflicting-markers.jpg"
+  },
   "folders": {
     "volume4.cbz": ["page.png"],
     "volume7.PDF": [],
@@ -10,7 +13,7 @@
     "volume9.PDF": ["#0000ff"]
   },
   "archives": {
-    "volume1.zip": {"one.png": "blue.png"},
+    "volume1.zip": {"page.jpg": "conflicting-markers.jpg"},
     "volume10.CBZ": {"ten.png": "blue.png"}
   }
 }

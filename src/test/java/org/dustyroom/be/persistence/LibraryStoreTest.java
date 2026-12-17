@@ -86,6 +86,15 @@ class LibraryStoreTest extends LibraryFixture {
     }
 
     @Test
+    void readingTheShelfRejectsAWorkWithNoChaptersInsteadOfHidingIt() throws SQLException {
+        importSeries();
+        removeAllChapters();
+        reopen();
+
+        assertThrows(IllegalArgumentException.class, store()::libraryWorks);
+    }
+
+    @Test
     void repeatingAWorkReturnsOneOwnerWithoutUnrelatedWorks() throws IOException, SQLException {
         importSeries();
         saveHiddenProgress();

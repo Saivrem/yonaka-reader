@@ -645,14 +645,12 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         reader.openRecent(recent);
     }
 
-    protected final void checkManualSwitches() {
+    protected final void checkManualAndAutomaticSwitches() {
         reader.nextVolume();
         expectPage(secondVolume, "first");
         reader.previousVolume();
         expectPage(firstVolume, "first");
-    }
 
-    protected final void checkAutomaticSwitches() {
         setBoundary(VolumeBoundary.NEXT_VOLUME);
         turnPastEnd();
         expectPage(secondVolume, "first");

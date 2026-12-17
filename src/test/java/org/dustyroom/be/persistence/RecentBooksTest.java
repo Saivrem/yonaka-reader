@@ -11,7 +11,7 @@ class RecentBooksTest extends HistoryFixture {
     void removalClearsOnlySelectedHistoryAcrossRestarts() throws IOException {
         saveThreeBooks();
 
-        removeSelected();
+        removeFirstTwoBooks();
         reopen();
 
         assertOnlyUnrelatedBookRemains();

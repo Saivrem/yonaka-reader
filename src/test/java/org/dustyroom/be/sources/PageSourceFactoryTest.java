@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 
+import static org.dustyroom.support.books.BluePage.assertBlue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PageSourceFactoryTest extends BookFixture {
@@ -26,6 +27,14 @@ class PageSourceFactoryTest extends BookFixture {
         expectInitialShape(width, height);
     }
 
+    @ParameterizedTest(name = "Conflicting JPEG markers in {0}")
+    @CsvFileSource(resources = "/books/jpeg-sources.csv")
+    void decodesJfifWithConflictingAdobeColorMarker(String source) throws IOException {
+        openVolume(source);
+
+        assertBlue(loadInitialPage().getImage());
+    }
+
     @ParameterizedTest(name = "{0} and {1}")
     @CsvFileSource(resources = "/books/compatible.csv")
     void filterAcceptsOnlyCompatibleVolumesInAMixedFolder(String first, String second) throws IOException {
@@ -42,13 +51,13 @@ class PageSourceFactoryTest extends BookFixture {
         expectForeignPageRejected(second);
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "Reject source {0}")
     @CsvFileSource(resources = "/books/rejected.csv")
     void identifiesAnUnsupportedEmptyOrDamagedSource(String example) throws IOException {
         expectRejected(example);
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "Reject page in {0}")
     @CsvFileSource(resources = "/books/damaged-pages.csv")
     void reportsCorruptImageDataWhenThePageIsRead(String example) throws IOException {
         openBook(example);
@@ -56,7 +65,7 @@ class PageSourceFactoryTest extends BookFixture {
         expectFileError(assertThrows(PageSourceException.class, this::loadInitialPage));
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "Detached read of {0}")
     @CsvFileSource(resources = "/books/relative.csv")
     void detachedReadKeepsTheNormalizedSourceAfterClose(String example, String root) throws IOException {
         openRelative(example);
@@ -68,7 +77,7 @@ class PageSourceFactoryTest extends BookFixture {
         deleteSource();
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "Close twice for {0}")
     @CsvFileSource(resources = "/books/documents.csv")
     void closingADocumentTwiceReleasesItAndPreventsNewReads(String example) throws IOException {
         openBook(example);
@@ -77,7 +86,7 @@ class PageSourceFactoryTest extends BookFixture {
         reader.close();
         reader.close();
 
-        expectClosed(page);
+        expectUnreadable(page);
         deleteSource();
     }
 }

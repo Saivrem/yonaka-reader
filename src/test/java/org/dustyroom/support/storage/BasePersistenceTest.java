@@ -70,7 +70,7 @@ public abstract class BasePersistenceTest {
         }
     }
 
-    protected final ReaderSettings settings(String name) {
+    protected static ReaderSettings settings(String name) {
         return json("/storage/settings/" + name + ".json", ReaderSettings.class);
     }
 

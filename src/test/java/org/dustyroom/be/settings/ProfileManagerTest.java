@@ -164,7 +164,7 @@ class ProfileManagerTest extends ProfileFixture {
     }
 
     @ParameterizedTest(name = "switch to {0}")
-    @CsvFileSource(resources = "/storage/sql/unrecognized.csv")
+    @CsvFileSource(resources = "/storage/sql/incompatible-profiles.csv")
     void incompatibleProfilesCannotReplaceTheCurrentSelection(String name, String change) throws IOException, SQLException {
         createIncompatibleProfile(change);
 
@@ -174,7 +174,7 @@ class ProfileManagerTest extends ProfileFixture {
     }
 
     @ParameterizedTest(name = "move {0}")
-    @CsvFileSource(resources = "/storage/sql/unrecognized.csv")
+    @CsvFileSource(resources = "/storage/sql/incompatible-profiles.csv")
     void incompatibleSourcesCannotBeMovedOrCheckpointed(String name, String change) throws IOException, SQLException {
         createIncompatibleSource(change);
 

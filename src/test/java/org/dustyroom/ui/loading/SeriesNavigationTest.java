@@ -74,8 +74,7 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     void zipAndCbzSkipAnImportedPdfUnderAMacOsMetadataPrefix() throws IOException {
         openSeriesWithPdf();
 
-        checkManualSwitches();
-        checkAutomaticSwitches();
+        checkManualAndAutomaticSwitches();
     }
 
     @Test
@@ -366,8 +365,7 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     void flatLibraryBooksSkipArchivesThatWereNeverImported() throws IOException {
         openFlatBookWithUnlistedArchive();
 
-        checkManualSwitches();
-        checkAutomaticSwitches();
+        checkManualAndAutomaticSwitches();
     }
 
     @Test
@@ -410,8 +408,7 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     void volumeNavigationSkipsImageFoldersThatHaveLostTheirPages() throws IOException {
         openImageSeriesWithEmptyMiddleVolume();
 
-        checkManualSwitches();
-        checkAutomaticSwitches();
+        checkManualAndAutomaticSwitches();
     }
 
     @Test
@@ -443,7 +440,6 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     void mixedSeriesOnlyNavigateWithinTheSelectedFormat(String format) throws IOException {
         openMixedSeries(format);
 
-        checkManualSwitches();
-        checkAutomaticSwitches();
+        checkManualAndAutomaticSwitches();
     }
 }

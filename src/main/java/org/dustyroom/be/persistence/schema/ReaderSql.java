@@ -13,14 +13,20 @@ public class ReaderSql {
             SELECT f.source_path,f.marker_id FROM file_openings f JOIN reading_positions p ON p.opening_id=f.id
             WHERE f.root=? ORDER BY p.updated_at DESC,p.id DESC
             """;
-    public static final String OPEN_FILE = "INSERT INTO file_openings(source_path,root,marker_id) VALUES(?,?,?) RETURNING id";
-    public static final String FILE_ID = "SELECT id,marker_id FROM file_openings WHERE source_path=? AND root=?";
+    // Null means an individual file in the model. SQLite keys use the empty string for that context.
+    private static final String OPENING_ROOT = "coalesce(?,'')";
+    static final String FILE_KEY = "source_path=? AND root=" + OPENING_ROOT;
+    public static final String OPEN_FILE = """
+            INSERT INTO file_openings(source_path,root,marker_id) VALUES(?,%s,?) RETURNING id
+            """.formatted(OPENING_ROOT);
+    public static final String FILE_ID = "SELECT id,marker_id FROM file_openings WHERE " + FILE_KEY;
+    public static final String SET_FILE_MARKER = "UPDATE file_openings SET marker_id=? WHERE id=?";
     public static final String FILE_METADATA = "INSERT INTO metadata(opening_id,title) VALUES(?,?)";
     public static final String SELECT_CHAPTER_POSITION = "SELECT *,NULL AS opening_root FROM reading_positions WHERE chapter_id=?";
     public static final String SELECT_FILE_POSITION = """
             SELECT p.*,f.marker_id,NULLIF(f.root,'') AS opening_root FROM file_openings f
-            JOIN reading_positions p ON p.opening_id=f.id WHERE f.source_path=? AND f.root=?
-            """;
+            JOIN reading_positions p ON p.opening_id=f.id WHERE %s
+            """.formatted(FILE_KEY);
     public static final String SAVE_POSITION = """
             INSERT INTO reading_positions(chapter_id,opening_id,page_id,page_number,page_count,two_page,reading_mode,updated_at,shifted_pairing)
             VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET

@@ -13,22 +13,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class HistoryFixture extends BasePersistenceTest {
-    private final HistoryData data = json("/storage/history/ordered.json", HistoryData.class);
+    private HistoryData data;
     private Path file;
     private List<ReadingTarget> selection;
 
     protected final void saveThreeBooks() throws IOException {
-        BookState first = book("removed");
+        data = json("/storage/history/removal.json", HistoryData.class);
+        BookState first = data.getInitial().getFirst();
         file = writeUserBook(first.getTarget().getSourceId());
         first.setTarget(new ReadingTarget(file.toString(), null, null));
-        BookState second = book("second");
-        selection = List.of(first.getTarget(), second.getTarget());
-        saveOpening(first);
-        saveOpening(second);
-        saveOpening(book("unrelated"));
+        selection = List.of(first.getTarget(), data.getInitial().get(1).getTarget());
+        data.getInitial().forEach(this::saveOpening);
     }
 
-    protected final void removeSelected() {
+    protected final void removeFirstTwoBooks() {
         removeRecent(selection);
     }
 
@@ -36,13 +34,13 @@ public abstract class HistoryFixture extends BasePersistenceTest {
         for (ReadingTarget id : selection) {
             assertTrue(store().book(id).isEmpty(), id.getSourceId());
         }
-        BookState expected = json("/storage/history/survivor.json", BookState.class);
-        assertEquals(List.of(expected), store().recentBooks(data.getLimit()).getBooks());
-        assertSaved(expected);
+        assertLimitedHistory();
+        assertSaved(data.getExpected().getFirst());
         assertBookUntouched(file);
     }
 
     protected final void seedOrderedHistory() throws SQLException {
+        data = json("/storage/history/ordered.json", HistoryData.class);
         int timestamp = 0;
         for (BookState entry : data.getInitial()) {
             saveOpening(entry);

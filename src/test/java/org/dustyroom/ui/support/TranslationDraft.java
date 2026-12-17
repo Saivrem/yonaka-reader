@@ -3,6 +3,7 @@ package org.dustyroom.ui.support;
 import lombok.Getter;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.i18n.Language;
+import org.dustyroom.support.language.Messages;
 
 import java.io.StringReader;
 import javax.swing.JList;
@@ -46,9 +47,8 @@ public final class TranslationDraft {
     }
 
     public void checkResult(Language edited) {
-        assertEquals(expected.getMessages(), edited.getMessages(), "Edited labels");
-        assertEquals(expected, edited);
-        assertEquals(unchanged, original, "Original catalog");
+        Messages.assertCatalog(expected, edited);
+        Messages.assertCatalog(unchanged, original);
     }
 
     private void select(String label) {

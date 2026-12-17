@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.session;
 
+import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.sources.PageSourceException;
@@ -82,9 +83,15 @@ public abstract class SessionFixture extends LanguageFixture {
     }
 
     protected void prepareBlockedDecode() throws InterruptedException {
+        prepareBlockedDecode(1);
+    }
+
+    protected void prepareBlockedDecode(int page) throws InterruptedException {
         worker = new SerialPriorityExecutor();
-        prepare("single");
-        source.blockOn(1);
+        boolean spread = page == 2;
+        prepare(spread ? "pair" : "single");
+        reader.configureDefaults(ReaderSettings.defaults().setDefaultTwoPageMode(spread));
+        source.blockOn(page);
         openBook();
         source.gate.awaitEntry();
     }
@@ -166,12 +173,8 @@ public abstract class SessionFixture extends LanguageFixture {
     }
 
     protected void expectSpread(String name) {
-        expectSpread(name, data.getSpreads().get(name));
-    }
-
-    final void expectSpread(String name, SpreadSnapshot expected) {
         finishRequests();
-        assertEquals(expected, SpreadSnapshot.from(frame()), name);
+        assertEquals(data.getSpreads().get(name), SpreadSnapshot.from(frame()), name);
     }
 
     protected void expectTitle(String name) {

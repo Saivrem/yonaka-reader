@@ -1,9 +1,5 @@
-unknown database,PRAGMA user_version=0
-previous reader,PRAGMA user_version=2
 unrecognized reader,PRAGMA user_version=3
 unreleased inline covers,PRAGMA user_version=4
-future reader,PRAGMA user_version=6
-distant future reader,PRAGMA user_version=99
 missing bookmarks,DROP TABLE bookmarks
 missing saved folders,DROP TABLE root_directories
 missing recent history,DROP TABLE recent

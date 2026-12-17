@@ -13,25 +13,30 @@ public class LibrarySql {
             FROM library_chapters c JOIN library_works w ON w.id=c.work_id
             ORDER BY w.repair_root IS NULL, w.rowid, c.rowid
             """;
+    private static final String CHAPTER_FIELDS = """
+            c.id,c.source_path,c.title,c.directory,c.finished,p.page_number,p.page_count,p.updated_at
+            """;
+    private static final String POSITIONS = " LEFT JOIN reading_positions p ON p.chapter_id=c.id";
     private static final String WORK = """
-            SELECT w.*,m.title,m.description,m.thumbnail_id
+            SELECT w.id AS work_id,w.root,w.marker_id,w.repair_root,w.added_at,
+                   m.title AS work_title,m.description,m.thumbnail_id,%s
             FROM library_works w JOIN metadata m ON m.work_id=w.id
-            """;
-    public static final String SELECT_WORKS = WORK + " ORDER BY added_at DESC,id";
-    public static final String SELECT_WORK = WORK + " WHERE w.id=?";
+            LEFT JOIN library_chapters c ON c.work_id=w.id
+            """.formatted(CHAPTER_FIELDS) + POSITIONS;
+    // Keep each work contiguous. Natural sorting of chapter titles is shared with series navigation.
+    public static final String SELECT_WORKS = WORK + " ORDER BY w.added_at DESC,w.id,c.source_path";
+    public static final String SELECT_WORK = WORK + " WHERE w.id=? ORDER BY c.source_path";
     public static final String SELECT_SOURCE = """
-            SELECT c.*,w.root,w.marker_id,w.repair_root FROM library_chapters c JOIN library_works w ON w.id=c.work_id
-            WHERE c.id=?
+            SELECT c.work_id,c.source_path,c.title,c.directory,w.root,w.marker_id,w.repair_root
+            FROM library_chapters c JOIN library_works w ON w.id=c.work_id WHERE c.id=?
             """;
-    public static final String SELECT_CHAPTERS = """
-            SELECT c.*,p.page_number,p.page_count,p.updated_at FROM library_chapters c
-            LEFT JOIN reading_positions p ON p.chapter_id=c.id WHERE c.work_id=?
-            """;
+    public static final String SELECT_CHAPTERS = "SELECT " + CHAPTER_FIELDS + " FROM library_chapters c"
+            + POSITIONS + " WHERE c.work_id=? ORDER BY c.source_path";
     public static final String IMPORT_WORK = """
             INSERT INTO library_works(id,root,added_at,marker_id) VALUES(?,?,?,?)
             """;
     public static final String FIND_WORK = """
-            SELECT * FROM library_works WHERE root=? AND marker_id IS ?
+            SELECT id FROM library_works WHERE root=? AND marker_id IS ?
             """;
     public static final String IMPORT_METADATA = "INSERT INTO metadata(work_id,title) VALUES(?,?) ON CONFLICT(work_id) DO NOTHING";
     public static final String IMPORT_CHAPTER = """
@@ -52,4 +57,47 @@ public class LibrarySql {
             """;
     public static final String REMOVE_WORK = "DELETE FROM library_works WHERE id=?";
     public static final String SET_CHAPTER_FINISHED = "UPDATE library_chapters SET finished=? WHERE id=?";
+
+    private static final String CHAPTER_IDS = "SELECT id FROM library_chapters WHERE work_id=?";
+    public static final String CHAPTER_SOURCES = """
+            SELECT id,source_path,title,directory,stamp FROM library_chapters WHERE work_id=?
+            """;
+    public static final String REFERENCES = """
+            SELECT page_id FROM reading_positions WHERE chapter_id=?
+            UNION SELECT page_id FROM bookmarks WHERE chapter_id=?1
+            """;
+    public static final String MOVE_WORK = """
+            UPDATE library_works SET root=?,repair_root=NULL WHERE id=? AND root=? AND marker_id IS ?
+            """;
+    public static final String MOVE_CHAPTER = "UPDATE library_chapters SET source_path=? WHERE id=?";
+    public static final String MOVE_POSITION = "UPDATE reading_positions SET page_id=? WHERE chapter_id=? AND page_id=?";
+    public static final String MOVE_BOOKMARK = "UPDATE bookmarks SET page_id=? WHERE chapter_id=? AND page_id=?";
+    public static final String DELETE_BOOKMARKS = "DELETE FROM bookmarks WHERE chapter_id IN (" + CHAPTER_IDS + ")";
+    public static final String DELETE_POSITIONS = "DELETE FROM reading_positions WHERE chapter_id IN (" + CHAPTER_IDS + ")";
+    public static final String RESET_COMPLETION = "UPDATE library_chapters SET finished=0 WHERE work_id=?";
+    public static final String DELETE_CHAPTER = "DELETE FROM library_chapters WHERE id=?";
+    public static final String REFRESH_CHAPTER = "UPDATE library_chapters SET source_path=?,title=?,stamp=? WHERE id=?";
+    public static final String FLAG_DISPLACED =
+            "UPDATE library_works SET repair_root=root WHERE id IN (" + DISPLACED_WORKS + ")";
+    public static final String RESTORE_POSITION = """
+            UPDATE reading_positions SET page_id=?,page_number=?,page_count=? WHERE chapter_id=? AND page_id=?
+            """;
+    public static final String RESTORE_BOOKMARK = """
+            UPDATE bookmarks SET page_id=?,page_number=?,page_count=? WHERE chapter_id=? AND page_id=?
+            """;
+    public static final String MOVE_BOOKMARK_SOURCE = "UPDATE bookmarks SET work_path=?,source_id=? WHERE chapter_id=?";
+    public static final String MATCH_WORK = """
+            SELECT id,root,marker_id,repair_root FROM library_works
+            WHERE marker_id=? OR (root=? AND (marker_id IS NULL OR ?1 IS NULL))
+            ORDER BY marker_id IS NULL,added_at DESC LIMIT 1
+            """;
+    public static final String SELECT_REPAIR = """
+            SELECT root,marker_id,repair_root FROM library_works WHERE id=? AND repair_root IS NOT NULL
+            """;
+    public static final String CLEAR_REPAIR = "UPDATE library_works SET repair_root=NULL WHERE id=?";
+    public static final String UPDATE_STAMP = """
+            UPDATE library_chapters SET stamp=? WHERE work_id=? AND source_path=? AND stamp=?
+            """;
+    public static final String MARK_REPAIR = "UPDATE library_works SET repair_root=? WHERE id=? AND repair_root IS NOT ?1";
+    public static final String SELECT_HEALTHY = "SELECT id,root,marker_id FROM library_works WHERE repair_root IS NULL";
 }

@@ -6,6 +6,7 @@ import org.apache.commons.lang3.function.FailableConsumer;
 import org.dustyroom.be.library.CoverImage;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.persistence.schema.MetadataSql;
 import org.dustyroom.be.utils.SqliteUtils;
 
 import java.awt.image.BufferedImage;
@@ -18,7 +19,6 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -30,9 +30,6 @@ import static org.sqlite.SQLiteErrorCode.SQLITE_LOCKED;
 @RequiredArgsConstructor
 final class ThumbnailStore {
     private static final System.Logger LOG = System.getLogger(ThumbnailStore.class.getName());
-    private static final String WORK = "work_id=?";
-    private static final String CHAPTER = "work_id=(SELECT work_id FROM library_chapters WHERE id=?)";
-    private static final String FILE = "opening_id=(SELECT id FROM file_openings WHERE source_path=? AND root=?)";
     private final Connection connection;
     private final ThumbnailFiles files;
 
@@ -41,35 +38,35 @@ final class ThumbnailStore {
     }
 
     String forWork(String id) throws SQLException {
-        return find(WORK, id);
+        return find(MetadataSql.WORK_COVER, id);
     }
 
     String find(ReadingTarget target) throws SQLException {
         if (target.getChapterId() != null) {
-            return find(CHAPTER, target.getChapterId());
+            return find(MetadataSql.CHAPTER_COVER, target.getChapterId());
         }
-        return find(FILE, target.getSourceId(), Objects.toString(target.getOpeningRoot(), ""));
+        return find(MetadataSql.FILE_COVER, target.getSourceId(), target.getOpeningRoot());
     }
 
-    private String find(String owner, Object... keys) throws SQLException {
-        try (PreparedStatement sql = SqliteUtils.prepare(connection,
-                "SELECT thumbnail_id FROM metadata WHERE " + owner, keys);
+    private String find(String query, Object... keys) throws SQLException {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, keys);
              ResultSet row = sql.executeQuery()) {
             return row.next() ? row.getString(1) : null;
         }
     }
 
     void ensure(LibraryWork work) {
-        String id = generate(work.getThumbnailId(), () -> CoverImage.discover(work), WORK, work.getId());
+        String id = generate(work.getThumbnailId(), () -> CoverImage.discover(work),
+                MetadataSql.SET_WORK_COVER, work.getId());
         work.setThumbnailId(id);
     }
 
     void ensureDirect(ReadingTarget target) throws SQLException {
         generate(find(target), () -> CoverImage.discover(target.getOpeningRoot(), target.getSourceId()),
-                FILE, target.getSourceId(), Objects.toString(target.getOpeningRoot(), ""));
+                MetadataSql.SET_FILE_COVER, target.getSourceId(), target.getOpeningRoot());
     }
 
-    private String generate(String previous, Supplier<BufferedImage> discover, String owner, Object... keys) {
+    private String generate(String previous, Supplier<BufferedImage> discover, String query, Object... keys) {
         if (!files.needsGeneration(previous)) {
             return previous;
         }
@@ -80,8 +77,7 @@ final class ThumbnailStore {
 
         String id = UUID.randomUUID().toString();
         try {
-            String update = "UPDATE metadata SET thumbnail_id=? WHERE thumbnail_id IS ? AND " + owner;
-            save(id, image, update, ArrayUtils.addAll(new Object[]{id, previous}, keys));
+            save(id, image, query, ArrayUtils.addAll(new Object[]{id, previous}, keys));
             files.remove(previous);
             return id;
         } catch (SQLException failure) {
@@ -93,16 +89,13 @@ final class ThumbnailStore {
 
     void edit(String work, String title, String description, BufferedImage replacement) throws SQLException {
         if (replacement == null) {
-            SqliteUtils.update(connection, "UPDATE metadata SET title=?,description=? WHERE work_id=?",
+            SqliteUtils.update(connection, MetadataSql.EDIT,
                     title, description, work);
             return;
         }
         String previous = forWork(work);
         String id = UUID.randomUUID().toString();
-        save(id, replacement, """
-                UPDATE metadata SET title=?,description=?,thumbnail_id=?
-                WHERE work_id=? AND thumbnail_id IS ?
-                """, title, description, id, work, previous);
+        save(id, replacement, MetadataSql.EDIT_WITH_COVER, title, description, id, work, previous);
         files.remove(previous);
     }
 
@@ -115,10 +108,10 @@ final class ThumbnailStore {
             throw new SQLException("Cannot encode thumbnail", failure);
         }
         SqliteUtils.inTransaction(connection, () -> {
-            try (PreparedStatement sql = SqliteUtils.prepare(connection, update, parameters)) {
-                if (sql.executeUpdate() != 1) {
-                    throw new SQLException("Book metadata changed during edit");
-                }
+            if (SqliteUtils.update(connection, update, parameters) != 1) {
+                throw new SQLException("Book metadata changed during edit");
+            }
+            try {
                 files.write(id, png);
             } catch (IOException failure) {
                 throw new SQLException("Cannot write thumbnail " + id, failure);
@@ -153,8 +146,8 @@ final class ThumbnailStore {
         try (Statement sql = connection.createStatement()) {
             // Reserve the SQLite writer before listing files so another Reader cannot
             // create a PNG between the snapshot and deletion of unreferenced files.
-            sql.executeUpdate("UPDATE metadata SET thumbnail_id=NULL WHERE 0");
-            try (ResultSet rows = sql.executeQuery("SELECT thumbnail_id FROM metadata WHERE thumbnail_id IS NOT NULL")) {
+            sql.executeUpdate(MetadataSql.RESERVE_WRITER);
+            try (ResultSet rows = sql.executeQuery(MetadataSql.SELECT_COVERS)) {
                 while (rows.next()) {
                     referenced.add(rows.getString(1));
                 }

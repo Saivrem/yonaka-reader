@@ -18,7 +18,6 @@ import javax.swing.KeyStroke;
 
 import static org.dustyroom.ui.components.KeyBindings.Context.READING;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -145,11 +144,5 @@ public abstract class ShortcutFixture extends CommandFixture {
 
     private Object mapping(KeyStroke key) {
         return root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(key);
-    }
-
-    private static KeyStroke stroke(String text) {
-        KeyStroke key = KeyStroke.getKeyStroke(text);
-        assertNotNull(key, text);
-        return key;
     }
 }

@@ -1,0 +1,5 @@
+# Mode, pages, opening, next, shifted pair, cover, final spread
+MANGA,four,openingPair,nextPair,shiftedPair,shiftedCover,shiftedFour
+COMICS,four,comicsOpening,comicsNext,comicsShifted,comicsCover,comicsShiftedFour
+MANGA,five,openingPair,nextPair,shiftedPair,shiftedCover,shiftedFinalPair
+COMICS,five,comicsOpening,comicsNext,comicsShifted,comicsCover,comicsShiftedFinalPair

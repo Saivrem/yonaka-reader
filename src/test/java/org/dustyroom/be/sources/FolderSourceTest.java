@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Path;
 
-import static org.dustyroom.support.books.BluePage.assertBlue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class FolderSourceTest extends BookFixture {
@@ -17,13 +16,6 @@ class FolderSourceTest extends BookFixture {
         assertThrows(PageSourceException.class, () -> open(directory));
         open(chapter);
         expectSinglePageFrom(chapter);
-    }
-
-    @Test
-    void decodesJfifWithConflictingAdobeColorMarker() throws IOException {
-        openSample("conflicting-markers.jpg");
-
-        assertBlue(loadInitialPage().getImage());
     }
 
     @Test

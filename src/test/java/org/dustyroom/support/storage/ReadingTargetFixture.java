@@ -398,7 +398,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
             BookmarkWork group = groups.get(opening);
             Bookmark actual = bookmarks.get(index);
             Bookmark expected = new Bookmark(actual.getId(), data.getBookmarkNames().get(opening),
-                    "shelf".equals(opening) ? workId : null, group.path(), group.title(), data.getPositions().get(opening));
+                    "shelf".equals(opening) ? workId : null, group.getPath(), group.getTitle(), data.getPositions().get(opening));
             assertEquals(expected, actual, opening);
         }
     }

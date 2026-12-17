@@ -39,11 +39,6 @@ import static org.dustyroom.be.utils.SqliteUtils.update;
 /** Rebinds only the selected shelf work. Direct reads have independent owners. */
 @RequiredArgsConstructor
 final class LibraryRebuild {
-    private static final String CHAPTERS = "SELECT id FROM library_chapters WHERE work_id=?";
-    private static final String REFERENCES = """
-            SELECT page_id FROM reading_positions WHERE chapter_id=?
-            UNION SELECT page_id FROM bookmarks WHERE chapter_id=?
-            """;
     private final Connection connection;
     private final String id;
     private final Path original;
@@ -58,16 +53,16 @@ final class LibraryRebuild {
                 String chapter = entry.getKey();
                 LibrarySource source = entry.getValue();
                 Path next = relocated(source);
-                update(connection, "UPDATE library_chapters SET source_path=? WHERE id=?", next.toString(), chapter);
+                update(connection, LibrarySql.MOVE_CHAPTER, next.toString(), chapter);
                 if (source.isDirectory()) {
                     for (String page : references(chapter)) {
                         String replacement = relocatedPage(source, next, page);
                         if (replacement == null) {
                             throw new SQLException("Page outside its chapter");
                         }
-                        update(connection, "UPDATE reading_positions SET page_id=? WHERE chapter_id=? AND page_id=?",
+                        update(connection, LibrarySql.MOVE_POSITION,
                                 replacement, chapter, page);
-                        update(connection, "UPDATE bookmarks SET page_id=? WHERE chapter_id=? AND page_id=?",
+                        update(connection, LibrarySql.MOVE_BOOKMARK,
                                 replacement, chapter, page);
                     }
                 }
@@ -87,19 +82,19 @@ final class LibraryRebuild {
         SqliteUtils.inTransaction(connection, () -> {
             bindRoot(marker);
             if (!keep) {
-                update(connection, "DELETE FROM bookmarks WHERE chapter_id IN (" + CHAPTERS + ")", id);
-                update(connection, "DELETE FROM reading_positions WHERE chapter_id IN (" + CHAPTERS + ")", id);
-                update(connection, "UPDATE library_chapters SET finished=0 WHERE work_id=?", id);
+                update(connection, LibrarySql.DELETE_BOOKMARKS, id);
+                update(connection, LibrarySql.DELETE_POSITIONS, id);
+                update(connection, LibrarySql.RESET_COMPLETION, id);
             }
             for (Map.Entry<String, LibrarySource> entry : previous.entrySet()) {
                 String chapter = entry.getKey();
                 LibrarySource next = retained.get(chapter);
                 if (next == null) {
-                    update(connection, "DELETE FROM library_chapters WHERE id=?", chapter);
+                    update(connection, LibrarySql.DELETE_CHAPTER, chapter);
                     continue;
                 }
                 Path path = Path.of(next.getPath());
-                update(connection, "UPDATE library_chapters SET source_path=?,title=?,stamp=? WHERE id=?",
+                update(connection, LibrarySql.REFRESH_CHAPTER,
                         next.getPath(), next.getTitle(), LibraryStamp.forChapter(next), chapter);
                 if (keep && indexes.containsKey(chapter)) {
                     restoreReferences(chapter, entry.getValue(), path, indexes.get(chapter));
@@ -115,7 +110,7 @@ final class LibraryRebuild {
 
     private void flagDisplacedWorks() throws SQLException {
         // Keep the previous owner's progress and bookmarks until the reader confirms reimport.
-        update(connection, "UPDATE library_works SET repair_root=root WHERE id IN (" + LibrarySql.DISPLACED_WORKS + ")",
+        update(connection, LibrarySql.FLAG_DISPLACED,
                 id, root.toString());
     }
 
@@ -197,12 +192,8 @@ final class LibraryRebuild {
             if (number == 0) {
                 throw new SQLException("Reading position changed");
             }
-            update(connection, """
-                    UPDATE reading_positions SET page_id=?,page_number=?,page_count=? WHERE chapter_id=? AND page_id=?
-                    """, key, number, pages.size(), chapter, page);
-            update(connection, """
-                    UPDATE bookmarks SET page_id=?,page_number=?,page_count=? WHERE chapter_id=? AND page_id=?
-                    """, key, number, pages.size(), chapter, page);
+            update(connection, LibrarySql.RESTORE_POSITION, key, number, pages.size(), chapter, page);
+            update(connection, LibrarySql.RESTORE_BOOKMARK, key, number, pages.size(), chapter, page);
         }
     }
 
@@ -210,29 +201,22 @@ final class LibraryRebuild {
         if (!Objects.equals(marker, BookMarker.read(root))) {
             throw new SQLException("Marker changed during scan");
         }
-        String query = """
-                UPDATE library_works SET root=?,repair_root=NULL
-                WHERE id=? AND root=? AND marker_id IS ?
-                """;
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, root.toString(), id, original.toString(), marker)) {
-            if (sql.executeUpdate() != 1) {
-                throw new SQLException("Book changed during scan");
-            }
+        if (update(connection, LibrarySql.MOVE_WORK, root.toString(), id, original.toString(), marker) != 1) {
+            throw new SQLException("Book changed during scan");
         }
     }
 
     private void relocateBookmarks(String chapter, Path path) throws SQLException {
-        update(connection, "UPDATE bookmarks SET work_path=?,source_id=? WHERE chapter_id=?",
+        update(connection, LibrarySql.MOVE_BOOKMARK_SOURCE,
                 root.toString(), path.toString(), chapter);
     }
 
     private Map<String, LibrarySource> chapters() throws SQLException {
         Map<String, LibrarySource> entries = new HashMap<>();
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_CHAPTERS, id);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.CHAPTER_SOURCES, id);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
-                entries.put(rows.getString("id"), new LibrarySource(rows.getString("source_path"),
-                        rows.getString("title"), rows.getBoolean("directory")));
+                entries.put(rows.getString("id"), SqliteLibraryStore.readSource(rows));
             }
         }
         return entries;
@@ -240,7 +224,7 @@ final class LibraryRebuild {
 
     private List<String> references(String chapter) throws SQLException {
         List<String> entries = new ArrayList<>();
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, REFERENCES, chapter, chapter);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.REFERENCES, chapter);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
                 entries.add(rows.getString(1));

@@ -95,6 +95,10 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         store().updateLibrary(original.getId(), changes.getRenamed(), "", null);
     }
 
+    protected final void removeAllChapters() throws SQLException {
+        execute("delete-chapters", original.getId());
+    }
+
     protected final void removeSeries() {
         store().removeLibrary(original.getId());
     }

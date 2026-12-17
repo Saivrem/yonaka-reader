@@ -34,11 +34,7 @@ final class LibraryReconciliation {
             return LibraryMatch.DEFER;
         }
         String marker = BookMarker.read(root);
-        String query = """
-                SELECT * FROM library_works WHERE marker_id=? OR (root=? AND (marker_id IS NULL OR ? IS NULL))
-                ORDER BY marker_id IS NULL,added_at DESC LIMIT 1
-                """;
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, marker, root.toString(), marker);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.MATCH_WORK, marker, root.toString());
              ResultSet row = sql.executeQuery()) {
             if (!row.next()) {
                 return LibraryMatch.IMPORT;
@@ -77,7 +73,7 @@ final class LibraryReconciliation {
             } else if (!Objects.equals(marker, known)) {
                 new MarkerStore(connection).attach(id, root, known, marker);
             } else if (pending) {
-                SqliteUtils.update(connection, "UPDATE library_works SET repair_root=NULL WHERE id=?", id);
+                SqliteUtils.update(connection, LibrarySql.CLEAR_REPAIR, id);
             }
             return LibraryMatch.IMPORT;
         }
@@ -104,11 +100,10 @@ final class LibraryReconciliation {
     }
 
     private boolean changed(String id, Path original, Path root) throws SQLException {
-        String query = "SELECT source_path,directory,stamp FROM library_chapters WHERE work_id=?";
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, id);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.CHAPTER_SOURCES, id);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
-                Path source = LibraryPaths.localPath(rows.getString(1)).orElse(null);
+                Path source = LibraryPaths.localPath(rows.getString("source_path")).orElse(null);
                 if (source == null || !source.startsWith(original)) {
                     return true;
                 }
@@ -125,10 +120,10 @@ final class LibraryReconciliation {
                     }
                     continue;
                 }
-                if (rows.getBoolean(2) != Files.isDirectory(chapter, NOFOLLOW_LINKS)) {
+                if (rows.getBoolean("directory") != Files.isDirectory(chapter, NOFOLLOW_LINKS)) {
                     return true;
                 }
-                String stamp = rows.getString(3);
+                String stamp = rows.getString("stamp");
                 if (stamp == null || LibraryStamp.isCurrent(chapter, stamp)) {
                     continue;
                 }
@@ -137,9 +132,7 @@ final class LibraryReconciliation {
                     return true;
                 }
                 if (!stamp.equals(current)) {
-                    SqliteUtils.update(connection, """
-                            UPDATE library_chapters SET stamp=? WHERE work_id=? AND source_path=? AND stamp=?
-                            """, current, id, rows.getString(1), stamp);
+                    SqliteUtils.update(connection, LibrarySql.UPDATE_STAMP, current, id, rows.getString("source_path"), stamp);
                 }
             }
         }
@@ -147,14 +140,13 @@ final class LibraryReconciliation {
     }
 
     private void flag(String id, Path repair) throws SQLException {
-        SqliteUtils.update(connection, "UPDATE library_works SET repair_root=? WHERE id=? AND repair_root IS NOT ?",
-                repair.toString(), id, repair.toString());
+        SqliteUtils.update(connection, LibrarySql.MARK_REPAIR, repair.toString(), id);
     }
 
     void review(Set<String> checkedRoots) throws SQLException {
         // An empty folder has no accepted chapter to trigger match(). Preserve an offline work verbatim.
         try (Statement sql = connection.createStatement();
-             ResultSet rows = sql.executeQuery("SELECT id,root,marker_id FROM library_works WHERE repair_root IS NULL")) {
+             ResultSet rows = sql.executeQuery(LibrarySql.SELECT_HEALTHY)) {
             while (rows.next()) {
                 if (checkedRoots.contains(rows.getString(2))) {
                     continue;
@@ -172,11 +164,10 @@ final class LibraryReconciliation {
     }
 
     void reimport(String id) throws SQLException, IOException {
-        String query = "SELECT * FROM library_works WHERE id=? AND repair_root IS NOT NULL";
         Path original;
         Path root;
         String marker;
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, id);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_REPAIR, id);
              ResultSet row = sql.executeQuery()) {
             if (!row.next()) {
                 throw new IOException("No pending reimport");

@@ -21,6 +21,7 @@ import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.RecentHistory;
+import org.dustyroom.be.persistence.schema.BookmarkSql;
 import org.dustyroom.be.persistence.schema.ReaderSchema;
 import org.dustyroom.be.persistence.schema.ReaderSql;
 import org.dustyroom.be.settings.SettingsCodec;
@@ -126,7 +127,7 @@ public final class SqliteReaderStore implements ReaderStore {
             return SqliteUtils.prepare(connection, ReaderSql.SELECT_CHAPTER_POSITION, target.getChapterId());
         }
         return SqliteUtils.prepare(connection, ReaderSql.SELECT_FILE_POSITION, target.getSourceId(),
-                Objects.toString(target.getOpeningRoot(), ""));
+                target.getOpeningRoot());
     }
 
     private static BookState readBook(ResultSet row, String sourceId) throws SQLException {
@@ -194,7 +195,7 @@ public final class SqliteReaderStore implements ReaderStore {
 
     private long fileOpening(ReadingTarget target, String marker, boolean opened) throws SQLException {
         String path = target.getSourceId();
-        String root = Objects.toString(target.getOpeningRoot(), "");
+        String root = target.getOpeningRoot();
         try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.FILE_ID, path, root);
              ResultSet row = sql.executeQuery()) {
             if (row.next()) {
@@ -204,7 +205,7 @@ public final class SqliteReaderStore implements ReaderStore {
                     throw new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"));
                 }
                 if (marker != null && saved == null) {
-                    SqliteUtils.update(connection, "UPDATE file_openings SET marker_id=? WHERE id=?", marker, id);
+                    SqliteUtils.update(connection, ReaderSql.SET_FILE_MARKER, marker, id);
                 }
                 return id;
             }
@@ -233,15 +234,10 @@ public final class SqliteReaderStore implements ReaderStore {
         if (target.getChapterId() == null) {
             return BookmarkWork.fromSource(sourceId, Files.isDirectory(Path.of(sourceId)));
         }
-        String query = """
-                SELECT w.root, m.title, c.title FROM library_chapters c
-                JOIN library_works w ON w.id = c.work_id JOIN metadata m ON m.work_id=w.id
-                WHERE c.id = ?
-                """;
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, target.getChapterId());
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, BookmarkSql.SELECT_WORK, target.getChapterId());
              ResultSet row = sql.executeQuery()) {
             if (row.next()) {
-                return new BookmarkWork(row.getString(1), row.getString(2), row.getString(3));
+                return new BookmarkWork(row.getString("root"), row.getString("title"), row.getString("chapter"));
             }
             return BookmarkWork.fromSource(sourceId, Files.isDirectory(Path.of(sourceId)));
         } catch (SQLException exception) {
@@ -252,14 +248,8 @@ public final class SqliteReaderStore implements ReaderStore {
     @Override
     public List<Bookmark> bookmarks() {
         List<Bookmark> entries = new ArrayList<>();
-        String query = """
-                SELECT b.*,c.work_id,coalesce(m.title,b.work_title) AS title FROM bookmarks b
-                LEFT JOIN library_chapters c ON c.id=b.chapter_id
-                LEFT JOIN metadata m ON m.work_id=c.work_id
-                ORDER BY b.work_path,b.id
-                """;
         try (Statement sql = connection.createStatement();
-             ResultSet row = sql.executeQuery(query)) {
+             ResultSet row = sql.executeQuery(BookmarkSql.SELECT_ALL)) {
             while (row.next()) {
                 entries.add(new Bookmark(row.getLong("id"), row.getString("name"), row.getString("work_id"),
                         row.getString("work_path"), row.getString("title"), readBook(row, row.getString("source_id"))));
@@ -272,7 +262,7 @@ public final class SqliteReaderStore implements ReaderStore {
 
     @Override
     public Optional<BookState> bookmark(long id) {
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, "SELECT * FROM bookmarks WHERE id=?", id);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, BookmarkSql.SELECT_BOOKMARK, id);
              ResultSet row = sql.executeQuery()) {
             if (!row.next()) {
                 return Optional.empty();
@@ -288,12 +278,8 @@ public final class SqliteReaderStore implements ReaderStore {
     @Override
     public void addBookmark(String name, BookmarkWork work, BookState state, String marker) {
         ReadingTarget target = state.getTarget();
-        String insert = """
-                INSERT INTO bookmarks(name, work_path, work_title, source_id, page_id, page_number, page_count,
-                    two_page, reading_mode, shifted_pairing, chapter_id, opening_root, marker_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
-                """;
         try {
-            SqliteUtils.update(connection, insert, name, work.path(), work.title(), target.getSourceId(),
+            SqliteUtils.update(connection, BookmarkSql.INSERT, name, work.getPath(), work.getTitle(), target.getSourceId(),
                     state.getPageId(), state.getPageNumber(), state.getPageCount(), state.isTwoPageMode(),
                     state.getReadingMode().name(), state.isShiftedPairing(), target.getChapterId(), target.getOpeningRoot(),
                     marker);
@@ -305,7 +291,7 @@ public final class SqliteReaderStore implements ReaderStore {
     @Override
     public void deleteBookmark(long id) {
         try {
-            SqliteUtils.update(connection, "DELETE FROM bookmarks WHERE id = ?", id);
+            SqliteUtils.update(connection, BookmarkSql.DELETE, id);
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -314,7 +300,7 @@ public final class SqliteReaderStore implements ReaderStore {
     @Override
     public void clearBookmarks() {
         try {
-            SqliteUtils.update(connection, "DELETE FROM bookmarks");
+            SqliteUtils.update(connection, BookmarkSql.DELETE_ALL);
         } catch (SQLException exception) {
             throw failure(exception);
         }

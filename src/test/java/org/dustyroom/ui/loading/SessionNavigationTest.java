@@ -1,8 +1,8 @@
 package org.dustyroom.ui.loading;
 
+import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.ui.support.session.DirectBook;
 import org.dustyroom.ui.support.session.NavigationFixture;
-import org.dustyroom.ui.support.session.SpreadCase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
@@ -172,32 +172,32 @@ class SessionNavigationTest extends NavigationFixture {
         expectSpread("comicsEnd");
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("pairings")
-    void shiftedSpreadsNavigateInBothDirections(SpreadCase pairing) {
-        preparePairs(pairing);
-        openBook();
-        expectPair("opening");
+    @ParameterizedTest(name = "{0} with {1} pages")
+    @CsvFileSource(resources = "/session/pairing.csv")
+    void shiftedSpreadsNavigateInBothDirections(ReadingMode mode, String book, String opening, String next,
+                                                String shifted, String cover, String last) {
+        openPairs(book, mode);
+        expectSpread(opening);
         reader.next();
-        expectPair("next");
+        expectSpread(next);
 
         reader.shiftPairing();
-        expectPair("shifted");
+        expectSpread(shifted);
         reader.previous();
-        expectPair("cover");
+        expectSpread(cover);
         reader.previous();
-        expectPair("cover");
+        expectSpread(cover);
 
         reader.next();
-        expectPair("shifted");
+        expectSpread(shifted);
         reader.next();
-        expectPair("last");
+        expectSpread(last);
         reader.next();
-        expectPair("last");
+        expectSpread(last);
         reader.previous();
-        expectPair("shifted");
+        expectSpread(shifted);
         reader.shiftPairing();
-        expectPair("opening");
+        expectSpread(opening);
     }
 
     @Test
@@ -215,9 +215,13 @@ class SessionNavigationTest extends NavigationFixture {
     }
 
     @Test
-    void disablingShiftRestoresTheNaturalPairsAfterALandscape() {
+    void aLandscapeStaysSingleAndItsFollowingPairsSurviveAShiftAndReset() {
         openLandscapeInSpreadMode();
+        expectDecodes("landscapeOnly");
+        expectTitle("wide");
+
         turnForward();
+        expectTitle("portraits");
         expectSpread("afterWide");
         turnForward();
         expectSpread("finalPair");
@@ -231,16 +235,6 @@ class SessionNavigationTest extends NavigationFixture {
         expectSpread("afterWide");
         turnForward();
         expectSpread("finalPair");
-    }
-
-    @Test
-    void landscapePageRemainsSingleInTwoPageMode() {
-        openLandscapeInSpreadMode();
-        expectDecodes("landscapeOnly");
-        expectTitle("wide");
-
-        turnForward();
-        expectTitle("portraits");
     }
 
     @Test

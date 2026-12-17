@@ -46,6 +46,8 @@ final class SqliteLibraryStore implements LibraryStore {
     private static final Pattern FOREIGN_ROOT = File.separatorChar == '\\'
             ? Pattern.compile("/(?!/)")
             : Pattern.compile("[A-Za-z]:/|//[^/]+/[^/]+(?:/|$)");
+    private static final Comparator<LibraryChapter> CHAPTER_ORDER =
+            Comparator.comparing(chapter -> chapter.getSource().getTitle(), NaturalOrderComparator.INSTANCE);
     private final Connection connection;
 
     private static IllegalStateException failure(SQLException exception) {
@@ -145,12 +147,10 @@ final class SqliteLibraryStore implements LibraryStore {
 
     @Override
     public List<LibraryWork> libraryWorks() {
-        List<LibraryWork> works = new ArrayList<>();
-        try (PreparedStatement sql = connection.prepareStatement(LibrarySql.SELECT_WORKS);
-             ResultSet rows = sql.executeQuery()) {
-            while (rows.next()) {
-                works.add(readWork(rows));
-            }
+        try (Statement sql = connection.createStatement();
+             ResultSet rows = sql.executeQuery(LibrarySql.SELECT_WORKS)) {
+            List<LibraryWork> works = new ArrayList<>();
+            readWorks(rows, works);
             return List.copyOf(works);
         } catch (SQLException exception) {
             throw failure(exception);
@@ -209,14 +209,34 @@ final class SqliteLibraryStore implements LibraryStore {
                 && BookIdentity.matches(row.getString("root"), row.getString("marker_id"));
     }
 
-    private LibraryWork readWork(ResultSet row) throws SQLException {
-        String id = row.getString("id");
-        return new LibraryWork(id, row.getString("title"), row.getString("root"),
-                row.getLong("added_at"), chapters(id))
-                .setBroken(row.getString("repair_root") != null)
-                .setMarkerId(row.getString("marker_id"))
-                .setDescription(row.getString("description"))
-                .setThumbnailId(row.getString("thumbnail_id"));
+    /** Consume one ordered result set, including works with missing chapters so the model can reject them. */
+    private static void readWorks(ResultSet rows, List<LibraryWork> works) throws SQLException {
+        boolean more = rows.next();
+        while (more) {
+            String id = rows.getString("work_id");
+            String title = rows.getString("work_title");
+            String root = rows.getString("root");
+            long addedAt = rows.getLong("added_at");
+            boolean broken = rows.getString("repair_root") != null;
+            String marker = rows.getString("marker_id");
+            String description = rows.getString("description");
+            String thumbnail = rows.getString("thumbnail_id");
+
+            List<LibraryChapter> chapters = new ArrayList<>();
+            do {
+                if (rows.getString("id") != null) {
+                    chapters.add(readChapter(rows));
+                }
+                more = rows.next();
+            } while (more && id.equals(rows.getString("work_id")));
+
+            chapters.sort(CHAPTER_ORDER);
+            works.add(new LibraryWork(id, title, root, addedAt, chapters)
+                    .setBroken(broken)
+                    .setMarkerId(marker)
+                    .setDescription(description)
+                    .setThumbnailId(thumbnail));
+        }
     }
 
     private List<LibraryChapter> chapters(String work) throws SQLException {
@@ -224,15 +244,19 @@ final class SqliteLibraryStore implements LibraryStore {
         try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_CHAPTERS, work);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
-                chapters.add(new LibraryChapter(rows.getString("id"), readSource(rows),
-                        rows.getBoolean("finished"), rows.getInt("page_number"), rows.getInt("page_count"), rows.getLong("updated_at")));
+                chapters.add(readChapter(rows));
             }
         }
-        chapters.sort((left, right) -> NaturalOrderComparator.INSTANCE.compare(left.getSource().getTitle(), right.getSource().getTitle()));
+        chapters.sort(CHAPTER_ORDER);
         return List.copyOf(chapters);
     }
 
-    private static LibrarySource readSource(ResultSet row) throws SQLException {
+    private static LibraryChapter readChapter(ResultSet row) throws SQLException {
+        return new LibraryChapter(row.getString("id"), readSource(row), row.getBoolean("finished"),
+                row.getInt("page_number"), row.getInt("page_count"), row.getLong("updated_at"));
+    }
+
+    static LibrarySource readSource(ResultSet row) throws SQLException {
         return new LibrarySource(row.getString("source_path"), row.getString("title"), row.getBoolean("directory"));
     }
 
@@ -282,12 +306,13 @@ final class SqliteLibraryStore implements LibraryStore {
     private void readImportedWorks(Set<String> owners, List<LibraryWork> works) throws SQLException {
         try (PreparedStatement sql = connection.prepareStatement(LibrarySql.SELECT_WORK)) {
             for (String id : owners) {
-                sql.setString(1, id);
-                try (ResultSet row = sql.executeQuery()) {
-                    if (!row.next()) {
+                SqliteUtils.bind(sql, id);
+                try (ResultSet rows = sql.executeQuery()) {
+                    int before = works.size();
+                    readWorks(rows, works);
+                    if (works.size() == before) {
                         throw new SQLException("Missing imported work " + id);
                     }
-                    works.add(readWork(row));
                 }
             }
         }
@@ -299,9 +324,7 @@ final class SqliteLibraryStore implements LibraryStore {
         List<LibrarySource> newSources = new ArrayList<>();
         try (PreparedStatement owner = connection.prepareStatement(LibrarySql.CHAPTER_OWNER)) {
             for (LibrarySource source : selection.getSources()) {
-                owner.setString(1, source.getPath());
-                owner.setString(2, root);
-                owner.setString(3, marker);
+                SqliteUtils.bind(owner, source.getPath(), root, marker);
                 try (ResultSet row = owner.executeQuery()) {
                     if (row.next()) {
                         owners.add(row.getString(1));

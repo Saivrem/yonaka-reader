@@ -6,6 +6,7 @@ import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.persistence.schema.MarkerSql;
 import org.dustyroom.be.persistence.schema.ReaderSql;
 import org.dustyroom.be.utils.SqliteUtils;
 
@@ -20,7 +21,6 @@ import java.sql.SQLTransactionRollbackException;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,28 +28,14 @@ import java.util.UUID;
 @RequiredArgsConstructor
 final class MarkerStore {
     private static final System.Logger LOG = System.getLogger(MarkerStore.class.getName());
-    private static final String WORKS = "SELECT root AS book_root,marker_id FROM library_works";
-    private static final String REPAIRS = """
-            SELECT repair_root AS book_root,marker_id FROM library_works WHERE repair_root IS NOT NULL
-            """;
-    private static final String DIRECT_ROOT = "coalesce(nullif(root,''),source_path)";
-    private static final String OPENINGS = "SELECT " + DIRECT_ROOT + " AS book_root,marker_id FROM file_openings";
-    private static final String BOOKMARK_ROOT = "coalesce(opening_root,source_id)";
-    private static final String SHELF = WORKS + " UNION ALL " + REPAIRS;
-    private static final String OWNERS = SHELF + " UNION ALL " + OPENINGS;
-    private static final String DIRECT_ENTRIES = """
-            SELECT f.id,f.marker_id,%s AS book_root,m.thumbnail_id FROM file_openings f
-            LEFT JOIN metadata m ON m.opening_id=f.id
-            """.formatted(DIRECT_ROOT);
     private final Connection connection;
     private final Set<Map.Entry<Path, String>> pending = new LinkedHashSet<>();
 
     /** A single marker can cover individually opened images and several volumes under the same folder. */
     void discardReplaced(ReadingTarget target, String marker, List<String> removed) throws SQLException {
         Path path = Path.of(BookIdentity.root(target));
-        for (String root : matchingRoots(path, OPENINGS + " WHERE marker_id<>?", marker)) {
-            String query = DIRECT_ENTRIES + " WHERE f.marker_id<>? AND book_root=?";
-            try (PreparedStatement sql = SqliteUtils.prepare(connection, query, marker, root)) {
+        for (String root : matchingRoots(path, MarkerSql.REPLACED_ROOTS, marker)) {
+            try (PreparedStatement sql = SqliteUtils.prepare(connection, MarkerSql.REPLACED_ENTRIES, marker, root)) {
                 removeOpenings(sql, removed);
             }
         }
@@ -58,15 +44,14 @@ final class MarkerStore {
     /** Check the saved owner in SQLite so an offline card can be removed without touching its successor. */
     void removeOpening(BookSelection selection, List<String> removed) throws SQLException {
         ReadingTarget target = selection.getTarget();
-        String query = DIRECT_ENTRIES + " WHERE f.source_path=? AND f.root=? AND f.marker_id IS ?";
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, target.getSourceId(),
-                Objects.toString(target.getOpeningRoot(), ""), selection.getMarkerId())) {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, MarkerSql.SELECT_ENTRY, target.getSourceId(),
+                target.getOpeningRoot(), selection.getMarkerId())) {
             removeOpenings(sql, removed);
         }
     }
 
     private void removeOpenings(PreparedStatement sql, List<String> removed) throws SQLException {
-        try (PreparedStatement delete = connection.prepareStatement("DELETE FROM file_openings WHERE id=?");
+        try (PreparedStatement delete = connection.prepareStatement(MarkerSql.REMOVE_ENTRY);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
                 collect(rows);
@@ -87,7 +72,7 @@ final class MarkerStore {
             }
         }
         try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.FILE_ID, target.getSourceId(),
-                Objects.toString(target.getOpeningRoot(), ""));
+                target.getOpeningRoot());
              ResultSet row = sql.executeQuery()) {
             return row.next() ? row.getString("marker_id") : null;
         }
@@ -119,26 +104,13 @@ final class MarkerStore {
     }
 
     private void bindWork(String id, Path root, String previous, String marker) throws SQLException {
-        String query = """
-                UPDATE library_works SET marker_id=?,repair_root=NULL
-                WHERE id=? AND root=? AND marker_id IS ?
-                """;
-        try (PreparedStatement update = SqliteUtils.prepare(connection, query, marker, id, root.toString(), previous)) {
-            if (update.executeUpdate() != 1) {
-                throw new SQLException("Book changed during scan");
-            }
+        if (SqliteUtils.update(connection, MarkerSql.BIND_WORK, marker, id, root.toString(), previous) != 1) {
+            throw new SQLException("Book changed during scan");
         }
     }
 
     private String previousMarker(Path path) throws SQLException {
-        String query = """
-                SELECT marker_id FROM file_openings WHERE %s=? AND marker_id IS NOT NULL
-                UNION ALL
-                SELECT min(marker_id) FROM bookmarks WHERE chapter_id IS NULL AND %s=?
-                HAVING count(DISTINCT marker_id)=1
-                LIMIT 1
-                """.formatted(DIRECT_ROOT, BOOKMARK_ROOT);
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, path.toString(), path.toString());
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, MarkerSql.PREVIOUS_MARKER, path.toString());
              ResultSet rows = sql.executeQuery()) {
             return rows.next() ? rows.getString(1) : null;
         }
@@ -149,23 +121,18 @@ final class MarkerStore {
         Set<String> roots = new LinkedHashSet<>();
         roots.add(path.toString());
         if (previous != null) {
-            String query = OPENINGS + " WHERE marker_id=? UNION ALL SELECT " + BOOKMARK_ROOT
-                    + ",marker_id FROM bookmarks WHERE chapter_id IS NULL AND marker_id=?";
-            roots.addAll(matchingRoots(path, query, previous, previous));
+            roots.addAll(matchingRoots(path, MarkerSql.DIRECT_ROOTS, previous));
         }
         for (String root : roots) {
-            SqliteUtils.update(connection, "UPDATE file_openings SET marker_id=? WHERE " + DIRECT_ROOT
-                    + "=? AND (marker_id IS ? OR marker_id IS NULL)", replacement, root, previous);
-            SqliteUtils.update(connection, "UPDATE bookmarks SET marker_id=? WHERE chapter_id IS NULL AND "
-                    + BOOKMARK_ROOT + "=? AND (marker_id IS ? OR marker_id IS NULL)", replacement, root, previous);
+            SqliteUtils.update(connection, MarkerSql.RENEW_OPENINGS, replacement, root, previous);
+            SqliteUtils.update(connection, MarkerSql.RENEW_BOOKMARKS, replacement, root, previous);
         }
     }
 
     /** Resolve aliases before changing any rows. SQLite NOCASE handles only ASCII. */
-    private Set<String> matchingRoots(Path path, String owners, Object... parameters) throws SQLException {
+    private Set<String> matchingRoots(Path path, String query, String marker) throws SQLException {
         Set<String> matches = new LinkedHashSet<>();
-        String query = "SELECT DISTINCT book_root FROM (" + owners + ")";
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, parameters);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, marker);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
                 String candidate = rows.getString(1);
@@ -178,8 +145,7 @@ final class MarkerStore {
     }
 
     private boolean claimedByShelf(Path path) throws SQLException {
-        String query = "SELECT book_root FROM (" + SHELF + ") WHERE marker_id IS NOT NULL";
-        try (PreparedStatement sql = connection.prepareStatement(query)) {
+        try (PreparedStatement sql = connection.prepareStatement(MarkerSql.SHELF_ROOTS)) {
             return claimsRoot(sql, path);
         }
     }
@@ -214,12 +180,11 @@ final class MarkerStore {
     }
 
     void collectWork(String id) throws SQLException {
-        collect(WORKS + " WHERE id=?", id);
-        collect(REPAIRS + " AND id=?", id);
+        collect(MarkerSql.WORK_OWNERS, id);
     }
 
     void collectAll() throws SQLException {
-        collect(OWNERS);
+        collect(MarkerSql.OWNERS);
     }
 
     private void collect(String query, Object... parameters) throws SQLException {
@@ -268,10 +233,9 @@ final class MarkerStore {
         if (pending.isEmpty()) {
             return;
         }
-        String query = "SELECT book_root FROM (" + OWNERS + ") WHERE marker_id=?";
-        try (PreparedStatement sql = connection.prepareStatement(query)) {
+        try (PreparedStatement sql = connection.prepareStatement(MarkerSql.OWNER_ROOTS)) {
             for (Map.Entry<Path, String> marker : pending) {
-                sql.setString(1, marker.getValue());
+                SqliteUtils.bind(sql, marker.getValue());
                 if (!claimsRoot(sql, marker.getKey())) {
                     BookMarker.remove(marker.getKey(), marker.getValue());
                 }

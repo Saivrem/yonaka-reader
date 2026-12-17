@@ -24,18 +24,12 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     }
 
     @Test
-    void importedWorksAloneDoNotRegisterRefreshFolders() throws SQLException {
+    void firstRefreshRecoversDistinctParentsOfRemainingWorksEvenWhenOffline() throws SQLException {
         openUnregisteredLibrary();
-
         assertUnregisteredLibrary();
         assertCurrentSchema();
         reopen();
         assertUnregisteredLibrary();
-    }
-
-    @Test
-    void firstRefreshRecoversDistinctParentsOfRemainingWorksEvenWhenOffline() throws SQLException {
-        openUnregisteredLibrary();
 
         LibraryRefresh refresh = store().libraryRefresh();
 
@@ -45,8 +39,10 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     }
 
     @Test
-    void deletingABookReleasesItsChaptersButPreservesExplicitFolders() throws SQLException {
+    void deletingABookReleasesItsChaptersButPreservesDistinctFoldersInSelectionOrder() throws SQLException {
         rememberSelections();
+        reopen();
+        assertExplicitFolders();
 
         prepareRemovedWork();
         reopen();
@@ -112,15 +108,6 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
 
         reopen();
         assertUnregisteredLibrary();
-    }
-
-    @Test
-    void duplicateSelectionsKeepTheOriginalOrderAndNestedFolders() throws SQLException {
-        rememberSelections();
-
-        reopen();
-
-        assertExplicitFolders();
     }
 
     @Test

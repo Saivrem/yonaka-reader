@@ -37,7 +37,7 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
 
     private BookmarkWork expectedGroup(String name) {
         BookmarkWork relative = json("/storage/books/" + name + ".json", BookmarkWork.class);
-        return new BookmarkWork(directory.resolve(relative.path()).toString(), relative.title(), relative.chapter());
+        return new BookmarkWork(directory.resolve(relative.getPath()).toString(), relative.getTitle(), relative.getChapter());
     }
 
     protected final void saveBookmarksOnDifferentPages() throws IOException {
@@ -64,8 +64,8 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
         assertTrue(firstId < secondId, snapshots.toString());
         BookmarkWork work = expectedGroup("bookmark-group");
         expected = List.of(
-                new Bookmark(firstId, name, null, work.path(), work.title(), chapter(firstPage)),
-                new Bookmark(secondId, name, null, work.path(), work.title(), chapter(secondPage)));
+                new Bookmark(firstId, name, null, work.getPath(), work.getTitle(), chapter(firstPage)),
+                new Bookmark(secondId, name, null, work.getPath(), work.getTitle(), chapter(secondPage)));
         assertEquals(expected, snapshots);
     }
 

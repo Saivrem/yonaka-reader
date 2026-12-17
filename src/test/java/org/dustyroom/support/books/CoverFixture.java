@@ -14,6 +14,7 @@ import java.util.List;
 
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.storage.MarkerFixture.replaceMarker;
+import static org.dustyroom.support.books.ImageTestFixtures.pixels;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;

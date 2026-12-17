@@ -25,7 +25,7 @@ class MarkerStoreTest extends MarkerFixture {
         assertMarkersGone();
     }
 
-    @ParameterizedTest(name = "direct opening via {0}")
+    @ParameterizedTest(name = "keep shelf marker after removing Recent via {0}")
     @MethodSource("folderSpellings")
     void removingBothRecentEntriesLeavesTheShelfMarkerUntilTheBookIsDeleted(String spelling) throws IOException, SQLException {
         useDirectSpelling(spelling);
@@ -113,7 +113,7 @@ class MarkerStoreTest extends MarkerFixture {
         assertNewDirectIdentity();
     }
 
-    @ParameterizedTest(name = "direct opening via {0}")
+    @ParameterizedTest(name = "respect missing shelf marker when reading via {0}")
     @MethodSource("folderSpellings")
     void directReadingCannotReplaceAMissingShelfMarker(String spelling) throws IOException {
         useDirectSpelling(spelling);

@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ReaderSettingsTest {
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "Reject invalid update for {0}")
     @MethodSource("org.dustyroom.support.models.SettingsUpdate#changes")
     void invalidUpdatesPreservePreviousSettings(SettingsUpdate change) {
         ReaderSettings settings = change.applyToDefaults();
@@ -20,7 +20,7 @@ class ReaderSettingsTest {
         change.check(settings);
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "Clear last directory for {0}")
     @MethodSource("org.dustyroom.support.models.SettingsUpdate#changes")
     void clearingLastDirectoryPreservesOtherSettings(SettingsUpdate change) {
         ReaderSettings settings = change.applyToDefaults();

@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DatabaseRecoveryTest extends RecoveryFixture {
     @ParameterizedTest(name = "reset {0}")
-    @CsvFileSource(resources = "/storage/sql/unrecognized.csv")
+    @CsvFileSource(resources = {"/storage/sql/incompatible-profiles.csv", "/storage/sql/unrecognized.csv"})
     void explicitResetOfRejectedSchemaAllowsFreshStartupWithoutCreatingCopies(String name, String change)
             throws IOException, SQLException {
         incompatibleDatabase(change);

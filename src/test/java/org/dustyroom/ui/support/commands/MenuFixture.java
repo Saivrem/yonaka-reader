@@ -52,7 +52,7 @@ public abstract class MenuFixture extends CommandFixture {
             JMenuItem fullscreen = view.getItem(view.getItemCount() - 1);
             assertInstanceOf(JCheckBoxMenuItem.class, fullscreen);
             assertSame(viewer.toggleFullscreen(), fullscreen.getAction());
-            KeyStroke shortcut = KeyStroke.getKeyStroke(commands.getFullscreenKey());
+            KeyStroke shortcut = stroke(commands.getFullscreenKey());
             viewer.toggleFullscreen().putValue(Action.ACCELERATOR_KEY, shortcut);
             assertEquals(shortcut, fullscreen.getAccelerator());
         });
@@ -118,7 +118,7 @@ public abstract class MenuFixture extends CommandFixture {
             JMenuItem open = bar.getMenu(0).getItem(0);
             assertSame(viewer.openFile(), open.getAction());
             assertEquals(commands.getOpenTitle(), open.getText());
-            assertEquals(KeyStroke.getKeyStroke(commands.getOpenKey()), open.getAccelerator());
+            assertEquals(stroke(commands.getOpenKey()), open.getAccelerator());
             open.doClick(0);
             assertEquals(commands.getOpenInvocations(), invoked);
         });

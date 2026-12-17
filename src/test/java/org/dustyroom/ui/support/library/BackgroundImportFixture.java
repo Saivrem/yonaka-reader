@@ -388,7 +388,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         Files.move(series.resolve(data.getInitial().getLast()), series.resolve(data.getNewChapter()));
     }
 
-    protected final void refreshWithoutWrites() throws SQLException {
+    protected final void checkCachedRefresh() throws SQLException {
         // SQLite compares data_version on a single connection across commits by other connections.
         try (Connection observer = SqliteUtils.connect(database);
              Statement statement = observer.createStatement()) {
@@ -396,6 +396,8 @@ public abstract class BackgroundImportFixture extends SwingFixture {
             refresh();
             assertEquals(original, dataVersion(statement), "Unexpected database write during refresh");
         }
+        checkReport("cachedDocuments");
+        checkUnchangedDocuments();
     }
 
     private static long dataVersion(Statement statement) throws SQLException {

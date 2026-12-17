@@ -28,6 +28,7 @@ import java.util.stream.Stream;
 
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
+import static org.dustyroom.support.books.ImageTestFixtures.pixels;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -72,10 +73,7 @@ public abstract class BookFixture extends LanguageFixture {
 
     protected void expectForeignPageRejected(String volume) {
         try (PageSource other = PageSourceFactory.create(directory.resolve(volume).toFile())) {
-            PageRef foreign = other.pages().getFirst();
-            assertThrows(PageSourceException.class, () -> reader.shape(foreign));
-            assertThrows(PageSourceException.class, () -> reader.load(foreign));
-            assertThrows(PageSourceException.class, () -> reader.detachedLoad(foreign));
+            expectUnreadable(other.pages().getFirst());
         }
     }
 
@@ -190,7 +188,7 @@ public abstract class BookFixture extends LanguageFixture {
         assertEquals(TestResources.text("/books/missing-zip.txt").stripTrailing(), failure.getMessage());
     }
 
-    protected void expectClosed(PageRef page) {
+    protected void expectUnreadable(PageRef page) {
         assertThrows(PageSourceException.class, () -> reader.shape(page));
         assertThrows(PageSourceException.class, () -> reader.load(page));
         assertThrows(PageSourceException.class, () -> reader.detachedLoad(page));
@@ -217,9 +215,5 @@ public abstract class BookFixture extends LanguageFixture {
             assertEquals(List.of(expected.getWidth(), expected.getHeight()), List.of(cover.getWidth(), cover.getHeight()));
             assertArrayEquals(pixels(expected), pixels(cover), expectedImage);
         }
-    }
-
-    protected static int[] pixels(BufferedImage image) {
-        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
     }
 }
