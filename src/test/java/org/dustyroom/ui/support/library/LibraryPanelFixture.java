@@ -4,6 +4,8 @@ import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.ui.components.BookCard;
+import org.dustyroom.ui.components.ReaderIcon;
+import org.dustyroom.ui.components.ReaderIconKind;
 import org.dustyroom.ui.library.LibraryController;
 import org.dustyroom.ui.library.LibraryPanel;
 import org.dustyroom.ui.loading.AsyncViewerSession;
@@ -23,6 +25,7 @@ import java.util.function.BiConsumer;
 import java.util.stream.IntStream;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -126,6 +129,36 @@ public abstract class LibraryPanelFixture extends SwingFixture {
                 .orElseThrow();
     }
 
+    protected void searchAndCheckTitles(String query, String expected) {
+        search().setText(query);
+        checkTitles(expected == null ? List.of() : List.of(expected));
+    }
+
+    protected void checkLibraryActions(String expectedSearch, String edit, String remove) {
+        Components.layout(panel);
+        checkLabel(search(), expectedSearch);
+        BookCard card = Components
+                .find(panel, BookCard.class)
+                .findFirst()
+                .orElseThrow();
+        List<JButton> buttons = Components
+                .find(card, JButton.class)
+                .filter(button -> button.getIcon() instanceof ReaderIcon)
+                .toList();
+        List<ReaderIconKind> icons = buttons
+                .stream()
+                .map(button -> ((ReaderIcon) button.getIcon()).kind())
+                .toList();
+        assertEquals(List.of(ReaderIconKind.EDIT, ReaderIconKind.TRASH), icons);
+        checkLabel(buttons.getFirst(), edit);
+        checkLabel(buttons.getLast(), remove);
+    }
+
+    private static void checkLabel(JComponent control, String expected) {
+        assertEquals(expected, control.getToolTipText());
+        assertEquals(expected, control.getAccessibleContext().getAccessibleName());
+    }
+
     private List<? extends JComboBox<?>> choices() {
         return Components
                 .find(panel, JComboBox.class)
@@ -167,8 +200,7 @@ public abstract class LibraryPanelFixture extends SwingFixture {
         JButton clear = clearButton();
         assertTrue(clear.isVisible());
         assertTrue(clear.getX() > search().getWidth() / 2, "Clear button inside the trailing half");
-        assertEquals(expected, clear.getToolTipText());
-        assertEquals(expected, clear.getAccessibleContext().getAccessibleName());
+        checkLabel(clear, expected);
     }
 
     protected void clearSearchAndCheckShelf() {

@@ -31,6 +31,6 @@ final class BackgroundImportData {
     private List<String> expandedVolume;
     private List<String> expandedNovel;
     private List<String> readVolumes;
-    private Map<String, List<List<String>>> recentCards;
+    private List<List<String>> recentCards;
     private Map<String, BackgroundImportReport> reports;
 }

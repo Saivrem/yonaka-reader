@@ -2,6 +2,7 @@ package org.dustyroom.ui.support.session;
 
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.persistence.ReaderStore;
 
 import java.util.LinkedHashMap;
@@ -12,7 +13,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 final class SessionStore implements ReaderStore {
-    final Map<String, BookState> books = new LinkedHashMap<>();
+    final Map<ReadingTarget, BookState> books = new LinkedHashMap<>();
     boolean unavailable;
     boolean resetLocked;
     boolean closed;
@@ -27,8 +28,8 @@ final class SessionStore implements ReaderStore {
     }
 
     @Override
-    public void removeRecent(List<String> ids) {
-        ids.forEach(books::remove);
+    public void removeRecent(List<ReadingTarget> targets) {
+        targets.forEach(books::remove);
     }
 
     @Override
@@ -41,11 +42,11 @@ final class SessionStore implements ReaderStore {
     }
 
     @Override
-    public Optional<BookState> book(String id) {
+    public Optional<BookState> book(ReadingTarget target) {
         if (unavailable) {
             throw new IllegalStateException("unavailable");
         }
-        return Optional.ofNullable(books.get(id));
+        return Optional.ofNullable(books.get(target));
     }
 
     @Override
@@ -54,7 +55,7 @@ final class SessionStore implements ReaderStore {
         if (unavailable) {
             throw new IllegalStateException("read only");
         }
-        books.put(state.getSourceId(), state);
+        books.put(state.getTarget(), state);
     }
 
     @Override

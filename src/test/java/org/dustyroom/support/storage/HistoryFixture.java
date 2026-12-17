@@ -1,6 +1,7 @@
 package org.dustyroom.support.storage;
 
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -14,14 +15,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public abstract class HistoryFixture extends BasePersistenceTest {
     private final HistoryData data = json("/storage/history/ordered.json", HistoryData.class);
     private Path file;
-    private List<String> selection;
+    private List<ReadingTarget> selection;
 
     protected final void saveThreeBooks() throws IOException {
         BookState first = book("removed");
         file = writeUserBook(first.getSourceId());
         first.setSourceId(file.toString());
         BookState second = book("second");
-        selection = List.of(first.getSourceId(), second.getSourceId());
+        selection = List.of(first.getTarget(), second.getTarget());
         store().saveBook(first);
         store().saveBook(second);
         store().saveBook(book("unrelated"));
@@ -32,8 +33,8 @@ public abstract class HistoryFixture extends BasePersistenceTest {
     }
 
     protected final void assertOnlyUnrelatedBookRemains() throws IOException {
-        for (String id : selection) {
-            assertTrue(store().book(id).isEmpty(), id);
+        for (ReadingTarget id : selection) {
+            assertTrue(store().book(id).isEmpty(), id.getSourceId());
         }
         BookState expected = json("/storage/history/survivor.json", BookState.class);
         assertEquals(List.of(expected), store().recentBooks(data.getLimit()));

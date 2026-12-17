@@ -68,6 +68,8 @@ See the [illustrated toolbar guide](../README.md#toolbar-controls) for each butt
 - Reading controls become available after a book opens. By default, Next on the last page or Previous on the first page keeps the current page and briefly shows “Last page” or “First page”. In **Settings → Reading**, choose **Do nothing**, **Wrap pages within the volume** or **Continue into the adjacent volume**.
 - **Previous Volume** and **Next Volume** stop at the ends of the book by default. Reader keeps your page and shows “Beginning of book” or “End of book”. Enable **Wrap volumes** in **Settings → Reading** to go from the last volume to the first and from the first to the last. The same rule applies when a page turn continues into the adjacent volume. The checkbox leaves your page setting unchanged.
 - When you open a file directly, including through **Open With** or drag and drop, the file determines the sequence. JPEG, PNG and GIF pages share one natural order in their folder. ZIP and CBZ archives share a sequence, while PDFs follow their own order. Opening an archive directly keeps that local order even if the archive belongs to a library series.
+- An individual image stays in its page folder. Opening a folder explicitly includes its root and immediate child folders in natural order. Reader starts with loose pages in the root if present, then considers root documents and child volumes. The first selected source determines which compatible volumes you can visit. Reader opens archives and PDFs only as you reach them.
+- **Previous Volume** opens an unread volume on its first page. Turning backward across a page boundary opens an unread volume on its last page. Saved positions take priority in either direction. With only one available volume, even **Wrap volumes** leaves you in place.
 - Press **Escape** to leave fullscreen and continue reading in the window.
 
 ## Page thumbnails
@@ -121,31 +123,27 @@ Default bindings:
 
 ## Recently read
 
-The home screen shows up to 6 recently read books/series with a first-page cover and saved
-page progress. Archive cards show the parent folder as the series title and the last opened
-filename below it, including when only one volume has been read. The same list is available under **File → Open Recent**. Use
-**File → Home** (Command+Shift+H on macOS, Ctrl+Shift+H elsewhere) to return to the shelf while a book is open.
+Home and **File → Open Recent** show up to six books or groups. Reopening a card restores
+its page, direction, spread mode and navigation limits. If you open a chapter directly
+and also read it from Library, the two cards have independent positions. The shelf card
+is marked **Library** when both appear.
 
-**Group archives by folder** is enabled by default and can be disabled on the home screen.
-For a library book with volume folders, Home and Open Recent group the chapters you have opened
-under the title from the shelf. The volume appears in each chapter name, such as `Vol 2/01.zip`.
-Other archives in the same parent folder share a card. Continue resumes the most recently
-read chapter. **Chapters** shows the chapters on the card with individual open and
-delete controls. The card's trash button clears the reading history of every chapter
-on that card. Grouping examines up to 1,000 recent book states and loads up to 6 covers.
-Switch grouping off to see each source separately. This preference survives restarts.
+**Group archives by folder** is enabled by default. Library chapters group by work.
+Direct archives group by parent folder. When you explicitly open a directory, its volumes
+group by the selected directory. Choose **Chapters** to open or remove just one entry.
+Turn grouping off to see individual entries. Reader remembers this preference and
+considers the most recent 1,000 positions for display.
 
-Click a book to resume its saved page, spread mode and reading direction. Images
-opened individually share the history entry of their containing directory.
-Removing an entry clears its saved page and reading modes. Reopening starts a new
-reading history. Files, library membership and completion marks are preserved. Missing or inaccessible sources remain visible
-as unavailable. Reopen Home or Open Recent to refresh their availability after
-reconnecting a drive. A moved book must currently be opened from its new location;
-automatic move detection and transferring progress to a new path are future library work.
+The trash button removes the entries on that card from Home and Open Recent.
 
-Covers are loaded in the background and kept only in bounded memory. An unreadable
-cover uses a placeholder; opening the source reports any actual reading error.
-Existing reading history is preserved by a transactional schema migration.
+- For a library chapter, **Continue reading** on the shelf still resumes the saved position.
+- For a direct opening, removal clears that opening's position and metadata. Images opened
+  individually share the history of their page folder.
+- Your files, bookmarks and completion marks remain intact.
+
+Covers load in the background. A custom library thumbnail takes precedence over a first-page preview.
+An unreadable cover gets a placeholder. Reopen Home after reconnecting a drive to check availability again.
+Moving a file to another path creates a separate entry.
 
 ## Library
 
@@ -163,10 +161,9 @@ It checks the selected folder and two levels below it, skips symbolic links and 
   `manga/title/vol2/chapter.zip` under **title**. The chapter names include the volume folder
   and sort in natural order. Selecting `title` itself makes each volume a separate work.
   Deeper subfolders are skipped.
-- Open a book with volume folders from Library, Home or Open Recent to follow its chapter list.
+- Open a book from Library or its matching Recent card to follow only the chapters on the shelf.
   Previous and next volume follow available chapters of the same kind in shelf order.
-  Reader skips unavailable chapters and empty image folders. For an older library, use **Refresh**
-  or import its folder again to enable this order for existing books.
+  Reader skips unavailable chapters and empty image folders.
 - While Reader finds files, the indicator at the top right shows activity. Once totals are known
   it shows the percentage of files processed. Open it for the current path, folder and file counts,
   added and known files, and a scrollable list of skipped paths and reasons. Several images can
@@ -191,13 +188,19 @@ Library and Recently read use the same card layout. In the library, click the co
 to view chapters and their saved positions. **Continue reading** opens
 the last-read chapter with the existing page, reading direction and spread mode.
 Use **Toggle finished** for explicit completion; reaching the last page does not
-mark a chapter finished automatically. Search by title or path, filter by reading or
+mark a chapter finished automatically. Search by title, description or path, filter by reading or
 availability status, and sort by title, last read or date added. When the search field contains
 text, the **×** on the right clears the query and keeps the filter and sort order. Covers are loaded
 in the background for at most 12 cards on the current shelf page.
 
-**Rename** changes the library title only. **Remove from library** keeps files,
-recent history, progress and completion marks. The next **Refresh** or **Add folder…**
+Click the pencil beside the trash button on the book card, or choose **Edit book** in
+the chapter list. Import supplies the initial title. Enter a title and an optional
+description. **Choose image…** accepts JPEG, PNG or GIF. Reader stores a small PNG preview
+so you can move the original image later. **Use first page** restores the automatic cover.
+Choose **Save** to apply your edits or **Cancel** to discard them. Refresh keeps manual edits.
+
+**Remove from library** hides the book and its associated history while retaining
+files, metadata, progress and completion marks. The next **Refresh** or **Add folder…**
 restores the same book if the scan finds a readable chapter. Its existing files count as
 known in the report. If you remove a book during a scan, it stays off the shelf for the
 rest of that scan.
@@ -221,13 +224,8 @@ for new titles and chapters in the background. Opening Library only checks the e
 - Missing chapters keep their saved progress. A folder can hold a chapter of one book
   and a separate series. Refresh keeps the chapters of those books separate.
 
-Application reset in this version also clears the library, after confirmation, without deleting books.
-The additive library tables use their own schema version (1). Reader schema 2 remains
-compatible with Yonaka 0.9.0: older readers can still save settings, history and progress
-without touching the library. Reset in an older reader clears only the data it knows
-about; use this version to reset the library as well. The short-lived development
-schema 3 is recognized by its structure and converted transactionally, preserving data;
-unrecognized future schemas are never downgraded.
+The [V2 profile](storage.md) starts empty and keeps the earlier profile intact.
+Reset affects only the active profile.
 
 ## Settings
 

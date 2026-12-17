@@ -13,9 +13,10 @@ import java.util.List;
 public final class LibraryWork {
     private String id;
     private String title;
+    private String description = "";
+    private boolean customCover;
     private String root;
     private long addedAt;
-    private boolean mergeSubfolders;
     private List<LibraryChapter> chapters;
 
     @Builder

@@ -1,11 +1,11 @@
 package org.dustyroom.be.settings;
 
-import org.dustyroom.be.i18n.I18n;
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.io.StagedFile;
 
 import java.io.IOException;
 import java.io.Reader;
-import org.dustyroom.be.io.StagedFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,7 +18,7 @@ import java.util.Properties;
 @UtilityClass
 class ProfileSwitchJournal {
     static Path file(Path standardDirectory) {
-        return standardDirectory.resolve("profile-switch.properties");
+        return standardDirectory.resolve("reader-v2-switch.properties");
     }
 
     static void begin(Path standardDirectory, Path source, Path target) throws IOException {
@@ -45,8 +45,8 @@ class ProfileSwitchJournal {
         }
         Path source = Path.of(properties.getProperty("source"));
         Path target = Path.of(properties.getProperty("target"));
-        if (!source.isAbsolute() || !target.isAbsolute() || !"reader.sqlite3".equals(source.getFileName().toString())
-                || !"reader.sqlite3".equals(target.getFileName().toString())) {
+        if (!source.isAbsolute() || !target.isAbsolute()
+                || !source.endsWith(ProfileManager.DATABASE_NAME) || !target.endsWith(ProfileManager.DATABASE_NAME)) {
             throw new IOException(I18n.text("errors.invalid_pending_profile_switch"));
         }
         if (Files.isRegularFile(source)) {

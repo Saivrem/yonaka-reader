@@ -10,7 +10,11 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.27.1 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.28.0 include Java. Building from source requires JDK 25.
+
+**Upgrading from 0.27.1 or earlier?** This version starts with an empty [V2 profile](docs/storage.md).
+Your old library, settings, history and bookmarks remain available to the previous version.
+Use **Add folder…** to populate the new library.
 The standalone JAR runs on Java 25.
 
 Download the installer or portable package from the [latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
@@ -69,6 +73,10 @@ By default, **Previous volume** and **Next volume** stop at the beginning and en
 Enable **Settings → Reading → Wrap volumes** to go from the last volume to the first and back.
 This also applies when you choose to continue into the adjacent volume by turning a page.
 
+Opening an image keeps you in its folder. Open a folder to include the volumes directly
+inside it and in its immediate subfolders. Opening an archive or PDF takes you to compatible
+neighbors in the same directory. A library book follows its own chapter list.
+
 ## Bookmarks
 
 Choose **Bookmarks → Add bookmark…** or click the ribbon with a plus beside the page grid.
@@ -84,7 +92,9 @@ or file with an ambiguous name has its own group.
 
 **Home** keeps your six most recent books or series.
 Click a card to resume the saved page, direction and spread mode. With grouping enabled,
-chapters in different volume folders of one library book share a card.
+chapters of one library book share a card. The same file opened directly has its own reading position.
+Removing a library card from Home preserves the chapter's progress on the shelf.
+Removing a direct entry clears its saved position and details. Both actions keep bookmarks and files.
 
 Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import books in the background.
 For `Manga/Title/Volume 1/04.zip` and `Manga/Title/Volume 2/05.zip`, add **Manga**.
@@ -102,7 +112,8 @@ Click **Refresh** to check all remembered folders for new titles and chapters in
 The same progress indicator shows one report for all folders. If no folders are registered,
 Refresh uses the saved paths of all books, including those removed from the shelf, to find
 and remember their parent folders.
-Renamed titles and reading progress are preserved. Click the **×** inside the search field to clear the query
+Refresh keeps your edits and reading progress. Search by title, description or path.
+Click the **×** inside the search field to clear the query
 while keeping the filter and sort order.
 
 Use **Continue reading** to reopen the last chapter. Scroll through the cards to browse the collection. Opening Library again
@@ -110,6 +121,14 @@ returns to the top of the shelf.
 
 <p align="center">
   <img src="docs/images/library-shelf.png" width="900" alt="Library shelf showing After the Rain as a folder and a CBZ archive">
+</p>
+
+Click the <img src="docs/images/controls/edit.png" width="22" height="22" alt="pencil"> **Edit book** button beside the trash button.
+Edit the title and description, then choose an image for the cover or select **Use first page**.
+**Save** updates the library without renaming or modifying your files.
+
+<p align="center">
+  <img src="docs/images/library-editor.png" width="529" alt="Edit book with the title, description and cover for After the Rain">
 </p>
 
 To remove a work from the library, click the trash button in the lower-right

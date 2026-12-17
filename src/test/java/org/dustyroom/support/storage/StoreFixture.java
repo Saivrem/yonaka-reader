@@ -46,7 +46,7 @@ public abstract class StoreFixture extends BasePersistenceTest {
     }
 
     protected final void assertFirstBookMissing() {
-        assertTrue(store().book(book("first").getSourceId()).isEmpty());
+        assertTrue(store().book(book("first").getTarget()).isEmpty());
     }
 
     protected final void saveIndependentBooks() {
@@ -110,7 +110,7 @@ public abstract class StoreFixture extends BasePersistenceTest {
 
     protected final void assertCleared() throws IOException, SQLException {
         assertDefaultSettings();
-        assertTrue(store().book(progress.getSourceId()).isEmpty());
+        assertTrue(store().book(progress.getTarget()).isEmpty());
         assertTrue(store().recentBooks(12).isEmpty());
         assertCurrentSchema();
         assertBookUntouched(file);

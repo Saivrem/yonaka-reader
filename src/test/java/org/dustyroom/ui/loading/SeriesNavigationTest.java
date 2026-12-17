@@ -1,8 +1,10 @@
 package org.dustyroom.ui.loading;
 
+import org.dustyroom.be.models.direction.Direction;
 import org.dustyroom.ui.support.session.SeriesNavigationFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
@@ -13,19 +15,10 @@ import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
 class SeriesNavigationTest extends SeriesNavigationFixture {
     @Test
     void zipAndCbzSkipAnImportedPdfUnderAMacOsMetadataPrefix() throws IOException {
-        importSeriesWithPdf();
-        selectChapter("fourth");
+        openSeriesWithPdf();
 
-        reader.nextVolume();
-        expectChapter("fifth");
-        reader.previousVolume();
-        expectChapter("fourth");
-
-        setBoundary(NEXT_VOLUME);
-        turnPastEnd();
-        expectChapter("fifth");
-        reader.previous();
-        expectLastPage("fourth");
+        checkManualSwitches();
+        checkAutomaticSwitches();
     }
 
     @Test
@@ -78,11 +71,53 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
 
     @Test
     void recentSelectionWithoutALibraryEntryUsesItsFolder() {
-        selectChapter("first");
+        openRecentArchive("first");
+        expectChapter("first");
 
         reader.nextVolume();
 
         expectChapter("fourth");
+    }
+
+    @Test
+    void reopeningTheSelectedDirectoryResumesItsVolumeIndependentlyOfTheShelf() throws IOException {
+        importSeries();
+        openSeriesFolder();
+        expectChapter("first");
+        reader.nextVolume();
+        reader.last();
+        expectLastPage("fourth");
+        rememberPosition();
+        selectChapter("first");
+        rememberPosition();
+
+        openSeriesFolder();
+
+        expectLastPage("fourth");
+    }
+
+    @Test
+    void revisitingTheSameArchiveThroughRecentRetainsItsDirectPositionAndLimits() throws IOException {
+        importSeries();
+        openDirectly("fourth");
+        reader.last();
+        expectLastPage("fourth");
+        rememberPosition();
+
+        selectChapter("fourth");
+        rememberPosition();
+
+        openRecentArchive("fourth");
+        expectLastPage("fourth");
+        expectBookBoundary(reader::nextVolume, "bookEnd");
+    }
+
+    @Test
+    void flatLibraryBooksSkipArchivesThatWereNeverImported() throws IOException {
+        openFlatBookWithUnlistedArchive();
+
+        checkManualSwitches();
+        checkAutomaticSwitches();
     }
 
     @Test
@@ -125,13 +160,8 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     void volumeNavigationSkipsImageFoldersThatHaveLostTheirPages() throws IOException {
         openImageSeriesWithEmptyMiddleVolume();
 
-        reader.nextVolume();
-        expectSecondOfFormat();
-        reader.previousVolume();
-        expectFirstOfFormat();
-        setBoundary(NEXT_VOLUME);
-        turnPastEnd();
-        expectSecondOfFormat();
+        checkManualSwitches();
+        checkAutomaticSwitches();
     }
 
     @Test
@@ -147,29 +177,23 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         expectChapter("fifth");
     }
 
-    @Test
-    void switchingChaptersRestoresTheSavedPageAndReadingMode() throws IOException {
-        importSeries();
-        saveChapterPosition();
-        selectChapter("fourth");
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/restore-volume.csv")
+    void switchingChaptersRestoresTheSavedPageAndReadingMode(String name, String start, Direction direction,
+                                                            boolean automatic) throws IOException {
+        openBesideSavedChapter(start);
 
-        reader.nextVolume();
+        switchChapter(direction, automatic);
 
         expectSavedPosition();
     }
 
     @ParameterizedTest
-    @MethodSource("legacyFormats")
-    void oldMixedSeriesOnlyNavigateWithinTheSelectedFormat(String format) throws IOException {
-        importMixedSeries(format);
-        selectFirstOfFormat();
+    @MethodSource("mixedFormats")
+    void mixedSeriesOnlyNavigateWithinTheSelectedFormat(String format) throws IOException {
+        openMixedSeries(format);
 
-        reader.nextVolume();
-        expectSecondOfFormat();
-        reader.previousVolume();
-        expectFirstOfFormat();
-        setBoundary(NEXT_VOLUME);
-        turnPastEnd();
-        expectSecondOfFormat();
+        checkManualSwitches();
+        checkAutomaticSwitches();
     }
 }

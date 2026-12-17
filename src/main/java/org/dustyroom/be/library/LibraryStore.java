@@ -30,7 +30,11 @@ public interface LibraryStore {
         return Optional.empty();
     }
 
-    /** Returns chapters in shelf order, or an empty list when local folder order applies. */
+    default Optional<String> chapterId(String sourceId) {
+        return Optional.empty();
+    }
+
+    /** Returns chapters in shelf order, or an empty list for a source outside the library. */
     default List<LibraryChapter> seriesChapters(String sourceId) {
         return List.of();
     }
@@ -76,7 +80,11 @@ public interface LibraryStore {
         throw unavailable();
     }
 
-    default void renameLibrary(String id, String title) {
+    default byte[] libraryCover(String id) {
+        return null;
+    }
+
+    default void updateLibrary(String id, String title, String description, byte[] cover) {
         throw unavailable();
     }
 

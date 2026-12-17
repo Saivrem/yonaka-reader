@@ -1,5 +1,19 @@
 [
   {
+    "name": "An explicitly opened folder keeps its volumes separate from direct files and other folders",
+    "grouped": true,
+    "history": ["A/vol1/01.zip", "A/vol1/02.cbz", "A/vol2/03.zip", "B/vol1/01.zip", "A/vol1/04.zip"],
+    "owners": {
+      "A/vol1/01.zip": {"title": "A", "chapter": "01.zip"},
+      "A/vol1/02.cbz": {"title": "02.cbz", "chapter": "02.cbz"},
+      "A/vol2/03.zip": {"title": "A", "chapter": "03.zip"},
+      "B/vol1/01.zip": {"title": "B", "chapter": "01.zip"},
+      "A/vol1/04.zip": {"title": "04.zip", "chapter": "04.zip"}
+    },
+    "roots": {"A/vol1/01.zip": "A", "A/vol2/03.zip": "A", "B/vol1/01.zip": "B"},
+    "expected": [["A/vol1/01.zip", "A/vol2/03.zip"], ["A/vol1/02.cbz", "A/vol1/04.zip"], ["B/vol1/01.zip"]]
+  },
+  {
     "name": "An invalid archive path does not hide other recent books",
     "grouped": true,
     "history": ["broken\u0000name/01.zip", "Backup__MACOSX/local/1.zip", "Backup__MACOSX/local/2.cbz"],

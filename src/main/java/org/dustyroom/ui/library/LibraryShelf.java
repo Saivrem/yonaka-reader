@@ -77,6 +77,9 @@ final class LibraryShelf<T extends BookCard> extends JPanel {
     }
 
     private static boolean sameCover(LibraryWork previous, LibraryWork updated) {
+        if (previous.isCustomCover() || updated.isCustomCover()) {
+            return previous.isCustomCover() && updated.isCustomCover();
+        }
         return previous.getChapters().getFirst().getId().equals(updated.getChapters().getFirst().getId());
     }
 

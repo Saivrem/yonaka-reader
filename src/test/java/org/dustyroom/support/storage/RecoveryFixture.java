@@ -46,12 +46,6 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
         original = Files.readAllBytes(database);
     }
 
-    protected final void unknownLibraryVersion() throws IOException, SQLException {
-        saveCurrentData();
-        execute("set-library-version");
-        original = Files.readAllBytes(database);
-    }
-
     protected final void unreadableDatabase() throws IOException {
         original = bytes("/storage/broken.sqlite3.txt");
         Files.write(database, original);
@@ -84,7 +78,7 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
         assertEquals(settings("defaults"), store().settings());
         assertTrue(store().libraryWorks().isEmpty());
         assertTrue(store().recentBooks(12).isEmpty());
-        assertTrue(store().book(bookFile.toString()).isEmpty());
+        assertTrue(store().book(book("reset").setSourceId(bookFile.toString()).getTarget()).isEmpty());
         assertCurrentSchema();
         closeStore();
         assertNoBackups();

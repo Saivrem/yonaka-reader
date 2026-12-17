@@ -7,7 +7,6 @@ import org.dustyroom.be.models.book.BookFormat;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.ScanProgress;
-import org.dustyroom.be.utils.Constants;
 import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.utils.NaturalOrderComparator;
 
@@ -269,10 +268,7 @@ public final class LibraryScanner {
     }
 
     private static boolean ignored(String name) {
-        return name.startsWith("._") || name.equalsIgnoreCase("Thumbs.db") || name.equalsIgnoreCase("desktop.ini")
-                || Constants.FILTERED_PATH_PARTS
-                        .stream()
-                        .anyMatch(name::contains);
+        return !FileUtils.isBookEntry(name) || name.equalsIgnoreCase("Thumbs.db") || name.equalsIgnoreCase("desktop.ini");
     }
 
     private static String displayPath(Path selected, Path path) {

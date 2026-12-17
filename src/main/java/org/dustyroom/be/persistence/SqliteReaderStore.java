@@ -2,7 +2,7 @@ package org.dustyroom.be.persistence;
 
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.utils.SqliteUtils;
-import org.dustyroom.be.persistence.schema.SqlitePragmas;
+import java.io.File;
 import org.apache.commons.lang3.EnumUtils;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.library.LibraryChapter;
@@ -16,7 +16,7 @@ import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
-import org.dustyroom.be.persistence.schema.LibrarySchema;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.persistence.schema.ReaderSchema;
 import org.dustyroom.be.persistence.schema.ReaderSql;
 import org.dustyroom.be.settings.SettingsCodec;
@@ -27,8 +27,6 @@ import java.sql.*;
 import java.util.*;
 
 public final class SqliteReaderStore implements ReaderStore {
-    // Independent of the application release version (0.8, 0.9, ...).
-    static final int SCHEMA_VERSION = ReaderSchema.VERSION;
     private final Connection connection;
     private final Path database;
 
@@ -36,27 +34,10 @@ public final class SqliteReaderStore implements ReaderStore {
         this.database = database.toAbsolutePath().normalize();
         Connection opened = null;
         try {
-            Path path = database.toAbsolutePath().normalize();
-            Files.createDirectories(path.getParent());
-            opened = SqliteUtils.connect(path);
+            Files.createDirectories(this.database.getParent());
+            opened = SqliteUtils.connect(this.database);
             connection = opened;
-            int version;
-            try (Statement sql = connection.createStatement()) {
-                sql.execute(SqlitePragmas.BUSY_TIMEOUT);
-                try (ResultSet result = sql.executeQuery(SqlitePragmas.READ_VERSION)) {
-                    version = result.next() ? result.getInt(1) : 0;
-
-                }
-            }
-            boolean transitional = version == 3 && LibrarySchema.transitionalSchema(connection);
-            if (version > SCHEMA_VERSION && !transitional) {
-                throw new SQLException(I18n.text("database.newerSchema"));
-            }
-            int libraryVersion = LibrarySchema.version(connection);
-            if (libraryVersion > LibrarySchema.VERSION || libraryVersion < 0) {
-                throw new SQLException(I18n.text("library.newerSchema"));
-            }
-            ReaderSchema.migrate(connection, version, libraryVersion, transitional);
+            ReaderSchema.initialize(connection);
             try (Statement sql = connection.createStatement()) {
                 sql.execute(ReaderSql.ENABLE_WAL);
             }
@@ -113,48 +94,103 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public Optional<BookState> book(String sourceId) {
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SELECT_BOOK, sourceId);
+    public Optional<BookState> book(ReadingTarget target) {
+        try (PreparedStatement sql = positionQuery(target);
              ResultSet result = sql.executeQuery()) {
             if (!result.next()) {
                 return Optional.empty();
             }
-            return Optional.of(readBook(result, sourceId));
+            return Optional.of(readBook(result, target.getSourceId()));
         } catch (SQLException exception) {
             throw failure(exception);
         }
+    }
+
+    private PreparedStatement positionQuery(ReadingTarget target) throws SQLException {
+        if (target.getChapterId() != null) {
+            return SqliteUtils.prepare(connection, ReaderSql.SELECT_CHAPTER_POSITION, target.getChapterId());
+        }
+        return SqliteUtils.prepare(connection, ReaderSql.SELECT_FILE_POSITION, target.getSourceId(),
+                Objects.toString(target.getOpeningRoot(), ""));
     }
 
     private static BookState readBook(ResultSet row, String sourceId) throws SQLException {
         ReadingMode mode = EnumUtils.getEnum(ReadingMode.class, row.getString("reading_mode"), ReadingMode.MANGA);
         return new BookState(sourceId, row.getString("page_id"), row.getInt("page_number"),
                 row.getInt("page_count"), row.getBoolean("two_page"), mode)
-                .setShiftedPairing(row.getBoolean("shifted_pairing"));
+                .setShiftedPairing(row.getBoolean("shifted_pairing"))
+                .setChapterId(row.getString("chapter_id"))
+                .setOpeningRoot(row.getString("opening_root"));
     }
 
     @Override
-    public void saveBook(BookState state) {
-        try {
-            SqliteUtils.update(connection, ReaderSql.SAVE_BOOK,
-                    state.getSourceId(),
-                    state.getPageId(),
-                    state.getPageNumber(),
-                    state.getPageCount(),
-                    state.isTwoPageMode() ? 1 : 0,
-                    state.getReadingMode().name(),
-                    System.currentTimeMillis(), state.isShiftedPairing());
+    public Optional<String> lastVolume(String root) {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.LAST_VOLUME, root);
+             ResultSet row = sql.executeQuery()) {
+            return row.next() ? Optional.of(row.getString(1)) : Optional.empty();
         } catch (SQLException exception) {
             throw failure(exception);
         }
     }
 
     @Override
-    public BookmarkWork bookmarkWork(String sourceId) {
+    public void saveBook(BookState state) {
+        try {
+            SqliteUtils.inTransaction(connection, () -> {
+                Long opening = state.getChapterId() == null ? fileOpening(state.getTarget()) : null;
+                long position;
+                try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SAVE_POSITION,
+                        state.getChapterId(), opening, state.getPageId(), state.getPageNumber(), state.getPageCount(),
+                        state.isTwoPageMode(), state.getReadingMode().name(), System.currentTimeMillis(), state.isShiftedPairing());
+                     ResultSet row = sql.executeQuery()) {
+                    if (!row.next()) {
+                        throw new SQLException("Missing saved reading position");
+                    }
+                    position = row.getLong(1);
+                }
+                SqliteUtils.update(connection, ReaderSql.SHOW_RECENT, position);
+            });
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    private long fileOpening(ReadingTarget target) throws SQLException {
+        String path = target.getSourceId();
+        String root = Objects.toString(target.getOpeningRoot(), "");
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.FILE_ID, path, root);
+             ResultSet row = sql.executeQuery()) {
+            if (row.next()) {
+                return row.getLong(1);
+            }
+        }
+
+        long id;
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.OPEN_FILE, path, root);
+             ResultSet row = sql.executeQuery()) {
+            if (!row.next()) {
+                throw new SQLException("Missing file opening");
+            }
+            id = row.getLong(1);
+        }
+        String label = root.isEmpty() ? path : root;
+        String title = new File(label).getName();
+        SqliteUtils.update(connection, ReaderSql.FILE_METADATA, id, title.isBlank() ? label : title);
+        return id;
+    }
+
+    @Override
+    public BookmarkWork bookmarkWork(ReadingTarget target) {
+        String sourceId = target.getSourceId();
+        if (target.getChapterId() == null) {
+            return BookmarkWork.fromSource(sourceId, Files.isDirectory(Path.of(sourceId)));
+        }
         String query = """
-                SELECT w.root, w.title, c.title FROM library_chapters c
-                JOIN library_works w ON w.id = c.work_id WHERE c.source_path = ? AND w.active = 1
+                SELECT w.root, m.title, c.title FROM library_chapters c
+                JOIN library_works w ON w.id = c.work_id JOIN metadata m ON m.work_id=w.id
+                WHERE c.id = ? AND w.active = 1
                 """;
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, sourceId);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, target.getChapterId());
              ResultSet row = sql.executeQuery()) {
             if (row.next()) {
                 return new BookmarkWork(row.getString(1), row.getString(2), row.getString(3));
@@ -184,12 +220,12 @@ public final class SqliteReaderStore implements ReaderStore {
     public void addBookmark(String name, BookmarkWork work, BookState state) {
         String insert = """
                 INSERT INTO bookmarks(name, work_path, work_title, source_id, page_id, page_number, page_count,
-                    two_page, reading_mode, shifted_pairing) VALUES(?,?,?,?,?,?,?,?,?,?)
+                    two_page, reading_mode, shifted_pairing, chapter_id, opening_root) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
                 """;
         try {
             SqliteUtils.update(connection, insert, name, work.path(), work.title(), state.getSourceId(),
                     state.getPageId(), state.getPageNumber(), state.getPageCount(), state.isTwoPageMode(),
-                    state.getReadingMode().name(), state.isShiftedPairing());
+                    state.getReadingMode().name(), state.isShiftedPairing(), state.getChapterId(), state.getOpeningRoot());
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -229,14 +265,17 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public Map<String, ChapterOwner> recentOwners(int limit) {
+    public Map<ReadingTarget, ChapterOwner> recentOwners(int limit) {
         checkRecentLimit(limit);
-        Map<String, ChapterOwner> owners = new HashMap<>();
+        Map<ReadingTarget, ChapterOwner> owners = new HashMap<>();
         try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SELECT_RECENT_OWNERS, limit);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
-                owners.put(rows.getString("source_path"), new ChapterOwner(
-                        rows.getString("id"), rows.getString("title"), rows.getString("chapter")));
+                String path = rows.getString("source_id");
+                ReadingTarget target = new ReadingTarget(path, rows.getString("chapter_id"), rows.getString("opening_root"));
+                String chapter = rows.getString("chapter");
+                owners.put(target, new ChapterOwner(rows.getString("work_id"), rows.getString("title"),
+                        chapter == null ? new File(path).getName() : chapter));
             }
             return Map.copyOf(owners);
         } catch (SQLException exception) {
@@ -251,25 +290,18 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public void removeRecent(List<String> sourceIds) {
+    public void removeRecent(List<ReadingTarget> targets) {
         try {
             SqliteUtils.inTransaction(connection, () -> {
-                try (PreparedStatement sql = connection.prepareStatement(ReaderSql.DELETE_BOOK)) {
-                    for (String id : sourceIds) {
-                        SqliteUtils.addBatch(sql, id);
+                for (ReadingTarget target : targets) {
+                    if (target.getChapterId() != null) {
+                        SqliteUtils.update(connection, ReaderSql.HIDE_CHAPTER, target.getChapterId());
+                    } else {
+                        SqliteUtils.update(connection, ReaderSql.DELETE_OPENING, target.getSourceId(),
+                                Objects.toString(target.getOpeningRoot(), ""));
                     }
-                    sql.executeBatch();
                 }
             });
-        } catch (SQLException exception) {
-            throw failure(exception);
-        }
-    }
-
-    @Override
-    public void showRecent(String sourceId) {
-        try {
-            SqliteUtils.update(connection, ReaderSql.SHOW_RECENT, sourceId);
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -280,11 +312,10 @@ public final class SqliteReaderStore implements ReaderStore {
         try {
             SqliteUtils.inTransaction(connection, () -> {
                 try (Statement sql = connection.createStatement()) {
-                    sql.executeUpdate(ReaderSql.CLEAR_CHAPTERS);
                     sql.executeUpdate(ReaderSql.CLEAR_WORKS);
                     sql.executeUpdate(ReaderSql.CLEAR_ROOT_DIRECTORIES);
                     sql.executeUpdate(ReaderSql.CLEAR_SETTINGS);
-                    sql.executeUpdate(ReaderSql.CLEAR_BOOKS);
+                    sql.executeUpdate(ReaderSql.CLEAR_OPENINGS);
                 }
             });
         } catch (SQLException exception) {
@@ -328,8 +359,18 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public void renameLibrary(String id, String title) {
-        new SqliteLibraryStore(connection).renameLibrary(id, title);
+    public Optional<String> chapterId(String path) {
+        return new SqliteLibraryStore(connection).chapterId(path);
+    }
+
+    @Override
+    public byte[] libraryCover(String id) {
+        return new SqliteLibraryStore(connection).libraryCover(id);
+    }
+
+    @Override
+    public void updateLibrary(String id, String title, String description, byte[] cover) {
+        new SqliteLibraryStore(connection).updateLibrary(id, title, description, cover);
     }
 
     @Override

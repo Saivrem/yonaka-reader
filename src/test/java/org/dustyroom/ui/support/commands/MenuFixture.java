@@ -1,6 +1,7 @@
 package org.dustyroom.ui.support.commands;
 
 import org.dustyroom.be.models.state.ThemeMode;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.ui.components.MenuBar;
 import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.RecentSeries;
@@ -30,7 +31,7 @@ public abstract class MenuFixture extends CommandFixture {
     private ThemeMode requested;
     private boolean accepted;
     private final RecentSeries series = RecentSeries.load();
-    private final List<String> opened = new ArrayList<>();
+    private final List<ReadingTarget> opened = new ArrayList<>();
 
     @BeforeEach
     final void openMenu() {
@@ -131,7 +132,7 @@ public abstract class MenuFixture extends CommandFixture {
         Edt.run(() -> {
             JMenuItem item = recentEntry();
             assertEquals(series.getSingleEntry(), item.getText());
-            assertEquals(series.getTarget(), item.getToolTipText());
+            assertEquals(series.getTarget().getSourceId(), item.getToolTipText());
             item.doClick(0);
             assertEquals(List.of(series.getTarget()), opened);
         });

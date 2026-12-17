@@ -1,9 +1,11 @@
 package org.dustyroom.ui.loading;
 
+import org.dustyroom.ui.support.session.DirectBook;
 import org.dustyroom.ui.support.session.NavigationFixture;
 import org.dustyroom.ui.support.session.SpreadCase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
@@ -12,6 +14,16 @@ import static org.dustyroom.be.models.state.VolumeBoundary.NEXT_VOLUME;
 import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
 
 class SessionNavigationTest extends NavigationFixture {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("directBooks")
+    void directNavigationStaysWithinTheSelection(DirectBook book) throws IOException {
+        openSelection(book);
+
+        followVolumesForward();
+        reopenLastVolumeFromRecent(book);
+        turnPagesBackToTheBeginning();
+    }
+
     @Test
     void stopAndWrapStayInsideTheCurrentVolume() throws IOException {
         openFirstVolume();
@@ -89,6 +101,27 @@ class SessionNavigationTest extends NavigationFixture {
         expectVolume(2, "first");
         expectHints("bookEnd");
         expectNoErrors();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/damaged-volume.csv")
+    void aDamagedOpeningSpreadLeavesTheCurrentArchiveReadable(String name, boolean automatic, int brokenPage,
+                                                             boolean twoPage, String first, String last,
+                                                             String error) throws IOException {
+        openBeforeDamagedArchive(brokenPage, twoPage);
+        expectVolume(1, first);
+        reader.last();
+        expectVolume(1, last);
+
+        advanceToDamagedVolume(automatic);
+        expectVolume(1, last);
+        expectFrames(2);
+        expectErrors(error);
+
+        reader.previous();
+        expectVolume(1, first);
+        expectFrames(3);
+        expectErrors(error);
     }
 
     @Test
@@ -224,5 +257,16 @@ class SessionNavigationTest extends NavigationFixture {
         showFirst();
         expectFrames(2);
         expectTitle("lastGood");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("landscapeTurns")
+    void turningBackFromALandscapeRestoresTheSamePortraitSpreads(SpreadCase pages) {
+        preparePairs(pages);
+        openBook();
+        expectPair("opening");
+
+        readToLandscape();
+        returnToOpeningSpread();
     }
 }

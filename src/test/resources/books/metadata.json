@@ -1,75 +1,28 @@
 {
   "expected": {
     "pages": [
-      {"volume": "pages", "page": "page2.PNG", "directory": "pages"},
-      {"volume": "pages", "page": "page10.png", "directory": "pages"},
-      {"volume": "pages", "page": "page1.png", "directory": "pages"},
-      {"volume": "pages", "page": "page10.png", "directory": "pages"},
       {"volume": "pages", "page": "page1.png", "directory": "pages"},
       {"volume": "pages", "page": "page2.PNG", "directory": "pages"},
-      {"volume": "pages", "page": "page10.png", "directory": "pages"},
-      {"volume": "pages", "page": "page1.png", "directory": "pages"}
+      {"volume": "pages", "page": "page10.png", "directory": "pages"}
     ],
-    "folders": [
-      {"volume": "volume10", "page": "page.png", "directory": "volume10"},
-      {"volume": "volume1", "page": "page.png", "directory": "volume1"},
-      {"volume": "volume10", "page": "page.png", "directory": "volume10"}
-    ],
-    "folderStart": [
-      {"volume": "volume2", "page": "page.png", "directory": "volume2"}
-    ],
-    "folderImage": [
+    "one-image": [
       {"volume": "volume", "page": "page.png", "directory": "volume"}
     ],
-    "firstImage": [
-      {"volume": "volume", "page": "page1.png", "directory": "volume"}
-    ],
-    "secondImage": [
-      {"volume": "volume", "page": "page2.png", "directory": "volume"}
-    ],
     "zip": [
+      {"volume": "volume.ZIP", "page": "chapter2/page01.png", "directory": ""},
       {"volume": "volume.ZIP", "page": "page1.png", "directory": ""},
       {"volume": "volume.ZIP", "page": "page2.jpg", "directory": ""},
-      {"volume": "volume.ZIP", "page": "page10.PNG", "directory": ""},
-      {"volume": "volume.ZIP", "page": "page1.png", "directory": ""},
-      {"volume": "volume.ZIP", "page": "page10.PNG", "directory": ""},
-      {"volume": "volume.ZIP", "page": "page1.png", "directory": ""},
       {"volume": "volume.ZIP", "page": "page10.PNG", "directory": ""}
     ],
-    "archives": [
-      {"volume": "volume0.CbZ", "page": "zero.png", "directory": ""},
-      {"volume": "volume1.zip", "page": "one.png", "directory": ""},
-      {"volume": "volume0.CbZ", "page": "zero.png", "directory": ""},
-      {"volume": "volume12.CBZ", "page": "twelve.png", "directory": ""}
-    ],
-    "zipImage": [
+    "one-entry": [
       {"volume": "volume.zip", "page": "page.png", "directory": ""}
-    ],
-    "zipStart": [
-      {"volume": "volume1.zip", "page": "page.png", "directory": ""}
-    ],
-    "detached": [
-      {"volume": "first.zip", "page": "first.png", "directory": ""}
-    ],
-    "zipLast": [
-      {"volume": "volume.zip", "page": "page2.png", "directory": ""}
-    ],
-    "nested": [
-      {"volume": "volume.zip", "page": "chapter2/page01.png", "directory": ""}
     ],
     "pdf": [
       {"volume": "2.PDF", "page": "1", "directory": ""},
-      {"volume": "2.PDF", "page": "2", "directory": ""},
-      {"volume": "2.PDF", "page": "1", "directory": ""}
-    ],
-    "pdfFirst": [
-      {"volume": "2.PDF", "page": "1", "directory": ""}
+      {"volume": "2.PDF", "page": "2", "directory": ""}
     ],
     "pdfSecond": [
       {"volume": "2.PDF", "page": "2", "directory": ""}
-    ],
-    "unlocked": [
-      {"volume": "1.pdf", "page": "1", "directory": ""}
     ]
   }
 }

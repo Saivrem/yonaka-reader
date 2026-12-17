@@ -1,6 +1,7 @@
 package org.dustyroom.be.persistence.schema;
 
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.utils.SqliteUtils;
 
 import java.sql.Connection;
@@ -8,63 +9,87 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+/** Independent V2 profile. Versions 1–3 belong to the previous profile and must stay untouched. */
 @UtilityClass
 public class ReaderSchema {
-    public static final int VERSION = 2;
+    public static final int VERSION = 4;
 
-    public static void migrate(Connection connection, int version, int libraryVersion, boolean transitional) throws SQLException {
-        // Older releases name their columns explicitly and can keep using this schema.
-        boolean hasPairing = exists(connection, ReaderSql.HAS_SHIFTED_PAIRING);
-        boolean hasBookmarks = exists(connection, ReaderSql.HAS_BOOKMARKS);
-        boolean hasRootDirectories = exists(connection, LibrarySchemaSql.HAS_ROOT_DIRECTORIES);
-        boolean hasMergeSubfolders = exists(connection, LibrarySchemaSql.HAS_MERGE_SUBFOLDERS);
-        if (version == VERSION && libraryVersion == LibrarySchema.VERSION && hasPairing && hasBookmarks
-                && hasRootDirectories && hasMergeSubfolders) {
-            return;
-        }
-        SqliteUtils.inTransaction(connection, () -> {
-            try (Statement sql = connection.createStatement()) {
-                // Add future migrations in version order; never recreate existing tables on startup.
-                if (version < 1) {
-                    sql.execute(ReaderSql.CREATE_SETTINGS);
-                    sql.execute(ReaderSql.CREATE_BOOKS);
-                    sql.execute(SqlitePragmas.schemaVersion(1));
-                }
-                if (version < 2) {
-                    sql.execute(ReaderSql.ADD_RECENT_HIDDEN);
-                    sql.execute(ReaderSql.CREATE_RECENT_INDEX);
-                    sql.execute(SqlitePragmas.schemaVersion(2));
-                }
-                if (!hasBookmarks) {
-                    sql.execute(ReaderSql.CREATE_BOOKMARKS);
-                }
-                if (!hasPairing) {
-                    sql.execute(ReaderSql.ADD_SHIFTED_PAIRING);
-                }
-                if (libraryVersion < 1) {
-                    LibrarySchema.create(connection, transitional);
-                }
-                if (!hasRootDirectories) {
-                    sql.execute(LibrarySchemaSql.CREATE_ROOT_DIRECTORIES);
-                }
-                if (!hasMergeSubfolders) {
-                    sql.execute(LibrarySchemaSql.ADD_MERGE_SUBFOLDERS);
-                }
-                if (transitional) {
-                    sql.execute(SqlitePragmas.schemaVersion(2));
-                }
-                try (ResultSet result = sql.executeQuery(SqlitePragmas.READ_VERSION)) {
-                    if (!result.next() || result.getInt(1) != VERSION) {
-                        throw new SQLException("Missing database migration; refusing a partial upgrade");
-                    }
+    public static void initialize(Connection connection) throws SQLException {
+        try (Statement sql = connection.createStatement()) {
+            sql.execute(SqlitePragmas.BUSY_TIMEOUT);
+            sql.execute("PRAGMA foreign_keys=ON");
+            int version;
+            try (ResultSet result = sql.executeQuery(SqlitePragmas.READ_VERSION)) {
+                version = result.getInt(1);
+            }
+            if (version == VERSION) {
+                return;
+            }
+            if (version != 0) {
+                throw new SQLException(I18n.text("database.unsupportedSchema"));
+            }
+            try (ResultSet entries = sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'")) {
+                if (entries.next()) {
+                    throw new SQLException(I18n.text("database.unsupportedSchema"));
                 }
             }
-        });
+        }
+        SqliteUtils.inTransaction(connection, () -> create(connection));
     }
 
-    private static boolean exists(Connection connection, String query) throws SQLException {
-        try (Statement sql = connection.createStatement(); ResultSet rows = sql.executeQuery(query)) {
-            return rows.next();
+    private static void create(Connection connection) throws SQLException {
+        try (Statement sql = connection.createStatement()) {
+            sql.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+            sql.execute("CREATE TABLE root_directories (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE)");
+            sql.execute("""
+                    CREATE TABLE library_works (
+                        id TEXT PRIMARY KEY NOT NULL, root TEXT NOT NULL UNIQUE,
+                        added_at INTEGER NOT NULL, active INTEGER NOT NULL CHECK(active IN (0,1)))
+                    """);
+            sql.execute("""
+                    CREATE TABLE library_chapters (
+                        id TEXT PRIMARY KEY NOT NULL, work_id TEXT NOT NULL REFERENCES library_works ON DELETE CASCADE,
+                        source_path TEXT NOT NULL, title TEXT NOT NULL, directory INTEGER NOT NULL CHECK(directory IN (0,1)),
+                        finished INTEGER NOT NULL CHECK(finished IN (0,1)), UNIQUE(work_id, source_path))
+                    """);
+            sql.execute("CREATE INDEX chapters_path ON library_chapters(source_path)");
+            sql.execute("""
+                    CREATE TABLE file_openings (
+                        id INTEGER PRIMARY KEY, source_path TEXT NOT NULL, root TEXT NOT NULL,
+                        UNIQUE(root, source_path))
+                    """);
+            sql.execute("""
+                    CREATE TABLE metadata (
+                        work_id TEXT UNIQUE REFERENCES library_works ON DELETE CASCADE,
+                        opening_id INTEGER UNIQUE REFERENCES file_openings ON DELETE CASCADE,
+                        title TEXT NOT NULL CHECK(length(title) > 0), description TEXT NOT NULL DEFAULT '',
+                        cover_png BLOB, CHECK((work_id IS NULL) <> (opening_id IS NULL)))
+                    """);
+            sql.execute("""
+                    CREATE TABLE reading_positions (
+                        id INTEGER PRIMARY KEY,
+                        chapter_id TEXT UNIQUE REFERENCES library_chapters ON DELETE CASCADE,
+                        opening_id INTEGER UNIQUE REFERENCES file_openings ON DELETE CASCADE,
+                        page_id TEXT NOT NULL, page_number INTEGER NOT NULL CHECK(page_number >= 1),
+                        page_count INTEGER NOT NULL CHECK(page_count >= page_number),
+                        two_page INTEGER NOT NULL CHECK(two_page IN (0,1)),
+                        reading_mode TEXT NOT NULL CHECK(reading_mode IN ('MANGA','COMICS')),
+                        shifted_pairing INTEGER NOT NULL CHECK(shifted_pairing IN (0,1)), updated_at INTEGER NOT NULL,
+                        CHECK((chapter_id IS NULL) <> (opening_id IS NULL)))
+                    """);
+            sql.execute("CREATE INDEX reading_time ON reading_positions(updated_at DESC, id DESC)");
+            sql.execute("CREATE TABLE recent (position_id INTEGER PRIMARY KEY REFERENCES reading_positions ON DELETE CASCADE)");
+            // Bookmarks are independent snapshots. Removing history must never cascade to them.
+            sql.execute("""
+                    CREATE TABLE bookmarks (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, work_path TEXT NOT NULL,
+                        work_title TEXT NOT NULL, source_id TEXT NOT NULL,
+                        chapter_id TEXT REFERENCES library_chapters ON DELETE SET NULL, opening_root TEXT,
+                        page_id TEXT NOT NULL, page_number INTEGER NOT NULL, page_count INTEGER NOT NULL,
+                        two_page INTEGER NOT NULL, reading_mode TEXT NOT NULL, shifted_pairing INTEGER NOT NULL,
+                        CHECK(chapter_id IS NULL OR opening_root IS NULL))
+                    """);
+            sql.execute(SqlitePragmas.schemaVersion(VERSION));
         }
     }
 }

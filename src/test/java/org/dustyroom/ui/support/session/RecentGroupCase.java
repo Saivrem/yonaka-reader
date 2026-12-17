@@ -3,6 +3,7 @@ package org.dustyroom.ui.support.session;
 import lombok.Getter;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.junit.jupiter.api.Named;
 
 import java.io.File;
@@ -22,6 +23,7 @@ public final class RecentGroupCase {
     private boolean grouped;
     private List<String> history;
     private Map<String, ChapterOwner> owners = Map.of();
+    private Map<String, String> roots = Map.of();
     private List<List<String>> expected;
 
     public static Stream<Named<RecentGroupCase>> cases() {
@@ -33,27 +35,36 @@ public final class RecentGroupCase {
         return chapterList(history);
     }
 
-    public Map<String, ChapterOwner> owners() {
+    public Map<ReadingTarget, ChapterOwner> owners() {
         return owners.entrySet()
                      .stream()
-                     .collect(Collectors.toMap(entry -> new File(entry.getKey()).getPath(), Map.Entry::getValue));
+                     .collect(Collectors.toMap(entry -> target(entry.getKey()), Map.Entry::getValue));
     }
 
     public void expectGroups(List<List<BookState>> cards) {
         List<List<BookState>> groups = expected
                 .stream()
-                .map(RecentGroupCase::chapterList)
+                .map(this::chapterList)
                 .toList();
         assertEquals(groups, cards, name);
     }
 
-    private static List<BookState> chapterList(List<String> chapters) {
+    private List<BookState> chapterList(List<String> chapters) {
         BookState position = json("/session/recent.json", RecentData.class).getPosition();
         return chapters
                 .stream()
-                .map(path -> new BookState(new File(path).getPath(), position.getPageId(), position.getPageNumber(),
+                .map(this::target)
+                .map(target -> new BookState(target.getSourceId(), position.getPageId(), position.getPageNumber(),
                         position.getPageCount(), position.isTwoPageMode(), position.getReadingMode())
-                        .setShiftedPairing(position.isShiftedPairing()))
+                        .setShiftedPairing(position.isShiftedPairing())
+                        .setChapterId(target.getChapterId())
+                        .setOpeningRoot(target.getOpeningRoot()))
                 .toList();
+    }
+
+    private ReadingTarget target(String path) {
+        ChapterOwner owner = owners.get(path);
+        String chapterId = owner != null && owner.getId() != null ? path : null;
+        return new ReadingTarget(new File(path).getPath(), chapterId, roots.get(path));
     }
 }

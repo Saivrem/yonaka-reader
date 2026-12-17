@@ -25,10 +25,12 @@ public final class ViewerFrame {
     private boolean shiftedPairing;
     private ReadingMode readingMode;
     private PageKey pageKey;
+    private String chapterId;
+    private String openingRoot;
 
     public BookState bookState() {
         return new BookState(pageKey.sourceId(), pageKey.pageId(), firstPage, pageCount, twoPageMode, readingMode)
-                .setShiftedPairing(shiftedPairing);
+                .setShiftedPairing(shiftedPairing).setChapterId(chapterId).setOpeningRoot(openingRoot);
     }
 
     @Builder

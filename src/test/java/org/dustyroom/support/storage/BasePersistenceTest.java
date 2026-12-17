@@ -6,6 +6,7 @@ import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.be.utils.SqliteUtils;
+import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +37,7 @@ public abstract class BasePersistenceTest {
 
     @BeforeEach
     protected final void selectDatabase() {
-        database = directory.resolve("reader.sqlite3");
+        database = directory.resolve(ProfileManager.DATABASE_NAME);
     }
 
     protected final SqliteReaderStore openStore() {
@@ -72,7 +73,7 @@ public abstract class BasePersistenceTest {
     }
 
     protected final void assertSaved(BookState expected) {
-        assertEquals(expected, store().book(expected.getSourceId()).orElseThrow(), expected.getSourceId());
+        assertEquals(expected, store().book(expected.getTarget()).orElseThrow(), expected.getSourceId());
     }
 
     protected final LibraryImport standalone(String name) {
@@ -113,8 +114,7 @@ public abstract class BasePersistenceTest {
     }
 
     protected final void assertCurrentSchema() throws SQLException {
-        DatabaseVersions expected = json("/storage/sql/current-versions.json", DatabaseVersions.class);
-        DatabaseVersions actual = new DatabaseVersions((int) scalar("reader-version"), (int) scalar("library-version"));
-        assertEquals(expected, actual);
+        assertEquals(json("/storage/sql/current-version.json", Integer.class), scalar("reader-version"));
+        assertEquals(0, scalar("foreign-key-errors"));
     }
 }

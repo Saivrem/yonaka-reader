@@ -11,7 +11,6 @@ import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.ui.loading.AsyncViewerSession;
 import org.dustyroom.ui.loading.BackgroundTask;
-import org.dustyroom.ui.loading.BookCoverLoader;
 
 import javax.swing.*;
 import java.awt.Component;
@@ -103,13 +102,13 @@ public final class LibraryController {
         covers.clear();
     }
 
-    void cover(LibraryChapter chapter, Consumer<BufferedImage> loaded) {
-        covers.addLast(new LibraryCoverRequest(coverGeneration.get(), chapter, loaded));
+    void cover(LibraryWork work, Consumer<BufferedImage> loaded) {
+        covers.addLast(new LibraryCoverRequest(coverGeneration.get(), work, loaded));
         pumpCover();
     }
 
-    void cancelCover(LibraryChapter chapter) {
-        covers.removeIf(request -> request.chapter().getId().equals(chapter.getId()));
+    void cancelCover(LibraryWork work) {
+        covers.removeIf(request -> request.getWork().getId().equals(work.getId()));
     }
 
     private void pumpCover() {
@@ -118,15 +117,15 @@ public final class LibraryController {
         }
         LibraryCoverRequest next = covers.removeFirst();
         coverPending = true;
-        session.libraryTask(_ -> {
-            if (next.generation() != coverGeneration.get()) {
+        session.libraryTask(store -> {
+            if (next.getGeneration() != coverGeneration.get()) {
                 return null;
             }
-            return BookCoverLoader.load(next.chapter().getSource().getPath());
+            return LibraryCover.load(store, next.getWork()).getImage();
         }, image -> {
             coverPending = false;
-            if (next.generation() == coverGeneration.get()) {
-                next.loaded().accept(image);
+            if (next.getGeneration() == coverGeneration.get()) {
+                next.getLoaded().accept(image);
             }
             pumpCover();
         }, _ -> {
@@ -141,11 +140,12 @@ public final class LibraryController {
         openBook.accept(new File(chapter.getSource().getPath()));
     }
 
-    void rename(LibraryWork work) {
-        String name = JOptionPane.showInputDialog(panel, I18n.text("ui.library_title_files_will_not_be_renamed"), work.getTitle());
-        if (name != null && !name.isBlank()) {
-            mutate(store -> store.renameLibrary(work.getId(), name));
-        }
+    void edit(LibraryWork work) {
+        LibraryEditor editor = new LibraryEditor(panel, session, work, () -> {
+            reload();
+            session.refreshRecentBooks();
+        });
+        editor.setVisible(true);
     }
 
     void remove(LibraryWork work) {

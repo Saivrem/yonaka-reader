@@ -131,4 +131,15 @@ class SessionProgressTest extends ProgressFixture {
         expectReset();
         expectOnlyEmptyHistory();
     }
+
+    @Test
+    void closingDrainsAnAcceptedRemovalBeforeClosingTheStore() throws InterruptedException {
+        prepare("single");
+        savePosition("missing");
+
+        hideMissingBook();
+        closeSession();
+
+        expectRemovalOnClose();
+    }
 }

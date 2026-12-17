@@ -3,6 +3,7 @@ package org.dustyroom.ui.loading;
 import lombok.experimental.UtilityClass;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.utils.FileUtils;
 
 import java.io.File;
@@ -11,20 +12,25 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Keeps recently read sources in reading order. A merged library work takes
- * precedence over the archive's immediate parent when grouping is enabled.
- */
+/** Groups the visible history without merging shelf chapters with direct opens of the same file. */
 @UtilityClass
 public class RecentGroups {
-
     private static final int MAX_CARDS = 6;
 
-    public static List<List<BookState>> select(List<BookState> history, boolean grouped, Map<String, ChapterOwner> owners) {
+    public static List<List<BookState>> select(List<BookState> history, boolean grouped,
+                                               Map<ReadingTarget, ChapterOwner> owners) {
+        if (!grouped) {
+            return history
+                    .stream()
+                    .limit(MAX_CARDS)
+                    .map(List::of)
+                    .toList();
+        }
+
         Map<String, List<BookState>> groups = new LinkedHashMap<>();
         for (BookState book : history) {
-            String source = book.getSourceId();
-            String key = grouped ? groupKey(source, owners.get(source)) : source;
+            ReadingTarget target = book.getTarget();
+            String key = groupKey(target, owners.get(target));
             if (groups.size() < MAX_CARDS || groups.containsKey(key)) {
                 groups.computeIfAbsent(key, _ -> new ArrayList<>()).add(book);
             }
@@ -35,17 +41,18 @@ public class RecentGroups {
                 .toList();
     }
 
-    private static String groupKey(String source, ChapterOwner owner) {
-        if (owner != null) {
-            return "work:" + owner.getId();
+    private static String groupKey(ReadingTarget target, ChapterOwner owner) {
+        if (target.getChapterId() != null) {
+            return owner == null ? "chapter:" + target.getChapterId() : "work:" + owner.getId();
         }
-        File file = new File(source);
-        if (FileUtils.isSupportedArchive(file.getName())) {
-            String parent = file.getParent();
-            if (parent != null) {
-                return "folder:" + parent;
-            }
+        if (target.getOpeningRoot() != null) {
+            return "root:" + target.getOpeningRoot();
         }
-        return "book:" + source;
+
+        File file = new File(target.getSourceId());
+        if (FileUtils.isSupportedArchive(file.getName()) && file.getParent() != null) {
+            return "folder:" + file.getParent();
+        }
+        return "book:" + target.getSourceId();
     }
 }

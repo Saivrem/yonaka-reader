@@ -22,6 +22,18 @@ class RecentBookLoaderTest extends RecentFixture {
 
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/session/recent-replacements.csv")
+    void aDirectFileAndTheMatchingChapterKeepSeparateProgressAndCovers(String name, boolean grouped, boolean nested)
+            throws IOException {
+        prepareArchive(nested);
+        addCustomCoverAndOpenDirectly();
+
+        List<RecentBook> cards = loader.load(grouped);
+
+        expectIndependentCards(cards, loader::cover);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/recent-replacements.csv")
     void aFolderCannotReplaceAnArchiveOnTheShelf(String name, boolean grouped, boolean nested) throws IOException {
         prepareArchive(nested);
         replaceArchiveWithImageFolder();
@@ -41,6 +53,18 @@ class RecentBookLoaderTest extends RecentFixture {
         RecentBook covered = loader.cover(card);
 
         expectUnavailableSeries(covered);
+    }
+
+    @Test
+    void anOfflineVolumeKeepsItsCustomCoverOnExistingAndRefreshedCards() throws IOException {
+        prepareSeries();
+        addCustomCover();
+        RecentBook card = latestCard();
+
+        disconnectVolume();
+
+        expectOfflineCover(loader.cover(card));
+        expectOfflineCover(loader.cover(latestCard()));
     }
 
     @Test

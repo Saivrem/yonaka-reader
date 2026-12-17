@@ -19,7 +19,7 @@ class GifDecoderTest extends GifFixture {
     }
 
     @Test
-    void readsArchivedAnimationAfterIteratorCloseAndReleasesArchive() throws IOException {
+    void readsArchivedAnimationAfterSourceCloseAndReleasesArchive() throws IOException {
         openBook("archived-animation");
         AnimationClip clip = animation();
         reader.close();

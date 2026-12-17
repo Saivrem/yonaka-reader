@@ -1,14 +1,16 @@
 package org.dustyroom.ui.support.session;
 
-import org.dustyroom.be.iterators.ImageIteratorFactory;
 import org.dustyroom.be.library.LibraryScanner;
+import org.dustyroom.be.models.direction.Direction;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.VolumeBoundary;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
+import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.support.storage.BasePersistenceTest;
 import org.dustyroom.support.storage.SpreadSnapshot;
@@ -39,14 +41,15 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     private final SessionView view = new SessionView();
     private final ManualTasks tasks = new ManualTasks();
     private Path work;
-    private List<String> selectedFormat;
+    private Path firstVolume;
+    private Path secondVolume;
     protected AsyncViewerSession reader;
 
     private static SeriesNavigationData series() {
         return json("/session/series.json", SeriesNavigationData.class);
     }
 
-    protected static Set<String> legacyFormats() {
+    protected static Set<String> mixedFormats() {
         return series().getMixed().keySet();
     }
 
@@ -58,7 +61,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         }
         ReaderStore connection = openStore();
         try {
-            reader = new AsyncViewerSession(view, ImageIteratorFactory::create, tasks, Runnable::run,
+            reader = new AsyncViewerSession(view, PageSourceFactory::create, tasks, Runnable::run,
                     new BoundedImageCache(12, 1024 * 1024), new SpreadPlanner(), new SpreadRenderer(), connection);
         } catch (RuntimeException | Error failure) {
             try (connection) {
@@ -84,32 +87,45 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         });
     }
 
-    protected final void importSeriesWithPdf() throws IOException {
+    protected final void openSeriesWithPdf() throws IOException {
         writeChapter("pdf", data.getSupplement());
         importSeries();
 
         String path = work.resolve(data.getSupplement()).toString();
         assertTrue(store().librarySource(path).isPresent(), path);
+        openPair(List.of(data.getChapters().get("fourth"), data.getChapters().get("fifth")));
     }
 
     protected final void registerOnly(String name) {
-        LibrarySource source = new LibrarySource(chapter(name).toString(), data.getChapters().get(name), false);
+        registerArchive(data.getChapters().get(name));
+    }
+
+    private void registerArchive(String name) {
+        LibrarySource source = new LibrarySource(work.resolve(name).toString(), name, false);
         store().importLibrary(new LibraryImport(work.toString(), data.getWork(), List.of(source)));
     }
 
     protected final void openFlatBook() throws IOException {
-        String name = data.getOpening();
+        String name = data.getFlat().getFirst();
         writeChapter("archives", name);
+        registerArchive(name);
         Path opening = work.resolve(name);
-        LibrarySource chapter = new LibrarySource(opening.toString(), name, false);
-        store().importLibrary(new LibraryImport(work.toString(), data.getWork(), List.of(chapter)));
         reader.openLibrary(opening.toFile());
         expectPage(opening, "first");
     }
 
+    protected final void openFlatBookWithUnlistedArchive() throws IOException {
+        for (String name : data.getFlat()) {
+            writeChapter("archives", name);
+            registerArchive(name);
+        }
+        writeChapter("archives", data.getUnlisted());
+        openPair(data.getFlat());
+    }
+
     protected final void openImageSeriesWithEmptyMiddleVolume() throws IOException {
-        selectedFormat = data.getMixed().get("images");
-        for (String volume : selectedFormat) {
+        List<String> volumes = data.getMixed().get("images");
+        for (String volume : volumes) {
             writeChapter("images", volume);
         }
         Path middle = work.resolve(data.getEmptyVolume());
@@ -117,11 +133,11 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         importSeries();
         Files.move(middle, directory.resolve(data.getEmptyVolume()));
         Files.createDirectory(middle);
-        selectFirstOfFormat();
+        openPair(volumes);
     }
 
-    protected final void importMixedSeries(String format) throws IOException {
-        // Older releases could register several types of source in a single work.
+    protected final void openMixedSeries(String format) throws IOException {
+        // Different volume folders of the same work can use different formats.
         List<LibrarySource> chapters = new ArrayList<>();
         for (Map.Entry<String, List<String>> group : data.getMixed().entrySet()) {
             for (String name : group.getValue()) {
@@ -130,7 +146,14 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
             }
         }
         store().importLibrary(new LibraryImport(work.toString(), data.getWork(), chapters));
-        selectedFormat = data.getMixed().get(format);
+        openPair(data.getMixed().get(format));
+    }
+
+    private void openPair(List<String> volumes) {
+        firstVolume = work.resolve(volumes.getFirst());
+        secondVolume = work.resolve(volumes.getLast());
+        reader.openLibrary(firstVolume.toFile());
+        expectPage(firstVolume, "first");
     }
 
     private void writeChapter(String format, String name) throws IOException {
@@ -149,10 +172,15 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         }
     }
 
-    protected final void saveChapterPosition() {
+    protected final void openBesideSavedChapter(String start) throws IOException {
         BookState saved = data.getSaved();
-        saved.setSourceId(work.resolve(saved.getSourceId()).toString());
+        Path target = work.resolve(saved.getSourceId());
+        ImageTestFixtures.writeZip(target, data.getSavedPages());
+        importSeries();
+        saved.setSourceId(target.toString());
+        saved.setChapterId(store().chapterId(target.toString()).orElseThrow());
         store().saveBook(saved);
+        selectChapter(start);
     }
 
     protected final void disconnectChapter(String name) throws IOException {
@@ -195,22 +223,52 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         expectChapter(name);
     }
 
+    protected final void openSeriesFolder() {
+        reader.open(work.toFile());
+    }
+
     protected final void openDirectly(String name) {
         reader.open(chapter(name).toFile());
         expectChapter(name);
     }
 
-    protected final void selectFirstOfFormat() {
-        reader.openLibrary(work.resolve(selectedFormat.getFirst()).toFile());
-        expectFirstOfFormat();
+    protected final void rememberPosition() {
+        reader.remember(frame());
+        tasks.drain();
     }
 
-    protected final void expectFirstOfFormat() {
-        expectPage(work.resolve(selectedFormat.getFirst()), "first");
+    protected final void openRecentArchive(String name) {
+        reader.openRecent(new ReadingTarget(chapter(name).toString(), null, null));
     }
 
-    protected final void expectSecondOfFormat() {
-        expectPage(work.resolve(selectedFormat.getLast()), "first");
+    protected final void checkManualSwitches() {
+        reader.nextVolume();
+        expectPage(secondVolume, "first");
+        reader.previousVolume();
+        expectPage(firstVolume, "first");
+    }
+
+    protected final void checkAutomaticSwitches() {
+        setBoundary(VolumeBoundary.NEXT_VOLUME);
+        turnPastEnd();
+        expectPage(secondVolume, "first");
+        reader.previous();
+        expectPage(firstVolume, "second");
+    }
+
+    protected final void switchChapter(Direction direction, boolean automatic) {
+        if (automatic) {
+            setBoundary(VolumeBoundary.NEXT_VOLUME);
+            if (direction == Direction.NEXT) {
+                turnPastEnd();
+            } else {
+                reader.previous();
+            }
+        } else if (direction == Direction.NEXT) {
+            reader.nextVolume();
+        } else {
+            reader.previousVolume();
+        }
     }
 
     protected final void expectChapter(String name) {

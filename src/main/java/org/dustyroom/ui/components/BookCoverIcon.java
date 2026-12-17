@@ -7,12 +7,12 @@ import java.awt.image.BufferedImage;
 /**
  * Paints a cached cover without resizing the original image.
  */
-final class BookCoverIcon implements Icon {
+public final class BookCoverIcon implements Icon {
     private final BufferedImage image;
 
     private final Dimension size;
 
-    BookCoverIcon(BufferedImage image, Dimension size) {
+    public BookCoverIcon(BufferedImage image, Dimension size) {
         this.size = size;
         this.image = image;
     }

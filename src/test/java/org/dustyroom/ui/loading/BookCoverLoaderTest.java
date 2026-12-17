@@ -8,11 +8,13 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 class BookCoverLoaderTest extends BookFixture {
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "{0} with stored cover {1}")
     @CsvFileSource(resources = "/books/covers.csv")
-    void archiveCoverIsFirstPageAndHandleIsClosed(String example, String expected) throws IOException {
+    void usesAValidCustomCoverOrTheFirstPageAndReleasesTheArchive(String example, String stored, String expected)
+            throws IOException {
         Path input = prepare(example);
-        expectCover(BookCoverLoader.load(input.toString()), expected);
+
+        expectCover(BookCoverLoader.load(input.toString(), sample(stored)), expected);
         deleteFile(input);
     }
 }

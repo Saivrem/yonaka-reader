@@ -1,8 +1,8 @@
 package org.dustyroom.ui.support.session;
 
-import org.dustyroom.be.iterators.ImageIterator;
-import org.dustyroom.be.iterators.ImageIteratorFactory;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.sources.PageSource;
+import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -28,7 +28,7 @@ public abstract class ProgressFixture extends SessionFixture {
     protected void prepareReopening() {
         source = new SessionBook(data, "trilogy");
         replacement = new SessionBook(data, "trilogy");
-        Queue<ImageIterator> sources = new ArrayDeque<>(List.of(source, replacement));
+        Queue<PageSource> sources = new ArrayDeque<>(List.of(source, replacement));
         start(_ -> sources.remove());
     }
 
@@ -39,7 +39,7 @@ public abstract class ProgressFixture extends SessionFixture {
                                  .setSourceId(directory.toString())
                                  .setPageId(second.toString());
         store.saveBook(position);
-        start(ImageIteratorFactory::create);
+        start(PageSourceFactory::create);
         reader.open(first.toFile());
     }
 
@@ -68,7 +68,7 @@ public abstract class ProgressFixture extends SessionFixture {
     }
 
     protected void hideMissingBook() {
-        reader.removeRecentBooks(List.of(data.getPositions().get("missing").getSourceId()));
+        reader.removeRecentBooks(List.of(data.getPositions().get("missing").getTarget()));
     }
 
     protected void expectOnlyEmptyHistory() {
@@ -77,9 +77,15 @@ public abstract class ProgressFixture extends SessionFixture {
         expectNoErrors();
     }
 
+    protected void expectRemovalOnClose() {
+        assertEquals(Map.of(), store.books, "Pending removal");
+        assertEquals(List.of(), view.recent, "No history update after closing");
+        expectNoErrors();
+    }
+
     protected void expectProgress(String name) {
         BookState expected = json("/session/viewer.json", SessionData.class).getPositions().get(name);
-        assertEquals(Map.of(expected.getSourceId(), expected), store.books, name);
+        assertEquals(Map.of(expected.getTarget(), expected), store.books, name);
     }
 
     protected void expectUnloaded() {

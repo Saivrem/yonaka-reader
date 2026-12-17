@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Hiding the shelf entry preserves its reading position",
+    "removed": ["shelf"],
+    "recent": ["folder", "file"],
+    "retained": ["shelf", "file", "folder"]
+  },
+  {
+    "name": "Deleting the direct file keeps the same file under the selected root",
+    "removed": ["file"],
+    "recent": ["folder", "shelf"],
+    "retained": ["shelf", "folder"]
+  },
+  {
+    "name": "Deleting the folder entry keeps the directly opened file",
+    "removed": ["folder"],
+    "recent": ["file", "shelf"],
+    "retained": ["shelf", "file"]
+  },
+  {
+    "name": "Clearing all three entries leaves only the library position",
+    "removed": ["folder", "shelf", "file"],
+    "recent": [],
+    "retained": ["shelf"]
+  }
+]

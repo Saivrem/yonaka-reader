@@ -9,9 +9,8 @@ import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
-import org.dustyroom.be.iterators.ImageIteratorException;
-import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.book.Picture;
+import org.dustyroom.be.sources.PageSourceException;
 import org.dustyroom.support.TestResources;
 import org.dustyroom.support.storage.ScanFixture;
 import org.dustyroom.ui.loading.BookCoverLoader;
@@ -26,17 +25,13 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Supplier;
 
-import static org.dustyroom.be.models.direction.Direction.NEXT;
 import static org.dustyroom.support.books.ImageTestFixtures.checkRegion;
 import static org.dustyroom.support.books.ImageTestFixtures.writePdf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class PdfFixture extends BookFixture {
     private final PdfCase data = TestResources.json("/books/pdf.json", PdfCase.class);
-    private PageRef detached;
     private Supplier<Picture> preview;
 
     protected void expectScanPixels() {
@@ -48,35 +43,18 @@ public abstract class PdfFixture extends BookFixture {
         }
     }
 
-    protected void expectNeighbors() {
-        expectNeighbors(null, data.getLastVolume());
-    }
-
-    protected void expectPageTurns(Picture first, Picture second, Picture back) {
-        expectPages("pdf", first, second, back);
-        checkPageColor(first, data.getFirstPageColor());
-        checkPageColor(second, data.getSecondPageColor());
-        checkPageColor(back, data.getFirstPageColor());
-    }
-
-    protected void expectFirstPage(Picture picture) {
-        expectPages("pdfFirst", picture);
-        checkPageColor(picture, data.getFirstPageColor());
+    protected void expectPageColors() {
+        checkPageColor(reader.load(reader.pages().getLast()), data.getSecondPageColor());
+        checkPageColor(reader.load(reader.pages().getFirst()), data.getFirstPageColor());
     }
 
     protected void detachLastPreview() {
-        detached = reader.pages().getLast();
-        preview = reader.detachedLoad(detached, data.getPreviewWidth(), data.getPreviewHeight());
-    }
-
-    protected void expectForeignPageRejected() {
-        assertNull(reader.adjacentVolume(NEXT));
-        assertThrows(ImageIteratorException.class, () -> reader.load(detached));
+        preview = reader.detachedLoad(reader.pages().getLast(), data.getPreviewWidth(), data.getPreviewHeight());
     }
 
     protected void expectDetachedPreview() {
         Picture picture = preview.get();
-        expectPages("pdfSecond", picture);
+        expectPage("pdfSecond", picture);
         checkSize(data.getPreviewSize(), picture.getImage());
         checkPageColor(picture, data.getSecondPageColor());
     }
@@ -87,11 +65,6 @@ public abstract class PdfFixture extends BookFixture {
                 "PDF page " + picture.getMetadata().getName());
     }
 
-    protected void deleteBothVolumes() throws IOException {
-        deleteSource();
-        deleteFile(directory.resolve(data.getLastVolume()));
-    }
-
     protected void expectBoundedLandscape(Picture picture) {
         BufferedImage full = picture.getImage();
         assertTrue(full.getWidth() > full.getHeight());
@@ -99,16 +72,16 @@ public abstract class PdfFixture extends BookFixture {
     }
 
     protected void expectCoverSize(Path path) {
-        checkSize(data.getCoverSize(), BookCoverLoader.load(path.toString()));
+        checkSize(data.getCoverSize(), BookCoverLoader.load(path.toString(), null));
     }
 
     private void checkSize(List<Integer> expected, BufferedImage image) {
         assertEquals(expected, List.of(image.getWidth(), image.getHeight()));
     }
 
-    protected void expectPasswordFailure(ImageIteratorException failure) {
+    protected void expectPasswordFailure(PageSourceException failure) {
         assertEquals(data.getPasswordWarning(), failure.getMessage());
-        expectFileRoot();
+        assertEquals(directory.resolve(data.getLocked()).toFile(), failure.getSource());
     }
 
     protected void expectOnlyUnlockedBook() throws IOException {
@@ -145,14 +118,18 @@ public abstract class PdfFixture extends BookFixture {
         return path;
     }
 
-    protected Path bookBesideLockedVolume() throws IOException {
-        Path ok = writePdf(directory.resolve(data.getUnlocked()), 1);
+    protected void prepareLockedAndUnlockedBooks() throws IOException {
+        writePdf(directory.resolve(data.getUnlocked()), 1);
+        lockedBook();
+    }
+
+    protected Path lockedBook() throws IOException {
         Path locked = directory.resolve(data.getLocked());
         try (PDDocument document = new PDDocument()) {
             document.addPage(new PDPage());
             document.protect(new StandardProtectionPolicy("owner", "reader", new AccessPermission()));
             document.save(locked.toFile());
         }
-        return ok;
+        return locked;
     }
 }

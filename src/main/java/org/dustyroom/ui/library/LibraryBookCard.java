@@ -5,6 +5,7 @@ import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.ui.components.BookCard;
+import org.dustyroom.ui.components.ReaderIconKind;
 
 import javax.swing.*;
 import java.util.Set;
@@ -15,14 +16,16 @@ final class LibraryBookCard extends BookCard {
     private final JButton read = new JButton();
     private LibraryChapter resume;
 
-    LibraryBookCard(LibraryWork work, Set<String> available, Runnable details, Consumer<LibraryChapter> open, Runnable remove) {
+    LibraryBookCard(LibraryWork work, Set<String> available, Runnable details, Consumer<LibraryChapter> open,
+                    Runnable edit, Runnable remove) {
         super(work.getRoot(), details);
         chapters.putClientProperty("JButton.buttonType", "borderless");
         chapters.addActionListener(_ -> details.run());
         read.addActionListener(_ -> open.accept(resume));
         Box actions = Box.createHorizontalBox();
         actions.add(read);
-        actions.add(trashButton(I18n.text("ui.remove_from_library"), remove));
+        actions.add(iconButton(ReaderIconKind.EDIT, I18n.text("library.edit"), edit));
+        actions.add(iconButton(ReaderIconKind.TRASH, I18n.text("ui.remove_from_library"), remove));
         setFooter(chapters, actions);
         update(work, available);
     }
@@ -38,6 +41,7 @@ final class LibraryBookCard extends BookCard {
         setAvailability(LibrarySnapshot.hasMissingChapters(work, available) ? I18n.text("ui.some_sources_are_unavailable") : "");
 
         chapters.setText(I18n.text("library.chapterCount", work.getChapters().size(), work.getCompleted()));
+        chapters.setToolTipText(chapters.getText());
         read.setText(resume.getLastRead() > 0 ? I18n.text("ui.continue_reading") : I18n.text("ui.start_reading"));
         read.setEnabled(available.contains(resume.getId()));
     }

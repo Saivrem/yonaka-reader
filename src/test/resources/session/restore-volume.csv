@@ -1,0 +1,4 @@
+Next volume,fourth,NEXT,false
+Previous volume,last,PREV,false
+After the last page,fourth,NEXT,true
+Before the first page,last,PREV,true

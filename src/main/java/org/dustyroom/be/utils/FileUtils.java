@@ -16,7 +16,8 @@ import static org.dustyroom.be.utils.Constants.*;
 public class FileUtils {
 
     public final static Predicate<File[]> isNotEmpty = f -> f != null && f.length > 0;
-    public final static Predicate<File> isImage = f -> f != null && f.isFile() && isSupportedImage(f.getName());
+    public static final Predicate<File> isImage = file -> file != null && isSupportedImage(file.getName())
+            && !Files.isSymbolicLink(file.toPath()) && file.isFile();
     public final static Predicate<File> isDirectory = f -> f != null && f.isDirectory();
     public final static Predicate<File> isNotEmptyDirectory =
             f -> isDirectory.test(f) && isNotEmpty.test(f.listFiles());
@@ -44,7 +45,7 @@ public class FileUtils {
 
     /** Use the file name on disk, or the entire ZIP entry name to exclude metadata directories. */
     public static BookFormat bookFormat(String name) {
-        if (!isAllowedPath(name)) {
+        if (!isBookEntry(name)) {
             return BookFormat.UNKNOWN;
         }
 
@@ -70,8 +71,8 @@ public class FileUtils {
         return Optional.of(path.substring(extensionIndex + 1).toLowerCase(Locale.ROOT));
     }
 
-    private static boolean isAllowedPath(String path) {
-        return path != null && FILTERED_PATH_PARTS
+    public static boolean isBookEntry(String path) {
+        return path != null && !path.startsWith("._") && FILTERED_PATH_PARTS
                 .stream()
                 .noneMatch(path::contains);
     }

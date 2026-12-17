@@ -1,6 +1,7 @@
 package org.dustyroom.support.storage;
 
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
 
@@ -26,7 +27,7 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
         if (example.isDirectory()) {
             Files.createDirectories(source);
         }
-        return store().bookmarkWork(source.toString());
+        return store().bookmarkWork(new ReadingTarget(source.toString(), null, null));
     }
 
     protected final void assertGroup(BookmarkGroupCase example, BookmarkWork group) {
@@ -51,7 +52,7 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
         BookState first = chapter(firstPage);
         BookState second = chapter(secondPage);
         Files.createDirectories(Path.of(first.getSourceId()));
-        BookmarkWork group = store().bookmarkWork(first.getSourceId());
+        BookmarkWork group = store().bookmarkWork(first.getTarget());
         String name = text("/storage/books/bookmark-name.txt").stripTrailing();
         store().addBookmark(name, group, first);
         store().addBookmark(name, group, second);
@@ -76,8 +77,8 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
     protected final void eraseReadingHistory() {
         BookState position = chapter("bookmark");
         store().saveBook(position);
-        store().removeRecent(List.of(position.getSourceId()));
-        assertTrue(store().book(position.getSourceId()).isEmpty());
+        store().removeRecent(List.of(position.getTarget()));
+        assertTrue(store().book(position.getTarget()).isEmpty());
     }
 
     protected final void assertBothSnapshots() {

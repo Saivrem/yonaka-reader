@@ -1,0 +1,21 @@
+[
+  {
+    "name": "A portrait pair before a landscape",
+    "book": "pairThenLandscape",
+    "mode": "MANGA",
+    "expected": {
+      "opening": {"firstPage":1,"lastPage":2,"twoPageMode":true,"shiftedPairing":false,"readingMode":"MANGA"},
+      "landscape": {"firstPage":3,"lastPage":3,"twoPageMode":true,"shiftedPairing":false,"readingMode":"MANGA"}
+    }
+  },
+  {
+    "name": "A portrait pair and an unpaired portrait before a landscape",
+    "book": "threeThenLandscape",
+    "mode": "MANGA",
+    "expected": {
+      "opening": {"firstPage":1,"lastPage":2,"twoPageMode":true,"shiftedPairing":false,"readingMode":"MANGA"},
+      "single": {"firstPage":3,"lastPage":3,"twoPageMode":true,"shiftedPairing":false,"readingMode":"MANGA"},
+      "landscape": {"firstPage":4,"lastPage":4,"twoPageMode":true,"shiftedPairing":false,"readingMode":"MANGA"}
+    }
+  }
+]

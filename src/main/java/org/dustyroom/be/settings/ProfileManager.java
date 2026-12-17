@@ -1,11 +1,11 @@
 package org.dustyroom.be.settings;
 
+import lombok.experimental.UtilityClass;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.io.StagedFile;
-import org.dustyroom.be.utils.SqliteUtils;
-import org.dustyroom.be.persistence.schema.SqlitePragmas;
-import lombok.experimental.UtilityClass;
 import org.dustyroom.be.persistence.schema.ProfileSql;
+import org.dustyroom.be.persistence.schema.SqlitePragmas;
+import org.dustyroom.be.utils.SqliteUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,29 +16,32 @@ import java.nio.file.StandardCopyOption;
 import java.sql.*;
 
 /**
- * Explicit profile switching only. No backups, merging, or release-dependent filenames.
+ * Resolves and switches V2 profiles independently of legacy databases and their selectors.
  */
 @UtilityClass
 public class ProfileManager {
+    public static final String DATABASE_NAME = "reader-v2.sqlite3";
+    private static final String POINTER_NAME = "reader-v2.path";
+
     public static Path resolve(Path standardDirectory, String override) {
         if (override != null && !override.isBlank()) {
-            return Path.of(override).toAbsolutePath().normalize().resolve("reader.sqlite3");
+            return Path.of(override).toAbsolutePath().normalize().resolve(DATABASE_NAME);
         }
         try {
             ProfileSwitchJournal.recover(standardDirectory);
         } catch (IOException | RuntimeException exception) {
             throw new IllegalStateException(I18n.text("profile.pendingFailed"), exception);
         }
-        Path pointer = standardDirectory.resolve("profile.path");
+        Path pointer = standardDirectory.resolve(POINTER_NAME);
         if (!Files.exists(pointer)) {
-            return standardDirectory.resolve("reader.sqlite3");
+            return standardDirectory.resolve(DATABASE_NAME);
         }
         try {
             Path selected = Path.of(Files.readString(pointer, StandardCharsets.UTF_8).strip());
             if (!selected.isAbsolute()) {
                 throw new IOException(I18n.text("errors.profile_path_must_be_absolute"));
             }
-            Path database = selected.resolve("reader.sqlite3");
+            Path database = selected.resolve(DATABASE_NAME);
             if (!Files.isRegularFile(database)) {
                 throw new IOException(I18n.text("profile.unavailable", selected));
             }
@@ -49,10 +52,13 @@ public class ProfileManager {
     }
 
     public static boolean containsProfile(Path directory) {
-        return Files.exists(directory.resolve("reader.sqlite3"));
+        return Files.exists(directory.resolve(DATABASE_NAME));
     }
 
     public static Path validateTarget(Path currentDatabase, Path target, boolean existing) throws IOException {
+        if (!currentDatabase.endsWith(DATABASE_NAME)) {
+            throw new IOException(I18n.text("profile.invalidDatabase"));
+        }
         Path directory = target.toAbsolutePath().normalize();
         Files.createDirectories(directory);
         if (Files.isSameFile(currentDatabase.getParent(), directory)) {
@@ -61,11 +67,12 @@ public class ProfileManager {
         if (!Files.isWritable(directory)) {
             throw new IOException(I18n.text("errors.the_selected_folder_is_not_writable"));
         }
-        Path database = directory.resolve("reader.sqlite3");
+        Path database = directory.resolve(DATABASE_NAME);
         if (existing != Files.exists(database)) {
             throw new IOException(I18n.text("profile.targetChanged"));
         }
-        if (!existing && (Files.exists(directory.resolve("reader.sqlite3-wal")) || Files.exists(directory.resolve("reader.sqlite3-shm")))) {
+        if (!existing && (Files.exists(directory.resolve(DATABASE_NAME + "-wal"))
+                || Files.exists(directory.resolve(DATABASE_NAME + "-shm")))) {
             throw new IOException(I18n.text("profile.unfinished"));
         }
 
@@ -77,7 +84,7 @@ public class ProfileManager {
      */
     public static void switchProfile(Path standardDirectory, Path currentDatabase, Path target, boolean existing) throws IOException {
         Path directory = validateTarget(currentDatabase, target, existing);
-        Path destination = directory.resolve("reader.sqlite3");
+        Path destination = directory.resolve(DATABASE_NAME);
         boolean moved = false;
         boolean committed = false;
         try {
@@ -142,7 +149,7 @@ public class ProfileManager {
     static void writePointer(Path standardDirectory, Path directory) throws IOException {
         Files.createDirectories(standardDirectory);
         try {
-            StagedFile.write(standardDirectory.resolve("profile.path"), output -> output.write(directory.toString()),
+            StagedFile.write(standardDirectory.resolve(POINTER_NAME), output -> output.write(directory.toString()),
                     StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException exception) {
             throw new IOException(I18n.text("profile.atomicUpdateFailed"), exception);

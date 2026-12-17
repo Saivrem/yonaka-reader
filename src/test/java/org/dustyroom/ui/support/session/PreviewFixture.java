@@ -20,10 +20,6 @@ public abstract class PreviewFixture extends SessionFixture {
         cache = new BoundedImageCache(1, 1024 * 1024);
     }
 
-    protected void limitCacheToOneByte() {
-        cache = new BoundedImageCache(1, 1);
-    }
-
     protected void requestThumbnail(int page) {
         int index = page - 1;
         PageRef target = source.pages().get(index);

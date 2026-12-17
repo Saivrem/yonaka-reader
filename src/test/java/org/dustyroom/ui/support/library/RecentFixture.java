@@ -1,6 +1,7 @@
 package org.dustyroom.ui.support.library;
 
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.support.SwingFixture;
 import org.dustyroom.ui.components.RecentBooksPanel;
@@ -23,8 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public abstract class RecentFixture extends SwingFixture {
     private final RecentData data = json("/ui/recent.json", RecentData.class);
     private final RecentSeries series = RecentSeries.load();
-    private final List<String> opened = new ArrayList<>();
-    private final List<List<String>> removed = new ArrayList<>();
+    private final List<ReadingTarget> opened = new ArrayList<>();
+    private final List<List<ReadingTarget>> removed = new ArrayList<>();
     private RecentBooksPanel panel;
     private JButton title;
 
@@ -47,7 +48,7 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected void removeMissingBook() {
-        Edt.run(() -> remove(data.getRemoveBook(), data.getBookIds()));
+        Edt.run(() -> remove(data.getRemoveBook(), data.getBookTargets()));
     }
 
     protected void replaceCoverAndOpenSameButton() {
@@ -57,7 +58,7 @@ public abstract class RecentFixture extends SwingFixture {
             assertSame(title, titleButton());
             assertTrue(title.isEnabled());
             title.doClick(0);
-            assertEquals(data.getBookIds(), opened);
+            assertEquals(data.getBookTargets(), opened);
         });
     }
 
@@ -65,8 +66,8 @@ public abstract class RecentFixture extends SwingFixture {
         Edt.run(() -> {
             panel.showBooks(List.of());
             assertTrue(Components.find(panel, JButton.class).findAny().isEmpty());
-            assertEquals(data.getBookIds(), opened);
-            assertEquals(List.of(data.getBookIds()), removed);
+            assertEquals(data.getBookTargets(), opened);
+            assertEquals(List.of(data.getBookTargets()), removed);
         });
     }
 
@@ -78,7 +79,7 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected void removeAllChapters() {
-        Edt.run(() -> remove(data.getRemoveGroup(), data.getGroupIds()));
+        Edt.run(() -> remove(data.getRemoveGroup(), data.getGroupTargets()));
     }
 
     private JButton titleButton() {
@@ -94,6 +95,33 @@ public abstract class RecentFixture extends SwingFixture {
 
     protected final void showOneVolume() {
         Edt.run(() -> panel.showBooks(List.of(series.oneChapter())));
+    }
+
+    protected final void showSameFileAndChapter() {
+        Edt.run(() -> panel.showBooks(series.samePath()));
+    }
+
+    protected final void showSameFileAndFolder() {
+        Edt.run(() -> panel.showBooks(List.of(new RecentBook(data.getSingle(), true, null),
+                new RecentBook(data.getFolder(), true, null))));
+    }
+
+    protected final void checkFileAndFolderTargets() {
+        Edt.run(() -> {
+            remove(data.getRemoveBook(), data.getBookTargets());
+            titleButton(data.getFileHeading()).doClick(0);
+            titleButton().doClick(0);
+            assertEquals(List.of(data.getBookTargets().getFirst(), data.getFolderTarget()), opened);
+        });
+    }
+
+    protected final void checkSeparateTargets() {
+        Edt.run(() -> {
+            remove(series.getRemoveShelf(), List.of(series.getTarget()));
+            titleButton(series.getShelfHeading()).doClick(0);
+            titleButton(series.getDirectHeading()).doClick(0);
+            assertEquals(List.of(series.getTarget(), series.getDirectTarget()), opened);
+        });
     }
 
     protected final void renameSeries() {
@@ -118,7 +146,7 @@ public abstract class RecentFixture extends SwingFixture {
         });
     }
 
-    private void remove(String label, List<String> expected) {
+    private void remove(String label, List<ReadingTarget> expected) {
         JButton trash = Components.find(panel, JButton.class)
                 .filter(button -> label.equals(button.getToolTipText()))
                 .findFirst()

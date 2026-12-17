@@ -38,8 +38,7 @@ public final class LibraryPanel extends JPanel {
     LibraryPanel(LibraryController controller) {
         super(new BorderLayout(12, 12));
         this.controller = controller;
-        shelf = new LibraryShelf<>(collection.getViewport(), this::card, work ->
-                controller.cancelCover(work.getChapters().getFirst()));
+        shelf = new LibraryShelf<>(collection.getViewport(), this::card, controller::cancelCover);
         collection.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         collection.setViewportView(shelf);
         collection.getVerticalScrollBar().setUnitIncrement(24);
@@ -67,8 +66,11 @@ public final class LibraryPanel extends JPanel {
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING));
         controls.add(button("ui.add_folder", controller::chooseFolder));
         controls.add(button("ui.refresh", controller::refresh));
-        controls.add(UiText.label("ui.search"));
-        UiText.accessible(search, "ui.search_library_by_title_or_path");
+        JLabel searchLabel = UiText.label("ui.search");
+        searchLabel.setLabelFor(search);
+        controls.add(searchLabel);
+        UiText.accessible(search, "library.search");
+        UiText.tooltip(search, "library.search");
         search.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
         localizeClearButton();
         search.addPropertyChangeListener("UI", _ -> localizeClearButton());
@@ -190,8 +192,8 @@ public final class LibraryPanel extends JPanel {
             if (changed.contains(work.getId())) {
                 card.update(work, available);
                 LibraryChapter first = work.getChapters().getFirst();
-                if (newlyAvailable.contains(first.getId())) {
-                    requestCover(card, first);
+                if (!work.isCustomCover() && newlyAvailable.contains(first.getId())) {
+                    requestCover(card, work);
                 }
             }
         });
@@ -199,7 +201,7 @@ public final class LibraryPanel extends JPanel {
 
     private boolean matches(LibraryWork work, String query, int filterIndex) {
         if (!query.isEmpty()) {
-            String text = work.getTitle() + " " + work.getRoot();
+            String text = work.getTitle() + " " + work.getRoot() + " " + work.getDescription();
             if (!text.toLowerCase(Locale.ROOT).contains(query)) {
                 return false;
             }
@@ -260,14 +262,14 @@ public final class LibraryPanel extends JPanel {
     private LibraryBookCard card(LibraryWork work) {
         String id = work.getId();
         LibraryBookCard card = new LibraryBookCard(work, available, () -> render(worksById.get(id)),
-                controller::open, () -> controller.remove(worksById.get(id)));
-        requestCover(card, work.getChapters().getFirst());
+                controller::open, () -> controller.edit(worksById.get(id)), () -> controller.remove(worksById.get(id)));
+        requestCover(card, work);
         return card;
     }
 
-    private void requestCover(LibraryBookCard card, LibraryChapter chapter) {
-        if (isShowing() && available.contains(chapter.getId())) {
-            controller.cover(chapter, card::setCover);
+    private void requestCover(LibraryBookCard card, LibraryWork work) {
+        if (isShowing() && (work.isCustomCover() || available.contains(work.getChapters().getFirst().getId()))) {
+            controller.cover(work, card::setCover);
         }
     }
 
@@ -275,10 +277,20 @@ public final class LibraryPanel extends JPanel {
         JPanel heading = new JPanel(new GridLayout(0, 1, 4, 4));
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(button("ui.library_label", () -> render(null)));
-        actions.add(button("ui.rename", () -> controller.rename(selectedWork)));
+        actions.add(button("library.edit", () -> controller.edit(selectedWork)));
         actions.add(button("ui.remove_from_library", () -> controller.remove(selectedWork)));
         heading.add(actions);
-        heading.add(new JLabel(work.getTitle()));
+        JLabel title = new JLabel();
+        title.putClientProperty("html.disable", true);
+        title.setText(work.getTitle());
+        heading.add(title);
+        if (!work.getDescription().isBlank()) {
+            JTextField description = new JTextField(work.getDescription());
+            description.setEditable(false);
+            description.setCaretPosition(0);
+            UiText.accessible(description, "library.description");
+            heading.add(description);
+        }
         JTextField path = new JTextField(work.getRoot());
         path.setEditable(false);
         heading.add(path);

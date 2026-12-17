@@ -1,7 +1,6 @@
 {
   "scanSize": 64,
   "scanPixels": [[8, 32, -16777216], [56, 32, -1]],
-  "lastVolume": "10.pdf",
   "firstPageColor": -1,
   "secondPageColor": -16776961,
   "previewWidth": 60,

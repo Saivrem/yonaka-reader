@@ -9,6 +9,7 @@ import org.dustyroom.be.models.library.ScanProgress;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.persistence.SqliteReaderStore;
+import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.ui.library.LibraryController;
 import org.dustyroom.ui.loading.AsyncViewerSession;
@@ -45,6 +46,7 @@ import static org.dustyroom.support.storage.LibraryRefreshFixture.registeredFold
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,6 +55,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     private final ShelfData shelf = json("/ui/shelf.json", ShelfData.class);
     private final List<Path> opened = new ArrayList<>();
     private SessionView view;
+    private List<RecentBook> beforeImport;
     private AsyncViewerSession session;
     @TempDir
     Path directory;
@@ -81,7 +84,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         }
         ImageTestFixtures.writeZip(series.resolve(data.getEmpty()));
 
-        database = directory.resolve("reader.sqlite3");
+        database = directory.resolve(ProfileManager.DATABASE_NAME);
         openLibrary();
     }
 
@@ -141,20 +144,23 @@ public abstract class BackgroundImportFixture extends SwingFixture {
 
     protected final void showHomeWithSeparateVolumes() {
         Edt.run(session::refreshRecentBooks);
-        checkRecentCards("separate");
+        checkSeparateDirectReads();
+        beforeImport = Edt.call(view::getRecentBooks);
     }
 
-    protected final void checkRecentCards(String scenario) {
-        List<List<String>> expected = data.getRecentCards().get(scenario);
-        assertNotNull(expected, scenario);
-        await("Recent cards " + scenario)
+    protected final void checkSeparateDirectReads() {
+        await("updated Home cards for direct files")
                 .atMost(Duration.ofSeconds(5))
-                .untilAsserted(() -> assertEquals(expected, Edt.call(this::recentCards)));
+                .untilAsserted(() -> assertEquals(data.getRecentCards(), Edt.call(this::recentCards)));
     }
 
     private List<List<String>> recentCards() {
+        List<RecentBook> books = view.getRecentBooks();
+        assertNotSame(beforeImport, books);
         List<List<String>> cards = new ArrayList<>();
-        for (RecentBook book : view.getRecentBooks()) {
+        for (RecentBook book : books) {
+            assertNotNull(book.getCover());
+            assertNull(book.getState().getChapterId());
             List<String> labels = new ArrayList<>();
             labels.add(book.getTitle());
             for (BookState chapter : book.getChapters()) {
@@ -224,10 +230,11 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     protected final void personalizeSeries() {
         try (SqliteReaderStore store = new SqliteReaderStore(database)) {
             LibraryWork work = bookAt(store.libraryWorks(), series.toString());
-            store.renameLibrary(work.getId(), data.getRenamed());
+            store.updateLibrary(work.getId(), data.getRenamed(), "", null);
             store.finishChapter(work.getChapters().getFirst().getId(), true);
             BookState progress = data.getProgress();
-            store.saveBook(progress.setSourceId(series.resolve(progress.getSourceId()).toString()));
+            String path = series.resolve(progress.getSourceId()).toString();
+            store.saveBook(progress.setSourceId(path).setChapterId(store.chapterId(path).orElseThrow()));
         }
     }
 
@@ -315,7 +322,8 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     protected final void checkEarlierSpelling() {
         checkExpandedBook(originalShelf.getFirst().getRoot(), data.getExpandedNovel());
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            assertTrue(check.libraryWorks().getFirst().isMergeSubfolders());
+            List<LibraryChapter> chapters = check.libraryWorks().getFirst().getChapters();
+            assertEquals(chapters, check.seriesChapters(chapters.getFirst().getSource().getPath()));
         }
     }
 

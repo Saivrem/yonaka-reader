@@ -5,6 +5,8 @@ import lombok.RequiredArgsConstructor;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
 
+import org.dustyroom.be.models.state.ReadingTarget;
+
 import java.nio.file.Path;
 import java.util.Optional;
 
@@ -31,7 +33,7 @@ public final class RecoverableReaderStore implements ReaderStore {
     }
 
     @Override
-    public Optional<BookState> book(String sourceId) {
+    public Optional<BookState> book(ReadingTarget target) {
         return Optional.empty();
     }
 

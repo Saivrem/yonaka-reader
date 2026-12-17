@@ -1,8 +1,8 @@
 package org.dustyroom.ui.support.session;
 
-import org.dustyroom.be.iterators.ImageIterator;
-import org.dustyroom.be.iterators.ImageIteratorException;
 import org.dustyroom.be.models.view.ViewerFrame;
+import org.dustyroom.be.sources.PageSource;
+import org.dustyroom.be.sources.PageSourceException;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.storage.SpreadSnapshot;
 import org.dustyroom.ui.loading.AsyncViewerSession;
@@ -64,17 +64,21 @@ public abstract class SessionFixture extends LanguageFixture {
     protected void prepareUnreadableSource() {
         source = new SessionBook(data, "broken");
         start(file -> {
-            throw new ImageIteratorException("Broken source", file);
+            throw new PageSourceException("Broken source", file);
         });
     }
 
-    final void start(Function<File, ImageIterator> factory) {
+    final void start(Function<File, PageSource> factory) {
         reader = new AsyncViewerSession(view, factory, worker, ui, cache,
                 new SpreadPlanner(), new SpreadRenderer(), store);
     }
 
     protected void deferCallbacks() {
         ui = callbacks::add;
+    }
+
+    protected void limitCacheToOneByte() {
+        cache = new BoundedImageCache(1, 1);
     }
 
     protected void prepareBlockedDecode() throws InterruptedException {

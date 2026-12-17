@@ -5,6 +5,20 @@ import org.junit.jupiter.api.Test;
 
 class RecentBooksPanelTest extends RecentFixture {
     @Test
+    void samePathCanResumeOrClearOnlyTheSelectedReadingContext() {
+        showSameFileAndChapter();
+
+        checkSeparateTargets();
+    }
+
+    @Test
+    void aDirectArchiveIsDistinguishableFromTheSameVolumeOpenedThroughAFolder() {
+        showSameFileAndFolder();
+
+        checkFileAndFolderTargets();
+    }
+
+    @Test
     void oneReadChapterUsesTheSeriesTitleAndVolume() {
         showOneVolume();
 

@@ -11,8 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class LibraryStoreTest extends LibraryFixture {
     @Test
     void reimportPreservesIdentityTitleAndCompletionWithoutRestoringHiddenHistory() throws IOException, SQLException {
-        saveHiddenProgress();
         importSeries();
+        saveHiddenProgress();
         assertImported();
 
         markLastChapterFinished();
@@ -29,8 +29,8 @@ class LibraryStoreTest extends LibraryFixture {
 
     @Test
     void resetClearsLibraryAndHistoryWithoutDeletingBooks() throws IOException, SQLException {
-        saveHiddenProgress();
         importSeries();
+        saveHiddenProgress();
         assertImported();
 
         resetLibrary();
@@ -63,8 +63,8 @@ class LibraryStoreTest extends LibraryFixture {
 
     @Test
     void laterBatchReturnsTheCompleteRestoredWorkWithOnlyTheNewPath() throws IOException, SQLException {
-        saveHiddenProgress();
         importFirstChapter();
+        saveHiddenProgress();
         assertFirstBatch();
         markLastChapterFinished();
         renameSeries();
@@ -80,8 +80,8 @@ class LibraryStoreTest extends LibraryFixture {
 
     @Test
     void repeatingAWorkReturnsOneOwnerWithoutUnrelatedWorks() throws IOException, SQLException {
-        saveHiddenProgress();
         importSeries();
+        saveHiddenProgress();
         addUnrelatedWork();
         reopen();
 
@@ -103,8 +103,8 @@ class LibraryStoreTest extends LibraryFixture {
 
     @Test
     void failedBatchKeepsThePreviouslyCommittedChapter() throws IOException, SQLException {
-        saveHiddenProgress();
         importFirstChapter();
+        saveHiddenProgress();
         assertFirstBatch();
         blockSecondWork();
 

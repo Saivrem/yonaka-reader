@@ -16,17 +16,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BackgroundImportTest extends BackgroundImportFixture {
     @Test
-    void importGroupsReadVolumesOnTheOpenHomeScreen() throws IOException {
+    void importKeepsDirectFileHistorySeparateOnHome() throws IOException {
         prepareReadVolumes();
         showHomeWithSeparateVolumes();
 
         importVolumes();
 
-        checkRecentCards("merged");
+        checkSeparateDirectReads();
     }
 
     @Test
-    void refreshRestoresTheRecentGroupWhenEveryChapterIsKnown() throws IOException {
+    void refreshingAKnownSeriesDoesNotChangeTheOriginOfEarlierReads() throws IOException {
         prepareReadVolumes();
         importVolumes();
         hideNovel();
@@ -34,18 +34,18 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         refresh();
 
-        checkRecentCards("merged");
+        checkSeparateDirectReads();
     }
 
     @Test
-    void stoppingImportUpdatesRecentOnlyForTheCommittedVolume() throws IOException {
+    void stoppingImportLeavesDirectHistoryIntact() throws IOException {
         prepareReadVolumes();
         showHomeWithSeparateVolumes();
         stopOnFirstWork(controller::stopImport);
 
         importVolumes();
 
-        checkRecentCards("partial");
+        checkSeparateDirectReads();
     }
 
     @Test

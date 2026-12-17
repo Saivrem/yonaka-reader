@@ -3,6 +3,7 @@ package org.dustyroom.ui.support.library;
 import lombok.Getter;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
 
 import java.util.HashMap;
@@ -20,31 +21,48 @@ public final class RecentSeries {
     private String detail;
     private String accessibleName;
     private String continueHint;
-    private String target;
+    private ReadingTarget target;
+    private BookState direct;
+    private ReadingTarget directTarget;
+    private String directHeading;
+    private String shelfHeading;
+    private String removeShelf;
     private String singleEntry;
     private String originalGroup;
     private String renamedGroup;
     private List<String> entries;
-    private List<String> targets;
+    private List<ReadingTarget> targets;
 
     public static RecentSeries load() {
         return json("/ui/recent-series.json", RecentSeries.class);
     }
 
     public RecentBook original() {
-        Map<String, ChapterOwner> initial = new HashMap<>();
-        owners.forEach((path, owner) -> initial.put(path,
-                new ChapterOwner(owner.getId(), previousTitle, owner.getChapter())));
-        return new RecentBook(chapters.getFirst(), true, null, chapters, initial);
+        Map<ReadingTarget, ChapterOwner> initial = new HashMap<>();
+        for (BookState state : chapters) {
+            ChapterOwner owner = owners.get(state.getSourceId());
+            initial.put(state.getTarget(), new ChapterOwner(owner.getId(), previousTitle, owner.getChapter()));
+        }
+        return new RecentBook(chapters.getFirst(), true, null, chapters, initial, false);
     }
 
     public RecentBook renamed() {
-        return new RecentBook(chapters.getFirst(), true, null, chapters, owners);
+        return card(chapters, false);
     }
 
     public RecentBook oneChapter() {
-        BookState first = chapters.getFirst();
-        String path = first.getSourceId();
-        return new RecentBook(first, true, null, List.of(first), Map.of(path, owners.get(path)));
+        return card(List.of(chapters.getFirst()), false);
+    }
+
+    public List<RecentBook> samePath() {
+        return List.of(card(List.of(chapters.getFirst()), true), new RecentBook(direct, true, null));
+    }
+
+    private RecentBook card(List<BookState> states, boolean alsoDirect) {
+        Map<ReadingTarget, ChapterOwner> labels = new HashMap<>();
+        for (BookState state : states) {
+            labels.put(state.getTarget(), owners.get(state.getSourceId()));
+        }
+        return new RecentBook(states.getFirst(), true, null, states, labels, alsoDirect);
     }
 }

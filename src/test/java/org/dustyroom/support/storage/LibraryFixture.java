@@ -40,7 +40,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
 
     protected final void saveHiddenProgress() throws IOException, SQLException {
         saveProgress("library");
-        execute("hide-history", progress.getSourceId());
+        store().removeRecent(List.of(progress.getTarget()));
     }
 
     protected final void saveVisibleProgress() throws IOException, SQLException {
@@ -50,9 +50,9 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     private void saveProgress(String name) throws IOException, SQLException {
         progress = book(name);
         file = writeUserBook(progress.getSourceId());
-        progress.setSourceId(file.toString());
+        progress.setSourceId(file.toString()).setChapterId(store().chapterId(file.toString()).orElseThrow());
         store().saveBook(progress);
-        execute("set-timestamp", changes.getLastRead(), progress.getSourceId());
+        execute("set-chapter-time", changes.getLastRead(), progress.getChapterId());
     }
 
     protected final void importSeries() {
@@ -92,7 +92,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     }
 
     protected final void renameSeries() {
-        store().renameLibrary(original.getId(), changes.getRenamed());
+        store().updateLibrary(original.getId(), changes.getRenamed(), "", null);
     }
 
     protected final void removeSeries() {
@@ -105,7 +105,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     }
 
     protected final void renameBeforeOverlap() throws SQLException {
-        store().renameLibrary(original.getId(), changes.getOverlappingTitle());
+        store().updateLibrary(original.getId(), changes.getOverlappingTitle(), "", null);
         // Ensure a deterministic order even if both works are imported in the same millisecond.
         execute("set-import-time", changes.getAddedAt(), original.getId());
         original.setAddedAt(changes.getAddedAt());
@@ -148,7 +148,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
 
     protected final void assertFirstBatch() {
         assertFirstChapterStored();
-        assertFirstPathAdded(expectedWork("first-batch", original));
+        assertFirstPathAdded(expectedWork("first-batch-unread", original));
     }
 
     protected final void assertFirstChapterStored() {
@@ -246,7 +246,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
 
     private void assertClearedHistoryAndIntactBook() throws IOException {
         assertTrue(store().recentBooks(12).isEmpty());
-        assertTrue(store().book(progress.getSourceId()).isEmpty());
+        assertTrue(store().book(progress.getTarget()).isEmpty());
         assertBookUntouched(file);
     }
 }

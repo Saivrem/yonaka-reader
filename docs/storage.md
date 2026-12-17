@@ -2,6 +2,14 @@
 
 [Yonaka Reader](../README.md)
 
+## V2 profiles
+
+Reader 0.28.0 uses a new database named `reader-v2.sqlite3`. The first launch starts
+with default settings and an empty library, history and bookmark list. There is no
+automatic transfer. Older versions still use their original `reader.sqlite3`, `profile.path`
+and switch journal. V2 uses separate files for profile selection and interrupted moves,
+including when the two versions share a data directory.
+
 ## Drag and drop and saved state
 
 Drop one image, PDF, ZIP/CBZ archive, or image folder anywhere in the application content.
@@ -13,17 +21,17 @@ A deleted or unreadable directory falls back to the home folder. Cancelled dialo
 and failed opens do not change the saved directory; application reset clears it.
 
 A local SQLite database stores theme, scale and last-directory preferences, plus the last displayed
-page, page count, reading direction and spread mode for each book. A book is identified
-by the absolute normalized path of its folder, PDF or ZIP/CBZ archive. Reopening it resumes
-reading; explicitly opening an image always selects that image. Page names are used
+page, page count, reading direction and spread mode for each book. Library chapters use their chapter IDs.
+Direct entries use the current folder or document path together with the explicitly selected
+root, when present. The same document can have independent positions in each context.
+Opening an image explicitly takes you to that image. Page names are used
 before numeric positions, so inserting earlier pages does not shift the bookmark.
 If the saved page was removed, its old position is clamped to the remaining pages.
 Moving or renaming a book creates a new history entry.
 
-Named bookmarks live in a separate table in the same profile. Each entry stores its own reading state and work path. Removing a recent book or resuming elsewhere preserves its bookmarks. Earlier releases can open this database and ignore the additional table.
+Named bookmarks live in a separate table in the same profile. Each entry stores its own reading state and work path. Removing a recent book or resuming elsewhere preserves its bookmarks.
 
-The `root_directories` table stores the folders used by **Refresh** in this profile. Reader
-creates it empty when upgrading an older database. Explicit imports register their folders.
+The `root_directories` table stores the folders used by **Refresh** in this profile. Explicit imports register their folders.
 If the table is still empty when you click **Refresh**, Reader saves the distinct parent
 directories of all stored book paths in one transaction, including books removed from
 the shelf and paths on disconnected drives. Saving these directories does not restore
@@ -33,24 +41,25 @@ and continues refreshing local folders. Stopping a scan cancels queued folder re
 A database write already in progress can finish.
 Reset clears the folder list along with the library and leaves the directories on disk untouched.
 
-The `merge_subfolders` flag in `library_works` identifies books with chapters in volume
-folders. It starts off for existing works. Import and **Refresh** set it when they find
-such a work, even if all of its chapters are already on the shelf. The work keeps its
-unique root, chapter IDs, title and reading history. Reader 0.26.0 ignores this column
-and can still read and write the profile.
+The library keeps works and chapters in `library_works` and `library_chapters`.
+Direct file and directory sessions use `file_openings`. Each `reading_positions` row belongs
+to a chapter or a direct opening. Membership in `recent` is independent of chapter progress.
+Removing a direct opening also removes its position, card and private metadata.
+Custom library artwork is a thumbnail in `metadata`. The default first-page preview is generated
+on demand. Titles and descriptions stay in the profile when you refresh the shelf.
 
-Storage locations:
+Reader stores V2 in these locations.
 
-- macOS: `~/Library/Application Support/YonakaReader/reader.sqlite3`
-- Windows: `%APPDATA%/YonakaReader/reader.sqlite3` (fallback: `~/AppData/Roaming/YonakaReader/reader.sqlite3`)
-- Linux: `$XDG_DATA_HOME/yonaka-reader/reader.sqlite3` (fallback: `~/.local/share/yonaka-reader/reader.sqlite3`)
+- macOS: `~/Library/Application Support/YonakaReader/reader-v2.sqlite3`
+- Windows: `%APPDATA%/YonakaReader/reader-v2.sqlite3` (fallback: `~/AppData/Roaming/YonakaReader/reader-v2.sqlite3`)
+- Linux: `$XDG_DATA_HOME/yonaka-reader/reader-v2.sqlite3` (fallback: `~/.local/share/yonaka-reader/reader-v2.sqlite3`)
 
 Custom translation files live in the active data folder under `translations/`. When switching data folders, use translation export and import to bring a catalog to the new folder.
 
 For portable storage, override the directory before `-jar`:
 
 ```bash
-java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.27.1.jar
+java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.28.0.jar
 ```
 
 ### Reset and compatibility
@@ -62,27 +71,18 @@ Reset is transactional: if clearing any table fails, all retain their data.
 Queued saves are drained before reset, and late loading callbacks cannot repopulate it.
 This is an application reset, not secure erasure of SQLite pages. No automatic database copies are created.
 
-The data directory and database filename do not include the application version.
-Application releases such as 0.8 and 0.9 share the same storage location. The database
-schema version is independent: an unchanged schema is opened without running DDL.
-Schema upgrades use ordered transactional migrations without automatic backups.
-Failures roll back; migrations never trigger an automatic wipe or database recreation.
-A newer, unsupported schema is rejected without changing its contents; the app can
-still read books without saving progress. **Help → Reset comic database…** remains
-available when initialization fails: after explicit confirmation it clears application
-data transactionally, allowing a fresh startup. If SQLite cannot read a corrupt database,
-reset is refused rather than deleting an unreadable file blindly.
-
-
-The database uses reader schema version 2 and WAL journaling; SQLite may create adjacent
-`-wal` and `-shm` files. Settings and progress are written on the background worker,
-and queued saves finish before normal application exit. A database failure is reported
-without preventing reading. No book images or archive contents are stored in the database.
+The SQLite schema version is independent of the application version. V2 starts at
+schema 4. Reader creates all tables and indexes in one transaction, checks the schema
+version on startup and enables foreign keys and WAL journaling. SQLite can create adjacent
+`-wal` and `-shm` files. Unknown versions are rejected without changing their data.
+You can continue reading without persistent storage after a database failure.
+**Help → Reset comic database…** requires explicit confirmation. A failed reset leaves
+the original database in place.
 
 ## Switching profiles
 
-Profile selection is stored in `profile.path` in the standard data directory. Moving a
-profile closes pending writes and SQLite first. A small `profile-switch.properties`
+Profile selection is stored in `reader-v2.path` in the standard data directory. Moving a
+profile closes pending writes and SQLite first. A small `reader-v2-switch.properties`
 metadata journal permits completing an interrupted move; it is not a database backup.
 A missing selected profile produces an error instead of silently creating an empty one.
 The explicit `yonaka.dataDir` launch option takes precedence and disables the folder switch.

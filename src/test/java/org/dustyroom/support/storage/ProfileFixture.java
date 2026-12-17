@@ -3,18 +3,28 @@ package org.dustyroom.support.storage;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.be.settings.ProfileManager;
+import org.dustyroom.be.utils.SqliteUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.stream.Stream;
 
 import static org.dustyroom.support.TestResources.json;
+import static org.dustyroom.support.TestResources.text;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class ProfileFixture {
@@ -27,17 +37,83 @@ public abstract class ProfileFixture {
     protected Path missing;
     private Path override;
     private final ProfileLayout expected = json("/storage/profiles.json", ProfileLayout.class);
+    private final Map<Path, byte[]> legacyFiles = new LinkedHashMap<>();
     private byte[] beforeSource;
     private byte[] beforeTarget;
 
     @BeforeEach
     protected final void selectProfiles() throws IOException {
         standard = Files.createDirectory(root.resolve("standard"));
-        source = standard.resolve("reader.sqlite3");
+        source = standard.resolve(ProfileManager.DATABASE_NAME);
         target = root.resolve("selected");
-        selected = target.resolve("reader.sqlite3");
+        selected = target.resolve(ProfileManager.DATABASE_NAME);
         missing = root.resolve("missing");
         override = root.resolve("explicit");
+    }
+
+    protected final void createLegacyProfiles() throws IOException, SQLException {
+        Files.createDirectories(target);
+        Path original = standard.resolve("reader.sqlite3");
+        Path previous = target.resolve("reader.sqlite3");
+        Path pointer = standard.resolve("profile.path");
+        Path journal = standard.resolve("profile-switch.properties");
+        String[] statements = text("/storage/sql/legacy-profile.sql").split("\\R");
+        for (Path database : List.of(original, previous)) {
+            try (Connection connection = SqliteUtils.connect(database);
+                 Statement sql = connection.createStatement()) {
+                for (String statement : statements) {
+                    sql.execute(statement);
+                }
+            }
+        }
+
+        Files.writeString(pointer, target.toString());
+        Properties move = new Properties();
+        move.setProperty("source", previous.toString());
+        move.setProperty("target", original.toString());
+        try (Writer output = Files.newBufferedWriter(journal)) {
+            move.store(output, null);
+        }
+        for (Path path : List.of(original, previous, pointer, journal)) {
+            legacyFiles.put(path, Files.readAllBytes(path));
+        }
+    }
+
+    protected final void openFreshProfile() {
+        assertFalse(ProfileManager.containsProfile(standard));
+        assertFalse(ProfileManager.containsProfile(target));
+        assertEquals(source, resolve());
+        assertSettings(source, "defaults");
+        assertTrue(ProfileManager.containsProfile(standard));
+    }
+
+    protected final void moveLegacyProfile() throws IOException {
+        ProfileManager.switchProfile(standard, standard.resolve("reader.sqlite3"), target, false);
+    }
+
+    protected final void copyLegacyJournalToCurrentProfile() throws IOException {
+        Files.copy(standard.resolve("profile-switch.properties"), standard.resolve("reader-v2-switch.properties"));
+    }
+
+    protected final void resetMovedProfile() {
+        assertEquals(selected, resolve());
+        try (SqliteReaderStore store = new SqliteReaderStore(selected)) {
+            assertEquals(settings("preferences"), store.settings());
+            store.reset();
+        }
+    }
+
+    protected final void assertProfilesCoexist() throws IOException {
+        assertEquals(selected, resolve());
+        assertSettings(selected, "defaults");
+        assertLegacyFilesUnchanged();
+        assertLayout(expected.getCoexisting());
+    }
+
+    protected final void assertLegacyFilesUnchanged() throws IOException {
+        for (Map.Entry<Path, byte[]> entry : legacyFiles.entrySet()) {
+            assertArrayEquals(entry.getValue(), Files.readAllBytes(entry.getKey()), entry.getKey().toString());
+        }
     }
 
     protected final void createStandardProfile() {
@@ -53,12 +129,12 @@ public abstract class ProfileFixture {
 
     private void createProfile(Path path, String name) {
         try (SqliteReaderStore store = new SqliteReaderStore(path)) {
-            store.saveSettings(json("/storage/settings/" + name + ".json", ReaderSettings.class));
+            store.saveSettings(settings(name));
         }
     }
 
     protected final void blockSelector() throws IOException {
-        Files.createDirectory(standard.resolve("profile.path"));
+        Files.createDirectory(standard.resolve("reader-v2.path"));
     }
 
     protected final void moveDatabaseOnly() throws IOException {
@@ -80,20 +156,24 @@ public abstract class ProfileFixture {
 
     protected final void assertMovedProfile() throws IOException {
         assertEquals(selected, resolve());
-        assertStandardSettings(selected);
+        assertSettings(selected, "preferences");
         assertLayout(expected.getMoved());
     }
 
     protected final void assertMoveRolledBack() throws IOException {
-        assertStandardSettings(source);
+        assertTrue(Files.isRegularFile(source), source.toString());
+        assertSettings(source, "preferences");
         assertLayout(expected.getRolledBack());
     }
 
-    private void assertStandardSettings(Path path) {
-        assertTrue(Files.isRegularFile(path), path.toString());
+    private void assertSettings(Path path, String name) {
         try (SqliteReaderStore store = new SqliteReaderStore(path)) {
-            assertEquals(json("/storage/settings/preferences.json", ReaderSettings.class), store.settings());
+            assertEquals(settings(name), store.settings());
         }
+    }
+
+    private ReaderSettings settings(String name) {
+        return json("/storage/settings/" + name + ".json", ReaderSettings.class);
     }
 
     protected final void assertBothUnchanged() throws IOException {
@@ -104,7 +184,7 @@ public abstract class ProfileFixture {
     }
 
     protected final void assertOverrideSelected() {
-        assertEquals(override.resolve("reader.sqlite3"), ProfileManager.resolve(standard, override.toString()));
+        assertEquals(override.resolve("reader-v2.sqlite3"), ProfileManager.resolve(standard, override.toString()));
     }
 
     protected final void assertNoReplacement() throws IOException {

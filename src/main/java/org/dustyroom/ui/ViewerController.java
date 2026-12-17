@@ -11,6 +11,7 @@ import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.ThemeMode;
 import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.be.models.view.RecentBook;
@@ -122,10 +123,9 @@ public class ViewerController implements SettingsHost, ViewerView {
             saveSettings();
             refreshControls();
         });
-        Consumer<String> openRecent = id -> openLibrary(new File(id));
-        readerSurface.setRecentHandlers(openRecent, session::removeRecentBooks);
+        readerSurface.setRecentHandlers(this::openRecent, session::removeRecentBooks);
         if (menuBar instanceof MenuBar menu) {
-            menu.setRecentHandlers(openRecent, session::refreshRecentBooks);
+            menu.setRecentHandlers(this::openRecent, session::refreshRecentBooks);
             session.libraryTask(ReaderStore::bookmarks, this::showBookmarks, this::showPersistenceWarning);
         }
         readerSurface.setRecentGrouping(groupRecentByFolder, grouped -> {
@@ -220,6 +220,11 @@ public class ViewerController implements SettingsHost, ViewerView {
         session.open(file);
     }
 
+    private void openRecent(ReadingTarget target) {
+        imageComponent.setAnimationPaused(true);
+        session.openRecent(target);
+    }
+
     private void openLibrary(File file) {
         imageComponent.setAnimationPaused(true);
         session.openLibrary(file);
@@ -287,7 +292,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         }
         ViewerFrame selected = displayedFrame;
         BookState state = selected.bookState();
-        session.libraryTask(store -> store.bookmarkWork(state.getSourceId()), work -> {
+        session.libraryTask(store -> store.bookmarkWork(state.getTarget()), work -> {
             if (displayedFrame != selected) {
                 return;
             }

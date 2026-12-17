@@ -6,6 +6,7 @@ import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.models.state.ReadingTarget;
 
 import org.dustyroom.be.i18n.I18n;
 
@@ -30,7 +31,12 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
 
     void saveSettings(ReaderSettings settings);
 
-    Optional<BookState> book(String sourceId);
+    Optional<BookState> book(ReadingTarget target);
+
+    /** Last direct volume read under this explicitly selected folder. */
+    default Optional<String> lastVolume(String root) {
+        return Optional.empty();
+    }
 
     void saveBook(BookState state);
 
@@ -38,22 +44,19 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
         return List.of();
     }
 
-    /** Returns series metadata by source path for the same visible history window as recentBooks. */
-    default Map<String, ChapterOwner> recentOwners(int limit) {
+    /** Returns metadata by opening context for the same visible history window as recentBooks. */
+    default Map<ReadingTarget, ChapterOwner> recentOwners(int limit) {
         return Map.of();
     }
 
-    default void removeRecent(List<String> sourceIds) {
-    }
-
-    default void showRecent(String sourceId) {
+    default void removeRecent(List<ReadingTarget> targets) {
     }
 
     default List<Bookmark> bookmarks() {
         return List.of();
     }
 
-    default BookmarkWork bookmarkWork(String sourceId) {
+    default BookmarkWork bookmarkWork(ReadingTarget target) {
         throw new IllegalStateException(I18n.text("settings.storageUnavailable"));
     }
 

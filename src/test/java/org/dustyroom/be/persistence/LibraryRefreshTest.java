@@ -14,29 +14,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LibraryRefreshTest extends LibraryRefreshFixture {
     @Test
-    void importingOnlyKnownChaptersEnablesSeriesNavigationOnAnOlderProfile() throws SQLException {
-        openOlderSeries();
-
-        reimportSeries();
-
-        reopen();
-        assertMergedSeries();
-        assertCurrentSchema();
-    }
-
-    @Test
     void recentOwnersIncludeOnlyActiveSeriesWithinTheRequestedHistoryWindow() throws SQLException {
         prepareRecentSeries();
 
         assertRecentSeriesWindow();
 
         removeSeries();
-        assertNoRecentOwners();
+        assertOnlyDirectHistory();
     }
 
     @Test
-    void upgradingAnExistingLibraryStartsWithNoRefreshFolders() throws SQLException {
-        openUpgradedLibrary();
+    void importedWorksAloneDoNotRegisterRefreshFolders() throws SQLException {
+        openUnregisteredLibrary();
 
         assertUnregisteredLibrary();
         assertCurrentSchema();
@@ -46,7 +35,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
 
     @Test
     void firstRefreshRecoversDistinctParentsOfActiveAndRemovedWorksEvenWhenOffline() throws SQLException {
-        openUpgradedLibrary();
+        openUnregisteredLibrary();
 
         LibraryRefresh refresh = store().libraryRefresh();
 
@@ -96,7 +85,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
 
     @Test
     void existingSelectionsPreventRecoveryOfOtherFolders() throws SQLException {
-        openUpgradedLibrary();
+        openUnregisteredLibrary();
         rememberSelections();
 
         assertExplicitFolders();
@@ -106,7 +95,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
 
     @Test
     void failedRecoveryRollsBackTheFirstFolder() throws SQLException {
-        openUpgradedLibrary();
+        openUnregisteredLibrary();
         blockSecondFolder();
 
         assertThrows(IllegalStateException.class, store()::libraryRefresh);

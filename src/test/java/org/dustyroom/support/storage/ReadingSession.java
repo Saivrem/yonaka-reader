@@ -1,9 +1,9 @@
 package org.dustyroom.support.storage;
 
-import org.dustyroom.be.iterators.ImageIteratorFactory;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
+import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.ui.loading.AsyncViewerSession;
 import org.dustyroom.ui.loading.BoundedImageCache;
 import org.dustyroom.ui.loading.ViewerView;
@@ -21,7 +21,7 @@ public final class ReadingSession implements ViewerView, AutoCloseable {
     private ViewerFrame shown;
 
     ReadingSession(ReaderStore store) {
-        session = new AsyncViewerSession(this, ImageIteratorFactory::create, new DirectViewerExecutor(), Runnable::run,
+        session = new AsyncViewerSession(this, PageSourceFactory::create, new DirectViewerExecutor(), Runnable::run,
                 new BoundedImageCache(12, 1024 * 1024), new SpreadPlanner(), new SpreadRenderer(), store);
     }
 

@@ -10,10 +10,12 @@ import java.util.Map;
 final class SeriesNavigationData {
     private String library;
     private String work;
-    private String opening;
+    private List<String> flat;
+    private String unlisted;
     private String supplement;
     private String emptyVolume;
     private Map<String, String> chapters;
     private Map<String, List<String>> mixed;
+    private String[] savedPages;
     private BookState saved;
 }
