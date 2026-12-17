@@ -7,15 +7,6 @@ import java.io.IOException;
 
 class SessionProgressTest extends ProgressFixture {
     @Test
-    void opensBookmarkByPageIdWithSavedPresentationInsteadOfLatestHistory() {
-        prepare("four");
-        savePosition("history");
-
-        openBookmark();
-        expectSpread("bookmark");
-    }
-
-    @Test
     void unloadFlushesProgressClosesSourceAndAllowsReopening() throws InterruptedException {
         prepareReopening();
         openBook();

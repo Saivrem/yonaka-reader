@@ -2,59 +2,105 @@ package org.dustyroom.be.library;
 
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.library.StoredChapter;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 
 /** Matches scanner results against the paths already used by a profile. Used on the scan thread. */
 public final class LibraryOwnership {
-    private final Map<String, String> owners;
-    private final Set<String> roots;
+    private final Map<String, StoredChapter> chapters = new HashMap<>();
+    private final Set<String> roots = new HashSet<>();
+    private final Map<String, String> markerRoots = new HashMap<>();
+    private final Map<String, Optional<String>> observed = new HashMap<>();
     private final Map<String, String> spellings = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
-    public LibraryOwnership(Map<String, String> owners) {
-        this.owners = Map.copyOf(owners);
-        roots = new HashSet<>(owners.values());
-        owners.forEach((source, root) -> {
-            spellings.put(source, source);
-            spellings.put(root, root);
-        });
+    public LibraryOwnership(List<StoredChapter> stored) {
+        for (StoredChapter chapter : stored) {
+            chapters.put(chapter.getPath(), chapter);
+            roots.add(chapter.getRoot());
+            if (chapter.getMarkerId() != null) {
+                markerRoots.put(chapter.getMarkerId(), chapter.getRoot());
+            }
+            spellings.put(chapter.getPath(), chapter.getPath());
+            spellings.put(chapter.getRoot(), chapter.getRoot());
+        }
     }
 
-    /** Returns the owning shelf root, or null for a new chapter. Leaves the scan's spelling intact. */
+    /** Share marker reads within one scan. Reconciliation rechecks the root before writing. */
+    private String marker(String root) {
+        return observed.computeIfAbsent(root, path -> Optional.ofNullable(BookIdentity.at(path))).orElse(null);
+    }
+
+    /** Never trust a previous occupant's cached validation, even if size and date match. */
+    String stamp(Path file) {
+        StoredChapter chapter = chapters.get(file.toString());
+        if (chapter == null || !Objects.equals(chapter.getMarkerId(), marker(chapter.getRoot()))) {
+            return null;
+        }
+        return chapter.getStamp();
+    }
+
     public String ownerOf(String source) {
-        return owners.get(storedPath(source));
+        StoredChapter chapter = chapters.get(storedPath(source));
+        return chapter == null ? null : chapter.getRoot();
     }
 
     /**
-     * Preserves the actual owner of a known chapter even when an overlapping folder
-     * suggests a different grouping. A new chapter follows the scanner's grouping.
+     * Preserve existing ownership across overlapping imports. For a new path, check for a known
+     * book nested inside the proposed group before treating the source as an extra chapter.
      *
      * @return true on the first encounter of a work absent from the original shelf
      */
     public boolean match(LibraryImport work) {
         LibrarySource source = work.getSources().getFirst();
-        String path = source.getPath();
-        String owner = owners.get(path);
-        if (owner == null) {
-            path = storedPath(path);
-            source.setPath(path);
-            owner = owners.get(path);
+        String path = storedPath(source.getPath());
+        source.setPath(path);
+        StoredChapter chapter = chapters.get(path);
+        if (chapter != null) {
+            work.setRoot(chapter.getRoot());
+            return false;
         }
-        String scanned = work.getRoot();
-        String root = owner == null ? storedPath(scanned) : owner;
-        if (owner == null && !root.equals(scanned)) {
-            // New chapters must use the same verified spelling as the older volume.
-            Path relative = Path.of(scanned).relativize(Path.of(path));
+
+        Path scanned = Path.of(work.getRoot());
+        Path book = markedRoot(Path.of(path), scanned);
+        if (!book.equals(scanned)) {
+            work.setTitle(book.getFileName().toString());
+            source.setTitle(Path.of(path).getFileName().toString());
+        }
+        String root = storedPath(book.toString());
+        if (!root.equals(book.toString())) {
+            Path relative = book.relativize(Path.of(path));
             source.setPath(Path.of(root).resolve(relative).toString());
         }
         work.setRoot(root);
-        return roots.add(work.getRoot());
+        return roots.add(root);
+    }
+
+    private Path markedRoot(Path source, Path group) {
+        if (markerRoots.isEmpty()) {
+            return group;
+        }
+        Path candidate = source;
+        while (!candidate.equals(group) && candidate.startsWith(group)) {
+            String previous = markerRoots.get(marker(candidate.toString()));
+            // Overlapping roots can give one directory two roles. Its existing book may own
+            // nested archives while the parent work owns the images in this directory.
+            boolean sharedFolder = candidate.equals(source) && source.toString().equals(previous);
+            if (previous != null && !sharedFolder) {
+                return candidate;
+            }
+            candidate = candidate.getParent();
+        }
+        return group;
     }
 
     private String storedPath(String scanned) {

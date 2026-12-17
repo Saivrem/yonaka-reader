@@ -20,8 +20,7 @@ import java.util.function.Function;
 /** The worker's only reading cursor. Looking up a page for a cover or preview never moves it. */
 public final class BookNavigator {
     private final SpreadPlanner planner;
-    // A landscape can change the parity of subsequent spreads. Keep the anchors we actually
-    // visited so a backward turn does not have to decode the whole preceding volume.
+    // Remember actual spreads, including pairs started by an explicit page selection.
     private final Map<Integer, Integer> previousAnchors = new HashMap<>();
     @Getter
     private final ReadingTarget target;
@@ -79,7 +78,7 @@ public final class BookNavigator {
     }
 
     public PageRef secondPage() {
-        return secondPage(pageIndex);
+        return planner.secondPage(pages, pageIndex, twoPageMode, shiftedPairing, shapeOf);
     }
 
     public void first() {
@@ -117,22 +116,18 @@ public final class BookNavigator {
     public boolean turn(Direction direction, VolumeBoundary boundary) {
         if (direction == Direction.NEXT) {
             int next = pageIndex + (secondPage() == null ? 1 : 2);
-            if (next < pages.size()) {
-                if (twoPageMode && !shiftedPairing) {
-                    previousAnchors.put(next, pageIndex);
-                }
-                pageIndex = next;
-            } else if (boundary == VolumeBoundary.WRAP) {
-                first();
-            } else {
+            if (next == pages.size() && boundary != VolumeBoundary.WRAP) {
                 return false;
             }
-        } else if (pageIndex > 0) {
-            pageIndex = previousPage();
-        } else if (boundary == VolumeBoundary.WRAP) {
-            pageIndex = anchor(pages.size() - 1);
+            if (twoPageMode && !shiftedPairing) {
+                previousAnchors.put(next, pageIndex);
+            }
+            pageIndex = next % pages.size();
         } else {
-            return false;
+            if (pageIndex == 0 && boundary != VolumeBoundary.WRAP) {
+                return false;
+            }
+            pageIndex = previousPage(pageIndex == 0 ? pages.size() : pageIndex);
         }
         return true;
     }
@@ -152,23 +147,19 @@ public final class BookNavigator {
         return null;
     }
 
-    private int previousPage() {
-        int previous = pageIndex - 1;
+    private int previousPage(int end) {
+        int previous = end - 1;
         if (!twoPageMode) {
             return previous;
         }
         if (shiftedPairing) {
             return anchor(previous);
         }
-        Integer visited = previousAnchors.get(pageIndex);
-        return visited != null ? visited : planner.previousAnchor(pages, pageIndex, shapeOf);
+        Integer visited = previousAnchors.get(end);
+        return visited != null ? visited : planner.previousAnchor(pages, end, shapeOf);
     }
 
     private int anchor(int index) {
         return planner.anchor(pages, index, twoPageMode, shiftedPairing, shapeOf);
-    }
-
-    private PageRef secondPage(int index) {
-        return planner.secondPage(pages, index, twoPageMode, shiftedPairing, shapeOf);
     }
 }

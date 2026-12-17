@@ -1,0 +1,4 @@
+Single card after a different marker appears,false,false
+Older chapter in a group after a different marker appears,true,false
+Single card after the replacement was explicitly opened,false,true
+Older chapter in a group after the replacement was explicitly opened,true,true

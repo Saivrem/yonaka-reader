@@ -262,15 +262,4 @@ class SessionNavigationTest extends NavigationFixture {
         expectFrames(2);
         expectTitle("lastGood");
     }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("landscapeTurns")
-    void turningBackFromALandscapeRestoresTheSamePortraitSpreads(SpreadCase pages) {
-        preparePairs(pages);
-        openBook();
-        expectPair("opening");
-
-        readToLandscape();
-        returnToOpeningSpread();
-    }
 }

@@ -10,6 +10,7 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
+import java.sql.SQLException;
 
 import static org.dustyroom.be.models.state.VolumeBoundary.NEXT_VOLUME;
 import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
@@ -23,6 +24,36 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         closeReader();
 
         expectEmptyShelf();
+    }
+
+    @Test
+    void opensBookmarkByPageIdWithSavedPresentationInsteadOfLatestHistory() {
+        bookmarkWithDifferentPresentation("first");
+
+        openCapturedBookmark();
+
+        expectBookmarkedSpread("first");
+    }
+
+    @Test
+    void aDirectBookmarkOnTheSamePageCannotDetachAShelfBookmark() throws IOException {
+        importSeries();
+        bookmarkLastPage("first");
+        replaceBookWithMatchingDirectBookmark();
+
+        openCapturedBookmark();
+
+        expectUnavailableSelection("missingVolume");
+    }
+
+    @Test
+    void aDeletedBookmarkCannotBeOpenedFromAStaleMenu() {
+        bookmarkWithDifferentPresentation("first");
+        deleteCapturedBookmark();
+
+        openCapturedBookmark();
+
+        expectUnavailableSelection("missingSelection");
     }
 
     @Test
@@ -94,8 +125,22 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         expectChapter("first");
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/stale-recent.csv")
+    void staleRecentEntryCannotOpenAReplacement(String name, boolean grouped, boolean saved) {
+        replaceRecentVolume(grouped, saved);
+
+        openCapturedRecent();
+
+        expectUnavailableSelection("missingVolume");
+    }
+
     @Test
     void recentSelectionWithoutALibraryEntryUsesItsFolder() {
+        openDirectly("first");
+        rememberPosition();
+        reader.unload();
+
         openRecentArchive("first");
         expectChapter("first");
 
@@ -144,6 +189,45 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     }
 
     @Test
+    void replacingALostFolderMarkerKeepsTheEarlierVolumeReadableAtItsSavedPage() {
+        loseMarkerAfterReadingTwoVolumes();
+        openSeriesFolder();
+        expectLastPage("fourth");
+        rememberPosition();
+        expectFolderMarker();
+
+        reader.previousVolume();
+
+        expectLastPage("first");
+    }
+
+    @Test
+    void savingANewFirstVolumeRetiresEveryDirectVolumeOfTheReplacedFolder() throws IOException {
+        replaceSeriesAfterReadingTwoVolumes();
+        openReplacementWithNewFirstVolume();
+
+        rememberPosition();
+        expectOnlyReplacement();
+        removeCurrentVolume();
+
+        expectNoEarlierVolumes();
+    }
+
+    @Test
+    void turningAfterAFailedFirstSaveRetriesTheWholeReplacement() throws IOException, SQLException {
+        replaceSeriesAfterReadingTwoVolumes();
+        openSeriesFolder();
+        expectChapter("first");
+        rejectFirstFrame();
+
+        reader.next();
+        expectLastPage("first");
+        rememberPosition();
+
+        expectOnlyReplacement();
+    }
+
+    @Test
     void reopeningAFolderSkipsTheSavedImageVolumeWhenItHasLostItsPages() throws IOException {
         emptySavedImageVolume();
 
@@ -164,16 +248,42 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         expectBookBoundary(reader::nextVolume, "bookEnd");
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "Reopen {0}")
     @CsvFileSource(resources = "/session/restore-spread.csv")
-    void previousRestoresTheLastSpreadBeforeReopening(String name, String pages, boolean shifted, String spreads)
+    void reversingAfterReopeningRestoresEverySpread(String name, String pages, boolean shifted, String spreads)
             throws IOException {
-        readSpreads(pages, shifted, spreads);
+        openSpreads(pages, shifted, spreads);
+        readToLastSpread();
         reopenCurrentSpread();
+
+        returnToFirstSpread();
+    }
+
+    @ParameterizedTest(name = "Wrap {0}")
+    @CsvFileSource(resources = "/session/restore-spread.csv")
+    void wrappingBackRestoresEverySpreadBeforeAndAfterAForwardPass(String name, String pages, boolean shifted,
+                                                                  String spreads) throws IOException {
+        openSpreads(pages, shifted, spreads);
+        setBoundary(WRAP);
+
+        wrapBackToLastSpread();
+        returnToFirstSpread();
+
+        readToLastSpread();
+        wrapForwardToFirstSpread();
+        wrapBackToLastSpread();
+        returnToFirstSpread();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/damaged-spread.csv")
+    void anEarlierUnreadablePageDoesNotBlockThePreviousSpread(String name, String layout, String expected)
+            throws IOException {
+        openLastImage(layout);
 
         reader.previous();
 
-        expectPreviousSpread();
+        expectFolderSpread(expected);
     }
 
     @Test

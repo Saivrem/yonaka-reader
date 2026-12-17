@@ -2,8 +2,8 @@ package org.dustyroom.be.persistence;
 
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.BookMarker;
-import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.library.LibraryStore;
@@ -14,6 +14,7 @@ import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.persistence.schema.LibrarySql;
 import org.dustyroom.be.utils.NaturalOrderComparator;
 import org.dustyroom.be.utils.SqliteUtils;
@@ -28,11 +29,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -55,9 +54,9 @@ final class SqliteLibraryStore implements LibraryStore {
     }
 
     @Override
-    public Map<String, String> rememberLibraryFolder(Path directory) {
+    public List<StoredChapter> rememberLibraryFolder(Path directory) {
         String folder = directory.toAbsolutePath().normalize().toString();
-        Map<String, String> owners = new HashMap<>();
+        List<StoredChapter> owners = new ArrayList<>();
         try (Statement sql = connection.createStatement()) {
             SqliteUtils.inTransaction(connection, () -> {
                 SqliteUtils.update(connection, LibrarySql.REMEMBER_FOLDER, folder);
@@ -66,13 +65,13 @@ final class SqliteLibraryStore implements LibraryStore {
         } catch (SQLException exception) {
             throw failure(exception);
         }
-        return Map.copyOf(owners);
+        return List.copyOf(owners);
     }
 
     @Override
     public LibraryRefresh libraryRefresh() {
         Set<String> registered = new LinkedHashSet<>();
-        Map<String, String> owners = new HashMap<>();
+        List<StoredChapter> owners = new ArrayList<>();
         try (Statement sql = connection.createStatement()) {
             SqliteUtils.inTransaction(connection, () -> {
                 readFolders(sql, registered);
@@ -93,10 +92,10 @@ final class SqliteLibraryStore implements LibraryStore {
         return new LibraryRefresh(folders, unreadable, owners);
     }
 
-    static void readOwners(Statement sql, Map<String, String> owners) throws SQLException {
+    static void readOwners(Statement sql, List<StoredChapter> owners) throws SQLException {
         try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_OWNERS)) {
             while (rows.next()) {
-                owners.put(rows.getString(1), rows.getString(2));
+                owners.add(new StoredChapter(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4)));
             }
         }
     }
@@ -180,21 +179,6 @@ final class SqliteLibraryStore implements LibraryStore {
     }
 
     @Override
-    public Map<String, String> libraryStamps() {
-        Map<String, String> stamps = new HashMap<>();
-        String query = "SELECT source_path,stamp FROM library_chapters WHERE stamp IS NOT NULL AND directory=0";
-        try (Statement sql = connection.createStatement();
-             ResultSet rows = sql.executeQuery(query)) {
-            while (rows.next()) {
-                stamps.put(rows.getString(1), rows.getString(2));
-            }
-            return Map.copyOf(stamps);
-        } catch (SQLException exception) {
-            throw failure(exception);
-        }
-    }
-
-    @Override
     public LibraryMatch matchLibrary(LibraryImport selection) {
         try {
             return new LibraryReconciliation(connection).match(selection);
@@ -223,7 +207,7 @@ final class SqliteLibraryStore implements LibraryStore {
 
     private static boolean readable(ResultSet row) throws SQLException {
         return row.getString("repair_root") == null
-                && LibraryInspector.matches(row.getString("root"), row.getString("marker_id"));
+                && BookIdentity.matches(row.getString("root"), row.getString("marker_id"));
     }
 
     private LibraryWork readWork(ResultSet row) throws SQLException {
@@ -314,7 +298,7 @@ final class SqliteLibraryStore implements LibraryStore {
 
     private void importWork(LibraryImport selection, Set<String> owners, Set<String> addedPaths) throws SQLException {
         String root = selection.getRoot();
-        String marker = LibraryPaths.localPath(root).map(BookMarker::read).orElse(null);
+        String marker = BookIdentity.at(root);
         List<LibrarySource> newSources = new ArrayList<>();
         try (PreparedStatement owner = connection.prepareStatement(LibrarySql.CHAPTER_OWNER)) {
             for (LibrarySource source : selection.getSources()) {

@@ -1,2 +1,3 @@
-Moved book under another registered folder,true,moved
-Disconnected original parent defers the entire move,false,deferred
+Moved book under another registered folder,more manga,true,moved
+Disconnected original parent defers the entire move,more manga,false,deferred
+Known UUID inside a new author folder,manga/author,true,nestedMove

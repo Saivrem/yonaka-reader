@@ -129,6 +129,12 @@ public abstract class LibraryPanelFixture extends SwingFixture {
         return card;
     }
 
+    protected void checkUnavailableHint(boolean expected) {
+        boolean visible = Components.find(panel, JLabel.class)
+                .anyMatch(label -> label.isVisible() && I18n.text("library.unavailableHint").equals(label.getText()));
+        assertEquals(expected, visible);
+    }
+
     protected void checkPartialSelection() {
         JButton open = button(panel, I18n.text("ui.open_selected_chapter"));
         assertFalse(open.isEnabled());

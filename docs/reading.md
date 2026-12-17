@@ -37,6 +37,10 @@ spread and adjusts its scale when the window or thumbnail sidebar changes size.
 
 In two-page mode, press **Shift+P** or select **View → Shift spread by one page** to show the cover alone and pair pages 2–3, 4–5, and so on. Landscape pages stay single. The reader remembers this choice for each book in either reading direction.
 
+Turning back across the end of a volume restores the last spread when page wrapping is enabled.
+After reopening, Reader can inspect earlier page dimensions to recover the correct pairing.
+An unreadable earlier page ends this search. Opening the damaged page still reports the error.
+
 ### Scrolling, zoom and panning
 
 Scroll vertically with the wheel or horizontally with Shift+wheel. At the usual three-unit setting,
@@ -126,13 +130,16 @@ Default bindings:
 Home and **File → Open Recent** show up to six books or groups. Reopening a card restores
 its page, direction, spread mode and navigation limits. If you open a chapter directly
 and also read it from Library, the two cards have independent positions. The shelf card
-is marked **Library** when both appear.
+is marked **Library** when both appear. When a direct archive and a folder opening
+share a chapter, **File** identifies the direct archive group. Choosing a chapter checks
+that it still belongs to the saved book. To start a replacement book at the same path,
+use **Open**.
 
 **Group archives by folder** is enabled by default. Library chapters group by work.
 Direct archives group by parent folder. When you explicitly open a directory, its volumes
 group by the selected directory. Choose **Chapters** to open or remove just one entry.
-Turn grouping off to see individual entries. Reader remembers this preference and
-considers the most recent 1,000 positions for display.
+Reader groups up to 1,000 recent positions. Turn grouping off to see the six most
+recent individual entries. Reader remembers this preference.
 
 The trash button removes the entries on that card from Home and Open Recent.
 

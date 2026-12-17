@@ -32,7 +32,7 @@ public class CoverImage {
 
     public static BufferedImage discover(LibraryWork work) {
         LibrarySource first = work.getChapters().getFirst().getSource();
-        return LibraryInspector.isAvailable(first) ? discover(work.getRoot(), first.getPath()) : null;
+        return BookIdentity.readable(work) && LibraryInspector.isAvailable(first) ? discover(work.getRoot(), first.getPath()) : null;
     }
 
     /** Prefer artwork at the selected root, then beside the document, then inside this volume. */
@@ -65,6 +65,9 @@ public class CoverImage {
 
     /** The editor's explicit first-page command ignores all named artwork. */
     public static BufferedImage firstPage(LibraryWork work) {
+        if (!BookIdentity.readable(work)) {
+            return null;
+        }
         File file = LibraryInspector.availableFile(work.getChapters().getFirst().getSource());
         return file == null ? null : fromVolume(file, false);
     }

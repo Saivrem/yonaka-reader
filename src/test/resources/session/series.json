@@ -19,6 +19,7 @@
   },
   "savedPages": ["1.png", "2.png", "3.png"],
   "spreadSamples": {
+    "broken": "/books/samples/broken.txt",
     "wide": "/motion/grid.png",
     "portrait": "/books/samples/blue.png"
   },

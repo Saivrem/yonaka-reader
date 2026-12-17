@@ -15,6 +15,7 @@ final class RecentData {
     private List<BookState> chapters;
     private String heading;
     private String removeBook;
+    private String removeFile;
     private String removeGroup;
     private List<ReadingTarget> bookTargets;
     private List<ReadingTarget> groupTargets;

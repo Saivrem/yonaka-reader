@@ -3,6 +3,7 @@ package org.dustyroom.be.sources;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.function.FailableFunction;
 import org.dustyroom.be.animation.gif.GifDecoder;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.io.ImageDecoder;
@@ -10,13 +11,13 @@ import org.dustyroom.be.io.ZipEntryInputStream;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
+import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.book.PictureMetadata;
 import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.utils.NaturalOrderComparator;
 
 import javax.imageio.stream.ImageInputStream;
-import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -103,9 +104,15 @@ final class ZipSource implements PageSource {
     }
 
     @Override
+    public PageShape shape(PageRef page) {
+        validatePage(page);
+        return readImage(archive, volumeRoot, page, ImageDecoder::shape);
+    }
+
+    @Override
     public Picture load(PageRef page) {
         validatePage(page);
-        return readImage(archive, volumeRoot, page);
+        return new Picture(readImage(archive, volumeRoot, page, ImageDecoder::read), page.getMetadata());
     }
 
     @Override
@@ -114,7 +121,7 @@ final class ZipSource implements PageSource {
         File source = volumeRoot;
         return () -> {
             try (ZipFile zip = new ZipFile(source)) {
-                return readImage(zip, source, page);
+                return new Picture(readImage(zip, source, page, ImageDecoder::read), page.getMetadata());
             } catch (IOException e) {
                 throw new PageSourceException(I18n.text("zip.open", source.getName()), source, e);
             }
@@ -129,7 +136,8 @@ final class ZipSource implements PageSource {
         }
     }
 
-    private static Picture readImage(ZipFile zipFile, File zipFilePath, PageRef page) {
+    private static <T> T readImage(ZipFile zipFile, File zipFilePath, PageRef page,
+                                   FailableFunction<ImageInputStream, T, IOException> decode) {
         ZipEntry entry = zipFile.getEntry(page.getKey().pageId());
         if (entry == null || entry.isDirectory()) {
             throw new PageSourceException(I18n.text("zip.missing", page.getKey().pageId()), zipFilePath);
@@ -137,14 +145,14 @@ final class ZipSource implements PageSource {
         log.debug("File: {}", entry.getName());
         try (InputStream input = zipFile.getInputStream(entry);
              ImageInputStream imageInput = ImageDecoder.openStream(input, entry.getSize())) {
-            BufferedImage read = ImageDecoder.read(imageInput);
+            T read = decode.apply(imageInput);
             if (read == null) {
                 throw new PageSourceException(
                         I18n.text("zip.corrupt", entry.getName()),
                         zipFilePath
                 );
             }
-            return new Picture(read, page.getMetadata());
+            return read;
         } catch (IOException e) {
             log.warn("Can't read image {} from {}", entry.getName(), zipFilePath, e);
             throw new PageSourceException(

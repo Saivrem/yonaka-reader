@@ -35,17 +35,6 @@ final class MarkerStore {
     private final Connection connection;
     private final Set<Map.Entry<Path, String>> pending = new LinkedHashSet<>();
 
-    /** A readable, different UUID proves replacement. Unmarked media still use the path. */
-    static boolean replaced(String saved, String current) {
-        return saved != null && current != null && !saved.equals(current);
-    }
-
-    static String current(ReadingTarget target) {
-        return LibraryPaths.localPath(Objects.requireNonNullElse(target.getOpeningRoot(), target.getSourceId()))
-                .map(BookMarker::read)
-                .orElse(null);
-    }
-
     /** Only create a missing marker after the first frame was saved successfully. */
     void attach(ReadingTarget target) throws SQLException {
         String source = target.getSourceId();
@@ -55,10 +44,20 @@ final class MarkerStore {
             return;
         }
 
-        String marker = BookMarker.ensure(path);
-        if (marker != null) {
-            SqliteUtils.update(connection, "UPDATE file_openings SET marker_id=?" + OPENING, marker, source, root);
+        String marker = BookMarker.create(path);
+        if (marker == null) {
+            return;
         }
+        if (root.isEmpty()) {
+            SqliteUtils.update(connection, "UPDATE file_openings SET marker_id=?" + OPENING, marker, source, root);
+            return;
+        }
+
+        // Renew the same folder identity for its other volumes without adopting a different book.
+        SqliteUtils.update(connection, """
+                UPDATE file_openings SET marker_id=?
+                WHERE root=? AND marker_id IS (SELECT marker_id FROM file_openings WHERE source_path=? AND root=?)
+                """, marker, root, source, root);
     }
 
     private boolean claimedByShelf(Path path) throws SQLException {

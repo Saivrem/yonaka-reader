@@ -1,8 +1,8 @@
 package org.dustyroom.be.persistence;
 
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.BookMarker;
-import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.utils.SqliteUtils;
 import org.apache.commons.lang3.EnumUtils;
 import org.dustyroom.be.models.direction.ReadingMode;
@@ -14,11 +14,13 @@ import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentHistory;
 import org.dustyroom.be.persistence.schema.ReaderSchema;
 import org.dustyroom.be.persistence.schema.ReaderSql;
 import org.dustyroom.be.settings.SettingsCodec;
@@ -110,7 +112,7 @@ public final class SqliteReaderStore implements ReaderStore {
                 return Optional.empty();
             }
             if (target.getChapterId() == null
-                    && MarkerStore.replaced(result.getString("marker_id"), MarkerStore.current(target))) {
+                    && BookIdentity.replaced(result.getString("marker_id"), BookIdentity.current(target))) {
                 return Optional.empty();
             }
             return Optional.of(readBook(result, target.getSourceId()));
@@ -140,9 +142,9 @@ public final class SqliteReaderStore implements ReaderStore {
     public Optional<String> lastVolume(String root) {
         try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.LAST_VOLUME, root);
              ResultSet row = sql.executeQuery()) {
-            String marker = LibraryPaths.localPath(root).map(BookMarker::read).orElse(null);
+            String marker = BookIdentity.at(root);
             while (row.next()) {
-                if (!MarkerStore.replaced(row.getString("marker_id"), marker)) {
+                if (!BookIdentity.replaced(row.getString("marker_id"), marker)) {
                     return Optional.of(row.getString("source_path"));
                 }
             }
@@ -157,7 +159,7 @@ public final class SqliteReaderStore implements ReaderStore {
         try {
             ReadingTarget target = state.getTarget();
             boolean direct = target.getChapterId() == null;
-            String marker = direct && opened ? MarkerStore.current(target) : null;
+            String marker = direct && opened ? BookIdentity.current(target) : null;
             thumbnails.removeWithOwners(removed -> {
                 Long opening = direct ? fileOpening(target, marker, removed) : null;
                 long position;
@@ -187,21 +189,17 @@ public final class SqliteReaderStore implements ReaderStore {
     private long fileOpening(ReadingTarget target, String marker, List<String> removed) throws SQLException {
         String path = target.getSourceId();
         String root = Objects.toString(target.getOpeningRoot(), "");
+        if (marker != null) {
+            discardReplacedOpenings(target, marker, removed);
+        }
         try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.FILE_ID, path, root);
              ResultSet row = sql.executeQuery()) {
             if (row.next()) {
-                String saved = row.getString("marker_id");
-                if (!MarkerStore.replaced(saved, marker)) {
-                    long id = row.getLong("id");
-                    if (saved == null && marker != null) {
-                        SqliteUtils.update(connection, "UPDATE file_openings SET marker_id=? WHERE id=?", marker, id);
-                    }
-                    return id;
+                long id = row.getLong("id");
+                if (marker != null && row.getString("marker_id") == null) {
+                    SqliteUtils.update(connection, "UPDATE file_openings SET marker_id=? WHERE id=?", marker, id);
                 }
-
-                // Replace the old position, Recent entry and artwork atomically on the first displayed frame.
-                removed.add(thumbnails.find(target));
-                SqliteUtils.update(connection, ReaderSql.DELETE_OPENING, path, root);
+                return id;
             }
         }
 
@@ -217,6 +215,28 @@ public final class SqliteReaderStore implements ReaderStore {
         String title = new File(label).getName();
         SqliteUtils.update(connection, ReaderSql.FILE_METADATA, id, title.isBlank() ? label : title);
         return id;
+    }
+
+    /** A folder marker identifies all its direct volumes, even when the new book starts with a different file. */
+    private void discardReplacedOpenings(ReadingTarget target, String marker, List<String> removed) throws SQLException {
+        String root = target.getOpeningRoot();
+        String key = Objects.requireNonNullElse(root, target.getSourceId());
+        String scope = root == null ? "f.root='' AND f.source_path=?" : "f.root=?";
+        // Like BookIdentity.replaced, <> excludes unmarked paths whose UUID is NULL.
+        String query = """
+                SELECT f.id,m.thumbnail_id FROM file_openings f
+                LEFT JOIN metadata m ON m.opening_id=f.id
+                WHERE f.marker_id<>? AND %s
+                """.formatted(scope);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, query, marker, key);
+             PreparedStatement delete = connection.prepareStatement("DELETE FROM file_openings WHERE id=?");
+             ResultSet rows = sql.executeQuery()) {
+            while (rows.next()) {
+                removed.add(rows.getString("thumbnail_id"));
+                SqliteUtils.addBatch(delete, rows.getLong("id"));
+            }
+            delete.executeBatch();
+        }
     }
 
     @Override
@@ -257,6 +277,16 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
+    public Optional<BookState> bookmark(long id) {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, "SELECT * FROM bookmarks WHERE id=?", id);
+             ResultSet row = sql.executeQuery()) {
+            return row.next() ? Optional.of(readBook(row, row.getString("source_id"))) : Optional.empty();
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
     public void addBookmark(String name, BookmarkWork work, BookState state) {
         String insert = """
                 INSERT INTO bookmarks(name, work_path, work_title, source_id, page_id, page_number, page_count,
@@ -290,42 +320,29 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public List<BookState> recentBooks(int limit) {
-        checkRecentLimit(limit);
-        List<BookState> books = new ArrayList<>();
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SELECT_RECENTS, limit);
-             ResultSet result = sql.executeQuery()) {
-            while (result.next()) {
-                books.add(readBook(result, result.getString("source_id")));
-            }
-            return List.copyOf(books);
-        } catch (SQLException exception) {
-            throw failure(exception);
+    public RecentHistory recentBooks(int limit) {
+        if (limit < 1 || limit > 1000) {
+            throw new IllegalArgumentException("Invalid recent book limit");
         }
-    }
-
-    @Override
-    public Map<ReadingTarget, ChapterOwner> recentOwners(int limit) {
-        checkRecentLimit(limit);
+        List<BookState> books = new ArrayList<>();
         Map<ReadingTarget, ChapterOwner> owners = new HashMap<>();
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SELECT_RECENT_OWNERS, limit);
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SELECT_RECENTS, limit);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
                 String path = rows.getString("source_id");
-                ReadingTarget target = new ReadingTarget(path, rows.getString("chapter_id"), rows.getString("opening_root"));
+                BookState book = readBook(rows, path);
+                books.add(book);
+                String title = rows.getString("title");
                 String chapter = rows.getString("chapter");
-                owners.put(target, new ChapterOwner(rows.getString("work_id"), rows.getString("title"),
-                        chapter == null ? new File(path).getName() : chapter));
+                if (chapter == null) {
+                    chapter = new File(path).getName();
+                }
+                owners.put(book.getTarget(), new ChapterOwner(rows.getString("work_id"), rows.getString("marker_id"),
+                        title == null ? chapter : title, chapter));
             }
-            return Map.copyOf(owners);
+            return new RecentHistory(books, owners);
         } catch (SQLException exception) {
             throw failure(exception);
-        }
-    }
-
-    private static void checkRecentLimit(int limit) {
-        if (limit < 1 || limit > 1000) {
-            throw new IllegalArgumentException("Invalid recent book limit");
         }
     }
 
@@ -396,18 +413,13 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public Map<String, String> rememberLibraryFolder(Path directory) {
+    public List<StoredChapter> rememberLibraryFolder(Path directory) {
         return library.rememberLibraryFolder(directory);
     }
 
     @Override
     public LibraryRefresh libraryRefresh() {
         return library.libraryRefresh();
-    }
-
-    @Override
-    public Map<String, String> libraryStamps() {
-        return library.libraryStamps();
     }
 
     @Override

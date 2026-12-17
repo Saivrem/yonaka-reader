@@ -3,6 +3,7 @@ package org.dustyroom.ui.support.session;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
+import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.book.PictureMetadata;
 import org.dustyroom.be.sources.PageSource;
@@ -63,6 +64,11 @@ final class SessionBook implements PageSource {
                 .stream()
                 .map(page -> loads.getOrDefault(page.getKey().pageId(), 0))
                 .toList();
+    }
+
+    @Override
+    public PageShape shape(PageRef page) {
+        return PageShape.from(images.get(page.getKey().pageId()));
     }
 
     @Override

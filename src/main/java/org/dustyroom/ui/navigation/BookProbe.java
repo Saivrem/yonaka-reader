@@ -2,10 +2,13 @@ package org.dustyroom.ui.navigation;
 
 import lombok.experimental.UtilityClass;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.CoverImage;
 import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.library.LibraryChapter;
+import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentSelection;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.utils.FileUtils;
@@ -43,9 +46,17 @@ public class BookProbe {
         }
     }
 
-    /** A Recent card can resume only its own position. A fresh file selection can start a new one. */
-    public static boolean isAvailable(ReadingTarget target, ReaderStore store) {
-        return readable(target, store) && (target.getChapterId() != null || store.book(target).isPresent());
+    /** Direct cards already carry the saved UUID. Inspecting a history snapshot need not reload every position. */
+    public static boolean isAvailable(RecentSelection selection, ReaderStore store) {
+        return readable(selection.getTarget(), store) && BookIdentity.matches(selection);
+    }
+
+    /** Resolve the clicked position once, also rejecting menus left open across a replacement. */
+    public static BookState resumeRecent(RecentSelection selection, ReaderStore store) {
+        if (!BookIdentity.matches(selection)) {
+            throw missing();
+        }
+        return store.book(selection.getTarget()).orElseThrow(BookProbe::missing);
     }
 
     private static boolean readable(ReadingTarget target, ReaderStore store) {

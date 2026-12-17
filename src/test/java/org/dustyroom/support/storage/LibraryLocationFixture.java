@@ -119,7 +119,7 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
         assertEquals(List.of(original), store().libraryWorks());
         assertTrue(store().book(position.getTarget()).isEmpty());
         assertEquals(List.of(), store().bookmarks());
-        assertEquals(List.of(), store().recentBooks(2));
+        assertEquals(List.of(), store().recentBooks(2).getBooks());
     }
 
     protected final void replaceBookAtSamePath() throws IOException {
@@ -168,7 +168,7 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
 
     private void expectReadingData() {
         assertSaved(position);
-        assertEquals(List.of(position), store().recentBooks(2));
+        assertEquals(List.of(position), store().recentBooks(2).getBooks());
         Bookmark bookmark = new Bookmark(bookmarkId, data.getBookmark(), root.toString(), data.getTitle(), position);
         assertEquals(List.of(bookmark), store().bookmarks());
     }

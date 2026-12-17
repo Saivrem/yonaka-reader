@@ -6,7 +6,7 @@ import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.ThemeMode;
-import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentSelection;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.actions.ViewerActions;
 import org.dustyroom.ui.listeners.MenuOpenListener;
@@ -27,7 +27,7 @@ public class MenuBar extends JMenuBar {
     private final JMenuItem home;
     private final Map<ThemeMode, JRadioButtonMenuItem> themeItems = new EnumMap<>(ThemeMode.class);
     private ThemeMode selectedTheme;
-    private Consumer<ReadingTarget> openRecent = _ -> {
+    private Consumer<RecentSelection> openRecent = _ -> {
     };
     private List<RecentBook> recentBooks = List.of();
 
@@ -206,7 +206,7 @@ public class MenuBar extends JMenuBar {
         themeItems.get(theme).setSelected(true);
     }
 
-    public void setRecentHandlers(Consumer<ReadingTarget> open, Runnable refresh) {
+    public void setRecentHandlers(Consumer<RecentSelection> open, Runnable refresh) {
         openRecent = open;
 
         recentMenu.addMenuListener(new MenuOpenListener(refresh));
@@ -215,11 +215,10 @@ public class MenuBar extends JMenuBar {
     public void showRecentBooks(List<RecentBook> books) {
         boolean unchanged = books.size() == recentBooks.size();
         for (int i = 0; unchanged && i < books.size(); i++) {
-            unchanged = books.get(i).getState().equals(recentBooks.get(i).getState())
-                    && books.get(i).isAvailable() == recentBooks.get(i).isAvailable()
+            unchanged = books.get(i).isAvailable() == recentBooks.get(i).isAvailable()
                     && books.get(i).getChapters().equals(recentBooks.get(i).getChapters())
                     && books.get(i).getOwners().equals(recentBooks.get(i).getOwners())
-                    && books.get(i).isAlsoDirect() == recentBooks.get(i).isAlsoDirect();
+                    && books.get(i).isSharedPath() == recentBooks.get(i).isSharedPath();
         }
         if (unchanged && recentMenu.getItemCount() > 0) {
             return;
@@ -236,11 +235,11 @@ public class MenuBar extends JMenuBar {
             item.putClientProperty("html.disable", true);
             item.setToolTipText(book.getState().getSourceId());
             item.setEnabled(book.isAvailable());
-            item.addActionListener(_ -> openRecent.accept(book.getState().getTarget()));
+            item.addActionListener(_ -> openRecent.accept(book.getSelection()));
             if (book.getChapters().size() > 1) {
                 JMenu group = new JMenu();
                 group.putClientProperty("html.disable", true);
-                group.setText(I18n.text("recent.menuGroup", book.getTitle(), book.getChapters().size()));
+                group.setText(book.getEntryTitle());
                 item.setText(I18n.text("recent.menuContinue", book.chapterTitle(book.getState())));
                 group.add(item);
                 group.addSeparator();
@@ -249,7 +248,8 @@ public class MenuBar extends JMenuBar {
                     entry.putClientProperty("html.disable", true);
                     entry.setText(book.chapterTitle(chapter));
                     entry.setToolTipText(chapter.getSourceId());
-                    entry.addActionListener(_ -> openRecent.accept(chapter.getTarget()));
+                    entry.setEnabled(book.canSelect(chapter));
+                    entry.addActionListener(_ -> openRecent.accept(book.selection(chapter)));
                     group.add(entry);
                 }
                 recentMenu.add(group);

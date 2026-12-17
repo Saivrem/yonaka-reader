@@ -49,7 +49,7 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         saveOtherPage(next, true);
         work = current();
         assertEquals(2, work.getChapters().size());
-        recent = store().recentBooks(20);
+        recent = store().recentBooks(20).getBooks();
         saved = store().bookmarks();
         assertEquals(4, recent.size());
         assertEquals(5, saved.size());
@@ -120,7 +120,7 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
     protected final void expectUnchanged(boolean broken) {
         assertEquals(List.of(work.setBroken(broken)), store().libraryWorks());
         assertEquals(saved, store().bookmarks());
-        assertEquals(recent, store().recentBooks(20));
+        assertEquals(recent, store().recentBooks(20).getBooks());
     }
 
     protected final void expectOnlyDirectProgress() throws SQLException {
@@ -130,7 +130,7 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         for (LibraryChapter chapter : result.getChapters()) {
             assertTrue(store().book(chapter.getTarget()).isEmpty());
         }
-        assertEquals(recent.stream().filter(state -> state.getChapterId() == null).toList(), store().recentBooks(20));
+        assertEquals(recent.stream().filter(state -> state.getChapterId() == null).toList(), store().recentBooks(20).getBooks());
         assertEquals(saved.stream().filter(bookmark -> bookmark.state().getChapterId() == null).toList(), store().bookmarks());
     }
 
@@ -140,7 +140,7 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         recent.forEach(this::adjust);
         saved.forEach(bookmark -> adjust(bookmark.state()));
         assertEquals(saved, store().bookmarks());
-        assertEquals(recent, store().recentBooks(20));
+        assertEquals(recent, store().recentBooks(20).getBooks());
     }
 
     private void adjust(BookState expected) {

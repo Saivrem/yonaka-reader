@@ -65,6 +65,7 @@ public abstract class PdfFixture extends BookFixture {
 
     protected void expectBoundedLandscape(Picture picture) {
         BufferedImage full = picture.getImage();
+        expectInitialShape(full.getWidth(), full.getHeight());
         assertTrue(full.getWidth() > full.getHeight());
         assertTrue((long) full.getWidth() * full.getHeight() <= data.getPixelLimit());
     }

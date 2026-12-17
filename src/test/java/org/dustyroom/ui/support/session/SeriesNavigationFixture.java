@@ -7,8 +7,9 @@ import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
-import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentSelection;
 import org.dustyroom.be.models.state.VolumeBoundary;
+import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.sources.PageSourceFactory;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,6 +39,7 @@ import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,7 +52,8 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     private Path work;
     private Path firstVolume;
     private Path secondVolume;
-    private BookState captured;
+    private long bookmarkId;
+    private RecentSelection recent;
     private List<String> spreadOrder;
     protected AsyncViewerSession reader;
 
@@ -93,9 +97,42 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         expectLastPage(name);
         rememberPosition();
         assertEquals(1, view.getRecentBooks().size());
-        captured = frame().bookState();
-        store().addBookmark(data.getWork(), store().bookmarkWork(captured.getTarget()), captured);
+        captureBookmark(frame().bookState());
+    }
+
+    protected final void bookmarkWithDifferentPresentation(String name) {
+        openDirectly(name);
+        rememberPosition();
+        captureBookmark(session.getPositions().get("bookmark").setSourceId(chapter(name).toString()));
+    }
+
+    private void captureBookmark(BookState state) {
+        store().addBookmark(data.getWork(), store().bookmarkWork(state.getTarget()), state);
+        bookmarkId = store().bookmarks().getFirst().id();
         reader.unload();
+        tasks.drain();
+    }
+
+    protected final void expectBookmarkedSpread(String name) {
+        expectPage(chapter(name), "bookmark");
+    }
+
+    protected final void replaceBookWithMatchingDirectBookmark() {
+        BookState direct = frame().bookState().setChapterId(null);
+        store().addBookmark(data.getWork(), store().bookmarkWork(direct.getTarget()), direct);
+        replaceFolderMarker();
+        view.frames.clear();
+    }
+
+    protected final void deleteCapturedBookmark() {
+        store().deleteBookmark(bookmarkId);
+        view.frames.clear();
+    }
+
+    protected final void expectUnavailableSelection(String message) {
+        tasks.drain();
+        assertEquals(session.getMessages().get(message), view.errors);
+        assertEquals(List.of(), view.frames);
     }
 
     protected final void requestRemoval() {
@@ -119,7 +156,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     }
 
     protected final void openCapturedBookmark() {
-        reader.openBookmark(captured);
+        reader.openBookmark(bookmarkId);
     }
 
     protected final void expectDirectLastPage(String name) {
@@ -132,6 +169,27 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     }
 
     protected final void replaceSeriesAfterReadingTwoVolumes() {
+        readTwoVolumes();
+        replaceFolderMarker();
+    }
+
+    private void replaceFolderMarker() {
+        assertTrue(BookMarker.replace(work, BookMarker.read(work)));
+    }
+
+    protected final void loseMarkerAfterReadingTwoVolumes() {
+        readTwoVolumes();
+        BookMarker.remove(work, expectFolderMarker());
+        assertNull(BookMarker.read(work));
+    }
+
+    protected final String expectFolderMarker() {
+        String marker = BookMarker.read(work);
+        assertNotNull(marker);
+        return marker;
+    }
+
+    private void readTwoVolumes() {
         openSeriesFolder();
         expectChapter("first");
         reader.last();
@@ -144,7 +202,43 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         rememberPosition();
         reader.unload();
         tasks.drain();
-        assertTrue(BookMarker.replace(work, BookMarker.read(work)));
+    }
+
+    protected final void openReplacementWithNewFirstVolume() throws IOException {
+        String first = data.getFlat().getFirst();
+        writeChapter("archives", first);
+        openSeriesFolder();
+        expectPage(work.resolve(first), "first");
+    }
+
+    protected final void rejectFirstFrame() throws SQLException, IOException {
+        execute("reject-replacement");
+        rememberPosition();
+        assertEquals(session.getMessages().get("save"), view.warnings);
+        assertEquals(2, scalar("opening-count"));
+        assertThumbnailCount(2);
+        view.warnings.clear();
+        execute("allow-replacement");
+    }
+
+    protected final void expectOnlyReplacement() throws IOException {
+        BookState state = frame().bookState();
+        assertSaved(state);
+        assertEquals(List.of(state), store().recentBooks(6).getBooks());
+        assertEquals(List.of(state), view.getRecentBooks().getFirst().getChapters());
+        assertThumbnailCount(1);
+    }
+
+    protected final void removeCurrentVolume() {
+        reader.removeRecentBooks(List.of(frame().bookState().getTarget()));
+        tasks.drain();
+    }
+
+    protected final void expectNoEarlierVolumes() throws IOException {
+        assertNull(BookMarker.read(work));
+        assertEquals(List.of(), view.getRecentBooks());
+        assertTrue(store().lastVolume(work.toString()).isEmpty());
+        assertThumbnailCount(0);
     }
 
     protected final void emptySavedImageVolume() throws IOException {
@@ -188,7 +282,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         assertNull(frame().getOpeningRoot());
     }
 
-    protected final void readSpreads(String layout, boolean shifted, String spreads) throws IOException {
+    protected final void openSpreads(String layout, boolean shifted, String spreads) throws IOException {
         Path archive = chapter("first");
         Map<String, byte[]> pages = new LinkedHashMap<>();
         for (String sample : layout.split(" ")) {
@@ -203,9 +297,12 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
 
         spreadOrder = List.of(spreads.split(" "));
         expectPage(archive, spreadOrder.getFirst());
+    }
+
+    protected final void readToLastSpread() {
         for (String spread : spreadOrder.subList(1, spreadOrder.size())) {
             reader.next();
-            expectPage(archive, spread);
+            expectPage(chapter("first"), spread);
         }
     }
 
@@ -218,8 +315,35 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         expectPage(archive, spreadOrder.getLast());
     }
 
-    protected final void expectPreviousSpread() {
-        expectPage(chapter("first"), spreadOrder.get(spreadOrder.size() - 2));
+    protected final void returnToFirstSpread() {
+        for (String spread : spreadOrder.subList(0, spreadOrder.size() - 1).reversed()) {
+            reader.previous();
+            expectPage(chapter("first"), spread);
+        }
+    }
+
+    protected final void wrapBackToLastSpread() {
+        reader.previous();
+        expectPage(chapter("first"), spreadOrder.getLast());
+    }
+
+    protected final void wrapForwardToFirstSpread() {
+        reader.next();
+        expectPage(chapter("first"), spreadOrder.getFirst());
+    }
+
+    protected final void openLastImage(String layout) throws IOException {
+        int number = 0;
+        for (String sample : layout.split(" ")) {
+            Files.write(work.resolve(++number + ".png"), bytes(data.getSpreadSamples().get(sample)));
+        }
+        reader.configureDefaults(ReaderSettings.defaults().setDefaultTwoPageMode(true));
+        reader.open(work.resolve(number + ".png").toFile());
+        assertEquals(number, frame().getFirstPage());
+    }
+
+    protected final void expectFolderSpread(String spread) {
+        expectPage(work, spread);
     }
 
     protected final void importSeries() throws IOException {
@@ -382,7 +506,44 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     }
 
     protected final void openRecentArchive(String name) {
-        reader.open(new ReadingTarget(chapter(name).toString(), null, null));
+        RecentBook file = view.getRecentBooks()
+                .stream()
+                .filter(card -> card.getState().getChapterId() == null && card.getState().getOpeningRoot() == null)
+                .filter(card -> card.getState().getSourceId().equals(chapter(name).toString()))
+                .findFirst()
+                .orElseThrow();
+        reader.openRecent(file.getSelection());
+    }
+
+    protected final void replaceRecentVolume(boolean grouped, boolean saved) {
+        reader.setGroupRecentByFolder(grouped);
+        openDirectly("first");
+        rememberPosition();
+        if (grouped) {
+            openDirectly("fourth");
+            rememberPosition();
+        }
+        assertEquals(1, view.getRecentBooks().size());
+        RecentBook book = view.getRecentBooks().getFirst();
+        assertEquals(grouped ? 2 : 1, book.getChapters().size());
+        recent = book.selection(book.getChapters().getLast());
+        assertEquals(chapter("first").toString(), recent.getTarget().getSourceId());
+        assertEquals(BookMarker.read(chapter("first")), recent.getMarkerId());
+        reader.unload();
+        tasks.drain();
+        view.frames.clear();
+        assertTrue(BookMarker.replace(chapter("first"), recent.getMarkerId()));
+        if (saved) {
+            openDirectly("first");
+            rememberPosition();
+            reader.unload();
+            tasks.drain();
+            view.frames.clear();
+        }
+    }
+
+    protected final void openCapturedRecent() {
+        reader.openRecent(recent);
     }
 
     protected final void checkManualSwitches() {

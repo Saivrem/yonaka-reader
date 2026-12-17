@@ -1,6 +1,7 @@
 package org.dustyroom.support.books;
 
 import org.dustyroom.be.models.book.PageRef;
+import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.sources.PageSourceException;
@@ -72,6 +73,7 @@ public abstract class BookFixture extends LanguageFixture {
     protected void expectForeignPageRejected(String volume) {
         try (PageSource other = PageSourceFactory.create(directory.resolve(volume).toFile())) {
             PageRef foreign = other.pages().getFirst();
+            assertThrows(PageSourceException.class, () -> reader.shape(foreign));
             assertThrows(PageSourceException.class, () -> reader.load(foreign));
             assertThrows(PageSourceException.class, () -> reader.detachedLoad(foreign));
         }
@@ -126,6 +128,11 @@ public abstract class BookFixture extends LanguageFixture {
     protected void expectRejected(String name) throws IOException {
         Path path = prepare(name);
         expectFileError(assertThrows(PageSourceException.class, () -> open(path)));
+    }
+
+    protected void expectInitialShape(int width, int height) {
+        PageRef page = reader.pages().get(reader.initialPageIndex());
+        assertEquals(new PageShape(width, height), reader.shape(page));
     }
 
     protected Picture loadInitialPage() {
@@ -184,6 +191,7 @@ public abstract class BookFixture extends LanguageFixture {
     }
 
     protected void expectClosed(PageRef page) {
+        assertThrows(PageSourceException.class, () -> reader.shape(page));
         assertThrows(PageSourceException.class, () -> reader.load(page));
         assertThrows(PageSourceException.class, () -> reader.detachedLoad(page));
     }

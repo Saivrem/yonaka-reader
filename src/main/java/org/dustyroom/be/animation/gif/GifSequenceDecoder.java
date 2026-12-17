@@ -5,6 +5,7 @@ import lombok.experimental.Accessors;
 
 import org.dustyroom.be.animation.AnimationDecoder;
 import org.dustyroom.be.models.animation.AnimationFrame;
+import org.dustyroom.be.models.book.PageShape;
 import org.w3c.dom.Node;
 
 import javax.imageio.ImageIO;
@@ -36,13 +37,9 @@ final class GifSequenceDecoder implements AnimationDecoder {
         try {
             reader.addIIOReadProgressListener(new GifCancellationListener());
             reader.setInput(stream, true, false);
-            Node metadata = reader.getStreamMetadata().getAsTree("javax_imageio_gif_stream_1.0");
-            Node screen = child(metadata, "LogicalScreenDescriptor");
-            int width = integer(screen, "logicalScreenWidth"), height = integer(screen, "logicalScreenHeight");
-            if (width <= 0 || height <= 0) {
-                throw new IOException("Invalid GIF canvas");
-            }
-            canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+            Node metadata = streamMetadata(reader);
+            PageShape shape = canvasShape(metadata);
+            canvas = new BufferedImage(shape.getWidth(), shape.getHeight(), BufferedImage.TYPE_INT_ARGB);
             background = background(metadata);
         } catch (IOException | RuntimeException error) {
             try {

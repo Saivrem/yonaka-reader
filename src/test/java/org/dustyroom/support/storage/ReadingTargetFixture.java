@@ -10,6 +10,8 @@ import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentHistory;
+import org.dustyroom.be.models.state.RecentSelection;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.ui.navigation.BookProbe;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +38,6 @@ import static org.dustyroom.support.books.BookFixture.expectCover;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
@@ -133,18 +134,17 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
                 .stream()
                 .map(data.getPositions()::get)
                 .toList();
-        assertEquals(expected, store().recentBooks(limit));
 
         String filename = file.getFileName().toString();
         Map<String, ChapterOwner> owners = Map.of(
-                "shelf", new ChapterOwner(workId, title, data.getSelection().getSources().getFirst().getTitle()),
-                "file", new ChapterOwner(null, filename, filename),
-                "folder", new ChapterOwner(null, root.getFileName().toString(), filename));
+                "shelf", new ChapterOwner(workId, null, title, data.getSelection().getSources().getFirst().getTitle()),
+                "file", new ChapterOwner(null, BookMarker.read(file), filename, filename),
+                "folder", new ChapterOwner(null, BookMarker.read(root), root.getFileName().toString(), filename));
         Map<ReadingTarget, ChapterOwner> visible = new HashMap<>();
         for (String name : names) {
             visible.put(data.getPositions().get(name).getTarget(), owners.get(name));
         }
-        assertEquals(visible, store().recentOwners(limit));
+        assertEquals(new RecentHistory(expected, visible), store().recentBooks(limit));
     }
 
     protected final void editMetadata() {
@@ -183,11 +183,17 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
 
     protected final void checkReplacementBeforeOpening() throws IOException {
         ReadingTarget target = replaced.getTarget();
-        assertFalse(BookProbe.isAvailable(target, store()));
+        assertRecentDirect(replaced, false);
         assertEquals(Optional.empty(), store().book(target));
         assertEquals(Optional.empty(), store().lastVolume(root.toString()));
-        assertEquals(List.of(replaced), store().recentBooks(12));
         expectCover(store().recentCover(target), data.getFirstPage());
+    }
+
+    private void assertRecentDirect(BookState expected, boolean available) {
+        RecentHistory history = store().recentBooks(12);
+        assertEquals(List.of(expected), history.getBooks());
+        RecentSelection selection = RecentSelection.from(history.getBooks().getFirst(), history.getOwners());
+        assertEquals(available, BookProbe.isAvailable(selection, store()));
     }
 
     protected final void blockReplacement() throws SQLException {
@@ -200,8 +206,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
 
     protected final void checkReplacementAfterOpening() throws IOException, SQLException {
         assertSaved(replacement);
-        assertTrue(BookProbe.isAvailable(replacement.getTarget(), store()));
-        assertEquals(List.of(replacement), store().recentBooks(12));
+        assertRecentDirect(replacement, true);
         assertEquals(1, scalar("opening-count"));
         assertEquals(2, scalar("metadata-count"));
         expectCover(store().recentCover(replacement.getTarget()), Path.of(data.getCover()).getFileName().toString());
@@ -297,12 +302,6 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     private void assertRejectedEdit() {
         assertThrowsExactly(IllegalStateException.class, this::editMetadata);
         assertEquals(List.of(initial), store().libraryWorks());
-    }
-
-    protected final void assertThumbnailCount(int expected) throws IOException {
-        try (Stream<Path> files = Files.list(directory.resolve("thumbs"))) {
-            assertEquals(expected, files.count());
-        }
     }
 
     private String thumbnailId() {

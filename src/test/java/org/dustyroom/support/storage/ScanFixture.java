@@ -1,9 +1,11 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.library.LibraryOwnership;
 import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.models.library.ScanProgress;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.books.ImageTestFixtures;
@@ -125,9 +127,10 @@ public abstract class ScanFixture extends LanguageFixture {
     protected final void expectRedirectedRefreshSkipped() throws IOException {
         Path parent = createLibraryTree("refresh-input");
         Path chapter = parent.resolve("Standalone/issue.cbz");
-        Map<String, String> stamps = Map.of(chapter.toString(), LibraryStamp.of(chapter));
+        StoredChapter stored = new StoredChapter(chapter.toString(), chapter.toString(), null, LibraryStamp.of(chapter));
+        LibraryOwnership owners = new LibraryOwnership(List.of(stored));
         List<ScanProgress> events = new ArrayList<>();
-        new LibraryScanner().refresh(List.of(chapter.getParent()), List.of(), stamps, () -> false, event -> {
+        new LibraryScanner().refresh(List.of(chapter.getParent()), List.of(), owners, () -> false, event -> {
             if (event.getTotalFiles() >= 0 && event.getFiles() == 0) {
                 redirect(parent);
             }

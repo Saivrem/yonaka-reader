@@ -1,3 +1,6 @@
+Single spread after landscape,wide portrait portrait,false,wideOpening afterWide
+Portrait pair before landscape,portrait portrait wide,false,openingPair singleThree
+Odd portrait run starting the volume,portrait portrait portrait wide,false,openingPair singleThree singleFour
 Two portrait spreads after landscape,wide portrait portrait portrait portrait,false,wideOpening afterWide finalPair
 Pair between two landscapes,wide portrait portrait wide,false,wideOpening afterWide singleFour
 Three pairs between two landscapes,wide portrait portrait portrait portrait portrait portrait wide,false,wideOpening afterWide finalPair thirdPair singleEight

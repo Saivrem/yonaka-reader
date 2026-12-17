@@ -70,7 +70,7 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
     protected final void assertFreshStartup() throws IOException, SQLException {
         assertEquals(settings("defaults"), store().settings());
         assertTrue(store().libraryWorks().isEmpty());
-        assertTrue(store().recentBooks(12).isEmpty());
+        assertTrue(store().recentBooks(12).getBooks().isEmpty());
         assertTrue(store().book(book("reset").setSourceId(bookFile.toString()).getTarget()).isEmpty());
         assertCurrentSchema();
         try (Stream<Path> files = Files.list(directory.resolve("thumbs"))) {

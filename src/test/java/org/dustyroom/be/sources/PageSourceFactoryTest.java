@@ -18,6 +18,14 @@ class PageSourceFactoryTest extends BookFixture {
         expectContents(example, initialIndex);
     }
 
+    @ParameterizedTest(name = "Dimensions of {0}")
+    @CsvFileSource(resources = "/books/page-shapes.csv")
+    void reportsPageDimensionsBeforeLoadingPixels(String example, int width, int height) throws IOException {
+        openBook(example);
+
+        expectInitialShape(width, height);
+    }
+
     @ParameterizedTest(name = "{0} and {1}")
     @CsvFileSource(resources = "/books/compatible.csv")
     void filterAcceptsOnlyCompatibleVolumesInAMixedFolder(String first, String second) throws IOException {

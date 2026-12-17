@@ -5,9 +5,16 @@
   "title": "Renamed",
   "shelfLabel": "Renamed (Library)",
   "directLabel": "01.zip",
+  "directHeading": "Том 2",
   "replacement": "cover.png",
   "firstPage": "blue.png",
   "book": "Series",
+  "files": ["01.zip", "02.cbz", "03.zip", "04.zip", "05.zip", "06.zip", "07.cbz"],
+  "latest": ["07.cbz", "06.zip", "05.zip", "04.zip", "03.zip", "02.cbz"],
+  "groupedLabels": [
+    ["Series", "01.zip", "Series (7 chapters)"],
+    ["Series (File)", "07.cbz", "Series (File) (7 chapters)"]
+  ],
   "sources": ["Том 1/01.zip", "Том 2/01.zip"],
   "read": "Том 2/01.zip",
   "pages": ["first.png", "second.png"],

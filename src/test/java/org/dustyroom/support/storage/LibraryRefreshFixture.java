@@ -1,5 +1,6 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryImport;
@@ -7,6 +8,7 @@ import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.utils.SqliteUtils;
 
@@ -23,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.json;
@@ -50,10 +53,10 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     protected final void assertRecentSeriesWindow() {
         LibrarySource source = data.getSeries().getSources().getLast();
         String id = store().libraryWorks().getFirst().getId();
-        ChapterOwner owner = new ChapterOwner(id, data.getRenamedTitle(), source.getTitle());
+        ChapterOwner owner = new ChapterOwner(id, null, data.getRenamedTitle(), source.getTitle());
         ReadingTarget library = new ReadingTarget(source.getPath(), shelfChapter(store(), source.getPath()).getId(), null);
-        assertEquals(Map.of(directTarget(), directOwner()), store().recentOwners(1));
-        assertEquals(Map.of(library, owner, directTarget(), directOwner()), store().recentOwners(2));
+        assertEquals(Map.of(directTarget(), directOwner()), store().recentBooks(1).getOwners());
+        assertEquals(Map.of(library, owner, directTarget(), directOwner()), store().recentBooks(2).getOwners());
     }
 
     private ReadingTarget directTarget() {
@@ -62,7 +65,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
 
     private ChapterOwner directOwner() {
         String name = Path.of(data.getVisible()).getFileName().toString();
-        return new ChapterOwner(null, name, name);
+        return new ChapterOwner(null, BookMarker.read(Path.of(directTarget().getSourceId())), name, name);
     }
 
     protected final void removeSeries() {
@@ -70,7 +73,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     protected final void assertOnlyDirectHistory() {
-        assertEquals(Map.of(directTarget(), directOwner()), store().recentOwners(2));
+        assertEquals(Map.of(directTarget(), directOwner()), store().recentBooks(2).getOwners());
     }
 
     protected final void openUnregisteredLibrary() throws SQLException {
@@ -112,7 +115,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
 
     protected final void rememberSelections() {
         for (String selection : data.getSelections()) {
-            assertEquals(owners, store().rememberLibraryFolder(directory.resolve(selection)), selection);
+            assertEquals(owners, rootsByPath(store().rememberLibraryFolder(directory.resolve(selection))), selection);
         }
     }
 
@@ -191,8 +194,20 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         assertEquals(0, scalar("refresh-folder-count"));
     }
 
+    private static Map<String, String> rootsByPath(List<StoredChapter> chapters) {
+        return chapters
+                .stream()
+                .collect(Collectors.toMap(StoredChapter::getPath, StoredChapter::getRoot));
+    }
+
+    private void assertRefresh(LibraryRefresh refresh, List<Path> folders, List<String> unreadable) {
+        assertEquals(folders, refresh.getFolders());
+        assertEquals(unreadable, refresh.getUnreadable());
+        assertEquals(owners, rootsByPath(refresh.getChapters()));
+    }
+
     protected final void assertRecoveredFolders(LibraryRefresh refresh) {
-        assertEquals(new LibraryRefresh(folders(data.getRecoveredFolders()), List.of(), owners), refresh);
+        assertRefresh(refresh, folders(data.getRecoveredFolders()), List.of());
         assertEquals(visible, store().libraryWorks());
     }
 
@@ -204,7 +219,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     protected final void assertPortableFolders(LibraryRefresh refresh) throws SQLException {
         List<String> unreadable = unreadableFolders();
         Path local = directory.resolve(data.getRecoveredFolders().getFirst());
-        assertEquals(new LibraryRefresh(List.of(local), unreadable, owners), refresh);
+        assertRefresh(refresh, List.of(local), unreadable);
 
         List<String> stored = new ArrayList<>(unreadable);
         stored.add(local.toString());
@@ -212,20 +227,19 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     protected final void assertOnlyUnreadableFolders(LibraryRefresh refresh) throws SQLException {
-        assertEquals(new LibraryRefresh(List.of(), unreadableFolders(), owners), refresh);
+        assertRefresh(refresh, List.of(), unreadableFolders());
         assertRegisteredFolders(unreadableFolders());
     }
 
     protected final void assertExplicitFolders() throws SQLException {
         assertRegisteredFolders(paths(data.getFolders()));
-        LibraryRefresh expected = new LibraryRefresh(folders(data.getFolders()), List.of(), owners);
-        assertEquals(expected, store().libraryRefresh());
+        assertRefresh(store().libraryRefresh(), folders(data.getFolders()), List.of());
         assertEquals(visible, store().libraryWorks());
     }
 
     protected final void assertEmptyRefresh() throws SQLException {
         assertRegisteredFolders(List.of());
-        assertEquals(new LibraryRefresh(List.of(), List.of(), Map.of()), store().libraryRefresh());
+        assertEquals(new LibraryRefresh(List.of(), List.of(), List.of()), store().libraryRefresh());
     }
 
     private void assertRegisteredFolders(List<String> expected) throws SQLException {

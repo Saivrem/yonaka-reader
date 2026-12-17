@@ -4,6 +4,7 @@ import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.VolumeBoundary;
+import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.Named;
@@ -35,15 +36,7 @@ public abstract class NavigationFixture extends SessionFixture {
     }
 
     protected static Stream<Named<SpreadCase>> pairings() {
-        return spreadCases("/session/pairing.json");
-    }
-
-    protected static Stream<Named<SpreadCase>> landscapeTurns() {
-        return spreadCases("/session/landscape-turns.json");
-    }
-
-    private static Stream<Named<SpreadCase>> spreadCases(String resource) {
-        return Arrays.stream(json(resource, SpreadCase[].class))
+        return Arrays.stream(json("/session/pairing.json", SpreadCase[].class))
                      .map(pairing -> Named.of(pairing.getName(), pairing));
     }
 
@@ -115,12 +108,12 @@ public abstract class NavigationFixture extends SessionFixture {
 
         String sourceId = directory.resolve(volumes.getLast()).toString();
         String root = book.getOpeningRoot() == null ? null : directory.resolve(book.getOpeningRoot()).toString();
-        ReadingTarget target = view.getRecentBooks().getFirst().getState().getTarget();
-        assertEquals(new ReadingTarget(sourceId, null, root), target);
+        RecentBook card = view.getRecentBooks().getFirst();
+        assertEquals(new ReadingTarget(sourceId, null, root), card.getState().getTarget());
 
         int frames = view.frames.size();
         reader.unload();
-        reader.open(target);
+        reader.openRecent(card.getSelection());
         expectVolume(volumes.size(), "second");
         expectFrames(frames + 1);
     }
@@ -251,24 +244,5 @@ public abstract class NavigationFixture extends SessionFixture {
 
     protected void expectAnimations(int count) {
         assertEquals(count, view.animations.size(), "Animation publications");
-    }
-
-    protected void readToLandscape() {
-        if (pairing.getExpected().containsKey("single")) {
-            turnForward();
-            expectPair("single");
-        }
-        turnForward();
-        expectPair("landscape");
-    }
-
-    protected void returnToOpeningSpread() {
-        if (pairing.getExpected().containsKey("single")) {
-            turnBack();
-            expectPair("single");
-        }
-        turnBack();
-        expectPair("opening");
-        expectNoErrors();
     }
 }

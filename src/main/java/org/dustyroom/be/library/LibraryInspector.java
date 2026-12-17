@@ -25,7 +25,7 @@ public class LibraryInspector {
     public static LibrarySnapshot inspect(List<LibraryWork> works) {
         Set<String> available = new HashSet<>();
         for (LibraryWork work : works) {
-            if (!matches(work.getRoot(), work.getMarkerId())) {
+            if (!BookIdentity.readable(work)) {
                 continue;
             }
             for (LibraryChapter chapter : work.getChapters()) {
@@ -53,11 +53,6 @@ public class LibraryInspector {
             }
         }
         throw new IllegalStateException(I18n.text("errors.current_volume_no_longer_exists"));
-    }
-
-    /** Do not offer the former owner's progress after a different book occupies the same path. */
-    public static boolean matches(String root, String marker) {
-        return marker == null || LibraryPaths.localPath(root).map(BookMarker::read).filter(marker::equals).isPresent();
     }
 
     /** Resolves a candidate only after checking its stored type and all path components. */

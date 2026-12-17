@@ -12,6 +12,7 @@ import java.io.File;
 import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 class CoverImageTest extends CoverFixture {
@@ -33,6 +34,13 @@ class CoverImageTest extends CoverFixture {
         LibraryWork work = work("named-cover");
 
         expectCover(CoverImage.firstPage(work), "blue.png");
+    }
+
+    @Test
+    void firstPageCannotReadArtworkFromADifferentBookAtTheSamePath() throws IOException {
+        LibraryWork original = replacedBook();
+
+        assertNull(CoverImage.firstPage(original));
     }
 
     @Test

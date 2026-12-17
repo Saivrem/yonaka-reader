@@ -41,7 +41,7 @@ public abstract class MenuFixture extends CommandFixture {
                 return accepted;
             });
             themes = (JMenu) bar.getMenu(4).getItem(3);
-            bar.setRecentHandlers(opened::add, () -> {});
+            bar.setRecentHandlers(selection -> opened.add(selection.getTarget()), () -> {});
         });
     }
 

@@ -3,18 +3,20 @@ package org.dustyroom.be.sources;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.function.FailableFunction;
 import org.dustyroom.be.animation.gif.GifDecoder;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.io.ImageDecoder;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
+import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.book.PictureMetadata;
 import org.dustyroom.be.utils.FileUtils;
 
 import javax.imageio.stream.FileImageInputStream;
-import java.awt.image.BufferedImage;
+import javax.imageio.stream.ImageInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -72,26 +74,36 @@ final class FolderSource implements PageSource {
     }
 
     @Override
+    public PageShape shape(PageRef page) {
+        return readImage(imageFile(page), ImageDecoder::shape);
+    }
+
+    @Override
     public Picture load(PageRef page) {
         return detachedLoad(page).get();
     }
 
     @Override
     public Supplier<Picture> detachedLoad(PageRef page) {
+        File file = imageFile(page);
+        return () -> new Picture(readImage(file, ImageDecoder::read), page.getMetadata());
+    }
+
+    private File imageFile(PageRef page) {
         File imageFile = new File(page.getKey().pageId());
         if (!page.getKey().sourceId().equals(volumeRoot.getPath())) {
             throw new PageSourceException(I18n.text("image.foreignPage"), imageFile);
         }
-        return () -> readImage(imageFile, page);
+        return imageFile;
     }
 
-    private static Picture readImage(File imageFile, PageRef page) {
+    private static <T> T readImage(File imageFile, FailableFunction<ImageInputStream, T, IOException> decode) {
         try (FileImageInputStream input = new FileImageInputStream(imageFile)) {
-            BufferedImage read = ImageDecoder.read(input);
+            T read = decode.apply(input);
             if (read == null) {
                 throw new PageSourceException(I18n.text("image.corrupt", imageFile.getName()), imageFile);
             }
-            return new Picture(read, page.getMetadata());
+            return read;
         } catch (IOException e) {
             log.warn("Can't read the file {}", imageFile, e);
             throw new PageSourceException(I18n.text("image.read", imageFile.getName()), imageFile, e);

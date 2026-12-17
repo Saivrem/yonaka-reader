@@ -4,6 +4,7 @@ import lombok.Getter;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentHistory;
 import org.junit.jupiter.api.Named;
 
 import java.io.File;
@@ -31,14 +32,11 @@ public final class RecentGroupCase {
                      .map(example -> Named.of(example.getName(), example));
     }
 
-    public List<BookState> books() {
-        return chapterList(history);
-    }
-
-    public Map<ReadingTarget, ChapterOwner> owners() {
-        return owners.entrySet()
-                     .stream()
-                     .collect(Collectors.toMap(entry -> target(entry.getKey()), Map.Entry::getValue));
+    public RecentHistory recent() {
+        Map<ReadingTarget, ChapterOwner> labels = owners.entrySet()
+                .stream()
+                .collect(Collectors.toMap(entry -> target(entry.getKey()), Map.Entry::getValue));
+        return new RecentHistory(chapterList(history), labels);
     }
 
     public void expectGroups(List<List<BookState>> cards) {
@@ -64,7 +62,7 @@ public final class RecentGroupCase {
 
     private ReadingTarget target(String path) {
         ChapterOwner owner = owners.get(path);
-        String chapterId = owner != null && owner.getId() != null ? path : null;
+        String chapterId = owner != null && owner.getWorkId() != null ? path : null;
         return new ReadingTarget(new File(path).getPath(), chapterId, roots.get(path));
     }
 }

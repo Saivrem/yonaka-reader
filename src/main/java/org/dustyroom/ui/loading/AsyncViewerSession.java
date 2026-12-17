@@ -21,6 +21,7 @@ import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentSelection;
 import org.dustyroom.ui.navigation.BookMap;
 import org.dustyroom.ui.navigation.BookNavigator;
 import org.dustyroom.ui.navigation.BookProbe;
@@ -126,32 +127,31 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     public void open(File file) {
-        open(() -> BookProbe.select(file, store), null);
+        beginOpen((generation, request) -> openOnWorker(BookProbe.select(file, store), generation, request, false, null));
     }
 
     public void open(ReadingTarget target) {
-        open(() -> target, null);
+        beginOpen((generation, request) -> openOnWorker(target, generation, request, false, null));
     }
 
-    public void openBookmark(BookState state) {
-        open(() -> {
-            ReadingTarget target = state.getTarget();
-            // A bookmark already on the menu can outlive a shelf deletion and reimport.
-            if (target.getChapterId() != null && store.librarySource(target.getChapterId()).isEmpty()) {
-                boolean detached = store.bookmarks()
-                        .stream()
-                        .map(Bookmark::state)
-                        .anyMatch(saved -> saved.getChapterId() == null && saved.getSourceId().equals(target.getSourceId())
-                                && saved.getPageId().equals(state.getPageId()));
-                if (detached) {
-                    return new ReadingTarget(target.getSourceId(), null, null);
-                }
-            }
-            return target;
-        }, state);
+    public void openRecent(RecentSelection selection) {
+        openSaved(() -> BookProbe.resumeRecent(selection, store));
     }
 
-    private void open(Supplier<ReadingTarget> selection, BookState bookmark) {
+    public void openBookmark(long id) {
+        // The shelf may have moved or detached this bookmark since the menu was built.
+        openSaved(() -> store.bookmark(id)
+                .orElseThrow(() -> new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"))));
+    }
+
+    private void openSaved(Supplier<BookState> lookup) {
+        beginOpen((generation, request) -> {
+            BookState saved = lookup.get();
+            openOnWorker(saved.getTarget(), generation, request, false, saved);
+        });
+    }
+
+    private void beginOpen(WorkerCommand command) {
         if (closed.get()) {
             return;
         }
@@ -163,9 +163,7 @@ public final class AsyncViewerSession implements AutoCloseable {
                 return;
             }
             try {
-                ReadingTarget target = selection.get();
-                BookProbe.validate(target, store);
-                openOnWorker(target, targetGeneration, requestId, false, bookmark);
+                command.run(targetGeneration, requestId);
             } catch (RuntimeException error) {
                 lastSourceError = errorMessage(error);
                 postError(targetGeneration, requestId, error);
@@ -268,8 +266,7 @@ public final class AsyncViewerSession implements AutoCloseable {
                 return;
             }
             boolean opened = !target.equals(lastRememberedSource);
-            persist(() -> store.saveBook(state, opened));
-            if (opened) {
+            if (persist(() -> store.saveBook(state, opened)) && opened) {
                 lastRememberedSource = target;
                 refreshRecentBooks();
             }
@@ -418,11 +415,13 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
     }
 
-    private void persist(Runnable write) {
+    private boolean persist(Runnable write) {
         try {
             write.run();
+            return true;
         } catch (RuntimeException exception) {
             warnPersistence();
+            return false;
         }
     }
 
@@ -630,11 +629,12 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     /** Decode before committing the change. A failed or cancelled open leaves the old source usable. */
     private void openOnWorker(ReadingTarget target, long targetGeneration, long requestId,
-                              boolean startAtEnd, BookState bookmark) {
+                              boolean startAtEnd, BookState position) {
         if (!isActive(targetGeneration)) {
             return;
         }
 
+        BookProbe.validate(target, store);
         File file = new File(target.getSourceId());
         PageSource candidate = sourceFactory.apply(file);
         try {
@@ -643,9 +643,9 @@ public final class AsyncViewerSession implements AutoCloseable {
             }
             BookNavigator next = new BookNavigator(target, candidate.pages(), candidate.initialPageIndex(),
                     defaults, spreadPlanner, this::shapeOf);
-            Optional<BookState> saved = bookmark == null ? savedBook(next.getTarget()) : Optional.of(bookmark);
+            Optional<BookState> saved = position == null ? savedBook(next.getTarget()) : Optional.of(position);
             if (saved.isPresent()) {
-                next.restore(saved.get(), bookmark == null && FileUtils.isImage.test(file));
+                next.restore(saved.get(), position == null && FileUtils.isImage.test(file));
             } else if (startAtEnd) {
                 next.last();
             }
@@ -897,11 +897,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     private PageShape shapeOf(PageRef page) {
-        PageShape shape = shapes.get(page.getKey());
-        if (shape != null) {
-            return shape;
-        }
-        return PageShape.from(loadImage(page));
+        return shapes.computeIfAbsent(page.getKey(), _ -> source.shape(page));
     }
 
     private BufferedImage loadImage(PageRef page) {

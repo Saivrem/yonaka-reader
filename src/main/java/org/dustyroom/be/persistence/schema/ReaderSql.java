@@ -33,16 +33,14 @@ public class ReaderSql {
     public static final String DELETE_OPENING = "DELETE FROM file_openings WHERE source_path=? AND root=?";
     public static final String SELECT_RECENTS = """
             SELECT p.*,coalesce(c.source_path,f.source_path) AS source_id,NULLIF(f.root,'') AS opening_root,
-                   c.work_id,c.title AS chapter
+                   c.work_id,f.marker_id,c.title AS chapter,coalesce(w.title,d.title) AS title
             FROM reading_positions p JOIN recent r ON r.position_id=p.id
             LEFT JOIN file_openings f ON f.id=p.opening_id
             LEFT JOIN library_chapters c ON c.id=p.chapter_id
+            LEFT JOIN metadata w ON w.work_id=c.work_id
+            LEFT JOIN metadata d ON d.opening_id=p.opening_id
             ORDER BY p.updated_at DESC,p.id DESC LIMIT ?
             """;
-    public static final String SELECT_RECENT_OWNERS = """
-            SELECT r.source_id,r.chapter_id,r.opening_root,r.work_id,r.chapter,m.title
-            FROM (%s) r JOIN metadata m ON m.work_id=r.work_id OR m.opening_id=r.opening_id
-            """.formatted(SELECT_RECENTS);
     public static final String CLEAR_WORKS = "DELETE FROM library_works";
     public static final String CLEAR_ROOT_DIRECTORIES = "DELETE FROM root_directories";
     public static final String CLEAR_SETTINGS = "DELETE FROM settings";

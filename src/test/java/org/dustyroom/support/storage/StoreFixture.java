@@ -104,14 +104,14 @@ public abstract class StoreFixture extends BasePersistenceTest {
     protected final void assertIntact() throws IOException {
         assertSavedPreferences();
         assertSaved(progress);
-        assertEquals(List.of(progress), store().recentBooks(12));
+        assertEquals(List.of(progress), store().recentBooks(12).getBooks());
         assertBookUntouched(file);
     }
 
     protected final void assertCleared() throws IOException, SQLException {
         assertDefaultSettings();
         assertTrue(store().book(progress.getTarget()).isEmpty());
-        assertTrue(store().recentBooks(12).isEmpty());
+        assertTrue(store().recentBooks(12).getBooks().isEmpty());
         assertCurrentSchema();
         assertBookUntouched(file);
     }

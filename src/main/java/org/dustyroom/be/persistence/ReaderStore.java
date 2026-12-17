@@ -1,12 +1,12 @@
 package org.dustyroom.be.persistence;
 
 import org.dustyroom.be.library.LibraryStore;
-import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentHistory;
 
 import org.dustyroom.be.i18n.I18n;
 
@@ -43,13 +43,9 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
     /** Record a displayed frame. Only the first frame of a fresh opening triggers artwork discovery. */
     void saveBook(BookState state, boolean opened);
 
-    default List<BookState> recentBooks(int limit) {
-        return List.of();
-    }
-
-    /** Returns metadata by opening context for the same visible history window as recentBooks. */
-    default Map<ReadingTarget, ChapterOwner> recentOwners(int limit) {
-        return Map.of();
+    /** The most recent visible positions and their metadata in reading order. */
+    default RecentHistory recentBooks(int limit) {
+        return new RecentHistory(List.of(), Map.of());
     }
 
     /** Returns the saved cover for this reading context even when its volume is offline. */
@@ -62,6 +58,11 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
 
     default List<Bookmark> bookmarks() {
         return List.of();
+    }
+
+    /** Resolve the selected bookmark after possible relocation, detachment or deletion on the worker. */
+    default Optional<BookState> bookmark(long id) {
+        return Optional.empty();
     }
 
     default BookmarkWork bookmarkWork(ReadingTarget target) {

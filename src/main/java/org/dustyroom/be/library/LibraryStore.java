@@ -8,11 +8,11 @@ import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.library.StoredChapter;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -40,11 +40,11 @@ public interface LibraryStore {
 
     /**
      * Remembers an explicitly imported directory once, preserving the first selection order.
-     * Returns each stored source path mapped to its original work root.
+     * Returns the existing chapters and their owners for this scan.
      *
      * @throws IllegalStateException if saving the directory or reading the library fails
      */
-    default Map<String, String> rememberLibraryFolder(Path directory) {
+    default List<StoredChapter> rememberLibraryFolder(Path directory) {
         throw unavailable();
     }
 
@@ -57,11 +57,6 @@ public interface LibraryStore {
      */
     default LibraryRefresh libraryRefresh() {
         throw unavailable();
-    }
-
-    /** Document attributes and fingerprints from the last successful validation, keyed by absolute chapter path. */
-    default Map<String, String> libraryStamps() {
-        return Map.of();
     }
 
     /** Reconcile the marker and the prior book layout before admitting any chapters. */

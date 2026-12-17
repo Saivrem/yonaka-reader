@@ -8,7 +8,9 @@ public class LibrarySql {
     public static final String SELECT_FOLDERS = "SELECT path FROM root_directories ORDER BY id";
     public static final String SELECT_WORK_ROOTS = "SELECT root FROM library_works ORDER BY rowid";
     public static final String SELECT_OWNERS = """
-            SELECT c.source_path,w.root FROM library_chapters c JOIN library_works w ON w.id=c.work_id
+            SELECT c.source_path,w.root,w.marker_id,c.stamp
+            FROM library_chapters c JOIN library_works w ON w.id=c.work_id
+            ORDER BY w.rowid,c.rowid
             """;
     private static final String WORK = """
             SELECT w.*,m.title,m.description,m.thumbnail_id

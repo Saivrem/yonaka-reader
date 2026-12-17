@@ -2,6 +2,7 @@ package org.dustyroom.be.sources;
 
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageRef;
+import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 
 import java.io.File;
@@ -23,6 +24,9 @@ public interface PageSource extends AutoCloseable {
     default int initialPageIndex() {
         return 0;
     }
+
+    /** Inspect the dimensions used for pairing without decoding a raster. */
+    PageShape shape(PageRef page);
 
     Picture load(PageRef page);
 

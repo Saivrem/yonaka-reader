@@ -203,7 +203,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         assertEquals(List.of(expected), works, name);
         assertEquals(expected.getChapters().getLast(), works.getFirst().getResumeChapter());
         assertEquals(completed, works.getFirst().getCompleted());
-        assertEquals(List.of(), store().recentBooks(12));
+        assertEquals(List.of(), store().recentBooks(12).getBooks());
         assertSaved(progress);
     }
 
@@ -264,7 +264,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     }
 
     private void assertClearedHistoryAndIntactBook() throws IOException {
-        assertTrue(store().recentBooks(12).isEmpty());
+        assertTrue(store().recentBooks(12).getBooks().isEmpty());
         assertTrue(store().book(progress.getTarget()).isEmpty());
         assertBookUntouched(file);
     }

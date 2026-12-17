@@ -200,7 +200,6 @@ public final class ReaderUiPreview {
 
     private static RecentBook sampleBook(int index) {
         String path = index == 0 ? "/books/夜中/Chapter 03.zip" : "/books/Volume " + (index + 1) + ".zip";
-        BookState state = new BookState(path, "page-24", 24 + index, 180, true, ReadingMode.MANGA);
         List<BookState> chapters;
         if (index == 0) {
             chapters = IntStream
@@ -221,7 +220,7 @@ public final class ReaderUiPreview {
             }
             cover = ThumbnailRenderer.renderCover(page);
         }
-        return new RecentBook(state, available, cover, chapters);
+        return new RecentBook(chapters, Map.of(), false, available, cover);
     }
 
     private static void layout(Container container) {

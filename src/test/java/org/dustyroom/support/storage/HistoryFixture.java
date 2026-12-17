@@ -37,7 +37,7 @@ public abstract class HistoryFixture extends BasePersistenceTest {
             assertTrue(store().book(id).isEmpty(), id.getSourceId());
         }
         BookState expected = json("/storage/history/survivor.json", BookState.class);
-        assertEquals(List.of(expected), store().recentBooks(data.getLimit()));
+        assertEquals(List.of(expected), store().recentBooks(data.getLimit()).getBooks());
         assertSaved(expected);
         assertBookUntouched(file);
     }
@@ -51,7 +51,7 @@ public abstract class HistoryFixture extends BasePersistenceTest {
     }
 
     protected final void assertLimitedHistory() {
-        assertEquals(data.getExpected(), store().recentBooks(data.getLimit()));
+        assertEquals(data.getExpected(), store().recentBooks(data.getLimit()).getBooks());
     }
 
     protected final void updateOldest() {
@@ -60,7 +60,7 @@ public abstract class HistoryFixture extends BasePersistenceTest {
 
     protected final void assertUpdatedHistory() {
         List<BookState> expected = data.getAfterUpdate();
-        assertEquals(expected.subList(0, data.getLimit()), store().recentBooks(data.getLimit()));
-        assertEquals(expected, store().recentBooks(data.getFullLimit()));
+        assertEquals(expected.subList(0, data.getLimit()), store().recentBooks(data.getLimit()).getBooks());
+        assertEquals(expected, store().recentBooks(data.getFullLimit()).getBooks());
     }
 }

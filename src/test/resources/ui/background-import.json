@@ -28,7 +28,7 @@
   "expandedVolume": ["bonus/first.zip", "bonus/next.zip"],
   "expandedNovel": ["book.zip", "vol2/second.zip"],
   "readVolumes": ["vol1/01.zip", "vol2/02.zip"],
-  "recentCards": [["01.zip", "01.zip"], ["02.zip", "02.zip"]],
+  "recentCards": [["vol1", "01.zip"], ["vol2", "02.zip"]],
   "reports": {
     "mixed": {
       "outcome": "import.complete", "percent": 100,
@@ -79,6 +79,11 @@
       "outcome": "import.complete", "percent": 100,
       "added": 0, "known": 2, "skipped": 1, "processed": 3, "folders": 3, "totalFolders": 3, "totalFiles": 3,
       "rejections": [["more manga/title/empty.zip", "No supported pages"]]
+    },
+    "nestedMove": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 2, "skipped": 1, "processed": 3, "folders": 3, "totalFolders": 3, "totalFiles": 3,
+      "rejections": [["manga/author/title/empty.zip", "No supported pages"]]
     },
     "deferred": {
       "outcome": "import.complete", "percent": 100,

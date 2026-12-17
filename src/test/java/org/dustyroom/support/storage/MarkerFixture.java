@@ -84,6 +84,7 @@ public abstract class MarkerFixture extends BasePersistenceTest {
         assertNotNull(id);
         assertEquals(id, UUID.fromString(id).toString());
         assertEquals(DATA.getContent().replace(DATA.getId(), id), Files.readString(marker));
+        assertNull(BookMarker.create(root));
         assertEquals(id, BookMarker.ensure(root));
         assertEquals(id, BookMarker.read(root));
         assertTrue(BookMarker.isMarker(marker.getFileName().toString()));
@@ -188,7 +189,7 @@ public abstract class MarkerFixture extends BasePersistenceTest {
     protected final void hideChapter() {
         store().removeRecent(List.of(shelf.getTarget()));
         assertSaved(shelf);
-        assertEquals(List.of(), store().recentBooks(1));
+        assertEquals(List.of(), store().recentBooks(1).getBooks());
     }
 
     protected final void forgetDocument() {
@@ -282,6 +283,6 @@ public abstract class MarkerFixture extends BasePersistenceTest {
         assertUnmanaged(file);
         assertTrue(Files.notExists(folder));
         assertRepairMarkerRetained();
-        assertEquals(List.of(), store().recentBooks(1));
+        assertEquals(List.of(), store().recentBooks(1).getBooks());
     }
 }

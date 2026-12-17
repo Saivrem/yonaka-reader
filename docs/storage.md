@@ -25,8 +25,10 @@ page, page count, reading direction and spread mode for each book. Library chapt
 Direct entries use the current folder or document path together with the explicitly selected
 root, when present. The same document can have independent positions in each context.
 If a different UUID occupies a direct path, Reader skips the old position and last volume.
-Saving the first displayed page replaces that path's direct history and artwork. A failed
-open leaves the old entry intact. Without a readable marker, Reader uses the path.
+Saving the first displayed page replaces the previous book’s direct history and artwork.
+For a selected folder this covers all its volumes, including those you have yet to open
+in the new book. A failed save keeps the previous entries intact. Reader retries on the
+next displayed page. Without a readable marker, Reader uses the path.
 Opening an image explicitly takes you to that image. Page names are used
 before numeric positions, so inserting earlier pages does not shift the bookmark.
 A direct opening can fall back to the nearest remaining page number when a page is removed.
@@ -61,14 +63,18 @@ with a Reader signature. It contains no paths, titles, positions or personal det
 Reader never needs to write inside a ZIP, CBZ or PDF. Read-only books work by path.
 
 Move the marker with the book and add the new parent folder if needed. During Refresh,
-Reader matches the UUID, relative chapter paths, source types and file attributes. It reuses
+Reader checks for a known marker inside the scanned folders before grouping new paths.
+For example, moving `Series/01.cbz` together with `Series/.yonaka` into `Author/Series`
+keeps the series separate from other books under `Author`. Reader checks the UUID,
+relative chapter paths, source types and file attributes. It reuses
 the library entry when the previous path is gone under a reachable parent and the layout
 still matches. A disconnected original leaves the move pending. A copy with both locations
 available needs confirmation before it receives a fresh UUID. An unknown UUID identifies
 a new work even if the path was used before.
 
-Reader checks the size and last modification time of known archives and PDFs before
-reusing a previous validation. If either attribute changes, Reader compares the stored
+Reader checks the owner's marker, file size and last modification time before reusing
+a previous archive or PDF validation. A different UUID always triggers a fresh check.
+If the size or timestamp changes, Reader compares the stored
 fingerprint with the current one. ZIP and CBZ use the image entries’ names, sizes and
 CRC values from the archive index. PDFs use a streaming SHA-256 digest. A timestamp
 change alone updates the cache without requiring reimport. Edits that preserve both

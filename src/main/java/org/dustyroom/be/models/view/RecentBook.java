@@ -5,6 +5,8 @@ import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentSelection;
+import org.dustyroom.be.utils.FileUtils;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -14,64 +16,83 @@ import java.util.Map;
 /** Snapshot shared by the welcome view and Open Recent menu. */
 @Value
 public class RecentBook {
-    BookState state;
-    boolean available;
-    BufferedImage cover;
     List<BookState> chapters;
     Map<ReadingTarget, ChapterOwner> owners;
-    boolean alsoDirect;
+    boolean sharedPath;
+    boolean available;
+    BufferedImage cover;
 
-    public RecentBook(BookState state, boolean available, BufferedImage cover, List<BookState> chapters,
-                      Map<ReadingTarget, ChapterOwner> owners, boolean alsoDirect) {
-        this.state = state;
-        this.available = available;
-        this.cover = cover;
+    public RecentBook(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners, boolean sharedPath,
+                      boolean available, BufferedImage cover) {
         this.chapters = List.copyOf(chapters);
         this.owners = Map.copyOf(owners);
-        this.alsoDirect = alsoDirect;
+        this.sharedPath = sharedPath;
+        this.available = available;
+        this.cover = cover;
     }
 
-    public RecentBook(BookState state, boolean available, BufferedImage cover, List<BookState> chapters) {
-        this(state, available, cover, chapters, Map.of(), false);
+    public BookState getState() {
+        return chapters.getFirst();
     }
 
-    public RecentBook(BookState state, boolean available, BufferedImage cover) {
-        this(state, available, cover, List.of(state));
+    public RecentSelection getSelection() {
+        return selection(getState());
+    }
+
+    public RecentSelection selection(BookState chapter) {
+        return RecentSelection.from(chapter, owners);
+    }
+
+    /** Older chapters are checked on demand, so loading Home never probes an entire series. */
+    public boolean canSelect(BookState chapter) {
+        return available || !chapter.equals(getState());
     }
 
     public String getTitle() {
-        return formatTitle(false);
+        BookState state = getState();
+        String title = baseTitle(state);
+        if (sharedPath) {
+            String context = state.getChapterId() == null ? "ui.file" : "ui.library";
+            title += " (" + I18n.text(context) + ")";
+        }
+        return title;
+    }
+
+    public String getDetail() {
+        BookState state = getState();
+        File source = new File(state.getSourceId());
+        if (state.getChapterId() != null || state.getOpeningRoot() != null || FileUtils.isSupportedArchive(source.getName())) {
+            return chapterTitle(state);
+        }
+        File parent = source.getParentFile();
+        return parent == null ? "" : parent.getName();
     }
 
     /** A single recently read chapter has no submenu in which to show its volume. */
     public String getEntryTitle() {
-        return formatTitle(chapters.size() == 1);
+        String title = getTitle();
+        if (chapters.size() > 1) {
+            return I18n.text("recent.menuGroup", title, chapters.size());
+        }
+        String chapter = chapterTitle(getState());
+        return title.equals(chapter) ? title : title + " — " + chapter;
     }
 
-    private String formatTitle(boolean includeChapter) {
-        String title = baseTitle();
-        String label = alsoDirect ? title + " (" + I18n.text("ui.library") + ")" : title;
-        if (includeChapter) {
-            String chapter = chapterTitle(state);
-            if (!title.equals(chapter)) {
-                return label + " — " + chapter;
+    private String baseTitle(BookState state) {
+        File file = new File(state.getSourceId());
+        if (state.getChapterId() == null && state.getOpeningRoot() == null && FileUtils.isSupportedArchive(file.getName())) {
+            File parent = file.getParentFile();
+            if (parent != null && !parent.getName().isBlank()) {
+                return parent.getName();
             }
         }
-        return label;
-    }
-
-    private String baseTitle() {
         ChapterOwner owner = owners.get(state.getTarget());
-        if (owner != null && (chapters.size() == 1 || state.getChapterId() != null || state.getOpeningRoot() != null)) {
+        if (owner != null) {
             return owner.getTitle();
         }
-        File file = new File(state.getSourceId());
         if (state.getOpeningRoot() != null) {
             file = new File(state.getOpeningRoot());
-        } else if (chapters.size() > 1 && file.getParentFile() != null) {
-            file = file.getParentFile();
         }
-
         String name = file.getName();
         return name.isBlank() ? file.getPath() : name;
     }
@@ -86,6 +107,6 @@ public class RecentBook {
     }
 
     public String getProgress() {
-        return I18n.text("reading.progress", state.getPageNumber(), state.getPageCount());
+        return I18n.text("reading.progress", getState().getPageNumber(), getState().getPageCount());
     }
 }

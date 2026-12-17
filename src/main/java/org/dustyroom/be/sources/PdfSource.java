@@ -13,6 +13,7 @@ import org.apache.pdfbox.rendering.PDFRenderer;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
+import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.book.PictureMetadata;
 import org.dustyroom.be.utils.FileUtils;
@@ -78,6 +79,19 @@ final class PdfSource implements PageSource {
     }
 
     @Override
+    public PageShape shape(PageRef ref) {
+        int number = pageIndex(ref);
+        try {
+            PDRectangle bounds = bounds(document.getPage(number));
+            float scale = scale(bounds, MAX_SIDE, MAX_SIDE);
+            return new PageShape(Math.max(1, (int) (bounds.getWidth() * scale)),
+                    Math.max(1, (int) (bounds.getHeight() * scale)));
+        } catch (IOException | RuntimeException e) {
+            throw new PageSourceException(I18n.text("pdf.page", number + 1, volumeRoot.getName()), volumeRoot, e);
+        }
+    }
+
+    @Override
     public Picture load(PageRef page) {
         return load(page, MAX_SIDE, MAX_SIDE);
     }
@@ -116,21 +130,27 @@ final class PdfSource implements PageSource {
         return Integer.parseInt(page.getKey().pageId()) - 1;
     }
 
+    private static PDRectangle bounds(PDPage page) {
+        PDRectangle crop = page.getCropBox();
+        return page.getRotation() % 180 == 0 ? crop : new PDRectangle(crop.getHeight(), crop.getWidth());
+    }
+
+    private static float scale(PDRectangle bounds, int maxWidth, int maxHeight) throws IOException {
+        double width = bounds.getWidth();
+        double height = bounds.getHeight();
+        if (!(width > 0 && height > 0 && Double.isFinite(width * height))) {
+            throw new IOException("Invalid PDF page dimensions");
+        }
+        double fit = Math.min(Math.min(maxWidth, MAX_SIDE) / width, Math.min(maxHeight, MAX_SIDE) / height);
+        return (float) Math.min(4, Math.min(fit, Math.sqrt(MAX_PIXELS / (width * height))));
+    }
+
     private static Picture render(PDDocument document, File file, PageRef ref, int number, int maxWidth, int maxHeight) {
         try {
-            PDPage page = document.getPage(number);
-            PDRectangle crop = page.getCropBox();
-            boolean rotated = page.getRotation() % 180 != 0;
-            double width = rotated ? crop.getHeight() : crop.getWidth();
-            double height = rotated ? crop.getWidth() : crop.getHeight();
-            if (!(width > 0 && height > 0 && Double.isFinite(width * height))) {
-                throw new IOException("Invalid PDF page dimensions");
-            }
-            double fit = Math.min(Math.min(maxWidth, MAX_SIDE) / width, Math.min(maxHeight, MAX_SIDE) / height);
-            double scale = Math.min(4, Math.min(fit, Math.sqrt(MAX_PIXELS / (width * height))));
+            float scale = scale(bounds(document.getPage(number)), maxWidth, maxHeight);
             PDFRenderer renderer = new PDFRenderer(document);
             renderer.setSubsamplingAllowed(true);
-            return new Picture(renderer.renderImage(number, (float) scale, ImageType.RGB), ref.getMetadata());
+            return new Picture(renderer.renderImage(number, scale, ImageType.RGB), ref.getMetadata());
         } catch (IOException | RuntimeException e) {
             throw new PageSourceException(I18n.text("pdf.page", number + 1, file.getName()), file, e);
         }

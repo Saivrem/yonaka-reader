@@ -22,6 +22,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
 
             panel.showSnapshot(firstImport);
             openChapters();
+            checkUnavailableHint(false);
         });
     }
 
@@ -45,6 +46,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
 
             openChapters();
 
+            checkUnavailableHint(true);
             checkPartialSelection();
         });
     }

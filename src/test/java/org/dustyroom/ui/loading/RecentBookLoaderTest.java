@@ -20,6 +20,24 @@ class RecentBookLoaderTest extends RecentFixture {
         loader = new RecentBookLoader(store);
     }
 
+    @Test
+    void ungroupedHistoryShowsOnlyTheLatestSixFilesInReadingOrder() throws IOException {
+        readArchivesAsFiles();
+
+        List<RecentBook> cards = loader.load(false);
+
+        expectLatestFiles(cards);
+    }
+
+    @Test
+    void fileAndFolderGroupsRemainDistinctEvenWhenTheirLatestVolumesDiffer() throws IOException {
+        readArchivesAsFilesAndAsFolder();
+
+        List<RecentBook> cards = loader.load(true);
+
+        expectDistinctGroups(cards);
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/session/recent-replacements.csv")
     void aDirectFileAndTheMatchingChapterKeepSeparateProgressAndCovers(String name, boolean grouped, boolean nested)

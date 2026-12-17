@@ -3,6 +3,7 @@ package org.dustyroom.ui.support.session;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentHistory;
 import org.dustyroom.be.persistence.ReaderStore;
 
 import java.util.LinkedHashMap;
@@ -19,12 +20,13 @@ final class SessionStore implements ReaderStore {
     boolean closed;
 
     @Override
-    public List<BookState> recentBooks(int limit) {
+    public RecentHistory recentBooks(int limit) {
         assertFalse(closed, "Read history after closing store");
-        return books.values()
-                    .stream()
-                    .limit(limit)
-                    .toList();
+        List<BookState> history = books.values()
+                .stream()
+                .limit(limit)
+                .toList();
+        return new RecentHistory(history, Map.of());
     }
 
     @Override

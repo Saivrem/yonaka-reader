@@ -27,6 +27,7 @@ public final class LibraryPanel extends JPanel {
     private final JComboBox<String> filter = UiText.combo("ui.all", "ui.unread", "ui.reading", "ui.finished", "ui.unavailable");
     private final JComboBox<String> sort = UiText.combo("ui.title", "ui.last_read", "ui.date_added");
     private final JLabel status = UiText.label("library.emptyHint");
+    private final JLabel unavailableHint = UiText.label("library.unavailableHint");
     private final JLabel workCount = new JLabel();
     private final Map<String, LibraryWork> worksById = new LinkedHashMap<>();
     private final Set<String> available = new HashSet<>();
@@ -297,7 +298,7 @@ public final class LibraryPanel extends JPanel {
         JTextField path = new JTextField(work.getRoot());
         path.setEditable(false);
         heading.add(path);
-        heading.add(UiText.label("library.unavailableHint"));
+        heading.add(unavailableHint);
         body.add(heading, BorderLayout.NORTH);
         updateChapters(work);
         body.add(chapterScroll, BorderLayout.CENTER);
@@ -313,6 +314,7 @@ public final class LibraryPanel extends JPanel {
     }
 
     private void updateChapters(LibraryWork work) {
+        unavailableHint.setVisible(LibrarySnapshot.hasMissingChapters(work, available));
         JViewport viewport = chapterScroll.getViewport();
         Point position = viewport.getViewPosition();
         String selected = chapterId(chapters.getSelectedRow());

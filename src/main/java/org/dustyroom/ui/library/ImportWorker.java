@@ -72,8 +72,8 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
             LibraryScanner scanner = new LibraryScanner();
             if (report.isRefresh()) {
                 LibraryRefresh refresh = onStore(ReaderStore::libraryRefresh);
-                ownership = new LibraryOwnership(refresh.getOwners());
-                scanner.refresh(refresh.getFolders(), refresh.getUnreadable(), onStore(ReaderStore::libraryStamps),
+                ownership = new LibraryOwnership(refresh.getChapters());
+                scanner.refresh(refresh.getFolders(), refresh.getUnreadable(), ownership,
                         () -> stopping, this::accept);
             } else {
                 scanner.scan(report.getDirectory(), () -> stopping, this::accept, this::rememberFolder);

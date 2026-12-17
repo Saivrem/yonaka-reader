@@ -5,7 +5,6 @@ import org.dustyroom.be.utils.OSUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -48,17 +47,21 @@ public class BookMarker {
 
     /** Reuses an existing marker or creates one exclusively. A conflicting file is left untouched. */
     public static String ensure(Path root) {
+        String created = create(root);
+        return created == null ? read(root) : created;
+    }
+
+    /** Return only an identity issued by this call. Never adopt a marker created by a concurrent replacement. */
+    public static String create(Path root) {
         try {
             Path file = location(root);
             if (file == null || !Files.notExists(file, NOFOLLOW_LINKS)) {
-                return readFile(file);
+                return null;
             }
             String id = UUID.randomUUID().toString();
             Files.writeString(file, content(id), US_ASCII, CREATE_NEW, WRITE, NOFOLLOW_LINKS);
             hide(file);
             return id;
-        } catch (FileAlreadyExistsException concurrentCreation) {
-            return read(root);
         } catch (IOException | SecurityException | UnsupportedOperationException unavailable) {
             return null;
         }

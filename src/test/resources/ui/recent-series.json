@@ -4,8 +4,8 @@
     {"sourceId": "/shelf/Series/Том 1/01.zip", "chapterId": "chapter-1", "pageId": "p3", "pageNumber": 3, "pageCount": 8, "readingMode": "MANGA"}
   ],
   "owners": {
-    "/shelf/Series/Том 2/01.zip": {"id": "work", "title": "Renamed", "chapter": "Том 2/01.zip"},
-    "/shelf/Series/Том 1/01.zip": {"id": "work", "title": "Renamed", "chapter": "Том 1/01.zip"}
+    "/shelf/Series/Том 2/01.zip": {"workId": "work", "title": "Renamed", "chapter": "Том 2/01.zip"},
+    "/shelf/Series/Том 1/01.zip": {"workId": "work", "title": "Renamed", "chapter": "Том 1/01.zip"}
   },
   "previousTitle": "Series",
   "heading": "Renamed",

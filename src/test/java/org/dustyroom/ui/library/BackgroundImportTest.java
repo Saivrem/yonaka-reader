@@ -91,12 +91,11 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/ui/background-moves.csv")
-    void refreshRelocatesAMarkedSeriesOnlyWhenItsOldParentIsAvailable(String name, boolean connected, String report)
-            throws IOException {
+    void refreshRelocatesAMarkedSeriesOnlyWhenItsOldParentIsAvailable(
+            String name, String parent, boolean connected, String report) throws IOException {
         importFolder();
-        importEmptyFolder();
         personalizeSeries();
-        moveSeriesToSecondFolder(connected);
+        moveSeries(parent, connected);
 
         refresh();
 
@@ -147,6 +146,18 @@ class BackgroundImportTest extends BackgroundImportFixture {
         refresh();
 
         checkChangedArchive();
+    }
+
+    @Test
+    void refreshRejectsInvalidReplacementsWithThePreviousSizeAndTimestamp() throws IOException {
+        importDocuments();
+        damageDocumentsWithoutChangingAttributes();
+        replaceDocumentMarkers();
+
+        refresh();
+
+        checkReport("changedDocuments");
+        checkUnchangedDocuments();
     }
 
     @Test

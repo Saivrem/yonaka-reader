@@ -20,6 +20,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.TestResources.text;
@@ -110,6 +111,12 @@ public abstract class BasePersistenceTest {
             Object value = rows.getObject(1);
             assertFalse(rows.next(), name);
             return value;
+        }
+    }
+
+    protected final void assertThumbnailCount(int expected) throws IOException {
+        try (Stream<Path> files = Files.list(directory.resolve("thumbs"))) {
+            assertEquals(expected, files.count());
         }
     }
 

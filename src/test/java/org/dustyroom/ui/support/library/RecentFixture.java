@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 
@@ -33,13 +34,13 @@ public abstract class RecentFixture extends SwingFixture {
     final void createRecentPanel() {
         Edt.run(() -> {
             panel = new RecentBooksPanel();
-            panel.setHandlers(opened::add, removed::add);
+            panel.setHandlers(selection -> opened.add(selection.getTarget()), removed::add);
         });
     }
 
     protected void showMissingBook() {
         Edt.run(() -> {
-            panel.showBooks(List.of(new RecentBook(data.getSingle(), false, null)));
+            panel.showBooks(List.of(new RecentBook(List.of(data.getSingle()), Map.of(), false, false, null)));
             title = titleButton();
             assertFalse(title.isEnabled());
             title.doClick(0);
@@ -54,7 +55,7 @@ public abstract class RecentFixture extends SwingFixture {
     protected void replaceCoverAndOpenSameButton() {
         BufferedImage cover = new BufferedImage(20, 30, BufferedImage.TYPE_INT_RGB);
         Edt.run(() -> {
-            panel.showBooks(List.of(new RecentBook(data.getSingle(), true, cover)));
+            panel.showBooks(List.of(new RecentBook(List.of(data.getSingle()), Map.of(), false, true, cover)));
             assertSame(title, titleButton());
             assertTrue(title.isEnabled());
             title.doClick(0);
@@ -74,7 +75,7 @@ public abstract class RecentFixture extends SwingFixture {
     protected void showGroup() {
         Edt.run(() -> {
             List<BookState> chapters = data.getChapters();
-            panel.showBooks(List.of(new RecentBook(chapters.getFirst(), true, null, chapters)));
+            panel.showBooks(List.of(new RecentBook(chapters, Map.of(), false, true, null)));
         });
     }
 
@@ -102,13 +103,13 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected final void showSameFileAndFolder() {
-        Edt.run(() -> panel.showBooks(List.of(new RecentBook(data.getSingle(), true, null),
-                new RecentBook(data.getFolder(), true, null))));
+        Edt.run(() -> panel.showBooks(List.of(new RecentBook(List.of(data.getSingle()), Map.of(), true, true, null),
+                new RecentBook(List.of(data.getFolder()), Map.of(), false, true, null))));
     }
 
     protected final void checkFileAndFolderTargets() {
         Edt.run(() -> {
-            remove(data.getRemoveBook(), data.getBookTargets());
+            remove(data.getRemoveFile(), data.getBookTargets());
             titleButton(data.getFileHeading()).doClick(0);
             titleButton().doClick(0);
             assertEquals(List.of(data.getBookTargets().getFirst(), data.getFolderTarget()), opened);

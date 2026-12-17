@@ -47,10 +47,6 @@ public abstract class ProgressFixture extends SessionFixture {
         store.saveBook(data.getPositions().get(name), true);
     }
 
-    protected void openBookmark() {
-        reader.openBookmark(data.getPositions().get("bookmark"));
-    }
-
     protected void rememberFrame() {
         reader.remember(frame());
     }

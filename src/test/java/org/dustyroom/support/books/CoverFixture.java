@@ -1,5 +1,6 @@
 package org.dustyroom.support.books;
 
+import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.CoverImage;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySource;
@@ -15,6 +16,7 @@ import static org.dustyroom.support.TestResources.bytes;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class CoverFixture extends BookFixture {
     protected void expectDiscovered(String example, String root, String expected) throws IOException {
@@ -42,6 +44,14 @@ public abstract class CoverFixture extends BookFixture {
         LibrarySource source = new LibrarySource(file.toString(), file.getFileName().toString(), Files.isDirectory(file));
         LibraryChapter chapter = LibraryChapter.builder().source(source).build();
         return LibraryWork.builder().root(file.toString()).chapters(List.of(chapter)).build();
+    }
+
+    protected LibraryWork replacedBook() throws IOException {
+        LibraryWork work = work("named-cover");
+        Path root = Path.of(work.getRoot());
+        work.setMarkerId(BookMarker.ensure(root));
+        assertTrue(BookMarker.replace(root, work.getMarkerId()));
+        return work;
     }
 
     protected String archiveWithLinkedCover() throws IOException {

@@ -37,6 +37,7 @@ import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
@@ -74,7 +75,7 @@ public final class LibraryScanner {
         discover(root, roots, folders, 0, true, cancelled, progress);
         checkCancelled(cancelled);
         listedDirectory.accept(root);
-        verify(root, roots, folders, List.of(), Map.of(), cancelled, progress);
+        verify(root, roots, folders, List.of(), _ -> null, cancelled, progress);
     }
 
     /**
@@ -92,7 +93,7 @@ public final class LibraryScanner {
         if (LibraryPaths.isRegularFile(root)) {
             BookFormat format = FileUtils.bookFormat(name(root));
             if ((format != BookFormat.ARCHIVE && format != BookFormat.PDF)
-                    || rejection(root, format, Map.of(), () -> false) != null) {
+                    || rejection(root, format, null, () -> false) != null) {
                 throw new IOException(root.toString());
             }
             return source(parent, parent, root, null);
@@ -110,7 +111,7 @@ public final class LibraryScanner {
             }
         };
         discover(root, roots, folders, 0, false, () -> false, collect);
-        verify(null, roots, folders, List.of(), Map.of(), () -> false, collect);
+        verify(null, roots, folders, List.of(), _ -> null, () -> false, collect);
         if (!failed.isEmpty() || chapters.isEmpty()) {
             throw new IOException(failed.isEmpty() ? root.toString() : failed.getFirst());
         }
@@ -135,11 +136,11 @@ public final class LibraryScanner {
      */
     public void refresh(List<Path> directories, List<String> unreadable, BooleanSupplier cancelled,
                         Consumer<ScanProgress> progress) {
-        refresh(directories, unreadable, Map.of(), cancelled, progress);
+        refresh(directories, unreadable, new LibraryOwnership(List.of()), cancelled, progress);
     }
 
     /** Reuse prior verification only for readable documents whose size and modification time still match. */
-    public void refresh(List<Path> directories, List<String> unreadable, Map<String, String> stamps,
+    public void refresh(List<Path> directories, List<String> unreadable, LibraryOwnership ownership,
                         BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
         checkCancelled(cancelled);
         Set<Path> roots = directories
@@ -162,7 +163,7 @@ public final class LibraryScanner {
                 progress.accept(new ScanProgress(root.toString(), folders.size(), -1, found, -1, null, 0, "scan.failedFolder"));
             }
         }
-        verify(null, roots, folders, unreadable, stamps, cancelled, progress);
+        verify(null, roots, folders, unreadable, ownership::stamp, cancelled, progress);
     }
 
     private static Path refreshRoot(Path directory, BooleanSupplier cancelled) {
@@ -176,7 +177,7 @@ public final class LibraryScanner {
     }
 
     private static void verify(Path selected, Set<Path> roots, Map<Path, List<Path>> folders,
-                               List<String> unreadable, Map<String, String> stamps,
+                               List<String> unreadable, Function<Path, String> stamps,
                                BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
         excludeArtwork(folders, cancelled);
         int total = folders.values()
@@ -219,15 +220,16 @@ public final class LibraryScanner {
                 checkCancelled(cancelled);
 
                 BookFormat format = formats.get(index);
+                String cached = format == BookFormat.ARCHIVE || format == BookFormat.PDF ? stamps.apply(file) : null;
                 String reason = mixed && format != BookFormat.UNKNOWN
-                        ? "scan.mixedFormats" : rejection(file, format, stamps, cancelled);
+                        ? "scan.mixedFormats" : rejection(file, format, cached, cancelled);
                 checkCancelled(cancelled);
                 LibraryImport accepted = null;
                 if (reason == null) {
                     if (format == BookFormat.IMAGE) {
                         images++;
                     } else {
-                        accepted = source(root, folder, file, stamps.get(file.toString()));
+                        accepted = source(root, folder, file, cached);
                     }
                 }
                 files++;
@@ -385,15 +387,12 @@ public final class LibraryScanner {
         return new LibraryImport(work.toString(), name(work), List.of(chapter));
     }
 
-    private static String rejection(Path file, BookFormat format, Map<String, String> stamps, BooleanSupplier cancelled) {
+    private static String rejection(Path file, BookFormat format, String saved, BooleanSupplier cancelled) {
         if (!LibraryPaths.isRegularFile(file) || !Files.isReadable(file)) {
             return "scan.unreadable";
         }
-        if (format == BookFormat.ARCHIVE || format == BookFormat.PDF) {
-            String saved = stamps.get(file.toString());
-            if (LibraryStamp.isCurrent(file, saved)) {
-                return null;
-            }
+        if (LibraryStamp.isCurrent(file, saved)) {
+            return null;
         }
         try {
             return switch (format) {

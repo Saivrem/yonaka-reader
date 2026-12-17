@@ -9,6 +9,7 @@ import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.persistence.schema.LibrarySql;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.sources.PageSourceFactory;
@@ -111,7 +112,7 @@ final class LibraryRebuild {
     }
 
     private Map<Path, LibrarySource> candidates(LibraryImport verified) throws SQLException, IOException {
-        Map<String, String> owners = new HashMap<>();
+        List<StoredChapter> owners = new ArrayList<>();
         try (Statement sql = connection.createStatement()) {
             SqliteLibraryStore.readOwners(sql, owners);
         }

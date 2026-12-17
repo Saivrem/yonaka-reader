@@ -4,16 +4,18 @@ import lombok.RequiredArgsConstructor;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentHistory;
+import org.dustyroom.be.models.state.RecentSelection;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.ui.navigation.BookProbe;
 
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /** Filesystem checks and decoding belong on a worker, never on Swing's EDT. */
 @RequiredArgsConstructor
@@ -22,48 +24,51 @@ final class RecentBookLoader {
     private final ReaderStore store;
 
     List<RecentBook> load(boolean grouped) {
-        List<BookState> history = store.recentBooks(HISTORY_LIMIT);
-        if (history.isEmpty()) {
-            return List.of();
+        RecentHistory history = store.recentBooks(grouped ? HISTORY_LIMIT : RecentGroups.MAX_CARDS);
+        List<List<BookState>> groups = RecentGroups.select(history, grouped);
+        Set<String> direct = new HashSet<>();
+        Set<String> folders = new HashSet<>();
+        for (List<BookState> group : groups) {
+            for (BookState state : group) {
+                if (state.getChapterId() == null) {
+                    direct.add(state.getSourceId());
+                    if (state.getOpeningRoot() != null) {
+                        folders.add(state.getSourceId());
+                    }
+                }
+            }
         }
-
-        Map<ReadingTarget, ChapterOwner> owners = store.recentOwners(HISTORY_LIMIT);
-        List<List<BookState>> groups = RecentGroups.select(history, grouped, owners);
-        Set<String> directPaths = groups
-                .stream()
-                .flatMap(List::stream)
-                .filter(state -> state.getChapterId() == null)
-                .map(BookState::getSourceId)
-                .collect(Collectors.toSet());
         return groups
                 .stream()
-                .map(chapters -> inspectGroup(chapters, owners, directPaths))
+                .map(chapters -> inspectGroup(chapters, history.getOwners(), direct, folders))
                 .toList();
     }
 
     private RecentBook inspectGroup(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners,
-                                    Set<String> directPaths) {
+                                    Set<String> direct, Set<String> folders) {
         Map<ReadingTarget, ChapterOwner> labels = new HashMap<>();
-        boolean alsoDirect = false;
+        boolean shared = false;
         for (BookState chapter : chapters) {
             ReadingTarget target = chapter.getTarget();
             ChapterOwner owner = owners.get(target);
             if (owner != null) {
                 labels.put(target, owner);
             }
-            if (target.getChapterId() != null && directPaths.contains(target.getSourceId())) {
-                alsoDirect = true;
+            if (target.getChapterId() != null) {
+                shared |= direct.contains(target.getSourceId());
+            } else if (target.getOpeningRoot() == null) {
+                shared |= folders.contains(target.getSourceId());
             }
         }
-        BookState latest = chapters.getFirst();
-        return new RecentBook(latest, BookProbe.isAvailable(latest.getTarget(), store), null, chapters, labels, alsoDirect);
+        RecentSelection latest = RecentSelection.from(chapters.getFirst(), labels);
+        boolean available = BookProbe.isAvailable(latest, store);
+        return new RecentBook(chapters, labels, shared, available, null);
     }
 
     RecentBook cover(RecentBook book) {
-        BookState state = book.getState();
-        ReadingTarget target = state.getTarget();
-        BufferedImage image = store.recentCover(target);
-        boolean available = book.isAvailable() && BookProbe.isAvailable(target, store);
-        return new RecentBook(state, available, image, book.getChapters(), book.getOwners(), book.isAlsoDirect());
+        RecentSelection latest = book.getSelection();
+        BufferedImage image = store.recentCover(latest.getTarget());
+        boolean available = book.isAvailable() && BookProbe.isAvailable(latest, store);
+        return new RecentBook(book.getChapters(), book.getOwners(), book.isSharedPath(), available, image);
     }
 }

@@ -12,6 +12,7 @@ import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentSelection;
 import org.dustyroom.be.models.state.ThemeMode;
 import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.be.models.view.RecentBook;
@@ -126,9 +127,9 @@ public class ViewerController implements SettingsHost, ViewerView {
             saveSettings();
             refreshControls();
         });
-        readerSurface.setRecentHandlers(this::openTarget, session::removeRecentBooks);
+        readerSurface.setRecentHandlers(this::openRecent, session::removeRecentBooks);
         if (menuBar instanceof MenuBar menu) {
-            menu.setRecentHandlers(this::openTarget, session::refreshRecentBooks);
+            menu.setRecentHandlers(this::openRecent, session::refreshRecentBooks);
             session.refreshBookmarks();
         }
         readerSurface.setRecentGrouping(groupRecentByFolder, grouped -> {
@@ -231,6 +232,11 @@ public class ViewerController implements SettingsHost, ViewerView {
         session.open(file);
     }
 
+    private void openRecent(RecentSelection selection) {
+        imageComponent.setAnimationPaused(true);
+        session.openRecent(selection);
+    }
+
     private void openTarget(ReadingTarget target) {
         imageComponent.setAnimationPaused(true);
         session.open(target);
@@ -325,7 +331,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         if (menuBar instanceof MenuBar menu) {
             menu.showBookmarks(entries, bookmark -> {
                 imageComponent.setAnimationPaused(true);
-                session.openBookmark(bookmark.state());
+                session.openBookmark(bookmark.id());
             });
         }
         if (bookmarkPanel != null) {
