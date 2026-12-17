@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.sql.SQLException;
 
+import static org.dustyroom.support.storage.CommitCleanupConnection.failAfterCommit;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 class MarkerStoreTest extends MarkerFixture {
@@ -82,6 +83,28 @@ class MarkerStoreTest extends MarkerFixture {
         assertOriginalCopyIdentity();
         confirmCopyAndRemoveShelfEntry();
 
+        assertNewDirectIdentity();
+    }
+
+    @Test
+    void aCommittedCopyKeepsItsNewMarkerWhenRestoringAutoCommitFails() throws IOException, SQLException {
+        readCopiedDocument();
+
+        failAfterCommit(database, connection -> new MarkerStore(connection).assignCopy(file, originalMarkerId()));
+
+        reopen();
+        assertNewDirectIdentity();
+    }
+
+    @Test
+    void aRenewedMarkerSurvivesFailureAfterCommit() throws IOException, SQLException {
+        writeKnownMarker();
+        openDirect();
+        loseMarker();
+
+        failAfterCommit(database, connection -> new MarkerStore(connection).attach(direct.getTarget()));
+
+        reopen();
         assertNewDirectIdentity();
     }
 

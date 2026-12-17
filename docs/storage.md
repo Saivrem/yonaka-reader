@@ -80,6 +80,8 @@ the library entry when the previous path is gone under a reachable parent and th
 still matches. A disconnected original leaves the move pending. A copy with both locations
 available needs confirmation before it receives a fresh UUID. If writing the new UUID
 to SQLite fails, Reader restores the copy’s old marker if it still owns the change.
+Once SQLite commits, the new UUID stays in the database and on disk even if
+Reader cannot restore the connection’s auto-commit mode.
 An unknown UUID identifies
 a new work even if the path was used before.
 

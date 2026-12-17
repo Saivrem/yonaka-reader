@@ -54,7 +54,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     private String workId;
     private String chapterId;
     private String title;
-    private LibraryWork initial;
+    protected LibraryWork initial;
     private Path unrelated;
     private Path outside;
     private BookState replaced;
@@ -101,13 +101,41 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         positions.get("folder").setTarget(direct.withOpeningRoot(root.toString()));
     }
 
-    protected final void saveAllPositions() throws SQLException {
+    private Map<String, BookState> openingPositions() {
         Map<String, BookState> input = archive().getPositions();
         resolvePositions(input);
+        return input;
+    }
+
+    protected final void saveAllPositions() throws SQLException {
+        Map<String, BookState> input = openingPositions();
         for (String opening : OPENINGS) {
             saveOpening(input.get(opening));
         }
         execute("set-chapter-time", data.getEdited().getLastRead(), chapterId);
+    }
+
+    protected final void hideChapterAfterDirectRead() throws SQLException {
+        Map<String, BookState> input = openingPositions();
+        BookState chapter = input.get("shelf").setPageId(data.getPages()[0]).setPageNumber(1);
+        saveOpening(chapter);
+        saveOpening(input.get("file"));
+        execute("set-chapter-time", 1, chapterId);
+        execute("set-timestamp", 2, file.toString());
+
+        removeRecent(List.of(chapter.getTarget()));
+        assertRecent(List.of("file"), 12);
+        assertSaved(chapter);
+    }
+
+    protected final void resumeChapter() {
+        saveOpening(openingPositions().get("shelf"));
+    }
+
+    protected final void assertRestoredHistory() throws SQLException {
+        List<String> restored = List.of("shelf", "file");
+        assertRecent(restored, 12);
+        assertPositions(restored);
     }
 
     protected final void assertIndependentPositions() throws SQLException {
@@ -252,11 +280,19 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     }
 
     protected final void removeAndRediscoverCover() throws IOException {
-        String originalId = thumbnailId();
+        String originalId = initial.getThumbnailId();
         Files.delete(thumbnailPath(originalId));
         assertNull(store().thumbnail(originalId));
         store().importWorks(List.of(data.getSelection()));
-        assertNotEquals(originalId, thumbnailId());
+        assertRegeneratedCover();
+    }
+
+    protected final void emptyShelfCover() throws IOException {
+        Files.write(thumbnailPath(initial.getThumbnailId()), new byte[0]);
+    }
+
+    protected final void assertRegeneratedCover() throws IOException {
+        assertNotEquals(initial.getThumbnailId(), thumbnailId());
         expectCover(store().thumbnail(thumbnailId()), data.getFirstPage());
         assertThumbnailCount(1);
     }

@@ -164,7 +164,7 @@ public final class SqliteReaderStore implements ReaderStore {
                 throw new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"));
             }
             MarkerStore markers = new MarkerStore(connection);
-            thumbnails.removeWithOwners(removed -> {
+            thumbnails.removeWithOwners(markers, removed -> {
                 if (direct && opened && marker != null) {
                     markers.discardReplaced(target, marker, removed);
                 }
@@ -346,7 +346,7 @@ public final class SqliteReaderStore implements ReaderStore {
     public void removeRecent(List<BookSelection> selections) {
         MarkerStore markers = new MarkerStore(connection);
         try {
-            thumbnails.removeWithOwners(removed -> {
+            thumbnails.removeWithOwners(markers, removed -> {
                 for (BookSelection selection : selections) {
                     ReadingTarget target = selection.getTarget();
                     if (target.getChapterId() != null) {
@@ -356,7 +356,6 @@ public final class SqliteReaderStore implements ReaderStore {
                     }
                 }
             });
-            markers.release();
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -374,9 +373,10 @@ public final class SqliteReaderStore implements ReaderStore {
                     sql.executeUpdate(ReaderSql.CLEAR_SETTINGS);
                     sql.executeUpdate(ReaderSql.CLEAR_OPENINGS);
                 }
+            }, SqliteUtils.NO_ACTION, () -> {
+                markers.release();
+                thumbnails.clean();
             });
-            markers.release();
-            thumbnails.clean();
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -434,20 +434,25 @@ public final class SqliteReaderStore implements ReaderStore {
     @Override
     public LibraryImportResult importWorks(List<LibraryImport> selections) {
         LibraryImportResult result = library.importWorks(selections);
-        result.getWorks().forEach(thumbnails::ensure);
-        return result;
+        try {
+            for (LibraryWork work : result.getWorks()) {
+                thumbnails.ensure(work);
+            }
+            return result;
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
     }
 
     @Override
     public void removeLibrary(String id) {
         MarkerStore markers = new MarkerStore(connection);
         try {
-            thumbnails.removeWithOwners(removed -> {
+            thumbnails.removeWithOwners(markers, removed -> {
                 markers.collectWork(id);
                 removed.add(thumbnails.forWork(id));
                 library.removeLibrary(id);
             });
-            markers.release();
         } catch (SQLException exception) {
             throw failure(exception);
         }

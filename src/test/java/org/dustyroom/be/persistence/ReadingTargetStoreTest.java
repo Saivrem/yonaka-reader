@@ -12,6 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.sql.SQLException;
 
+import static org.dustyroom.support.storage.CommitCleanupConnection.failAfterCommit;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 class ReadingTargetStoreTest extends ReadingTargetFixture {
@@ -22,6 +23,16 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
         reopen();
 
         assertIndependentPositions();
+    }
+
+    @Test
+    void resumingAHiddenChapterRestoresItAheadOfTheSameArchiveOpenedDirectly() throws SQLException {
+        hideChapterAfterDirectRead();
+
+        resumeChapter();
+        reopen();
+
+        assertRestoredHistory();
     }
 
     @Test
@@ -77,6 +88,16 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
         loseDirectCover(condition);
 
         reopenDirectCover();
+    }
+
+    @Test
+    void aCommittedCoverReplacesTheEmptyFileAndReportsAConnectionFailure() throws IOException, SQLException {
+        emptyShelfCover();
+
+        failAfterCommit(database, connection ->
+                new ThumbnailStore(connection, new ThumbnailFiles(database)).ensure(initial));
+
+        assertRegeneratedCover();
     }
 
     @Test

@@ -55,7 +55,7 @@ final class ThumbnailStore {
         }
     }
 
-    void ensure(LibraryWork work) {
+    void ensure(LibraryWork work) throws SQLException {
         String id = generate(work.getThumbnailId(), () -> CoverImage.discover(work),
                 MetadataSql.SET_WORK_COVER, work.getId());
         work.setThumbnailId(id);
@@ -66,7 +66,8 @@ final class ThumbnailStore {
                 MetadataSql.SET_FILE_COVER, target.getSourceId(), target.getOpeningRoot());
     }
 
-    private String generate(String previous, Supplier<BufferedImage> discover, String query, Object... keys) {
+    private String generate(String previous, Supplier<BufferedImage> discover, String query, Object... keys)
+            throws SQLException {
         if (!files.needsGeneration(previous)) {
             return previous;
         }
@@ -77,10 +78,12 @@ final class ThumbnailStore {
 
         String id = UUID.randomUUID().toString();
         try {
-            save(id, image, query, ArrayUtils.addAll(new Object[]{id, previous}, keys));
-            files.remove(previous);
+            save(id, previous, image, query, ArrayUtils.addAll(new Object[]{id, previous}, keys));
             return id;
         } catch (SQLException failure) {
+            if (connection.isClosed()) {
+                throw failure;
+            }
             // The book or position has already committed. A later import/open can retry.
             LOG.log(System.Logger.Level.WARNING, "Cannot save generated thumbnail", failure);
             return previous;
@@ -95,11 +98,11 @@ final class ThumbnailStore {
         }
         String previous = forWork(work);
         String id = UUID.randomUUID().toString();
-        save(id, replacement, MetadataSql.EDIT_WITH_COVER, title, description, id, work, previous);
-        files.remove(previous);
+        save(id, previous, replacement, MetadataSql.EDIT_WITH_COVER, title, description, id, work, previous);
     }
 
-    private void save(String id, BufferedImage image, String update, Object... parameters) throws SQLException {
+    private void save(String id, String previous, BufferedImage image, String update, Object... parameters)
+            throws SQLException {
         // Finish decoding and compression before reserving the database writer.
         byte[] png;
         try {
@@ -116,14 +119,16 @@ final class ThumbnailStore {
             } catch (IOException failure) {
                 throw new SQLException("Cannot write thumbnail " + id, failure);
             }
-        });
+        }, SqliteUtils.NO_ACTION, () -> files.remove(previous));
     }
 
     /** Read the UUIDs and delete their owners together. Release files only after commit. */
-    void removeWithOwners(FailableConsumer<List<String>, SQLException> delete) throws SQLException {
+    void removeWithOwners(MarkerStore markers, FailableConsumer<List<String>, SQLException> delete) throws SQLException {
         List<String> removed = new ArrayList<>();
-        SqliteUtils.inTransaction(connection, () -> delete.accept(removed));
-        removed.forEach(files::remove);
+        SqliteUtils.inTransaction(connection, () -> delete.accept(removed), SqliteUtils.NO_ACTION, () -> {
+            markers.release();
+            removed.forEach(files::remove);
+        });
     }
 
     void clean() throws SQLException {

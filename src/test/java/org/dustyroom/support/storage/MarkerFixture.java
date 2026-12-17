@@ -36,11 +36,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 public abstract class MarkerFixture extends BasePersistenceTest {
     private static final MarkerData DATA = json("/storage/markers/book.json", MarkerData.class);
     private Path folder;
-    private Path file;
+    protected Path file;
     private Path fileMarker;
     private Path folderMarker;
     private Path offline;
-    private BookState direct;
+    protected BookState direct;
     private BookState shelf;
     private BookState inFolder;
     private LibraryWork work;
@@ -79,6 +79,10 @@ public abstract class MarkerFixture extends BasePersistenceTest {
 
     protected final void writeKnownMarker() throws IOException {
         Files.writeString(fileMarker, DATA.getContent());
+    }
+
+    protected static String originalMarkerId() {
+        return DATA.getId();
     }
 
     protected final void assertSeparateMarkers() throws IOException {
@@ -189,6 +193,7 @@ public abstract class MarkerFixture extends BasePersistenceTest {
         assertNotNull(id);
         assertNotEquals(DATA.getId(), id);
         assertEquals(id, scalar("direct-marker"));
+        assertSaved(direct);
     }
 
     protected final void importAndRead() {

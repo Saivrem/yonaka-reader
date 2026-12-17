@@ -17,7 +17,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.SQLTransactionRollbackException;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -84,23 +83,20 @@ final class MarkerStore {
         if (marker == null && previous == null) {
             return null;
         }
-        try {
-            SqliteUtils.inTransaction(connection, () -> {
-                if (work != null) {
-                    bindWork(work, root, previous, marker);
-                }
-                if (marker != null) {
-                    String prior = observed == null && previous == null ? previousMarker(root) : previous;
-                    renew(root, prior, marker);
-                }
-            });
-            return marker;
-        } catch (SQLException | RuntimeException failure) {
+        SqliteUtils.inTransaction(connection, () -> {
+            if (work != null) {
+                bindWork(work, root, previous, marker);
+            }
+            if (marker != null) {
+                String prior = observed == null && previous == null ? previousMarker(root) : previous;
+                renew(root, prior, marker);
+            }
+        }, () -> {
             if (observed == null && marker != null) {
                 BookMarker.remove(root, marker);
             }
-            throw failure;
-        }
+        }, SqliteUtils.NO_ACTION);
+        return marker;
     }
 
     private void bindWork(String id, Path root, String previous, String marker) throws SQLException {
@@ -210,19 +206,21 @@ final class MarkerStore {
         }
         UUID replacement = UUID.randomUUID();
         String next = replacement.toString();
+        SQLException refused = new SQLException("Copy marker changed or cannot be replaced");
         try {
             SqliteUtils.inTransaction(connection, () -> {
                 renew(root, expected, next);
                 if (!BookMarker.replace(root, expected, replacement)) {
-                    throw new SQLTransactionRollbackException("Copy marker changed or cannot be replaced");
+                    throw refused;
                 }
-            });
+            }, () -> {
+                if (next.equals(BookMarker.read(root)) && !BookMarker.replace(root, next, UUID.fromString(expected))) {
+                    throw new IOException("Cannot restore the original copy marker");
+                }
+            }, SqliteUtils.NO_ACTION);
             return true;
-        } catch (SQLException | RuntimeException | Error failure) {
-            if (next.equals(BookMarker.read(root)) && !BookMarker.replace(root, next, UUID.fromString(expected))) {
-                failure.addSuppressed(new IOException("Cannot restore the original copy marker"));
-            }
-            if (failure instanceof SQLTransactionRollbackException && failure.getSuppressed().length == 0) {
+        } catch (SQLException failure) {
+            if (failure == refused && failure.getSuppressed().length == 0) {
                 return false;
             }
             throw failure;

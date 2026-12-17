@@ -11,11 +11,42 @@ import java.sql.SQLException;
 
 @UtilityClass
 public class SqliteUtils {
+    public static final FailableRunnable<SQLException> NO_ACTION = () -> {};
+
     public static Connection connect(Path database) throws SQLException {
         return DriverManager.getConnection("jdbc:sqlite:" + database);
     }
 
     public static void inTransaction(Connection connection, FailableRunnable<SQLException> operation) throws SQLException {
+        inTransaction(connection, operation, NO_ACTION, NO_ACTION);
+    }
+
+    /**
+     * Undo staged changes if starting, running or committing the transaction fails.
+     * Once commit returns, run only the committed cleanup, even if restoring auto-commit fails.
+     * Close an unusable connection and suppress secondary cleanup errors on the original failure.
+     */
+    public static void inTransaction(Connection connection, FailableRunnable<SQLException> operation,
+                                     FailableRunnable<? extends Exception> onRollback,
+                                     FailableRunnable<SQLException> afterCommit) throws SQLException {
+        try {
+            commit(connection, operation);
+        } catch (SQLException | RuntimeException | Error failure) {
+            runSuppressed(onRollback, failure);
+            throw failure;
+        }
+
+        try {
+            connection.setAutoCommit(true);
+        } catch (SQLException | RuntimeException | Error failure) {
+            runSuppressed(afterCommit, failure);
+            runSuppressed(connection::close, failure);
+            throw failure;
+        }
+        afterCommit.run();
+    }
+
+    private static void commit(Connection connection, FailableRunnable<SQLException> operation) throws SQLException {
         if (!connection.getAutoCommit()) {
             throw new SQLException("Connection already has an active transaction");
         }
@@ -27,17 +58,20 @@ public class SqliteUtils {
             try {
                 connection.rollback();
                 connection.setAutoCommit(true);
-            } catch (SQLException cleanupFailure) {
+            } catch (SQLException | RuntimeException | Error cleanupFailure) {
                 failure.addSuppressed(cleanupFailure);
-                try {
-                    connection.close();
-                } catch (SQLException closeFailure) {
-                    failure.addSuppressed(closeFailure);
-                }
+                runSuppressed(connection::close, failure);
             }
             throw failure;
         }
-        connection.setAutoCommit(true);
+    }
+
+    private static void runSuppressed(FailableRunnable<? extends Exception> action, Throwable failure) {
+        try {
+            action.run();
+        } catch (Exception | Error cleanupFailure) {
+            failure.addSuppressed(cleanupFailure);
+        }
     }
 
     public static PreparedStatement prepare(Connection connection, String query, Object... values) throws SQLException {

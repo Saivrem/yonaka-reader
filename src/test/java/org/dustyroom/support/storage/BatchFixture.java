@@ -9,7 +9,10 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 import static org.dustyroom.support.TestResources.text;
+import static org.dustyroom.support.storage.CommitCleanupConnection.failAfterCommit;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class BatchFixture extends BasePersistenceTest {
     private Connection connection;
@@ -20,11 +23,11 @@ public abstract class BatchFixture extends BasePersistenceTest {
     protected final void prepareBatch() throws SQLException {
         execute("create-sample");
         value = text("/storage/sql/batch.txt").stripTrailing();
-        connection = SqliteUtils.connect(database);
-        insert = connection.prepareStatement(sql("insert-sample"));
     }
 
     protected final void addCompleteRow() throws SQLException {
+        connection = SqliteUtils.connect(database);
+        insert = connection.prepareStatement(sql("insert-sample"));
         SqliteUtils.addBatch(insert, value);
     }
 
@@ -34,6 +37,18 @@ public abstract class BatchFixture extends BasePersistenceTest {
 
     protected final void saveBatch() throws SQLException {
         insert.executeBatch();
+    }
+
+    protected final void commitWithFailingCleanup() throws SQLException {
+        SQLException cleanup = new SQLException("Committed cleanup failed");
+        SQLException failure = failAfterCommit(database, writer -> SqliteUtils.inTransaction(writer,
+                () -> SqliteUtils.update(writer, sql("insert-sample"), value),
+                () -> fail("Cannot undo a committed row"),
+                () -> {
+                    throw cleanup;
+                }));
+
+        assertArrayEquals(new Throwable[]{cleanup}, failure.getSuppressed());
     }
 
     protected final void assertOnlyCompleteRowStored() throws SQLException {
