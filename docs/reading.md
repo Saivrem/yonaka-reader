@@ -190,9 +190,9 @@ It checks the selected folder and two levels below it, skips symbolic links and 
   the dialog is open, the same dialog shows the result for three seconds before Reader quits.
   You can still cancel during that time. A failed scan never triggers automatic exit.
 - One import runs at a time. **Add folder…** during an import opens the current report.
-  Repeating a scan later adds new chapters. Previously imported paths keep their original owner,
-  title and reading state, even when found from another root. Skipped files do not delete
-  existing entries.
+  A later scan can add new books. New chapters in an existing book require confirmation,
+  including chapters left over from a stopped import. Previously imported paths keep their
+  original owner when found from another root. Skipped files do not delete existing entries.
 
 Library and Recently read use the same card layout. In the library, click the cover or title
 to view chapters and their saved positions. **Continue reading** opens
@@ -211,9 +211,9 @@ chapter, even if another image in the book is named `cover`.
 Choose **Save** to apply your edits or **Cancel** to discard them. Refresh keeps manual edits.
 
 **Remove from library** asks for confirmation. **Cancel** is selected by default.
-Confirming deletes the title, description, thumbnail, library history, saved positions
-and completion marks for every chapter of the book. Your files, named bookmarks and
-progress from direct openings stay intact. A bookmark from the removed book opens its file directly.
+Confirming deletes the title, description, thumbnail, library history, saved positions,
+completion marks and bookmarks for every chapter of the book. Your files and any
+progress and bookmarks from opening the same files directly stay intact.
 
 If you remove a book during a scan, it stays off the shelf for the rest of that scan.
 A later **Refresh** or **Add folder…** can add it again as a new, unread book.
@@ -244,8 +244,8 @@ capitalization preserve reading data if the original path still resolves to the 
 - **Unavailable** means Reader cannot reach the book. Its card stays on the shelf with its
   metadata and reading history. Reconnect the drive and refresh, or add the new parent folder
   after a [move](storage.md#book-identity).
-- **Reimport required** means Reader found a change to a known chapter or its layout. New
-  chapters alone are added automatically. Click the card or **Reimport** to review the warning.
+- **Reimport required** means Reader found an added, removed or changed chapter.
+  Click the card or **Reimport** to review the warning.
   **Cancel** is selected by default. An unreadable or incomplete scan leaves the original data intact.
 - Confirming **Reimport** rebuilds the chapter list and keeps the title, description and cover.
   Reader checks saved positions and bookmarks by chapter and page key. If all are still present,

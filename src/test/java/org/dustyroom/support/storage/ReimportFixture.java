@@ -9,6 +9,8 @@ import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.Bookmark;
+import org.dustyroom.be.models.state.BookmarkWork;
+import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.BeforeEach;
 
@@ -23,6 +25,7 @@ import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class ReimportFixture extends ReadingTargetFixture {
@@ -42,7 +45,8 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         archive = Path.of(chapter.getSource().getPath());
         ImageTestFixtures.writeZip(root.resolve(change.getExtra()), change.getExtraPages());
         LibraryImport expanded = scan(root);
-        ShelfFixture.importScanned(store(), expanded);
+        assertEquals(LibraryMatch.BROKEN, store().matchLibrary(expanded));
+        store().reimportLibrary(current().getId());
         LibraryChapter next = current().getChapters().getLast();
         assertNotEquals(chapter.getId(), next.getId());
         store().finishChapter(next.getId(), true);
@@ -114,6 +118,26 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         store().reimportLibrary(work.getId());
     }
 
+    protected final void confirmFromAnotherReader() {
+        try (SqliteReaderStore other = openStore()) {
+            other.reimportLibrary(work.getId());
+        }
+    }
+
+    protected final void rejectStaleChapterWrites() {
+        for (LibraryChapter chapter : work.getChapters()) {
+            Bookmark before = saved
+                    .stream()
+                    .filter(mark -> chapter.getTarget().equals(mark.getState().getTarget()))
+                    .findFirst()
+                    .orElseThrow();
+            BookState stale = before.getState();
+            BookmarkWork group = new BookmarkWork(before.getWorkPath(), before.getWorkTitle(), chapter.getSource().getTitle());
+            assertThrowsExactly(IllegalStateException.class, () -> store().saveBook(stale, null, false));
+            assertThrowsExactly(IllegalStateException.class, () -> saveBookmark(before.getName(), group, stale));
+        }
+    }
+
     protected final void reimportAndReload(ReadingSession session) {
         session.reimport(work.getId(), directBookmarks());
     }
@@ -135,7 +159,11 @@ public abstract class ReimportFixture extends ReadingTargetFixture {
         for (LibraryChapter chapter : result.getChapters()) {
             assertTrue(store().book(chapter.getTarget()).isEmpty());
         }
-        assertEquals(recent.stream().filter(state -> state.getTarget().getChapterId() == null).toList(), store().recentBooks(20).getBooks());
+        List<BookState> direct = recent
+                .stream()
+                .filter(state -> state.getTarget().getChapterId() == null)
+                .toList();
+        assertEquals(direct, store().recentBooks(20).getBooks());
         assertEquals(directBookmarks(), store().bookmarks());
     }
 

@@ -37,7 +37,8 @@ class ReimportTest extends ReimportFixture {
     void oneMissingReferenceResetsAllChaptersButKeepsDirectReads(String lost) throws IOException, SQLException {
         changePages(lost);
 
-        confirmReimport();
+        confirmFromAnotherReader();
+        rejectStaleChapterWrites();
         reopen();
 
         expectOnlyDirectProgress();

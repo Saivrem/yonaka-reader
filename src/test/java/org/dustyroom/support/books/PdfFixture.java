@@ -33,7 +33,7 @@ public abstract class PdfFixture extends BookFixture {
     private Supplier<Picture> preview;
 
     protected void expectScanPixels() {
-        BufferedImage scan = reader.load(reader.pages().getFirst(), data.getScanSize(), data.getScanSize()).getImage();
+        BufferedImage scan = reader.load(reader.getPages().getFirst(), data.getScanSize(), data.getScanSize()).getImage();
         assertEquals(data.getScanSize(), scan.getWidth());
         assertEquals(data.getScanSize(), scan.getHeight());
         for (int[] point : data.getScanPixels()) {
@@ -42,12 +42,12 @@ public abstract class PdfFixture extends BookFixture {
     }
 
     protected void expectPageColors() {
-        checkPageColor(reader.load(reader.pages().getLast()), data.getSecondPageColor());
-        checkPageColor(reader.load(reader.pages().getFirst()), data.getFirstPageColor());
+        checkPageColor(reader.load(reader.getPages().getLast()), data.getSecondPageColor());
+        checkPageColor(reader.load(reader.getPages().getFirst()), data.getFirstPageColor());
     }
 
     protected void detachLastPreview() {
-        preview = reader.detachedLoad(reader.pages().getLast(), data.getPreviewWidth(), data.getPreviewHeight());
+        preview = reader.detachedLoad(reader.getPages().getLast(), data.getPreviewWidth(), data.getPreviewHeight());
     }
 
     protected void expectDetachedPreview() {

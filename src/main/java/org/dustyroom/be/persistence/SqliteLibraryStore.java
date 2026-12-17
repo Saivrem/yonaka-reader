@@ -27,6 +27,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -350,11 +351,18 @@ final class SqliteLibraryStore implements LibraryStore {
             } else {
                 work = UUID.randomUUID().toString();
                 SqliteUtils.update(connection, LibrarySql.IMPORT_WORK, work, root, System.currentTimeMillis(), marker);
-                SqliteUtils.update(connection, LibrarySql.CLAIM_ROOT, work, root);
+                MarkerStore.claim(connection, root, marker);
                 SqliteUtils.update(connection, LibrarySql.IMPORT_METADATA, work, selection.getTitle().strip());
             }
         }
         owners.add(work);
+        insertChapters(connection, work, newSources);
+    }
+
+    static void insertChapters(Connection connection, String work, Collection<LibrarySource> newSources) throws SQLException {
+        if (newSources.isEmpty()) {
+            return;
+        }
         try (PreparedStatement sql = connection.prepareStatement(LibrarySql.IMPORT_CHAPTER)) {
             for (LibrarySource source : newSources) {
                 SqliteUtils.addBatch(sql, UUID.randomUUID().toString(),
@@ -370,6 +378,8 @@ final class SqliteLibraryStore implements LibraryStore {
 
     @Override
     public void removeLibrary(String id) {
+        // The outer store owns the transaction. Reset, unlike explicit removal, keeps bookmarks.
+        update(LibrarySql.DELETE_BOOKMARKS, id);
         update(LibrarySql.REMOVE_WORK, id);
     }
 

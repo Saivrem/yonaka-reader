@@ -103,7 +103,7 @@ ZIP and CBZ archives can share a folder and follow one natural order. Keep PDFs 
 image pages in separate folders. A cover image such as `Front Cover.jpg` can sit beside the archives.
 The scan report explains which files were skipped in mixed folders.
 [How the reader groups chapters](docs/reading.md#library).
-You can read existing books and open new chapters as they appear. Click the progress indicator
+You can read while the first import adds books to the shelf. Click the progress indicator
 in the upper-right corner of Library to see counts, skipped paths and reasons or to stop the import.
 Reports stay available even at 100% until you quit. If you close Reader during an import
 or refresh, choose **Stop and quit** to keep the chapters already saved and exit, or **Cancel**
@@ -112,7 +112,8 @@ to keep working. If the scan finishes while you decide, the dialog shows the res
 Reader checks remembered folders quietly at startup. The progress indicator appears only when
 you request a refresh or import. If a scan is already running, you’ll see its report.
 If a drive is disconnected, its books stay on the shelf as **Unavailable**. Reconnect it and refresh.
-For a changed layout, click **Reimport** on the card. Reader keeps your edits. If any saved
+When a book gains or loses chapters, or an existing chapter changes, click **Reimport**
+on the card to confirm the new layout. Reader keeps your edits. If any saved
 position or bookmark points to a missing page, confirming clears the book’s entire shelf
 progress, history, completion marks and bookmarks. Direct reads stay separate.
 
@@ -146,8 +147,8 @@ Edit the title and description, then choose an image for the cover or select **U
 </p>
 
 Click the trash button on a library card and confirm **Remove from library** to delete
-the book's title, description, thumbnail, library history and progress for all chapters.
-Reader keeps your files, bookmarks and progress from direct openings. If **Refresh** or
+the book's title, description, thumbnail, library history, progress and bookmarks for all chapters.
+Reader keeps your files and all progress and bookmarks from direct openings. If **Refresh** or
 **Add folder…** finds the book again, it starts unread with its original title and a new thumbnail.
 
 <p align="center">

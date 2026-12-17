@@ -15,13 +15,13 @@ public interface PageSource extends AutoCloseable {
     File getVolumeRoot();
 
     /** Matches compatible volumes, including the current one while it is available. */
-    Predicate<File> volumeFilter();
+    Predicate<File> getVolumeFilter();
 
     /** Returns the pages in reading order without decoding their images. */
-    List<PageRef> pages();
+    List<PageRef> getPages();
 
     /** Returns the zero-based index of an explicitly opened image, or the first page. */
-    default int initialPageIndex() {
+    default int getInitialPageIndex() {
         return 0;
     }
 
@@ -41,9 +41,11 @@ public interface PageSource extends AutoCloseable {
         return detachedLoad(page);
     }
 
-    default AnimationClip animation(PageRef page) {
-        return null;
-    }
+    /**
+     * Returns a lazy playback clip or null if this source does not support animation.
+     * @throws PageSourceException if the page belongs to another volume or the document is closed
+     */
+    AnimationClip animation(PageRef page);
 
     @Override
     default void close() {

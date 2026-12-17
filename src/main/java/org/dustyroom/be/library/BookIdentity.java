@@ -2,10 +2,13 @@ package org.dustyroom.be.library;
 
 import lombok.experimental.UtilityClass;
 import org.dustyroom.be.models.library.LibraryWork;
-import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.BookSelection;
+import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
 
 /** Marker policies for a physical book. The shelf and a direct opening keep separate reading positions. */
 @UtilityClass
@@ -26,15 +29,24 @@ public class BookIdentity {
         return target.getChapterId() == null ? at(root(target)) : null;
     }
 
-    /** Direct openings fall back to the path unless a readable UUID proves replacement. */
-    public static boolean replaced(String saved, String current) {
-        return saved != null && current != null && !saved.equals(current);
+    /** Once a caller has seen a UUID, only that owner can fulfil its pending operation. */
+    public static boolean matchesMarker(String expected, String observed) {
+        return expected == null || expected.equals(observed);
     }
 
-    /** Selections may outlive the book at their path. */
-    public static boolean matches(BookSelection selection) {
+    /** Only an undisplaced owner can recover after losing its marker. */
+    public static boolean canResume(String saved, String observed, boolean markerRequired) {
+        return (observed == null && !markerRequired) || matchesMarker(saved, observed);
+    }
+
+    /** A selection may outlive the marker at its path. Consult the stored owner only in that case. */
+    public static boolean matches(BookSelection selection, Function<BookSelection, Optional<BookState>> resume) {
         String expected = selection.getMarkerId();
-        return expected == null || !replaced(expected, current(selection.getTarget()));
+        if (expected == null) {
+            return true;
+        }
+        String observed = current(selection.getTarget());
+        return observed == null ? resume.apply(selection).isPresent() : expected.equals(observed);
     }
 
     /** Only Refresh may reconcile a missing marker on a previously marked shelf book. */

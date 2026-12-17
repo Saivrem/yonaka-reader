@@ -57,9 +57,9 @@ final class SessionStore implements ReaderStore {
     }
 
     @Override
-    public Optional<BookState> book(ReadingTarget target) {
+    public Optional<BookState> book(BookSelection selection) {
         checkAvailable();
-        return Optional.ofNullable(books.get(target));
+        return Optional.ofNullable(books.get(selection.getTarget()));
     }
 
     @Override

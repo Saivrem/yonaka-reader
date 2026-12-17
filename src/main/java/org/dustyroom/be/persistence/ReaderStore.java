@@ -33,8 +33,13 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
 
     void saveSettings(ReaderSettings settings);
 
-    /** Resume the stored position unless a different UUID now occupies this direct path. */
-    Optional<BookState> book(ReadingTarget target);
+    /** Look up a fresh opening without an earlier selection to verify. */
+    default Optional<BookState> book(ReadingTarget target) {
+        return book(new BookSelection(target, null));
+    }
+
+    /** Resume only if the saved owner still matches the selection and the book on disk. */
+    Optional<BookState> book(BookSelection selection);
 
     /** Last direct volume read under this explicitly selected folder. */
     default Optional<String> lastVolume(String root) {

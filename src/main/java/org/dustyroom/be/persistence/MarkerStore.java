@@ -34,9 +34,21 @@ final class MarkerStore {
     private final Path database;
     private final Set<Map.Entry<Path, String>> pending = new LinkedHashSet<>();
 
+    /** Pin displaced owners to their UUID before the replacement can lose its marker. */
+    static void claim(Connection connection, String root, String marker) throws SQLException {
+        int changed = SqliteUtils.update(connection, MarkerSql.CLAIM_WORKS, marker, root);
+        if (marker != null || changed > 0) {
+            SqliteUtils.update(connection, MarkerSql.CLAIM_OPENINGS, marker, root);
+            SqliteUtils.update(connection, MarkerSql.CLAIM_BOOKMARKS, marker, root);
+        }
+    }
+
     /** A single marker can cover individually opened images and several volumes under the same folder. */
     void discardReplaced(ReadingTarget target, String marker, List<String> removed) throws SQLException {
         Path path = Path.of(BookIdentity.root(target));
+        if (marker != null) {
+            claim(connection, path.toString(), marker);
+        }
         for (String root : matchingRoots(path, MarkerSql.REPLACED_ROOTS, marker)) {
             try (PreparedStatement sql = SqliteUtils.prepare(connection, MarkerSql.REPLACED_ENTRIES, marker, root)) {
                 removeOpenings(sql, removed);
@@ -123,6 +135,7 @@ final class MarkerStore {
         for (String root : roots) {
             SqliteUtils.update(connection, MarkerSql.RENEW_OPENINGS, replacement, root, previous);
             SqliteUtils.update(connection, MarkerSql.RENEW_BOOKMARKS, replacement, root, previous);
+            claim(connection, root, replacement);
         }
     }
 

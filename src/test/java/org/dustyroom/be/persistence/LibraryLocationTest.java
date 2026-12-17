@@ -62,6 +62,33 @@ class LibraryLocationTest extends LibraryLocationFixture {
     }
 
     @Test
+    void aReplacementCannotAcquireDirectReadsByLosingItsMarker() throws IOException {
+        readImageFolder();
+        readOriginalDirectly();
+        replaceBookAtSamePath(false);
+        assertDirectReadUnavailable();
+
+        removeReplacement();
+        rejectLateDirectOpening();
+        assertDirectReadUnavailable();
+        rediscoverReplacement();
+        assertDirectReadUnavailable();
+
+        restoreOriginal();
+        assertOriginalDirectRead();
+    }
+
+    @Test
+    void forgettingADirectReplacementCannotReleaseThePreviousShelfIdentity() throws IOException, SQLException {
+        readImageFolder();
+        openAndForgetReplacement();
+
+        rediscoverReplacement();
+
+        expectSeparateOwners();
+    }
+
+    @Test
     void aReturningMarkerDisplacesTheOtherOwnerAtThatPath() throws IOException {
         readImageFolder();
         replaceBookAtSamePath(false);

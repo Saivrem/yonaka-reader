@@ -58,16 +58,16 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     }
 
     @Test
-    void aBookmarkCapturedBeforeRemovalOpensDirectlyAfterReimport() throws IOException {
+    void aRemovedShelfBookmarkStaysUnavailableAfterReimport() throws IOException {
         importSeries();
         bookmarkLastPage("first");
         requestRemoval();
-        expectDetachedBookmark();
+        expectShelfBookmarkRemoved();
         importSeries();
 
         openCapturedBookmark();
 
-        expectDirectLastPage("first");
+        expectUnavailableSelection("missingSelection");
     }
 
     @Test
@@ -395,10 +395,10 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     }
 
     @Test
-    void aFlatBookAlreadyOpenOnTheShelfPicksUpItsFirstVolumeDuringImport() throws IOException {
+    void anOpenFlatBookPicksUpItsFirstVolumeAfterConfirmedReimport() throws IOException {
         openFlatBook();
 
-        importSeries();
+        confirmSeriesExpansion();
         reader.nextVolume();
 
         expectChapter("first");
@@ -412,12 +412,12 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     }
 
     @Test
-    void aRefreshDuringReadingCanExtendTheCurrentSeries() throws IOException {
+    void confirmedReimportExtendsTheSeriesDuringReading() throws IOException {
         disconnectChapter("fifth");
         importSeries();
         selectChapter("fourth");
         reconnectChapter("fifth");
-        importSeries();
+        confirmSeriesExpansion();
 
         reader.nextVolume();
 

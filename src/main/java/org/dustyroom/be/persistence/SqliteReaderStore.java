@@ -148,20 +148,28 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public Optional<BookState> book(ReadingTarget target) {
+    public Optional<BookState> book(BookSelection selection) {
+        ReadingTarget target = selection.getTarget();
         try (PreparedStatement sql = positionQuery(target);
              ResultSet result = sql.executeQuery()) {
             if (!result.next()) {
                 return Optional.empty();
             }
-            if (target.getChapterId() == null
-                    && BookIdentity.replaced(result.getString("marker_id"), BookIdentity.current(target))) {
-                return Optional.empty();
+            if (target.getChapterId() == null) {
+                String saved = result.getString("marker_id");
+                if (!BookIdentity.matchesMarker(selection.getMarkerId(), saved)
+                        || !BookIdentity.canResume(saved, BookIdentity.current(target), result.getBoolean("marker_required"))) {
+                    return Optional.empty();
+                }
             }
             return Optional.of(readBook(result, target.getSourceId()));
         } catch (SQLException exception) {
             throw failure(exception);
         }
+    }
+
+    private static boolean canResume(ResultSet row, String observed) throws SQLException {
+        return BookIdentity.canResume(row.getString("marker_id"), observed, row.getBoolean("marker_required"));
     }
 
     private PreparedStatement positionQuery(ReadingTarget target) throws SQLException {
@@ -186,7 +194,7 @@ public final class SqliteReaderStore implements ReaderStore {
              ResultSet row = sql.executeQuery()) {
             String marker = BookIdentity.at(root);
             while (row.next()) {
-                if (!BookIdentity.replaced(row.getString("marker_id"), marker)) {
+                if (canResume(row, marker)) {
                     return Optional.of(row.getString("source_path"));
                 }
             }
@@ -202,12 +210,12 @@ public final class SqliteReaderStore implements ReaderStore {
             ReadingTarget target = state.getTarget();
             boolean direct = target.getChapterId() == null;
             String marker = direct && opened ? BookIdentity.current(target) : expectedMarker;
-            if (BookIdentity.replaced(expectedMarker, marker)) {
+            if (!BookIdentity.matchesMarker(expectedMarker, marker)) {
                 throw new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"));
             }
             MarkerStore markers = new MarkerStore(connection, database);
             removeWithOwners(markers, removed -> {
-                if (direct && opened && marker != null) {
+                if (direct && opened) {
                     markers.discardReplaced(target, marker, removed);
                 }
                 Long opening = direct ? fileOpening(target, marker, opened) : null;
@@ -244,7 +252,7 @@ public final class SqliteReaderStore implements ReaderStore {
             if (row.next()) {
                 long id = row.getLong("id");
                 String saved = row.getString("marker_id");
-                if (!opened && !Objects.equals(marker, saved)) {
+                if (!opened && (row.getBoolean("marker_required") || !Objects.equals(marker, saved))) {
                     throw new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"));
                 }
                 if (marker != null && saved == null) {
@@ -311,8 +319,7 @@ public final class SqliteReaderStore implements ReaderStore {
                 return Optional.empty();
             }
             BookState saved = readBook(row, row.getString("source_id"));
-            BookSelection selection = new BookSelection(saved.getTarget(), row.getString("marker_id"));
-            return BookIdentity.matches(selection) ? Optional.of(saved) : Optional.empty();
+            return canResume(row, BookIdentity.current(saved.getTarget())) ? Optional.of(saved) : Optional.empty();
         } catch (SQLException exception) {
             throw failure(exception);
         }

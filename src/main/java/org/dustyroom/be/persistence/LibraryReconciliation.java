@@ -7,6 +7,7 @@ import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryMatch;
+import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.persistence.schema.LibrarySql;
 import org.dustyroom.be.utils.SqliteUtils;
 
@@ -18,6 +19,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -59,13 +62,13 @@ final class LibraryReconciliation {
             }
             if (original.equals(root) && row.getBoolean("marker_required")) {
                 // Its exact UUID has returned. Any other entry at this path is now displaced.
-                SqliteUtils.update(connection, LibrarySql.CLAIM_ROOT, id, root.toString());
+                SqliteUtils.inTransaction(connection, () -> MarkerStore.claim(connection, root.toString(), marker));
             }
             String pending = row.getString("repair_root");
             if (pending != null && original.equals(root) && hasDisplacedChapters(id, root)) {
                 return LibraryMatch.BROKEN;
             }
-            if (changed(id, original, root)) {
+            if (changed(id, original, root, selection.getSources())) {
                 if (marker == null && known != null) {
                     // A genuinely different, unmarked book has replaced a former occupant.
                     return LibraryMatch.IMPORT;
@@ -104,7 +107,11 @@ final class LibraryReconciliation {
         }
     }
 
-    private boolean changed(String id, Path original, Path root) throws SQLException {
+    private boolean changed(String id, Path original, Path root, List<LibrarySource> accepted) throws SQLException {
+        Set<Path> additions = new HashSet<>();
+        for (LibrarySource chapter : accepted) {
+            additions.add(Path.of(chapter.getPath()));
+        }
         try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.CHAPTER_SOURCES, id);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
@@ -113,11 +120,12 @@ final class LibraryReconciliation {
                     return true;
                 }
                 Path chapter = root.resolve(original.relativize(source));
+                additions.remove(chapter);
                 if (Files.notExists(chapter, NOFOLLOW_LINKS)) {
                     return true;
                 }
                 try {
-                    LibraryPaths.realPath(chapter);
+                    additions.remove(LibraryPaths.realPath(chapter));
                 } catch (IOException failure) {
                     // Never treat an unreadable source as evidence for moving it.
                     if (!original.equals(root)) {
@@ -141,7 +149,7 @@ final class LibraryReconciliation {
                 }
             }
         }
-        return false;
+        return !additions.isEmpty();
     }
 
     /** A previously unmarked work may have acquired a UUID since import. Pin it to this repair. */
@@ -154,7 +162,7 @@ final class LibraryReconciliation {
                     repair.toString(), observed, id, original.toString(), known);
             if (changed == 1 && !original.equals(repair)) {
                 // Removing this book before confirmation can already release the marker at the new path.
-                SqliteUtils.update(connection, LibrarySql.CLAIM_ROOT, id, repair.toString());
+                MarkerStore.claim(connection, repair.toString(), observed);
             }
         });
     }
@@ -173,7 +181,7 @@ final class LibraryReconciliation {
                     continue;
                 }
                 String id = rows.getString(1);
-                if (changed(id, root, root)) {
+                if (changed(id, root, root, List.of())) {
                     flag(id, root, root, marker, marker);
                 }
             }

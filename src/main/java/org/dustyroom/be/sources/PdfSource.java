@@ -1,7 +1,6 @@
 package org.dustyroom.be.sources;
 
 import lombok.Getter;
-import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -11,6 +10,7 @@ import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.book.PageShape;
@@ -34,7 +34,6 @@ final class PdfSource implements PageSource {
     @Getter
     private final File volumeRoot;
     @Getter
-    @Accessors(fluent = true)
     private List<PageRef> pages;
     private PDDocument document;
 
@@ -74,8 +73,14 @@ final class PdfSource implements PageSource {
     }
 
     @Override
-    public Predicate<File> volumeFilter() {
+    public Predicate<File> getVolumeFilter() {
         return FileUtils.isPdf;
+    }
+
+    @Override
+    public AnimationClip animation(PageRef page) {
+        validatePage(page);
+        return null;
     }
 
     @Override
@@ -121,13 +126,17 @@ final class PdfSource implements PageSource {
     }
 
     private int pageIndex(PageRef page) {
+        validatePage(page);
+        return Integer.parseInt(page.getKey().pageId()) - 1;
+    }
+
+    private void validatePage(PageRef page) {
         if (document == null) {
             throw new PageSourceException(I18n.text("pdf.closed"), volumeRoot);
         }
         if (!page.getKey().sourceId().equals(volumeRoot.getPath())) {
             throw new PageSourceException(I18n.text("errors.wrong_source"), volumeRoot);
         }
-        return Integer.parseInt(page.getKey().pageId()) - 1;
     }
 
     private static PDRectangle bounds(PDPage page) {

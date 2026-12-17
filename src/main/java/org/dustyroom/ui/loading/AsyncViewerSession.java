@@ -144,7 +144,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     public void openBookmark(long id) {
-        // The shelf may have moved or detached this bookmark since the menu was built.
+        // The shelf may have moved or deleted this bookmark since the menu was built.
         openSaved(() -> store.bookmark(id)
                 .orElseThrow(() -> new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"))));
     }
@@ -227,7 +227,7 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     /**
      * Drain confirmed removals before closing. Notify the scan on the store worker before
-     * its next write, then publish the detached bookmarks and refresh the shelf on the EDT.
+     * its next write, then publish the remaining bookmarks and refresh the shelf on the EDT.
      */
     public void removeLibrary(String work, Runnable committed, Runnable reload, Consumer<String> failure) {
         changeBookmarks(store -> store.removeLibrary(work), committed, entries -> reloadLibrary(entries, reload), failure);
@@ -278,7 +278,7 @@ public final class AsyncViewerSession implements AutoCloseable {
         BookSelection selected = frame.getSelection();
         BookState state = frame.bookState();
         changeBookmarks(store -> {
-            if (!isCurrent(selected) || !BookIdentity.matches(activeBook)) {
+            if (!isCurrent(selected) || !BookIdentity.matches(activeBook, store::book)) {
                 throw new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"));
             }
             store.addBookmark(name, work, state, activeBook.getMarkerId());
@@ -287,7 +287,7 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     private boolean isCurrent(BookSelection selected) {
         return activeBook != null && activeBook.getTarget().equals(selected.getTarget())
-                && !BookIdentity.replaced(selected.getMarkerId(), activeBook.getMarkerId());
+                && BookIdentity.matchesMarker(selected.getMarkerId(), activeBook.getMarkerId());
     }
 
     public void remember(ViewerFrame frame) {
@@ -702,7 +702,7 @@ public final class AsyncViewerSession implements AutoCloseable {
             if (!isActive(targetGeneration)) {
                 return;
             }
-            BookNavigator next = new BookNavigator(target, candidate.pages(), candidate.initialPageIndex(),
+            BookNavigator next = new BookNavigator(target, candidate.getPages(), candidate.getInitialPageIndex(),
                     defaults, spreadPlanner, candidate::shape);
             BookSelection selection = BookIdentity.capture(next.getTarget());
             Optional<BookState> saved = position == null

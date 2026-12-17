@@ -81,7 +81,7 @@ class PageSourceFactoryTest extends BookFixture {
     @CsvFileSource(resources = "/books/documents.csv")
     void closingADocumentTwiceReleasesItAndPreventsNewReads(String example) throws IOException {
         openBook(example);
-        PageRef page = reader.pages().getFirst();
+        PageRef page = reader.getPages().getFirst();
 
         reader.close();
         reader.close();

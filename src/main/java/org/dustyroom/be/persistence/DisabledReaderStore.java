@@ -3,7 +3,7 @@ package org.dustyroom.be.persistence;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
-import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.BookSelection;
 
 import java.util.Optional;
 
@@ -16,7 +16,7 @@ final class DisabledReaderStore implements ReaderStore {
     public void saveSettings(ReaderSettings settings) {
     }
 
-    public Optional<BookState> book(ReadingTarget target) {
+    public Optional<BookState> book(BookSelection selection) {
         return Optional.empty();
     }
 

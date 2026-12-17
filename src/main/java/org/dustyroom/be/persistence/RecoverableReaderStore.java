@@ -6,7 +6,7 @@ import org.apache.commons.lang3.function.FailableFunction;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
-import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.utils.SqliteUtils;
 import org.dustyroom.be.utils.TransactionFailure;
 import org.dustyroom.be.utils.TransactionOutcome;
@@ -44,7 +44,7 @@ public final class RecoverableReaderStore implements ReaderStore {
     }
 
     @Override
-    public Optional<BookState> book(ReadingTarget target) {
+    public Optional<BookState> book(BookSelection selection) {
         return Optional.empty();
     }
 

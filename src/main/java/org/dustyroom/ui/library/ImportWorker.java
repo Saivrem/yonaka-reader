@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     private final AsyncViewerSession session;
     private final ImportReport report;
     private final List<ScanProgress> pending = new ArrayList<>();
+    private final Map<Path, List<ScanProgress>> existing = new LinkedHashMap<>();
     private final Map<String, LibraryMatch> matches = new HashMap<>();
     // Both exclusion and batch writes run on the serial store worker.
     private final Set<String> removedRoots = new HashSet<>();
@@ -78,6 +80,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
             } else {
                 scanner.scan(report.getDirectory(), () -> stopping, this::accept, this::rememberFolder);
             }
+            finishBooksOutside(null);
             flush();
             if (report.isRefresh()) {
                 onStore(store -> {
@@ -115,13 +118,18 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     private void accept(ScanProgress event) {
         LibraryImport work = event.getAccepted();
         if (work != null) {
-            // Yield the reader queue between new books. A batch of known chapters can
-            // still share a single write without decoding a batch of new covers.
-            if (ownership.match(work)) {
-                flush();
+            boolean known = ownership.match(work);
+            finishBooksOutside(Path.of(work.getSources().getFirst().getPath()));
+            if (known) {
+                existing.computeIfAbsent(Path.of(work.getRoot()), _ -> new ArrayList<>()).add(event);
+            } else {
+                if (!matches.containsKey(work.getRoot())) {
+                    // Yield the reader queue between new covers. The first chapter is available immediately.
+                    flush();
+                }
+                matches.computeIfAbsent(work.getRoot(), _ -> match(work));
+                pending.add(event);
             }
-            matches.computeIfAbsent(work.getRoot(), _ -> match(work));
-            pending.add(event);
         }
         // SwingWorker coalesces these events before process() refreshes the indicator.
         publish(event);
@@ -130,8 +138,32 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         }
     }
 
+    // Discovery is depth-first. Only retain open subtrees, including nested independent owners.
+    // Reconcile once, before a late addition could be missed or a moved book rebound prematurely.
+    private void finishBooksOutside(Path next) {
+        Iterator<Map.Entry<Path, List<ScanProgress>>> books = existing.entrySet().iterator();
+        while (books.hasNext()) {
+            Map.Entry<Path, List<ScanProgress>> book = books.next();
+            if (next != null && next.startsWith(book.getKey())) {
+                continue;
+            }
+            LibraryImport work = combine(book.getValue());
+            matches.put(work.getRoot(), match(work));
+            for (ScanProgress event : book.getValue()) {
+                pending.add(event);
+                if (pending.size() >= BATCH_SIZE) {
+                    flush();
+                }
+            }
+            books.remove();
+        }
+    }
+
     private LibraryMatch match(LibraryImport work) {
-        LibraryMatch decision = onStore(store -> removed(work) ? null : store.matchLibrary(work));
+        LibraryMatch decision = onStore(store -> {
+            LibraryImport active = remaining(work);
+            return active == null ? null : store.matchLibrary(active);
+        });
         if (decision != LibraryMatch.COPY) {
             return decision;
         }
@@ -143,12 +175,26 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         }
         boolean confirmed = CompletableFuture.supplyAsync(() -> !stopping && controller.confirmCopy(root),
                 SwingUtilities::invokeLater).join();
-        boolean assigned = confirmed && onStore(store -> !removed(work) && store.assignCopy(root, expected));
+        boolean assigned = confirmed && onStore(store -> remaining(work) != null && store.assignCopy(root, expected));
         return assigned ? LibraryMatch.IMPORT : LibraryMatch.COPY;
     }
 
-    private boolean removed(LibraryImport work) {
-        return removedRoots.contains(work.getRoot()) || removedSources.contains(work.getSources().getFirst().getPath());
+    /** A removed chapter may have been grouped under another root before the current scan. */
+    private LibraryImport remaining(LibraryImport work) {
+        if (removedRoots.contains(work.getRoot())) {
+            return null;
+        }
+        if (removedSources.isEmpty()) {
+            return work;
+        }
+        if (work.getSources().size() == 1) {
+            return removedSources.contains(work.getSources().getFirst().getPath()) ? null : work;
+        }
+        List<LibrarySource> included = work.getSources()
+                .stream()
+                .filter(source -> !removedSources.contains(source.getPath()))
+                .toList();
+        return included.isEmpty() ? null : new LibraryImport(work.getRoot(), work.getTitle(), included);
     }
 
     private void flush() {
@@ -179,10 +225,10 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         if (stopping) {
             return null;
         }
-        Map<String, List<LibraryImport>> groups = new LinkedHashMap<>();
+        Map<String, List<ScanProgress>> groups = new LinkedHashMap<>();
         for (ScanProgress event : batch) {
             LibraryImport work = event.getAccepted();
-            String reason = removed(work) ? "scan.removed" : switch (matches.get(work.getRoot())) {
+            String reason = remaining(work) == null ? "scan.removed" : switch (matches.get(work.getRoot())) {
                 case COPY -> "scan.copySkipped";
                 case DEFER -> "scan.moveDeferred";
                 case BROKEN -> "scan.changed";
@@ -192,7 +238,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
                 excluded.put(event, reason);
                 continue;
             }
-            groups.computeIfAbsent(work.getRoot(), _ -> new ArrayList<>()).add(work);
+            groups.computeIfAbsent(work.getRoot(), _ -> new ArrayList<>()).add(event);
         }
         List<LibraryImport> works = groups.values()
                 .stream()
@@ -201,14 +247,14 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         return works.isEmpty() ? new LibraryImportResult(List.of(), Set.of()) : store.importWorks(works);
     }
 
-    private static LibraryImport combine(List<LibraryImport> group) {
-        LibraryImport first = group.getFirst();
+    private static LibraryImport combine(List<ScanProgress> group) {
+        LibraryImport first = group.getFirst().getAccepted();
         if (group.size() == 1) {
             return first;
         }
         List<LibrarySource> sources = group
                 .stream()
-                .flatMap(work -> work.getSources().stream())
+                .map(event -> event.getAccepted().getSources().getFirst())
                 .toList();
         return new LibraryImport(first.getRoot(), first.getTitle(), sources);
     }

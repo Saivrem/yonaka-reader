@@ -188,8 +188,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     }
 
     protected final void verifyGeneratedCovers() throws IOException {
-        assertEquals(initial.getThumbnailId(), thumbnailId());
-        expectCover(store().thumbnail(thumbnailId()), data.getFirstPage());
+        assertInitialCover();
         for (String entry : OPENINGS) {
             expectCover(store().recentCover(data.getPositions().get(entry).getTarget()), data.getFirstPage());
         }
@@ -250,9 +249,14 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         store().updateLibrary(workId, data.getEdited().getTitle(), data.getEdited().getDescription(), null);
     }
 
+    private void assertInitialCover() throws IOException {
+        String id = thumbnailId();
+        assertEquals(initial.getThumbnailId(), id);
+        expectCover(store().thumbnail(id), data.getFirstPage());
+    }
+
     protected final void assertSameArtwork() throws IOException {
-        assertEquals(initial.getThumbnailId(), thumbnailId());
-        expectCover(store().thumbnail(thumbnailId()), data.getFirstPage());
+        assertInitialCover();
         assertThumbnailCount(1);
     }
 
@@ -383,7 +387,7 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         assertRecent(List.of("folder", "file"), 12);
         expectCover(store().recentCover(data.getPositions().get("file").getTarget()), data.getFirstPage());
         expectCover(store().recentCover(data.getPositions().get("folder").getTarget()), data.getFirstPage());
-        assertDetachedBookmarks();
+        assertOnlyDirectBookmarks();
     }
 
     protected final void assertReimportedArtwork() throws IOException {
@@ -391,11 +395,12 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         assertNotEquals(workId, work.getId());
         assertEquals(data.getSelection().getTitle(), work.getTitle());
         assertEquals("", work.getDescription());
-        assertNotEquals(data.getEdited().getThumbnailId(), thumbnailId());
-        expectCover(store().thumbnail(thumbnailId()), data.getFirstPage());
+        String id = thumbnailId();
+        assertNotEquals(data.getEdited().getThumbnailId(), id);
+        expectCover(store().thumbnail(id), data.getFirstPage());
         assertThumbnailCount(OPENINGS.size());
         assertRecent(List.of("folder", "file"), 12);
-        assertDetachedBookmarks();
+        assertOnlyDirectBookmarks();
     }
 
     protected final void assertFailedRemoval() throws IOException, SQLException {
@@ -461,6 +466,12 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         assertPositions(List.of());
         assertRecent(List.of(), 12);
         assertDetachedBookmarks();
+    }
+
+    private void assertOnlyDirectBookmarks() throws IOException {
+        assertEquals(List.of(bookmarks.get(1), bookmarks.getLast()), store().bookmarks());
+        assertTrue(store().bookmark(bookmarks.getFirst().getId()).isEmpty());
+        assertArrayEquals(original, Files.readAllBytes(file));
     }
 
     private void assertDetachedBookmarks() throws IOException {

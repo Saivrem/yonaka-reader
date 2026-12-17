@@ -1,9 +1,9 @@
 package org.dustyroom.support.storage;
 
 import org.dustyroom.be.models.state.BookState;
-import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.persistence.RecoverableReaderStore;
 import org.dustyroom.be.persistence.SqliteReaderStore;
+import org.dustyroom.be.utils.TransactionOutcome;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,11 +28,11 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
 
     protected final void saveCurrentData() throws IOException {
         BookState saved = book("reset");
-        String path = saved.getTarget().getSourceId();
-        bookFile = writeUserBook(path);
-        store().importWorks(List.of(standalone(path)));
+        bookFile = writeUserBook(saved.getTarget().getSourceId());
+        store().importWorks(List.of(standalone(bookFile.getFileName().toString())));
         assertEquals(1, store().libraryWorks().getFirst().getChapters().size());
-        saveOpening(saved.setTarget(new ReadingTarget(bookFile.toString(), null, null)));
+        saveOpening(saved);
+        assertThumbnailCount(2);
         closeStore();
     }
 
@@ -69,15 +69,16 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
         }
     }
 
-    protected final void assertFreshStartup() throws IOException, SQLException {
+    protected final void assertFreshStartup(TransactionOutcome outcome) throws IOException, SQLException {
+        // Opening the profile also cleans orphaned thumbnails, which can hide a missed commit callback.
+        assertThumbnailCount(outcome == TransactionOutcome.COMMITTED ? 0 : 2);
+
         assertEquals(settings("defaults"), store().settings());
         assertTrue(store().libraryWorks().isEmpty());
         assertTrue(store().recentBooks(12).getBooks().isEmpty());
-        assertTrue(store().book(new ReadingTarget(bookFile.toString(), null, null)).isEmpty());
+        assertTrue(store().book(book("reset").getTarget()).isEmpty());
         assertCurrentSchema();
-        try (Stream<Path> files = Files.list(directory.resolve("thumbs"))) {
-            assertEquals(0, files.count());
-        }
+        assertThumbnailCount(0);
         closeStore();
         assertNoBackups();
         assertBookUntouched(bookFile);
@@ -85,7 +86,7 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
 
     private void assertNoBackups() throws IOException {
         Set<Path> expected = bookFile == null ? Set.of(database) : Set.of(database, bookFile,
-                directory.resolve("thumbs"), bookFile.resolveSibling("." + bookFile.getFileName() + ".yonaka"));
+                directory.resolve("thumbs"), documentMarker(bookFile));
         try (Stream<Path> files = Files.list(directory)) {
             assertEquals(expected, files.collect(Collectors.toSet()));
         }

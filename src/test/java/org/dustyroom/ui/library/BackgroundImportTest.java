@@ -79,7 +79,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void startupRefreshFindsANewChapterAndATitleInAPreviouslyEmptyFolderOnlyOnce()
+    void startupRefreshFlagsAnAddedChapterAndImportsANewTitleOnlyOnce()
             throws IOException, InterruptedException, SQLException {
         importFolder();
         importEmptyFolder();
@@ -142,6 +142,18 @@ class BackgroundImportTest extends BackgroundImportFixture {
         refresh();
 
         checkReport("changedSeries");
+        checkRetainedSeries();
+    }
+
+    @Test
+    void movingAnExpandedSeriesRequiresConfirmationBeforeRebindingIt() throws IOException {
+        importFolder();
+        personalizeSeries();
+        moveExpandedSeries();
+
+        refresh();
+        checkRetainedSeries();
+        refresh();
         checkRetainedSeries();
     }
 
@@ -285,6 +297,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
         refresh();
 
         checkReport("activeVolume");
+        confirmVolumeReimport();
         checkExpandedVolume();
     }
 
@@ -339,6 +352,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
         refresh();
 
         checkReport("earlierSpelling");
+        confirmEarlierSpellingReimport();
         checkEarlierSpelling();
     }
 
@@ -364,6 +378,9 @@ class BackgroundImportTest extends BackgroundImportFixture {
         refresh();
 
         checkReport("newChapter");
+        checkPendingSeries();
+        removeEmptyArchive();
+        confirmSeriesReimport();
         checkExpandedSeries();
     }
 
@@ -421,7 +438,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void repeatedImportsCountKnownChaptersAndAddOnlyNewOnes() throws IOException {
+    void repeatedImportsKeepExistingChaptersUntilAnAdditionIsConfirmed() throws IOException {
         importFolder();
         checkReport("initial");
         checkInitialSeries();
@@ -433,11 +450,11 @@ class BackgroundImportTest extends BackgroundImportFixture {
         addNestedArchive();
         importFolder();
         checkReport("expanded");
-        checkExpandedSeries();
+        checkPendingSeries();
     }
 
     @Test
-    void stoppedImportLeavesTheFirstChapterReadableAndResumesWithTheRest() {
+    void stoppedImportLeavesTheFirstChapterReadableAndRequiresConfirmationForTheRest() {
         stopOnFirstWork(controller::stopImport);
         importFolder();
         checkReport("stoppedAfterFirst");
@@ -446,7 +463,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
         importFolder();
 
         checkReport("resumed");
-        checkInitialSeries();
+        checkPendingFirstChapter();
     }
 
     @Test

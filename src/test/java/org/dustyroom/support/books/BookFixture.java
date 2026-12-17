@@ -64,7 +64,7 @@ public abstract class BookFixture extends LanguageFixture {
     }
 
     protected void expectCompatibleVolumes(String first, String second) {
-        List<String> volumes = FileUtils.getSortedFiles(directory.toFile(), reader.volumeFilter())
+        List<String> volumes = FileUtils.getSortedFiles(directory.toFile(), reader.getVolumeFilter())
                 .stream()
                 .map(File::getName)
                 .toList();
@@ -73,7 +73,7 @@ public abstract class BookFixture extends LanguageFixture {
 
     protected void expectForeignPageRejected(String volume) {
         try (PageSource other = PageSourceFactory.create(directory.resolve(volume).toFile())) {
-            expectUnreadable(other.pages().getFirst());
+            expectUnreadable(other.getPages().getFirst());
         }
     }
 
@@ -129,17 +129,17 @@ public abstract class BookFixture extends LanguageFixture {
     }
 
     protected void expectInitialShape(int width, int height) {
-        PageRef page = reader.pages().get(reader.initialPageIndex());
+        PageRef page = reader.getPages().get(reader.getInitialPageIndex());
         assertEquals(new PageShape(width, height), reader.shape(page));
     }
 
     protected Picture loadInitialPage() {
-        return reader.load(reader.pages().get(reader.initialPageIndex()));
+        return reader.load(reader.getPages().get(reader.getInitialPageIndex()));
     }
 
     protected void expectContents(String example, int initialIndex) {
-        assertEquals(initialIndex, reader.initialPageIndex(), example);
-        Stream<Picture> pictures = reader.pages()
+        assertEquals(initialIndex, reader.getInitialPageIndex(), example);
+        Stream<Picture> pictures = reader.getPages()
                 .stream()
                 .map(reader::load);
         expectPages(example, pictures);
@@ -158,7 +158,7 @@ public abstract class BookFixture extends LanguageFixture {
     }
 
     protected void detachAndClose() {
-        detached = reader.detachedLoad(reader.pages().getFirst());
+        detached = reader.detachedLoad(reader.getPages().getFirst());
         reader.close();
     }
 
@@ -167,8 +167,8 @@ public abstract class BookFixture extends LanguageFixture {
     }
 
     protected void expectSinglePageFrom(Path chapter) {
-        assertEquals(1, reader.pages().size());
-        assertEquals(chapter.toString(), reader.pages().getFirst().getKey().sourceId());
+        assertEquals(1, reader.getPages().size());
+        assertEquals(chapter.toString(), reader.getPages().getFirst().getKey().sourceId());
     }
 
     protected void expectRoot(String name) {
@@ -176,7 +176,7 @@ public abstract class BookFixture extends LanguageFixture {
     }
 
     protected void expectRootUnavailable() {
-        assertFalse(reader.volumeFilter().test(reader.getVolumeRoot()));
+        assertFalse(reader.getVolumeFilter().test(reader.getVolumeRoot()));
     }
 
     protected void expectFileError(PageSourceException failure) {
@@ -192,6 +192,7 @@ public abstract class BookFixture extends LanguageFixture {
         assertThrows(PageSourceException.class, () -> reader.shape(page));
         assertThrows(PageSourceException.class, () -> reader.load(page));
         assertThrows(PageSourceException.class, () -> reader.detachedLoad(page));
+        assertThrows(PageSourceException.class, () -> reader.animation(page));
     }
 
     protected void deleteSource() throws IOException {

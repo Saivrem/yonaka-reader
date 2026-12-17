@@ -5,8 +5,6 @@ import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryOwnership;
 import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.library.LibraryStamp;
-import org.dustyroom.be.models.book.PageKey;
-import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.StoredChapter;
@@ -31,7 +29,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static org.dustyroom.be.utils.SqliteUtils.update;
@@ -78,35 +75,40 @@ final class LibraryRebuild {
         Map<String, LibrarySource> previous = chapters();
         Map<Path, LibrarySource> additions = candidates(verified);
         Map<String, LibrarySource> retained = matchChapters(previous, additions);
-        Map<String, List<String>> indexes = new HashMap<>();
+        Map<String, ChapterPages> indexes = new HashMap<>();
         boolean keep = validateReferences(previous, retained, indexes);
         SqliteUtils.inTransaction(connection, () -> {
             bindRoot(marker);
-            if (!keep) {
+            if (keep) {
+                restoreChapters(previous, retained, indexes);
+            } else {
+                // A reader can still hold a pre-reimport frame. Retire every old chapter ID on reset.
                 update(connection, LibrarySql.DELETE_BOOKMARKS, id);
-                update(connection, LibrarySql.DELETE_POSITIONS, id);
-                update(connection, LibrarySql.RESET_COMPLETION, id);
+                update(connection, LibrarySql.DELETE_CHAPTERS, id);
+                SqliteLibraryStore.insertChapters(connection, id, retained.values());
             }
-            for (Map.Entry<String, LibrarySource> entry : previous.entrySet()) {
-                String chapter = entry.getKey();
-                LibrarySource next = retained.get(chapter);
-                if (next == null) {
-                    update(connection, LibrarySql.DELETE_CHAPTER, chapter);
-                    continue;
-                }
-                Path path = Path.of(next.getPath());
-                update(connection, LibrarySql.REFRESH_CHAPTER,
-                        next.getPath(), next.getTitle(), LibraryStamp.forChapter(next), chapter);
-                if (keep && indexes.containsKey(chapter)) {
-                    restoreReferences(chapter, entry.getValue(), path, indexes.get(chapter));
-                }
-            }
-            for (LibrarySource added : additions.values()) {
-                update(connection, LibrarySql.IMPORT_CHAPTER, UUID.randomUUID().toString(), id, added.getPath(),
-                        added.getTitle(), added.isDirectory(), LibraryStamp.forChapter(added));
-            }
+            SqliteLibraryStore.insertChapters(connection, id, additions.values());
             flagDisplacedWorks();
         });
+    }
+
+    private void restoreChapters(Map<String, LibrarySource> previous, Map<String, LibrarySource> retained,
+                                 Map<String, ChapterPages> indexes) throws SQLException {
+        for (Map.Entry<String, LibrarySource> entry : previous.entrySet()) {
+            String chapter = entry.getKey();
+            LibrarySource next = retained.get(chapter);
+            if (next == null) {
+                update(connection, LibrarySql.DELETE_CHAPTER, chapter);
+                continue;
+            }
+
+            update(connection, LibrarySql.REFRESH_CHAPTER,
+                    next.getPath(), next.getTitle(), LibraryStamp.forChapter(next), chapter);
+            ChapterPages pages = indexes.get(chapter);
+            if (pages != null) {
+                restoreReferences(chapter, entry.getValue(), Path.of(next.getPath()), pages);
+            }
+        }
     }
 
     private void flagDisplacedWorks() throws SQLException {
@@ -153,7 +155,7 @@ final class LibraryRebuild {
     }
 
     private boolean validateReferences(Map<String, LibrarySource> previous, Map<String, LibrarySource> retained,
-                                       Map<String, List<String>> indexes) throws SQLException {
+                                       Map<String, ChapterPages> indexes) throws SQLException {
         for (Map.Entry<String, LibrarySource> entry : previous.entrySet()) {
             String chapter = entry.getKey();
             List<String> references = references(chapter);
@@ -168,14 +170,10 @@ final class LibraryRebuild {
             LibrarySource old = entry.getValue();
             Path path = Path.of(next.getPath());
             try (PageSource source = PageSourceFactory.create(path.toFile())) {
-                List<String> pages = source.pages()
-                        .stream()
-                        .map(PageRef::getKey)
-                        .map(PageKey::pageId)
-                        .toList();
+                ChapterPages pages = new ChapterPages(source.getPages());
                 for (String page : references) {
                     String key = indexedPage(old, path, page, pages);
-                    if (key == null || !pages.contains(key)) {
+                    if (pages.numberOf(key) == 0) {
                         return false;
                     }
                 }
@@ -185,16 +183,16 @@ final class LibraryRebuild {
         return true;
     }
 
-    private void restoreReferences(String chapter, LibrarySource old, Path path, List<String> pages) throws SQLException {
+    private void restoreReferences(String chapter, LibrarySource old, Path path, ChapterPages pages) throws SQLException {
         relocateBookmarks(chapter, path);
         for (String page : references(chapter)) {
             String key = indexedPage(old, path, page, pages);
-            int number = pages.indexOf(key) + 1;
+            int number = pages.numberOf(key);
             if (number == 0) {
                 throw new SQLException("Reading position changed");
             }
-            update(connection, LibrarySql.RESTORE_POSITION, key, number, pages.size(), chapter, page);
-            update(connection, LibrarySql.RESTORE_BOOKMARK, key, number, pages.size(), chapter, page);
+            update(connection, LibrarySql.RESTORE_POSITION, key, number, pages.getCount(), chapter, page);
+            update(connection, LibrarySql.RESTORE_BOOKMARK, key, number, pages.getCount(), chapter, page);
         }
     }
 
@@ -205,7 +203,7 @@ final class LibraryRebuild {
         if (update(connection, LibrarySql.MOVE_WORK, root.toString(), id, original.toString(), marker, pendingRepair) != 1) {
             throw new SQLException("Book changed during scan");
         }
-        update(connection, LibrarySql.CLAIM_ROOT, id, root.toString());
+        MarkerStore.claim(connection, root.toString(), marker);
     }
 
     private void relocateBookmarks(String chapter, Path path) throws SQLException {
@@ -243,9 +241,9 @@ final class LibraryRebuild {
         return root.resolve(original.relativize(path));
     }
 
-    private static String indexedPage(LibrarySource source, Path path, String page, List<String> pages) {
+    private static String indexedPage(LibrarySource source, Path path, String page, ChapterPages pages) {
         String expected = relocatedPage(source, path, page);
-        if (!source.isDirectory() || expected == null || pages.contains(expected)) {
+        if (!source.isDirectory() || expected == null || pages.numberOf(expected) != 0) {
             return expected;
         }
         // Let the filesystem decide case and Unicode equivalence. ZIP entry names remain exact.

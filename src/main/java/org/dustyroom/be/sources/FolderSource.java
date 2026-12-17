@@ -1,7 +1,6 @@
 package org.dustyroom.be.sources;
 
 import lombok.Getter;
-import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.function.FailableFunction;
 import org.dustyroom.be.animation.gif.GifDecoder;
@@ -26,14 +25,10 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 @Slf4j
+@Getter
 final class FolderSource implements PageSource {
-    @Getter
     private final File volumeRoot;
-    @Getter
-    @Accessors(fluent = true)
     private final List<PageRef> pages;
-    @Getter
-    @Accessors(fluent = true)
     private final int initialPageIndex;
 
     FolderSource(File source) {
@@ -60,16 +55,13 @@ final class FolderSource implements PageSource {
     }
 
     @Override
-    public Predicate<File> volumeFilter() {
+    public Predicate<File> getVolumeFilter() {
         return FileUtils.containsImages;
     }
 
     @Override
     public AnimationClip animation(PageRef page) {
-        if (!page.getKey().sourceId().equals(volumeRoot.getPath())) {
-            throw new IllegalArgumentException(I18n.text("errors.wrong_source"));
-        }
-        Path path = Path.of(page.getKey().pageId());
+        Path path = imageFile(page).toPath();
         return GifDecoder.read(() -> Files.newInputStream(path));
     }
 

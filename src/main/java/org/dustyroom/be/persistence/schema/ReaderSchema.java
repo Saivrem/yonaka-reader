@@ -44,11 +44,11 @@ public class ReaderSchema {
                 SELECT s.key,s.value,d.id,d.path,
                        w.id,w.root,w.added_at,w.marker_id,w.repair_root,w.marker_required,
                        c.id,c.work_id,c.source_path,c.title,c.directory,c.finished,c.stamp,
-                       f.id,f.source_path,f.root,f.marker_id,
+                       f.id,f.source_path,f.root,f.marker_id,f.marker_required,
                        m.work_id,m.opening_id,m.title,m.description,m.thumbnail_id,
                        p.id,p.chapter_id,p.opening_id,p.page_id,p.page_number,p.page_count,
                        p.two_page,p.reading_mode,p.shifted_pairing,p.updated_at,r.position_id,
-                       b.id,b.name,b.work_path,b.work_title,b.source_id,b.chapter_id,b.opening_root,b.marker_id,
+                       b.id,b.name,b.work_path,b.work_title,b.source_id,b.chapter_id,b.opening_root,b.marker_id,b.marker_required,
                        b.page_id,b.page_number,b.page_count,b.two_page,b.reading_mode,b.shifted_pairing
                 FROM settings s,root_directories d,library_works w,library_chapters c,file_openings f,
                      metadata m,reading_positions p,recent r,bookmarks b
@@ -79,6 +79,7 @@ public class ReaderSchema {
             sql.execute("""
                     CREATE TABLE file_openings (
                         id INTEGER PRIMARY KEY, source_path TEXT NOT NULL, root TEXT NOT NULL, marker_id TEXT,
+                        marker_required INTEGER NOT NULL DEFAULT 0 CHECK(marker_required IN (0,1)),
                         UNIQUE(root, source_path))
                     """);
             sql.execute("""
@@ -107,6 +108,7 @@ public class ReaderSchema {
                     CREATE TABLE bookmarks (
                         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, work_path TEXT NOT NULL,
                         work_title TEXT NOT NULL, source_id TEXT NOT NULL, marker_id TEXT,
+                        marker_required INTEGER NOT NULL DEFAULT 0 CHECK(marker_required IN (0,1)),
                         chapter_id TEXT REFERENCES library_chapters ON DELETE SET NULL, opening_root TEXT,
                         page_id TEXT NOT NULL, page_number INTEGER NOT NULL, page_count INTEGER NOT NULL,
                         two_page INTEGER NOT NULL, reading_mode TEXT NOT NULL, shifted_pairing INTEGER NOT NULL,

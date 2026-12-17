@@ -102,11 +102,11 @@ public class CoverImage {
     private static BufferedImage fromVolume(File file, boolean preferCover) {
         try (PageSource source = PageSourceFactory.create(file)) {
             if (!preferCover) {
-                return render(source, source.pages().getFirst());
+                return render(source, source.getPages().getFirst());
             }
 
             PageRef first = null;
-            for (PageRef page : source.pages()) {
+            for (PageRef page : source.getPages()) {
                 String name = page.getMetadata().getName();
                 if (isCover(name)) {
                     BufferedImage image = render(source, page);

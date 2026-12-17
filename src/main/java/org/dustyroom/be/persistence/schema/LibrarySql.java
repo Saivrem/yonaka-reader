@@ -35,11 +35,6 @@ public class LibrarySql {
     public static final String IMPORT_WORK = """
             INSERT INTO library_works(id,root,added_at,marker_id) VALUES(?,?,?,?)
             """;
-    // Removing a replacement must never restore the prior occupant's right to match by path.
-    public static final String CLAIM_ROOT = """
-            UPDATE library_works SET marker_required=(id<>?1)
-            WHERE root=?2 AND marker_id IS NOT NULL AND marker_required<>(id<>?1)
-            """;
     public static final String FIND_WORK = """
             SELECT id FROM library_works WHERE root=? AND marker_id IS ?
             """;
@@ -79,8 +74,7 @@ public class LibrarySql {
     public static final String MOVE_POSITION = "UPDATE reading_positions SET page_id=? WHERE chapter_id=? AND page_id=?";
     public static final String MOVE_BOOKMARK = "UPDATE bookmarks SET page_id=? WHERE chapter_id=? AND page_id=?";
     public static final String DELETE_BOOKMARKS = "DELETE FROM bookmarks WHERE chapter_id IN (" + CHAPTER_IDS + ")";
-    public static final String DELETE_POSITIONS = "DELETE FROM reading_positions WHERE chapter_id IN (" + CHAPTER_IDS + ")";
-    public static final String RESET_COMPLETION = "UPDATE library_chapters SET finished=0 WHERE work_id=?";
+    public static final String DELETE_CHAPTERS = "DELETE FROM library_chapters WHERE work_id=?";
     public static final String DELETE_CHAPTER = "DELETE FROM library_chapters WHERE id=?";
     public static final String REFRESH_CHAPTER = "UPDATE library_chapters SET source_path=?,title=?,stamp=? WHERE id=?";
     public static final String FLAG_DISPLACED =

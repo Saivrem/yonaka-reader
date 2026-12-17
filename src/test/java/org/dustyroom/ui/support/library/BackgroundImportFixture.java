@@ -310,6 +310,13 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         relocateSeries(target, connected);
     }
 
+    protected final void moveExpandedSeries() throws IOException {
+        importEmptyFolder();
+        originalShelf = List.of(currentSeries().setBroken(true));
+        addNestedArchive();
+        Files.move(series, secondRoot.resolve(series.getFileName()));
+    }
+
     private void relocateSeries(Path target, boolean connected) throws IOException {
         LibraryWork expected = currentSeries();
         assertNotNull(expected.getMarkerId());
@@ -333,7 +340,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void moveOverExistingChapter(boolean additional) throws IOException {
-        Files.delete(series.resolve(data.getEmpty()));
+        removeEmptyArchive();
         if (!additional) {
             Files.delete(series.resolve(data.getInitial().getFirst()));
         }
@@ -582,6 +589,10 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         checkExpandedBook(volume.toString(), data.getExpandedVolume());
     }
 
+    protected final void confirmVolumeReimport() {
+        confirmReimport(volume.toString());
+    }
+
     protected final void prepareEarlierSpelling() throws IOException {
         Files.createDirectories(novel);
         ImageTestFixtures.writeZip(novel.resolve(data.getStandalone()), data.getPage());
@@ -597,8 +608,16 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         ImageTestFixtures.writeZip(volume.resolve(data.getSibling()), data.getPage());
     }
 
+    protected final void confirmEarlierSpellingReimport() {
+        LibraryWork retained = originalShelf.getFirst();
+        confirmReimport(retained.getRoot());
+        // A complete rescan uses the filesystem spelling even when an older profile used an alias.
+        retained.setRoot(novel.toString());
+        retained.getChapters().getFirst().getSource().setPath(novel.resolve(data.getStandalone()).toString());
+    }
+
     protected final void checkEarlierSpelling() {
-        checkExpandedBook(originalShelf.getFirst().getRoot(), data.getExpandedNovel());
+        checkExpandedBook(novel.toString(), data.getExpandedNovel());
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
             List<LibraryChapter> chapters = check.libraryWorks().getFirst().getChapters();
             assertEquals(chapters, check.seriesChapters(chapters.getFirst().getId()));
@@ -658,8 +677,16 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void confirmNovelReimport() {
+        confirmReimport(novel.toString());
+    }
+
+    protected final void confirmSeriesReimport() {
+        confirmReimport(series.toString());
+    }
+
+    private void confirmReimport(String root) {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            LibraryWork changed = bookAt(check.libraryWorks(), novel.toString());
+            LibraryWork changed = bookAt(check.libraryWorks(), root);
             assertTrue(changed.isBroken());
             check.reimportLibrary(changed.getId());
         }
@@ -784,12 +811,18 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     private void checkUpdatedFolders(List<Path> folders) throws SQLException {
         checkFolders(folders);
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            Map<String, List<String>> expected = Map.of(data.getSeries(), data.getExpanded(),
+            Map<String, List<String>> expected = Map.of(data.getSeries(), data.getInitial(),
                     data.getNewTitle(), List.of(data.getNewChapter()));
-            Map<String, List<String>> actual = check.libraryWorks()
+            List<LibraryWork> books = check.libraryWorks();
+            Map<String, List<String>> actual = books
                     .stream()
                     .collect(Collectors.toMap(LibraryWork::getTitle, BackgroundImportFixture::chapterNames));
             assertEquals(expected, actual);
+            assertEquals(List.of(data.getSeries()), books
+                    .stream()
+                    .filter(LibraryWork::isBroken)
+                    .map(LibraryWork::getTitle)
+                    .toList());
         }
     }
 
@@ -809,6 +842,10 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         Path archive = series.resolve(data.getAdditional());
         Files.createDirectories(archive.getParent());
         ImageTestFixtures.writeZip(archive, data.getPage());
+    }
+
+    protected final void removeEmptyArchive() throws IOException {
+        Files.delete(series.resolve(data.getEmpty()));
     }
 
     protected final void stopOnFirstWork(Runnable stop) {
@@ -854,16 +891,24 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void checkInitialSeries() {
-        checkStored(data.getInitial());
+        checkStored(data.getInitial(), false);
+    }
+
+    protected final void checkPendingSeries() {
+        checkStored(data.getInitial(), true);
+    }
+
+    protected final void checkPendingFirstChapter() {
+        checkStored(List.of(data.getInitial().getFirst()), true);
     }
 
     protected final void checkExpandedSeries() {
-        checkStored(data.getExpanded());
+        checkStored(data.getExpanded(), false);
     }
 
     protected final void checkFirstChapterOpens() {
         String first = data.getInitial().getFirst();
-        checkStored(List.of(first));
+        checkStored(List.of(first), false);
         Edt.run(() -> {
             Components.layout(controller.panel());
             JButton start = Components
@@ -876,11 +921,12 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         });
     }
 
-    private void checkStored(List<String> chapters) {
+    private void checkStored(List<String> chapters, boolean broken) {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
             List<LibraryWork> works = check.libraryWorks();
             assertEquals(1, works.size());
             LibraryWork work = works.getFirst();
+            assertEquals(broken, work.isBroken());
             assertEquals(data.getSeries(), work.getTitle());
             assertEquals(series.toString(), work.getRoot());
             List<LibrarySource> expected = chapters

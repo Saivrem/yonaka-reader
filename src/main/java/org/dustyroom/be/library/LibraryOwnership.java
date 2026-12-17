@@ -55,7 +55,7 @@ public final class LibraryOwnership {
     /**
      * Resolve ownership before admitting a chapter, including a path occupied by an earlier book.
      *
-     * @return true on the first encounter of a work absent from the original shelf
+     * @return true if the work was already on the shelf, including a possible move or copy
      */
     public boolean match(LibraryImport work) {
         LibrarySource source = work.getSources().getFirst();
@@ -73,7 +73,7 @@ public final class LibraryOwnership {
             source.setPath(Path.of(root).resolve(relative).toString());
         }
         work.setRoot(root);
-        return roots.add(root);
+        return roots.contains(root) || !markerRoots.isEmpty() && markerRoots.containsKey(marker(root));
     }
 
     /** A known marker nested inside the previous grouping wins over the old path, also during reimport. */

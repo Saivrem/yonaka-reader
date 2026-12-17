@@ -94,7 +94,11 @@ public abstract class BasePersistenceTest {
     }
 
     protected final BookState book(String name) {
-        return json("/storage/books/" + name + ".json", BookState.class);
+        BookState state = json("/storage/books/" + name + ".json", BookState.class);
+        ReadingTarget target = state.getTarget();
+        Path source = directory.resolve(target.getSourceId()).normalize();
+        assertTrue(source.startsWith(directory), source.toString());
+        return state.setTarget(target.withSourceId(source.toString()));
     }
 
     protected final void saveBookmark(String name, BookmarkWork work, BookState state) {
@@ -133,6 +137,10 @@ public abstract class BasePersistenceTest {
 
     protected final void assertBookUntouched(Path path) throws IOException {
         assertArrayEquals(originalBook, Files.readAllBytes(path), path.toString());
+    }
+
+    protected static Path documentMarker(Path file) {
+        return file.resolveSibling("." + file.getFileName() + ".yonaka");
     }
 
     protected final String sql(String name) {

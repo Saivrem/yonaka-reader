@@ -4,6 +4,7 @@ import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.models.direction.Direction;
 import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.models.state.BookState;
@@ -122,13 +123,9 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         expectPage(chapter(name), "bookmark");
     }
 
-    private BookState detachedPosition() {
-        BookState state = frame().bookState();
-        return state.setTarget(state.getTarget().withChapterId(null));
-    }
-
     protected final void replaceBookWithMatchingDirectBookmark() {
-        BookState direct = detachedPosition();
+        BookState direct = frame().bookState();
+        direct.setTarget(direct.getTarget().withChapterId(null));
         saveBookmark(data.getWork(), store().bookmarkWork(direct.getTarget()), direct);
         replaceFolderMarker();
         view.frames.clear();
@@ -155,23 +152,16 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         assertEquals(List.of(), store().libraryWorks());
     }
 
-    protected final void expectDetachedBookmark() {
+    protected final void expectShelfBookmarkRemoved() {
         tasks.drain();
         expectEmptyShelf();
         assertEquals(List.of(), view.getRecentBooks());
-        BookState detached = detachedPosition();
-        assertEquals(1, view.bookmarks.getLast().size());
-        assertEquals(detached, view.bookmarks.getLast().getFirst().getState());
+        assertEquals(List.of(), view.bookmarks.getLast());
         view.frames.clear();
     }
 
     protected final void openCapturedBookmark() {
         reader.openBookmark(bookmarkId);
-    }
-
-    protected final void expectDirectLastPage(String name) {
-        expectLastPage(name);
-        assertNull(frame().getSelection().getTarget().getChapterId());
     }
 
     protected final void addSeriesCover() throws IOException {
@@ -447,12 +437,13 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     }
 
     protected final void importSeries() throws IOException {
-        LibraryScanner scanner = new LibraryScanner();
-        scanner.scan(work.getParent(), () -> false, event -> {
-            if (event.getAccepted() != null) {
-                importScanned(store(), event.getAccepted());
-            }
-        });
+        importScanned(store(), new LibraryScanner().rescanWork(work));
+    }
+
+    protected final void confirmSeriesExpansion() throws IOException {
+        LibraryImport expanded = new LibraryScanner().rescanWork(work);
+        assertEquals(LibraryMatch.BROKEN, store().matchLibrary(expanded));
+        store().reimportLibrary(store().libraryWorks().getFirst().getId());
     }
 
     protected final void openSeriesWithPdf() throws IOException {

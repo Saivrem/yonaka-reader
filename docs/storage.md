@@ -57,9 +57,9 @@ Direct file and directory sessions use `file_openings`. Each `reading_positions`
 to a chapter or a direct opening. Membership in `recent` is independent of chapter progress.
 Removing a direct opening also removes its position, card and private metadata.
 Removing a library entry from Recent keeps the book and its progress.
-Removing the book from the shelf deletes its metadata, chapters, chapter positions
-and associated Recent entries together. Bookmarks keep their saved pages and paths
-and lose the link to the deleted chapter. A later import assigns new book and chapter IDs.
+Removing the book from the shelf deletes its metadata, chapters, chapter positions,
+shelf bookmarks and associated Recent entries together. Direct openings and their
+bookmarks remain independent. A later import assigns new book and chapter IDs.
 
 ## Book identity
 
@@ -83,7 +83,8 @@ available needs confirmation before it receives a fresh UUID.
 An unknown UUID identifies a new book even if the path was used before.
 Once another book has claimed a path, the displaced book needs its own UUID to return.
 Removing the replacement and scanning the same folder again cannot transfer the original
-book’s metadata or progress to the replacement. Reader rejects late page saves and bookmarks
+book’s metadata or progress to the replacement. This applies to direct positions and
+bookmarks even after the replacement loses its marker. Reader rejects late page saves and bookmarks
 if the chapter has moved, another book owns the path or reimport is pending.
 
 Reader restores a copy’s previous marker only after a confirmed rollback or a separate
@@ -100,8 +101,10 @@ CRC values in the same natural order used for reading. Repacking the same images
 in a different archive order preserves progress. PDFs use a streaming SHA-256 digest. A timestamp
 change alone updates the cache without requiring reimport. Edits that preserve both
 attributes or the indexed checksums can go unnoticed.
-Image folders use the names and sizes of their pages. A change to a known chapter can
-require [confirmed reimport](reading.md#library). Adding a chapter preserves existing progress.
+Image folders use the names and sizes of their pages. Adding, removing or changing a
+chapter requires [confirmed reimport](reading.md#library). Reader preserves progress if
+all saved pages still exist. A full reset of reading progress replaces every chapter ID
+so an older session cannot restore deleted positions or bookmarks.
 
 Direct openings and a shelf book can share the same marker. Removing a library card from
 Recent only hides its history. Removing a direct opening, deleting a shelf book or resetting

@@ -17,7 +17,7 @@ class ZipSourceTest extends BookFixture {
         openBook("one-entry");
         deleteSource();
 
-        expectMissingArchive(assertThrows(PageSourceException.class, reader::volumeFilter));
+        expectMissingArchive(assertThrows(PageSourceException.class, reader::getVolumeFilter));
     }
 
     @Test

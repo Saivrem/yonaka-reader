@@ -6,11 +6,11 @@ import org.dustyroom.support.storage.RecoveryFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
-import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
 
+import static org.dustyroom.be.utils.TransactionOutcome.COMMITTED;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DatabaseRecoveryTest extends RecoveryFixture {
@@ -23,12 +23,11 @@ class DatabaseRecoveryTest extends RecoveryFixture {
 
         withFallback(RecoverableReaderStore::reset);
 
-        assertFreshStartup();
+        assertFreshStartup(COMMITTED);
     }
 
     @ParameterizedTest
-    @CsvFileSource(resources = "/storage/sql/reset-failures.csv")
-    @CsvSource("CLOSE,database.committed")
+    @CsvFileSource(resources = {"/storage/sql/reset-failures.csv", "/storage/sql/recovery-close.csv"})
     void recoveryReportsTheSameResetOutcomeAsAnOpenProfile(JdbcFault fault, String warning)
             throws IOException, SQLException {
         saveCurrentData();
@@ -36,7 +35,7 @@ class DatabaseRecoveryTest extends RecoveryFixture {
         withTransactionFailure(fault, warning, (path, connection) -> new RecoverableReaderStore(path, _ -> connection),
                 ReadingSession::resetAndClose);
 
-        assertFreshStartup();
+        assertFreshStartup(fault.getExpected());
     }
 
     @Test

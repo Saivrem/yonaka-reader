@@ -1,7 +1,6 @@
 package org.dustyroom.be.sources;
 
 import lombok.Getter;
-import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.function.FailableFunction;
 import org.dustyroom.be.animation.gif.GifDecoder;
@@ -32,7 +31,6 @@ final class ZipSource implements PageSource {
     @Getter
     private final File volumeRoot;
     @Getter
-    @Accessors(fluent = true)
     private List<PageRef> pages;
     private ZipFile archive;
 
@@ -63,7 +61,7 @@ final class ZipSource implements PageSource {
     }
 
     @Override
-    public Predicate<File> volumeFilter() {
+    public Predicate<File> getVolumeFilter() {
         ensureOpen();
         if (!FileUtils.isZipFile.test(volumeRoot)) {
             throw new PageSourceException(I18n.text("errors.current_zip_source_is_no_longer_available"), volumeRoot);
@@ -73,10 +71,8 @@ final class ZipSource implements PageSource {
 
     @Override
     public AnimationClip animation(PageRef page) {
-        ensureOpen();
-        if (!page.getKey().sourceId().equals(volumeRoot.getPath())) {
-            throw new IllegalArgumentException(I18n.text("errors.wrong_source"));
-        }
+        validatePage(page);
+
         // Playback owns an independent archive handle, including after switching volumes.
         File source = volumeRoot;
         String entryName = page.getKey().pageId();

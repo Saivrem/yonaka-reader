@@ -48,17 +48,13 @@ public class BookProbe {
         }
     }
 
-    /** Direct cards already carry the saved UUID. Inspecting a history snapshot need not reload every position. */
     public static boolean isAvailable(BookSelection selection, ReaderStore store) {
-        return readable(selection.getTarget(), store) && BookIdentity.matches(selection);
+        return readable(selection.getTarget(), store) && BookIdentity.matches(selection, store::book);
     }
 
     /** Resolve the clicked position once, also rejecting menus left open across a replacement. */
     public static BookState resumeRecent(BookSelection selection, ReaderStore store) {
-        if (!BookIdentity.matches(selection)) {
-            throw missing();
-        }
-        return store.book(selection.getTarget()).orElseThrow(BookProbe::missing);
+        return store.book(selection).orElseThrow(BookProbe::missing);
     }
 
     private static boolean readable(ReadingTarget target, ReaderStore store) {
@@ -87,14 +83,14 @@ public class BookProbe {
 
     /** Refresh the order on a volume change so an import or a reconnected disk is immediately visible. */
     public static BookMap inspect(BookSelection selection, PageSource source, ReaderStore store) {
-        if (!BookIdentity.matches(selection)) {
+        if (!BookIdentity.matches(selection, store::book)) {
             throw missing();
         }
         ReadingTarget target = selection.getTarget();
         File current = source.getVolumeRoot();
         if (target.getChapterId() != null) {
             List<LibraryChapter> chapters = store.seriesChapters(target.getChapterId());
-            return BookMap.library(target, chapters, source.volumeFilter());
+            return BookMap.library(target, chapters, source.getVolumeFilter());
         }
 
         List<File> volumes;
@@ -109,7 +105,7 @@ public class BookProbe {
             // An explicitly selected link anchors the order in its own folder. Skip other links.
             volumes = FileUtils.getSortedFilesFromParent(current, file -> current.equals(file) || isDocument(file));
         }
-        return BookMap.local(current, volumes, target.getOpeningRoot(), source.volumeFilter());
+        return BookMap.local(current, volumes, target.getOpeningRoot(), source.getVolumeFilter());
     }
 
     private static List<File> volumesIn(File root) {

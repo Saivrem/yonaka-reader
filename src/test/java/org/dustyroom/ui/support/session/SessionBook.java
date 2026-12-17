@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.session;
 
+import lombok.Getter;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
@@ -22,7 +23,9 @@ import java.util.function.Supplier;
 
 /** An image source with observable decodes and an optional gate for concurrency tests. */
 final class SessionBook implements PageSource {
-    private final File root;
+    @Getter
+    private final File volumeRoot;
+    @Getter
     private final List<PageRef> pages;
     private final Map<String, BufferedImage> images = new ConcurrentHashMap<>();
     private final Map<String, Integer> loads = new ConcurrentHashMap<>();
@@ -35,11 +38,11 @@ final class SessionBook implements PageSource {
     private volatile String blocked;
 
     SessionBook(SessionData data, String name) {
-        root = new File(name);
+        volumeRoot = new File(name);
         pages = data.getBooks().get(name)
-                    .stream()
-                    .map(page -> new PageRef(new PageKey(name, page), new PictureMetadata(page, name, root)))
-                    .toList();
+                .stream()
+                .map(page -> new PageRef(new PageKey(name, page), new PictureMetadata(page, name, volumeRoot)))
+                .toList();
         for (PageRef page : pages) {
             String id = page.getKey().pageId();
             Dimension size = data.getPageSizes().getOrDefault(id, data.getPortrait());
@@ -80,7 +83,7 @@ final class SessionBook implements PageSource {
             gate.block();
         }
         if (id.equals(broken)) {
-            throw new PageSourceException("Failed to decode " + id, root);
+            throw new PageSourceException("Failed to decode " + id, volumeRoot);
         }
         return new Picture(images.get(id), page.getMetadata());
     }
@@ -96,18 +99,8 @@ final class SessionBook implements PageSource {
     }
 
     @Override
-    public File getVolumeRoot() {
-        return root;
-    }
-
-    @Override
-    public List<PageRef> pages() {
-        return pages;
-    }
-
-    @Override
-    public Predicate<File> volumeFilter() {
-        return root::equals;
+    public Predicate<File> getVolumeFilter() {
+        return volumeRoot::equals;
     }
 
     @Override

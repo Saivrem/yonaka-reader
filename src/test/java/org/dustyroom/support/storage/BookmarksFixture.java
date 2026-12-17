@@ -49,8 +49,8 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
     }
 
     private void saveBookmarks(String firstPage, String secondPage) throws IOException {
-        BookState first = chapter(firstPage);
-        BookState second = chapter(secondPage);
+        BookState first = book(firstPage);
+        BookState second = book(secondPage);
         Files.createDirectories(Path.of(first.getTarget().getSourceId()));
         BookmarkWork group = store().bookmarkWork(first.getTarget());
         String name = text("/storage/books/bookmark-name.txt").stripTrailing();
@@ -64,19 +64,13 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
         assertTrue(firstId < secondId, snapshots.toString());
         BookmarkWork work = expectedGroup("bookmark-group");
         expected = List.of(
-                new Bookmark(firstId, name, null, work.getPath(), work.getTitle(), chapter(firstPage)),
-                new Bookmark(secondId, name, null, work.getPath(), work.getTitle(), chapter(secondPage)));
+                new Bookmark(firstId, name, null, work.getPath(), work.getTitle(), book(firstPage)),
+                new Bookmark(secondId, name, null, work.getPath(), work.getTitle(), book(secondPage)));
         assertEquals(expected, snapshots);
     }
 
-    private BookState chapter(String name) {
-        BookState state = book(name);
-        Path path = directory.resolve(state.getTarget().getSourceId());
-        return state.setTarget(new ReadingTarget(path.toString(), null, null));
-    }
-
     protected final void eraseReadingHistory() {
-        BookState position = chapter("bookmark");
+        BookState position = book("bookmark");
         saveOpening(position);
         removeRecent(List.of(position.getTarget()));
         assertTrue(store().book(position.getTarget()).isEmpty());

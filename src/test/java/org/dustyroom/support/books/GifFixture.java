@@ -27,7 +27,7 @@ public abstract class GifFixture extends BookFixture {
     }
 
     protected AnimationClip animation() {
-        return reader.animation(reader.pages().getFirst());
+        return reader.animation(reader.getPages().getFirst());
     }
 
     protected AnimationClip trackLongAnimation() {

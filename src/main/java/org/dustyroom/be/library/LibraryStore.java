@@ -90,8 +90,8 @@ public interface LibraryStore {
     }
 
     /**
-     * Deletes a shelf work, its metadata, cover, chapters and reading progress.
-     * Bookmarks, direct openings, registered import folders and user files survive.
+     * Deletes a shelf work, its metadata, cover, chapters, reading progress and shelf bookmarks.
+     * Direct openings and their bookmarks, registered import folders and user files survive.
      */
     default void removeLibrary(String id) {
         throw unavailable();

@@ -296,7 +296,7 @@
     "reset.confirm": "Reset this profile?\n\nThis removes settings, library entries, saved cover thumbnails,\ncompletion marks, reading history, page positions and reading modes.\nThe original images, PDFs, folders and ZIP/CBZ archives will stay in place.\n\nYonaka Reader will close. The next launch will start with default settings.",
     "profile.failed": "Profile switch failed. Restart the reader to reopen the previous profile.\n%1$s",
     "library.removeTitle": "Remove “%1$s” from library",
-    "library.remove": "Removes the title, description, cover, history and chapter progress.\nKeeps files, bookmarks and progress for files opened directly.",
+    "library.remove": "Removes the title, description, cover, history, progress and bookmarks.\nKeeps files and any progress and bookmarks from direct openings.",
     "profile.open": "Open the profile in this folder on next launch?\nThe current profile will stay in its current folder.",
     "profile.confirm": "%1$s\n\nUnapplied settings in this dialog will be discarded.\nYonaka Reader will close. Your books will not be moved.",
     "reset.failed": "Reset failed. The reader database could not be cleared. Your books were not touched. Check that storage is available and try again.",

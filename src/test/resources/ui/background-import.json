@@ -42,8 +42,11 @@
     },
     "earlierSpelling": {
       "outcome": "import.complete", "percent": 100,
-      "added": 1, "known": 1, "skipped": 0, "processed": 2, "folders": 3, "totalFolders": 3, "totalFiles": 2,
-      "rejections": []
+      "added": 0, "known": 0, "skipped": 2, "processed": 2, "folders": 3, "totalFolders": 3, "totalFiles": 2,
+      "rejections": [
+        ["Shelf/Novel/book.zip", "The book’s structure has changed. Reimport it from its library card."],
+        ["Shelf/Novel/vol2/second.zip", "The book’s structure has changed. Reimport it from its library card."]
+      ]
     },
     "initial": {
       "directory": "manga", "outcome": "import.complete", "percent": 100,
@@ -57,8 +60,13 @@
     },
     "expanded": {
       "directory": "manga", "outcome": "import.complete", "percent": 100,
-      "added": 1, "known": 2, "skipped": 1, "processed": 4, "folders": 3, "totalFolders": 3, "totalFiles": 4,
-      "rejections": [["title/empty.zip", "No supported pages"]]
+      "added": 0, "known": 0, "skipped": 4, "processed": 4, "folders": 3, "totalFolders": 3, "totalFiles": 4,
+      "rejections": [
+        ["title/10.zip", "The book’s structure has changed. Reimport it from its library card."],
+        ["title/2.cbz", "The book’s structure has changed. Reimport it from its library card."],
+        ["title/empty.zip", "No supported pages"],
+        ["title/vol1/chapter.zip", "The book’s structure has changed. Reimport it from its library card."]
+      ]
     },
     "emptyImport": {
       "directory": "more manga", "outcome": "import.complete", "percent": 100,
@@ -67,8 +75,13 @@
     },
     "twoFolders": {
       "outcome": "import.complete", "percent": 100,
-      "added": 2, "known": 2, "skipped": 1, "processed": 5, "folders": 5, "totalFolders": 5, "totalFiles": 5,
-      "rejections": [["manga/title/empty.zip", "No supported pages"]]
+      "added": 1, "known": 0, "skipped": 4, "processed": 5, "folders": 5, "totalFolders": 5, "totalFiles": 5,
+      "rejections": [
+        ["manga/title/10.zip", "The book’s structure has changed. Reimport it from its library card."],
+        ["manga/title/2.cbz", "The book’s structure has changed. Reimport it from its library card."],
+        ["manga/title/empty.zip", "No supported pages"],
+        ["manga/title/vol1/chapter.zip", "The book’s structure has changed. Reimport it from its library card."]
+      ]
     },
     "reimport": {
       "outcome": "import.complete", "percent": 100,
@@ -143,8 +156,11 @@
     },
     "activeVolume": {
       "outcome": "import.complete", "percent": 100,
-      "added": 2, "known": 1, "skipped": 0, "processed": 3, "folders": 4, "totalFolders": 4, "totalFiles": 3,
-      "rejections": []
+      "added": 1, "known": 0, "skipped": 2, "processed": 3, "folders": 4, "totalFolders": 4, "totalFiles": 3,
+      "rejections": [
+        ["Shelf/Novel/vol2/bonus/first.zip", "The book’s structure has changed. Reimport it from its library card."],
+        ["Shelf/Novel/vol2/bonus/next.zip", "The book’s structure has changed. Reimport it from its library card."]
+      ]
     },
     "oneNewOneKnown": {
       "outcome": "import.complete", "percent": 100,
@@ -173,18 +189,33 @@
     },
     "newChapter": {
       "outcome": "import.complete", "percent": 100,
-      "added": 1, "known": 2, "skipped": 1, "processed": 4, "folders": 3, "totalFolders": 3, "totalFiles": 4,
-      "rejections": [["manga/title/empty.zip", "No supported pages"]]
+      "added": 0, "known": 0, "skipped": 4, "processed": 4, "folders": 3, "totalFolders": 3, "totalFiles": 4,
+      "rejections": [
+        ["manga/title/10.zip", "The book’s structure has changed. Reimport it from its library card."],
+        ["manga/title/2.cbz", "The book’s structure has changed. Reimport it from its library card."],
+        ["manga/title/empty.zip", "No supported pages"],
+        ["manga/title/vol1/chapter.zip", "The book’s structure has changed. Reimport it from its library card."]
+      ]
     },
     "recovered": {
       "outcome": "import.complete", "percent": 100,
-      "added": 2, "known": 2, "skipped": 1, "processed": 5, "folders": 4, "totalFolders": 4, "totalFiles": 5,
-      "rejections": [["manga/title/empty.zip", "No supported pages"]]
+      "added": 1, "known": 0, "skipped": 4, "processed": 5, "folders": 4, "totalFolders": 4, "totalFiles": 5,
+      "rejections": [
+        ["manga/title/10.zip", "The book’s structure has changed. Reimport it from its library card."],
+        ["manga/title/2.cbz", "The book’s structure has changed. Reimport it from its library card."],
+        ["manga/title/empty.zip", "No supported pages"],
+        ["manga/title/vol1/chapter.zip", "The book’s structure has changed. Reimport it from its library card."]
+      ]
     },
     "repeated": {
       "outcome": "import.complete", "percent": 100,
-      "added": 0, "known": 4, "skipped": 1, "processed": 5, "folders": 4, "totalFolders": 4, "totalFiles": 5,
-      "rejections": [["manga/title/empty.zip", "No supported pages"]]
+      "added": 0, "known": 1, "skipped": 4, "processed": 5, "folders": 4, "totalFolders": 4, "totalFiles": 5,
+      "rejections": [
+        ["manga/title/10.zip", "The book’s structure has changed. Reimport it from its library card."],
+        ["manga/title/2.cbz", "The book’s structure has changed. Reimport it from its library card."],
+        ["manga/title/empty.zip", "No supported pages"],
+        ["manga/title/vol1/chapter.zip", "The book’s structure has changed. Reimport it from its library card."]
+      ]
     },
     "missing": {
       "directory": "more manga", "outcome": "import.failed", "error": "Select a real folder, not a symbolic link.",
@@ -201,8 +232,12 @@
     },
     "resumed": {
       "directory": "manga", "outcome": "import.complete", "percent": 100,
-      "added": 1, "known": 1, "skipped": 1, "processed": 3, "folders": 2, "totalFolders": 2, "totalFiles": 3,
-      "rejections": [["title/empty.zip", "No supported pages"]]
+      "added": 0, "known": 0, "skipped": 3, "processed": 3, "folders": 2, "totalFolders": 2, "totalFiles": 3,
+      "rejections": [
+        ["title/10.zip", "The book’s structure has changed. Reimport it from its library card."],
+        ["title/2.cbz", "The book’s structure has changed. Reimport it from its library card."],
+        ["title/empty.zip", "No supported pages"]
+      ]
     },
     "completedBeforeStop": {
       "directory": "manga", "outcome": "import.complete", "percent": 100,
