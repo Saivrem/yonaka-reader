@@ -63,8 +63,9 @@ ZIP and CBZ files. It tries matching names in natural order and skips unreadable
 If none is readable, Reader falls back to the first page. Opening an individual image limits
 the search to that image's folder.
 
-The same scaling and PNG encoding apply to every cover. Images keep their proportions and
-fit within 960 × 1152 pixels. Replacing a cover saves a new file and removes the old one after
+The same scaling and PNG encoding apply to every cover. New and replacement thumbnails
+keep their proportions and fit within 640 × 768 pixels. Reader reuses existing PNGs at their
+original size. Replacing a cover saves a new file and removes the old one after
 the database update succeeds. Editing text alone preserves the UUID. If a PNG goes missing,
 refreshing the library or reopening a direct entry can generate a new preview from the book.
 A manually chosen image cannot be recovered from the database alone.

@@ -10,7 +10,7 @@
   "pageHeight": 6000,
   "rotation": 90,
   "pixelLimit": 8388608,
-  "coverSize": [960, 480],
+  "coverSize": [640, 320],
   "unlocked": "1.pdf",
   "locked": "2.pdf",
   "passwordWarning": "2.pdf requires a password. Open an unlocked copy to read it."

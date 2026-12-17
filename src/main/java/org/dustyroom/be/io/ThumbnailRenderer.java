@@ -14,8 +14,10 @@ public class ThumbnailRenderer {
 
     public static final int PREVIEW_WIDTH = LOGICAL_WIDTH * PIXEL_DENSITY;
     public static final int PREVIEW_HEIGHT = LOGICAL_HEIGHT * PIXEL_DENSITY;
-    public static final int COVER_WIDTH = 960;
-    public static final int COVER_HEIGHT = 1152;
+
+    // The largest card reserves 320 × 384 logical pixels for its cover at 2× display scale.
+    public static final int COVER_WIDTH = 640;
+    public static final int COVER_HEIGHT = 768;
 
     public static BufferedImage render(BufferedImage image) {
         return render(image, PREVIEW_WIDTH, PREVIEW_HEIGHT);
