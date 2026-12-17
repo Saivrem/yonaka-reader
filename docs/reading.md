@@ -213,8 +213,9 @@ A later **Refresh** or **Add folder…** can add it again as a new, unread book.
 Reader takes the title from the path, leaves the description empty and looks for a
 `cover` image or uses the first page. Readable chapters count as new in the import report.
 
-Reader runs **Refresh** once in the background at startup. You can open a book while the scan runs.
-Click **Refresh** to check again. During a scan this button opens the current report.
+Reader runs **Refresh** once at startup without showing a progress indicator. You can read during the scan.
+Click **Refresh** or **Add folder…** while it runs to show the indicator and open the current report.
+After the scan finishes, either action starts a new scan with the indicator visible.
 Opening Library shows the existing shelf without starting another scan.
 
 - Reader remembers each folder you import with **Add folder…** or **Scan / refresh…** in Settings,

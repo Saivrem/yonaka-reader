@@ -109,7 +109,8 @@ Reports stay available even at 100% until you quit. If you close Reader during a
 or refresh, choose **Stop and quit** to keep the chapters already saved and exit, or **Cancel**
 to keep working. If the scan finishes while you decide, the dialog shows the result before Reader quits.
 
-Reader checks remembered folders once in the background at startup. Click **Refresh** to check again.
+Reader checks remembered folders quietly at startup. The progress indicator appears only when
+you request a refresh or import. If a scan is already running, you’ll see its report.
 If a drive is disconnected, its books stay on the shelf as **Unavailable**. Reconnect it and refresh.
 For a changed layout, click **Reimport** on the card. Reader keeps your edits. If any saved
 position or bookmark points to a missing page, confirming clears the book’s entire shelf

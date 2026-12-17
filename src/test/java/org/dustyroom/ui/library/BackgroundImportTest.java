@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,6 +60,16 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         checkReport("mixed");
         checkInitialSeries();
+    }
+
+    @Test
+    void startupRefreshLeavesTheIndicatorHiddenUntilAManualScan() {
+        runAndAwait(this::startQuietly);
+        assertFalse(progressVisible());
+
+        refresh();
+
+        assertTrue(progressVisible());
     }
 
     @Test
@@ -319,6 +330,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
     void completedReportsDoNotBlockExit() {
         importFolder();
 
+        assertTrue(progressVisible());
         assertTrue(Edt.call(() -> controller.confirmExit(controller.panel())));
     }
 
@@ -414,11 +426,21 @@ class BackgroundImportTest extends BackgroundImportFixture {
         });
     }
 
-    private void startAndRequestRefresh() {
+    private boolean progressVisible() {
+        return Edt.call(() -> controller.importButton().isVisible());
+    }
+
+    private void startQuietly() {
         controller.refreshOnStartup();
+        assertFalse(progressVisible());
+    }
+
+    private void startAndRequestRefresh() {
+        startQuietly();
         ImportReport running = controller.currentReport();
         assertNull(running.getOutcome());
         clickRefresh();
+        assertTrue(progressVisible());
         assertSame(running, controller.currentReport());
     }
 
