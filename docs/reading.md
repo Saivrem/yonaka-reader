@@ -203,19 +203,22 @@ so you can move the original image later. **Use first page** selects the first p
 chapter, even if another image in the book is named `cover`.
 Choose **Save** to apply your edits or **Cancel** to discard them. Refresh keeps manual edits.
 
-**Remove from library** hides the book and its associated history while retaining
-files, metadata, progress and completion marks. The next **Refresh** or **Add folder…**
-restores the same book if the scan finds a readable chapter. Its existing files count as
-known in the report. If you remove a book during a scan, it stays off the shelf for the
-rest of that scan.
+**Remove from library** asks for confirmation. **Cancel** is selected by default.
+Confirming deletes the title, description, thumbnail, library history, saved positions
+and completion marks for every chapter of the book. Your files, named bookmarks and
+progress from direct openings stay intact. A bookmark from the removed book opens its file directly.
+
+If you remove a book during a scan, it stays off the shelf for the rest of that scan.
+A later **Refresh** or **Add folder…** can add it again as a new, unread book.
+Reader takes the title from the path, leaves the description empty and looks for a
+`cover` image or uses the first page. Readable chapters count as new in the import report.
 
 **Refresh** updates availability and reading progress while it scans the remembered folders
 for new titles and chapters in the background. Opening Library only checks the existing shelf.
 
 - Reader remembers each folder you import with **Add folder…** or **Scan / refresh…** in Settings,
   including empty folders.
-- If the folder list is empty, **Refresh** uses the parent of every stored book path,
-  including books you removed from the shelf.
+- If the folder list is empty, **Refresh** uses the parent folder of each book still on the shelf.
   For example, if you rename `Manga/Series` to *My edition* on the shelf, Reader still scans
   `Manga`. Reader saves each distinct folder and scans it immediately. Once the list
   contains a folder, Refresh uses only the saved folders. Use **Add folder…** to include others.

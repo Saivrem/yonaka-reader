@@ -5,6 +5,8 @@ import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.BackgroundImportFixture;
 import org.dustyroom.ui.support.library.BackgroundImportReport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -26,10 +28,10 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void refreshingAKnownSeriesDoesNotChangeTheOriginOfEarlierReads() throws IOException {
+    void reimportingARemovedSeriesDoesNotChangeTheOriginOfEarlierReads() throws IOException {
         prepareReadVolumes();
         importVolumes();
-        hideNovel();
+        removeNovel();
         showHomeWithSeparateVolumes();
 
         refresh();
@@ -74,28 +76,30 @@ class BackgroundImportTest extends BackgroundImportFixture {
         checkUpdatedFolders();
     }
 
-    @Test
-    void refreshRestoresARemovedBookWithItsTitleProgressAndCompletionMarks() throws InterruptedException {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/ui/background-reimport.csv")
+    void aDeletedBookIsImportedAsUnreadWithItsDefaultMetadata(String action, boolean refresh, String report)
+            throws InterruptedException {
         importFolder();
         personalizeSeries();
-        hideSeries();
+        removeSeries();
         restartLibrary();
 
-        refresh();
+        scanAgain(refresh);
 
-        checkReport("restored");
-        checkRestoredBooks();
+        checkReport(report);
+        checkReimportedBooks();
     }
 
     @Test
-    void refreshRestoresARemovedSeriesAndAddsOnlyItsNewChapter() throws IOException {
+    void refreshImportsEveryChapterOfADeletedSeriesIncludingNewFiles() throws IOException {
         importFolder();
-        hideSeries();
+        removeSeries();
         addNestedArchive();
 
         refresh();
 
-        checkReport("newChapter");
+        checkReport("reimportExpanded");
         checkExpandedSeries();
     }
 
@@ -110,27 +114,37 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         refresh();
 
-        checkReport("newChapter");
+        checkReport("reimportExpanded");
         checkExpandedSeries();
     }
 
     @Test
-    void firstRefreshRecoversTheFolderEvenWhenTheLastBookWasRemoved() throws SQLException {
+    void removingASeriesBeforeTheOwnershipLookupExcludesItsChaptersAsStandaloneBooks() throws InterruptedException {
+        importFolder();
+
+        removeDuringChapterImport(controller::removeConfirmed);
+
+        checkReport("removedChapters");
+        checkEmptyShelf();
+    }
+
+    @Test
+    void removingTheOnlyUnregisteredBookLeavesNoImplicitRefreshRoot() throws SQLException {
         prepareUnregisteredSeries();
-        hideSeries();
+        removeSeries();
         checkNoFoldersRemembered();
 
         refresh();
 
-        checkReport("restored");
-        checkOriginalFolder();
-        checkRestoredBooks();
+        checkReport("noFolders");
+        checkNoFoldersRemembered();
+        checkEmptyShelf();
     }
 
     @Test
     void aRemovedBookReturnsOnlyOnceItsFolderIsAccessible() throws IOException {
         importFolder();
-        hideSeries();
+        removeSeries();
         disconnectFolder();
         refresh();
         checkReport("offline");
@@ -139,14 +153,14 @@ class BackgroundImportTest extends BackgroundImportFixture {
         reconnectFolder();
         refresh();
 
-        checkReport("restored");
-        checkRestoredBooks();
+        checkReport("reimport");
+        checkReimportedBooks();
     }
 
     @Test
-    void restoringAnImageChapterPreservesTheSeparateVolumeAtTheSamePath() throws IOException {
+    void reimportingAnImageChapterPreservesTheSeparateVolumeAtTheSamePath() throws IOException {
         importOverlappingBooks();
-        hideNovel();
+        removeNovel();
         addBonusChapter();
 
         refresh();
@@ -156,20 +170,20 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void restoringASeriesPreservesTheStandaloneArchiveInItsFolder() throws IOException {
+    void reimportingASeriesPreservesTheStandaloneArchiveInItsFolder() throws IOException {
         importStandaloneAndSeries();
-        hideNovel();
+        removeNovel();
 
         refresh();
 
-        checkReport("activeStandalone");
-        checkRestoredBooks();
+        checkReport("oneNewOneKnown");
+        checkReimportedBooks();
     }
 
     @Test
-    void refreshRestoresTheOriginalArchiveOnceRegardlessOfFolderCase() throws IOException, SQLException {
+    void refreshImportsTheDeletedArchiveOnceRegardlessOfFolderCase() throws IOException, SQLException {
         importBothSpellings();
-        hideOriginalArchive();
+        removeOriginalArchive();
 
         refresh();
 

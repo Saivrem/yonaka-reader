@@ -2,6 +2,7 @@ package org.dustyroom.ui.support.session;
 
 import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.book.PageKey;
+import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.ui.loading.ViewerView;
@@ -17,6 +18,7 @@ public final class SessionView implements ViewerView {
     final List<String> warnings = new CopyOnWriteArrayList<>();
     final List<List<AnimatedPage>> animations = new CopyOnWriteArrayList<>();
     final List<List<RecentBook>> recent = new CopyOnWriteArrayList<>();
+    final List<List<Bookmark>> bookmarks = new CopyOnWriteArrayList<>();
     final AtomicInteger loading = new AtomicInteger();
 
     @Override
@@ -47,6 +49,11 @@ public final class SessionView implements ViewerView {
     @Override
     public void showPersistenceWarning(String message) {
         warnings.add(message);
+    }
+
+    @Override
+    public void showBookmarks(List<Bookmark> entries) {
+        bookmarks.add(entries);
     }
 
     @Override

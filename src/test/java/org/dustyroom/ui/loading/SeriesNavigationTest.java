@@ -14,6 +14,29 @@ import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
 
 class SeriesNavigationTest extends SeriesNavigationFixture {
     @Test
+    void aConfirmedRemovalSurvivesImmediateExit() throws IOException {
+        importSeries();
+        requestRemoval();
+
+        closeReader();
+
+        expectEmptyShelf();
+    }
+
+    @Test
+    void aBookmarkCapturedBeforeRemovalOpensDirectlyAfterReimport() throws IOException {
+        importSeries();
+        bookmarkLastPage("first");
+        requestRemoval();
+        expectDetachedBookmark();
+        importSeries();
+
+        openCapturedBookmark();
+
+        expectDirectLastPage("first");
+    }
+
+    @Test
     void zipAndCbzSkipAnImportedPdfUnderAMacOsMetadataPrefix() throws IOException {
         openSeriesWithPdf();
 

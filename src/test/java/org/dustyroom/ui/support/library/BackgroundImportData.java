@@ -11,6 +11,7 @@ final class BackgroundImportData {
     private String root;
     private String series;
     private String renamed;
+    private String description;
     private BookState progress;
     private String page;
     private List<String> archives;

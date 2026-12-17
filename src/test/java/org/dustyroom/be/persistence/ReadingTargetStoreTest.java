@@ -11,6 +11,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.io.IOException;
 import java.sql.SQLException;
 
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+
 class ReadingTargetStoreTest extends ReadingTargetFixture {
     @Test
     void oneArchiveKeepsIndependentShelfFileAndFolderPositions() throws SQLException {
@@ -80,10 +82,54 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
         reopen();
         assertEditedBook();
 
-        reimportRemovedBook();
+        repeatImport();
         reopen();
 
         assertEditedBook();
+    }
+
+    @Test
+    void aBookHiddenByTheEarlierV2BuildKeepsItsDataUntilExplicitRemoval() throws IOException, SQLException {
+        prepareRemoval();
+        hideInEarlierBuild();
+        reopen();
+
+        repeatImport();
+
+        assertEditedBook();
+    }
+
+    @Test
+    void deletingAWorkRemovesOnlyTheShelfContextAndItsPng() throws IOException, SQLException {
+        prepareRemoval();
+
+        removeWork();
+
+        assertWorkRemoved();
+        reopen();
+        assertWorkRemoved();
+    }
+
+    @Test
+    void reimportBuildsNewArtworkWithoutResumingTheRemovedBook() throws IOException, SQLException {
+        prepareRemoval();
+        removeWork();
+
+        repeatImport();
+        reopen();
+
+        assertReimportedArtwork();
+    }
+
+    @Test
+    void failedWorkDeletionKeepsTheCoverAndLinkedReadingData() throws IOException, SQLException {
+        prepareRemoval();
+        blockRemoval();
+
+        assertThrowsExactly(IllegalStateException.class, this::removeWork);
+        reopen();
+
+        assertFailedRemoval();
     }
 
     @ParameterizedTest(name = "{0}")

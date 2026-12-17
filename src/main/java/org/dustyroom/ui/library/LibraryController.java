@@ -149,27 +149,27 @@ public final class LibraryController {
     }
 
     void remove(LibraryWork work) {
-        String message = I18n.text("library.remove", work.getTitle());
-        if (JOptionPane.showConfirmDialog(panel, message,
-                I18n.text("ui.remove_from_library_label"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+        String title = I18n.text("library.removeTitle", work.getTitle());
+        String remove = I18n.text("ui.remove_from_library_label");
+        Object[] options = {remove, I18n.text("ui.cancel")};
+        if (JOptionPane.showOptionDialog(panel, I18n.text("library.remove"), title, JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE, null, options, options[1]) == 0) {
             removeConfirmed(work);
         }
     }
 
     void removeConfirmed(LibraryWork work) {
-        if (importing != null) {
-            importing.exclude(work);
-        }
-        mutate(store -> store.removeLibrary(work.getId()));
+        ImportWorker scan = importing;
+        session.removeLibrary(work.getId(), () -> {
+            if (scan != null) {
+                scan.exclude(work);
+            }
+        }, this::reload, this::error);
     }
 
     void finish(LibraryChapter chapter) {
-        mutate(store -> store.finishChapter(chapter.getId(), !chapter.isFinished()));
-    }
-
-    private void mutate(Consumer<ReaderStore> operation) {
         session.libraryTask(store -> {
-            operation.accept(store);
+            store.finishChapter(chapter.getId(), !chapter.isFinished());
             return true;
         }, _ -> reload(), this::error);
     }
@@ -276,7 +276,6 @@ public final class LibraryController {
 
     private void refreshRecentBooks() {
         ImportReport report = imports.current();
-        // A scan can restore a hidden series using only previously known chapters.
         if (report.getAdded() > 0 || report.getKnown() > 0) {
             session.refreshRecentBooks();
         }

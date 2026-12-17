@@ -140,7 +140,9 @@ public final class AsyncViewerSession implements AutoCloseable {
     public void openBookmark(BookState state) {
         open(() -> {
             ReadingTarget target = state.getTarget();
-            if (target.getChapterId() != null && store.chapterId(target.getSourceId()).isEmpty()) {
+            // A bookmark already on the menu can outlive a shelf deletion and reimport.
+            if (target.getChapterId() != null && store.chapterId(target.getSourceId())
+                    .filter(target.getChapterId()::equals).isEmpty()) {
                 return new ReadingTarget(target.getSourceId(), null, null);
             }
             return target;
@@ -205,6 +207,21 @@ public final class AsyncViewerSession implements AutoCloseable {
             closed.set(false);
             uiExecutor.execute(() -> onFailure.accept(I18n.text("reset.startFailed")));
         }
+    }
+
+    /**
+     * Drain confirmed removals before closing. Notify the scan on the store worker before
+     * its next write, then publish the detached bookmarks and refresh the shelf on the EDT.
+     */
+    public void removeLibrary(String work, Runnable committed, Runnable reload, Consumer<String> failure) {
+        changeBookmarks(store -> {
+            store.removeLibrary(work);
+            committed.run();
+        }, entries -> {
+            view.showBookmarks(entries);
+            refreshRecentBooks();
+            reload.run();
+        }, failure);
     }
 
     public void changeBookmarks(Consumer<ReaderStore> change, Consumer<List<Bookmark>> success, Consumer<String> failure) {

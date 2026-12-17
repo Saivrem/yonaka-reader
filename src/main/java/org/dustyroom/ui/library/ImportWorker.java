@@ -24,7 +24,6 @@ import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -39,7 +38,9 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     private final AsyncViewerSession session;
     private final ImportReport report;
     private final List<ScanProgress> pending = new ArrayList<>();
-    private final Set<String> removedDuringScan = ConcurrentHashMap.newKeySet();
+    // Both exclusion and batch writes run on the serial store worker.
+    private final Set<String> removedRoots = new HashSet<>();
+    private final Set<String> removedSources = new HashSet<>();
     private LibraryOwnership ownership;
     private volatile boolean stopping;
     private long nextWrite;
@@ -55,7 +56,9 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     }
 
     void exclude(LibraryWork work) {
-        removedDuringScan.add(work.getRoot());
+        removedRoots.add(work.getRoot());
+        // Overlapping import folders can group the same chapters under another root.
+        work.getChapters().forEach(chapter -> removedSources.add(chapter.getSource().getPath()));
     }
 
     @Override
@@ -144,7 +147,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         Map<String, List<LibraryImport>> groups = new LinkedHashMap<>();
         for (ScanProgress event : batch) {
             LibraryImport work = event.getAccepted();
-            if (removedDuringScan.contains(work.getRoot())) {
+            if (removedRoots.contains(work.getRoot()) || removedSources.contains(work.getSources().getFirst().getPath())) {
                 excluded.add(event);
                 continue;
             }

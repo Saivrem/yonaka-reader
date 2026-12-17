@@ -313,7 +313,8 @@ public class ViewerController implements SettingsHost, ViewerView {
         changeBookmarks(store -> store.deleteBookmark(id));
     }
 
-    private void showBookmarks(List<Bookmark> entries) {
+    @Override
+    public void showBookmarks(List<Bookmark> entries) {
         bookmarks = entries;
         if (menuBar instanceof MenuBar menu) {
             menu.showBookmarks(entries, bookmark -> {

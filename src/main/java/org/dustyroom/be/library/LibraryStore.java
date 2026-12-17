@@ -42,7 +42,7 @@ public interface LibraryStore {
 
     /**
      * Remembers an explicitly imported directory once, preserving the first selection order.
-     * Returns each stored source path mapped to its original work root, including removed works.
+     * Returns each stored source path mapped to its original work root.
      *
      * @throws IllegalStateException if saving the directory or reading the library fails
      */
@@ -52,9 +52,8 @@ public interface LibraryStore {
 
     /**
      * Prepares an explicit refresh. If no folders are registered, remembers the parent
-     * directories of all stored works, including those removed from the shelf.
+     * directories of the works still on the shelf.
      * Returns source ownership and reports non-local paths separately.
-     * A removed work stays hidden until an import finds a readable source.
      *
      * @throws IllegalStateException if the library cannot be read or its folders cannot be saved
      */
@@ -77,6 +76,10 @@ public interface LibraryStore {
         throw unavailable();
     }
 
+    /**
+     * Deletes a shelf work, its metadata, cover, chapters and reading progress.
+     * Bookmarks, direct openings, registered import folders and user files survive.
+     */
     default void removeLibrary(String id) {
         throw unavailable();
     }

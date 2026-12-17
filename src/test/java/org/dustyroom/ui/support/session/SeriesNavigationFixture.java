@@ -32,6 +32,7 @@ import java.util.Set;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -43,6 +44,7 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     private Path work;
     private Path firstVolume;
     private Path secondVolume;
+    private BookState captured;
     protected AsyncViewerSession reader;
 
     private static SeriesNavigationData series() {
@@ -71,11 +73,52 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     }
 
     @AfterEach
-    final void closeReader() {
+    protected final void closeReader() {
         if (reader != null) {
             reader.close();
             tasks.drain();
+            reader = null;
         }
+    }
+
+    protected final void bookmarkLastPage(String name) {
+        selectChapter(name);
+        reader.last();
+        expectLastPage(name);
+        rememberPosition();
+        assertEquals(1, view.getRecentBooks().size());
+        captured = frame().bookState();
+        store().addBookmark(data.getWork(), store().bookmarkWork(captured.getTarget()), captured);
+        reader.unload();
+    }
+
+    protected final void requestRemoval() {
+        reader.removeLibrary(store().libraryWorks().getFirst().getId(),
+                this::expectEmptyShelf, this::expectEmptyShelf, view::showError);
+    }
+
+    protected final void expectEmptyShelf() {
+        assertEquals(List.of(), view.errors);
+        assertEquals(List.of(), store().libraryWorks());
+    }
+
+    protected final void expectDetachedBookmark() {
+        tasks.drain();
+        expectEmptyShelf();
+        assertEquals(List.of(), view.getRecentBooks());
+        BookState detached = frame().bookState().setChapterId(null);
+        assertEquals(1, view.bookmarks.getLast().size());
+        assertEquals(detached, view.bookmarks.getLast().getFirst().state());
+        view.frames.clear();
+    }
+
+    protected final void openCapturedBookmark() {
+        reader.openBookmark(captured);
+    }
+
+    protected final void expectDirectLastPage(String name) {
+        expectLastPage(name);
+        assertNull(frame().bookState().getChapterId());
     }
 
     protected final void addSeriesCover() throws IOException {

@@ -33,9 +33,8 @@ Named bookmarks live in a separate table in the same profile. Each entry stores 
 
 The `root_directories` table stores the folders used by **Refresh** in this profile. Explicit imports register their folders.
 If the table is still empty when you click **Refresh**, Reader saves the distinct parent
-directories of all stored book paths in one transaction, including books removed from
-the shelf and paths on disconnected drives. Saving these directories does not restore
-books by itself. A book returns when a scan finds a readable chapter.
+directories of the books still on the shelf in one transaction, including paths on
+disconnected drives. Removing a book preserves registered folders.
 Paths from another operating system stay in the profile. Reader lists them as unavailable
 and continues refreshing local folders. Stopping a scan cancels queued folder registrations.
 A database write already in progress can finish.
@@ -45,7 +44,10 @@ The library keeps works and chapters in `library_works` and `library_chapters`.
 Direct file and directory sessions use `file_openings`. Each `reading_positions` row belongs
 to a chapter or a direct opening. Membership in `recent` is independent of chapter progress.
 Removing a direct opening also removes its position, card and private metadata.
-Titles, descriptions and saved covers stay in the profile when you refresh the shelf.
+Removing a library entry from Recent keeps the book and its progress.
+Removing the book from the shelf deletes its metadata, chapters, chapter positions
+and associated Recent entries together. Bookmarks keep their saved pages and paths
+and lose the link to the deleted chapter. A later import assigns new book and chapter IDs.
 
 ## Cover thumbnails
 
@@ -67,8 +69,8 @@ the database update succeeds. Editing text alone preserves the UUID. If a PNG go
 refreshing the library or reopening a direct entry can generate a new preview from the book.
 A manually chosen image cannot be recovered from the database alone.
 
-Removing a direct entry deletes its thumbnail. Hiding a library book preserves its thumbnail
-for the next import. On startup Reader checks for UUID-named PNGs without a metadata reference
+Removing a direct entry or a library book deletes its thumbnail after the database change
+commits. On startup Reader checks for UUID-named PNGs without a metadata reference
 and removes them. Unrelated filenames and symbolic links are left alone.
 
 ## Profile locations

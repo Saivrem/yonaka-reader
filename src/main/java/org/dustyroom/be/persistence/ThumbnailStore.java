@@ -2,6 +2,7 @@ package org.dustyroom.be.persistence;
 
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.ArrayUtils;
+import org.apache.commons.lang3.function.FailableConsumer;
 import org.dustyroom.be.library.CoverImage;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.ReadingTarget;
@@ -14,7 +15,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -32,6 +35,10 @@ final class ThumbnailStore {
 
     BufferedImage read(String id) {
         return files.read(id);
+    }
+
+    String forWork(String id) throws SQLException {
+        return find(WORK, id);
     }
 
     String find(ReadingTarget target) throws SQLException {
@@ -86,7 +93,7 @@ final class ThumbnailStore {
                     title, description, work);
             return;
         }
-        String previous = find(WORK, work);
+        String previous = forWork(work);
         String id = UUID.randomUUID().toString();
         save(id, replacement, """
                 UPDATE metadata SET title=?,description=?,thumbnail_id=?
@@ -115,8 +122,11 @@ final class ThumbnailStore {
         });
     }
 
-    void remove(String id) {
-        files.remove(id);
+    /** Read the UUIDs and delete their owners together. Release files only after commit. */
+    void removeWithOwners(FailableConsumer<List<String>, SQLException> delete) throws SQLException {
+        List<String> removed = new ArrayList<>();
+        SqliteUtils.inTransaction(connection, () -> delete.accept(removed));
+        removed.forEach(files::remove);
     }
 
     void clean() throws SQLException {

@@ -35,7 +35,8 @@ public class LibrarySql {
             VALUES(?,?,?,?,?,0) ON CONFLICT(work_id,source_path) DO NOTHING
             """;
     public static final String CHAPTER_OWNER = "SELECT work_id FROM library_chapters WHERE source_path=?";
+    // Earlier V2 builds hid books without asking to delete progress. Keep those rows recoverable.
     public static final String RESTORE_WORK = "UPDATE library_works SET active=1 WHERE id=? AND active=0";
-    public static final String REMOVE_WORK = "UPDATE library_works SET active=0 WHERE id=?";
+    public static final String REMOVE_WORK = "DELETE FROM library_works WHERE id=?";
     public static final String SET_CHAPTER_FINISHED = "UPDATE library_chapters SET finished=? WHERE id=?";
 }

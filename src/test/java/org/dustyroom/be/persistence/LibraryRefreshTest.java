@@ -34,7 +34,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
     }
 
     @Test
-    void firstRefreshRecoversDistinctParentsOfActiveAndRemovedWorksEvenWhenOffline() throws SQLException {
+    void firstRefreshRecoversDistinctParentsOfRemainingWorksEvenWhenOffline() throws SQLException {
         openUnregisteredLibrary();
 
         LibraryRefresh refresh = store().libraryRefresh();
@@ -42,6 +42,16 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
         assertRecoveredFolders(refresh);
         reopen();
         assertRecoveryPersisted();
+    }
+
+    @Test
+    void deletingABookReleasesItsChaptersButPreservesExplicitFolders() throws SQLException {
+        rememberSelections();
+
+        prepareRemovedWork();
+        reopen();
+
+        assertExplicitFolders();
     }
 
     @Test

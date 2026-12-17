@@ -315,9 +315,8 @@ public final class SqliteReaderStore implements ReaderStore {
 
     @Override
     public void removeRecent(List<ReadingTarget> targets) {
-        List<String> removed = new ArrayList<>();
         try {
-            SqliteUtils.inTransaction(connection, () -> {
+            thumbnails.removeWithOwners(removed -> {
                 for (ReadingTarget target : targets) {
                     if (target.getChapterId() != null) {
                         SqliteUtils.update(connection, ReaderSql.HIDE_CHAPTER, target.getChapterId());
@@ -328,7 +327,6 @@ public final class SqliteReaderStore implements ReaderStore {
                     }
                 }
             });
-            removed.forEach(thumbnails::remove);
             lastOpening = null;
         } catch (SQLException exception) {
             throw failure(exception);
@@ -387,7 +385,14 @@ public final class SqliteReaderStore implements ReaderStore {
 
     @Override
     public void removeLibrary(String id) {
-        library.removeLibrary(id);
+        try {
+            thumbnails.removeWithOwners(removed -> {
+                removed.add(thumbnails.forWork(id));
+                library.removeLibrary(id);
+            });
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
     }
 
     @Override

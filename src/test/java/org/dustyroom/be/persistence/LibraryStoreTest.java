@@ -10,21 +10,31 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LibraryStoreTest extends LibraryFixture {
     @Test
-    void reimportPreservesIdentityTitleAndCompletionWithoutRestoringHiddenHistory() throws IOException, SQLException {
+    void removingASeriesClearsItsProgressAndReimportCreatesNewChapters() throws IOException, SQLException {
         importSeries();
-        saveHiddenProgress();
-        assertImported();
-
+        saveVisibleProgress();
         markLastChapterFinished();
         renameSeries();
-        removeSeries();
-        assertProgressRetained();
 
-        importSeries();
-        importSeries();
-        assertRestored();
+        removeSeries();
         reopen();
-        assertRestored();
+        assertLibraryCleared();
+
+        reimportSeries();
+        reopen();
+        assertFreshImport();
+    }
+
+    @Test
+    void aChapterReleasedByRemovalCanBecomeAStandaloneBook() throws IOException, SQLException {
+        importSeries();
+        saveVisibleProgress();
+        removeSeries();
+
+        importReleasedChapter();
+
+        reopen();
+        assertStandaloneChapter();
     }
 
     @Test
@@ -33,11 +43,11 @@ class LibraryStoreTest extends LibraryFixture {
         saveHiddenProgress();
         assertImported();
 
-        resetLibrary();
+        store().reset();
         reopen();
-        assertLibraryReset();
+        assertLibraryCleared();
 
-        importSeries();
+        reimportSeries();
         reopen();
         assertFreshImport();
     }
@@ -48,8 +58,6 @@ class LibraryStoreTest extends LibraryFixture {
         saveVisibleProgress();
         markLastChapterFinished();
         renameBeforeOverlap();
-        removeSeries();
-        assertProgressRetained();
 
         importOverlappingBatch();
         assertOnlyStandaloneAdded();
@@ -62,20 +70,19 @@ class LibraryStoreTest extends LibraryFixture {
     }
 
     @Test
-    void laterBatchReturnsTheCompleteRestoredWorkWithOnlyTheNewPath() throws IOException, SQLException {
+    void addingAnEarlierChapterPreservesEditsAndKeepsHiddenHistoryOffHome() throws IOException, SQLException {
         importFirstChapter();
         saveHiddenProgress();
         assertFirstBatch();
         markLastChapterFinished();
         renameSeries();
-        removeSeries();
         reopen();
 
         importEarlierChapter();
 
         assertExpandedBatch();
         reopen();
-        assertRestored();
+        assertExpandedSeries();
     }
 
     @Test

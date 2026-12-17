@@ -111,8 +111,7 @@ to keep working. If the scan finishes while you decide, the dialog shows the res
 
 Click **Refresh** to check all remembered folders for new titles and chapters in the background.
 The same progress indicator shows one report for all folders. If no folders are registered,
-Refresh uses the saved paths of all books, including those removed from the shelf, to find
-and remember their parent folders.
+Refresh uses the paths of books still on the shelf to find and remember their parent folders.
 Refresh keeps your edits and reading progress. Search by title, description or path.
 Click the **×** inside the search field to clear the query
 while keeping the filter and sort order.
@@ -136,9 +135,10 @@ Edit the title and description, then choose an image for the cover or select **U
   <img src="docs/images/library-editor.png" width="529" alt="Edit book with the title, description and cover for After the Rain">
 </p>
 
-To remove a work from the library, click the trash button in the lower-right
-corner of its card and confirm. Your book files stay where you put them. The next **Refresh**
-restores the book with its title and progress if it finds a readable chapter.
+Click the trash button on a library card and confirm **Remove from library** to delete
+the book's title, description, thumbnail, library history and progress for all chapters.
+Reader keeps your files, bookmarks and progress from direct openings. If **Refresh** or
+**Add folder…** finds the book again, it starts unread with its original title and a new thumbnail.
 
 <p align="center">
   <img src="docs/images/library-card.png" width="450" alt="After the Rain card with chapter count, Start reading and the trash button">
