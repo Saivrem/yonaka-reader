@@ -2,20 +2,24 @@ package org.dustyroom.support.storage;
 
 import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryInspector;
+import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryImport;
-import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibrarySource;
-import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.library.StoredChapter;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.utils.SqliteUtils;
+import org.dustyroom.support.books.ImageTestFixtures;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -31,11 +35,64 @@ import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.TestResources.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     private final LibraryRefreshData data = json("/storage/library/refresh.json", LibraryRefreshData.class);
     private final Map<String, String> owners = new HashMap<>();
     private List<LibraryWork> visible = List.of();
+    private Path workRoot;
+    private LibraryImport scanned;
+
+    private LibraryImport scanWork() throws IOException {
+        return new LibraryScanner().rescanWork(workRoot);
+    }
+
+    private Path createArchive() throws IOException {
+        workRoot = Files.createDirectory(directory.toRealPath().resolve(data.getSeries().getTitle()));
+        return ImageTestFixtures.writeZip(workRoot.resolve(data.getReadable()), data.getOriginalPage());
+    }
+
+    protected final void importVerifiedArchive() throws IOException {
+        createArchive();
+        ShelfFixture.importScanned(store(), scanWork());
+        visible = store().libraryWorks();
+    }
+
+    protected final void replacePageKeepingAttributes(boolean moved) throws IOException {
+        if (moved) {
+            workRoot = Files.move(workRoot, workRoot.resolveSibling(data.getRenamedTitle()));
+        }
+        Path archive = workRoot.resolve(data.getReadable());
+        long size = Files.size(archive);
+        FileTime timestamp = Files.getLastModifiedTime(archive);
+        ImageTestFixtures.writeZip(archive, data.getReplacementPage());
+        Files.setLastModifiedTime(archive, timestamp);
+        assertEquals(size, Files.size(archive));
+        assertEquals(timestamp, Files.getLastModifiedTime(archive));
+    }
+
+    protected final void scanThenDisconnectArchive() throws IOException {
+        Path archive = createArchive();
+        scanned = scanWork();
+        Files.delete(archive);
+    }
+
+    protected final void rejectIncompleteImport() {
+        assertThrowsExactly(IllegalStateException.class, () -> store().importWorks(List.of(scanned)));
+    }
+
+    protected final void restoreUnverifiedArchive() throws IOException {
+        store().importWorks(List.of(standalone(data.getReadable())));
+        visible = store().libraryWorks();
+        workRoot = writeUserBook(data.getReadable());
+    }
+
+    protected final void expectReimportAtOriginalLocation() throws IOException {
+        assertEquals(LibraryMatch.BROKEN, store().matchLibrary(scanWork()));
+        reopen();
+        assertEquals(List.of(visible.getFirst().setBroken(true)), store().libraryWorks());
+    }
 
     protected final void prepareRecentSeries() throws SQLException {
         LibraryWork work = importSeries(data.getSeries());

@@ -36,6 +36,16 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         expectBookmarkedSpread("first");
     }
 
+    @ParameterizedTest(name = "Missing page opened through {0}")
+    @ValueSource(strings = {"recent", "chapter", "bookmark"})
+    void aMissingShelfPageCannotBeReplacedByItsNeighborBeforeRefresh(String entry) throws IOException {
+        removeSavedPageBeforeRefresh();
+
+        reopenShelfPage(entry);
+
+        expectMissingPagePreserved();
+    }
+
     @Test
     void aDirectBookmarkOnTheSamePageCannotDetachAShelfBookmark() throws IOException {
         importSeries();

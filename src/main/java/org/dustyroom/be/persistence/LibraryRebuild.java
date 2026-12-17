@@ -203,6 +203,10 @@ final class LibraryRebuild {
         if (update(connection, LibrarySql.MOVE_WORK, root.toString(), id, original.toString(), marker, pendingRepair) != 1) {
             throw new SQLException("Book changed during scan");
         }
+        if (!original.equals(root)) {
+            // Direct reads stay at the old path and now require their original UUID to resume.
+            MarkerStore.claimDirect(connection, original.toString(), null);
+        }
         MarkerStore.claim(connection, root.toString(), marker);
     }
 

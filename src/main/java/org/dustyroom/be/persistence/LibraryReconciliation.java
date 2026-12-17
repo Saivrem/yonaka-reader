@@ -19,8 +19,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -108,9 +109,9 @@ final class LibraryReconciliation {
     }
 
     private boolean changed(String id, Path original, Path root, List<LibrarySource> accepted) throws SQLException {
-        Set<Path> additions = new HashSet<>();
+        Map<Path, String> additions = new HashMap<>();
         for (LibrarySource chapter : accepted) {
-            additions.add(Path.of(chapter.getPath()));
+            additions.put(Path.of(chapter.getPath()), chapter.getStamp());
         }
         try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.CHAPTER_SOURCES, id);
              ResultSet rows = sql.executeQuery()) {
@@ -120,12 +121,15 @@ final class LibraryReconciliation {
                     return true;
                 }
                 Path chapter = root.resolve(original.relativize(source));
-                additions.remove(chapter);
+                String scanned = additions.remove(chapter);
                 if (Files.notExists(chapter, NOFOLLOW_LINKS)) {
                     return true;
                 }
                 try {
-                    additions.remove(LibraryPaths.realPath(chapter));
+                    Path actual = LibraryPaths.realPath(chapter);
+                    if (scanned == null) {
+                        scanned = additions.remove(actual);
+                    }
                 } catch (IOException failure) {
                     // Never treat an unreadable source as evidence for moving it.
                     if (!original.equals(root)) {
@@ -133,14 +137,14 @@ final class LibraryReconciliation {
                     }
                     continue;
                 }
-                if (rows.getBoolean("directory") != Files.isDirectory(chapter, NOFOLLOW_LINKS)) {
+                boolean directory = rows.getBoolean("directory");
+                if (directory != Files.isDirectory(chapter, NOFOLLOW_LINKS)) {
                     return true;
                 }
                 String stamp = rows.getString("stamp");
-                if (stamp == null || LibraryStamp.isCurrent(chapter, stamp)) {
-                    continue;
-                }
-                String current = LibraryStamp.of(chapter);
+                // A fresh scan takes precedence even if the old size and timestamp still match.
+                String candidate = scanned == null ? stamp : scanned;
+                String current = directory && scanned != null ? scanned : LibraryStamp.resolve(chapter, candidate);
                 if (!LibraryStamp.sameContent(stamp, current)) {
                     return true;
                 }

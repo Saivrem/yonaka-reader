@@ -436,7 +436,9 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         String first = "renamed".equals(change) ? data.getNewPage() : data.getPage();
         String frame = "repainted".equals(change) ? "retain.gif" : "fast.gif";
         LinkedHashMap<String, byte[]> pages = new LinkedHashMap<>();
-        pages.put(first, bytes("/books/samples/blue.png"));
+        byte[] image = bytes("/books/samples/blue.png");
+        pages.put(first, image);
+        data.getZeroPages().forEach(name -> pages.put(name, image));
         pages.put("animation.gif", bytes("/books/samples/" + frame));
         ImageTestFixtures.writeZip(shelfRoot.resolve(data.getStandalone()),
                 "repacked".equals(change) ? pages.reversed() : pages);

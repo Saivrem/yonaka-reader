@@ -62,5 +62,7 @@
   "unixWorks": ["/Users/me/Manga/Title", "/Users/me/Manga/2.zip", "/Root.zip", "/", "relative/Title"],
   "unixParents": ["/Users/me/Manga", "/", "relative/Title"],
   "malformed": "invalid\u0000chapter.zip",
-  "readable": "readable.zip"
+  "readable": "readable.zip",
+  "originalPage": "02.png",
+  "replacementPage": "03.png"
 }

@@ -6,6 +6,8 @@ import org.dustyroom.support.storage.LibraryRefreshFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -13,6 +15,31 @@ import java.sql.SQLException;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LibraryRefreshTest extends LibraryRefreshFixture {
+    @ParameterizedTest(name = "Archive moved = {0}")
+    @ValueSource(booleans = {false, true})
+    void aFreshScanDetectsChangedPagesDespiteIdenticalFileAttributes(boolean moved) throws IOException {
+        importVerifiedArchive();
+        replacePageKeepingAttributes(moved);
+
+        expectReimportAtOriginalLocation();
+    }
+
+    @Test
+    void losingTheArchiveAfterVerificationRollsBackTheImport() throws IOException, SQLException {
+        scanThenDisconnectArchive();
+
+        rejectIncompleteImport();
+        reopen();
+        assertEmptyRefresh();
+    }
+
+    @Test
+    void aChapterWithoutAStoredFingerprintRequiresVerificationWhenItReturns() throws IOException {
+        restoreUnverifiedArchive();
+
+        expectReimportAtOriginalLocation();
+    }
+
     @Test
     void recentOwnersIncludeOnlyActiveSeriesWithinTheRequestedHistoryWindow() throws SQLException {
         prepareRecentSeries();

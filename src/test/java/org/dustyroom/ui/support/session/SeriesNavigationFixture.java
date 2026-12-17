@@ -31,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -532,13 +533,46 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     }
 
     protected final void openBesideSavedChapter(String start) throws IOException {
+        saveChapterPosition();
+        selectChapter(start);
+    }
+
+    private Path saveChapterPosition() throws IOException {
         BookState saved = data.getSaved();
         Path target = work.resolve(saved.getTarget().getSourceId());
         ImageTestFixtures.writeZip(target, data.getSavedPages());
         importSeries();
         saved.setTarget(shelfChapter(store(), target.toString()).getTarget());
         store().saveBook(saved, null, true);
-        selectChapter(start);
+        return target;
+    }
+
+    protected final void removeSavedPageBeforeRefresh() throws IOException {
+        Path archive = saveChapterPosition();
+        BookState saved = data.getSaved();
+        captureBookmark(saved);
+        reader.refreshRecentBooks();
+        tasks.drain();
+        recent = view.getRecentBooks().getFirst().getSelection();
+        String[] remaining = Arrays.stream(data.getSavedPages())
+                .filter(page -> !page.equals(saved.getPageId()))
+                .toArray(String[]::new);
+        ImageTestFixtures.writeZip(archive, remaining);
+    }
+
+    protected final void reopenShelfPage(String entry) {
+        switch (entry) {
+            case "recent" -> openCapturedRecent();
+            case "chapter" -> reader.open(data.getSaved().getTarget());
+            case "bookmark" -> openCapturedBookmark();
+            default -> throw new IllegalArgumentException(entry);
+        }
+    }
+
+    protected final void expectMissingPagePreserved() {
+        expectUnavailableSelection("missingSelection");
+        assertSaved(data.getSaved());
+        assertEquals(data.getSaved(), store().bookmark(bookmarkId).orElseThrow());
     }
 
     protected final void disconnectChapter(String name) throws IOException {

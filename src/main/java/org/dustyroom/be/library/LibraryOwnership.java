@@ -45,7 +45,8 @@ public final class LibraryOwnership {
     /** Never trust a previous occupant's cached validation, even if size and date match. */
     String stamp(Path file) {
         StoredChapter chapter = chapters.get(file.toString());
-        if (chapter == null || !Objects.equals(chapter.getMarkerId(), marker(chapter.getRoot()))) {
+        if (chapter == null || !Objects.equals(chapter.getMarkerId(), marker(chapter.getRoot()))
+                || !LibraryStamp.isCurrent(file, chapter.getStamp())) {
             return null;
         }
         Path root = Path.of(chapter.getRoot());

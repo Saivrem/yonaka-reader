@@ -9,6 +9,7 @@
   },
   "page": "page.png",
   "newPage": "next.png",
+  "zeroPages": ["0.png", "00.png"],
   "archives": ["10.zip", "2.cbz"],
   "empty": "empty.zip",
   "additional": "vol1/chapter.zip",

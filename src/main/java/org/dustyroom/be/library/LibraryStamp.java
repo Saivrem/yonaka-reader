@@ -1,6 +1,7 @@
 package org.dustyroom.be.library;
 
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.utils.FileUtils;
 
@@ -43,20 +44,29 @@ public class LibraryStamp {
     }
 
     public static boolean sameContent(String saved, String current) {
-        if (current == null) {
+        if (saved == null || current == null) {
             return false;
+        }
+        if (saved.equals(current)) {
+            return true;
         }
         return saved.substring(saved.lastIndexOf(':') + 1).equals(current.substring(current.lastIndexOf(':') + 1));
     }
 
-    /** Recheck file attributes before committing a fingerprint prepared during discovery. */
+    /** Reuse a verified document only while its attributes still match the candidate. */
+    public static String resolve(Path path, String candidate) {
+        return isCurrent(path, candidate) ? candidate : of(path);
+    }
+
+    /** Abort the batch if the chapter disappeared or changed after the scanner verified it. */
     public static String forChapter(LibrarySource source) {
         Path path = LibraryPaths.localPath(source.getPath()).orElse(null);
-        if (path == null) {
-            return null;
+        String scanned = source.getStamp();
+        String current = path == null ? null : resolve(path, scanned);
+        if (scanned != null && !sameContent(scanned, current)) {
+            throw new IllegalStateException(I18n.text("scan.unreadable"));
         }
-        String saved = source.getStamp();
-        return isCurrent(path, saved) ? saved : of(path);
+        return current;
     }
 
     public static String of(Path source) {

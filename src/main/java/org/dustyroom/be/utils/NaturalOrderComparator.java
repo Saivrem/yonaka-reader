@@ -104,11 +104,6 @@ public final class NaturalOrderComparator implements Comparator<String> {
             return Integer.compare(leftSignificantLength, rightSignificantLength);
         }
 
-        // Both are all zeros => equal numeric value
-        if (leftSignificantLength == 0) {
-            return 0;
-        }
-
         // Same length numeric value, compare lexicographically
         for (int i = 0; i < leftSignificantLength; i++) {
             char leftChar = left.charAt(leftFirstNonZero + i);

@@ -80,6 +80,9 @@ the library entry when the previous path is gone under a reachable parent and th
 still matches. A disconnected original leaves the move pending. A copy with both locations
 available needs confirmation before it receives a fresh UUID.
 
+After a confirmed move, direct positions and bookmarks at the old path require the original
+UUID. A different book without a marker at that location starts with its own reading history.
+
 An unknown UUID identifies a new book even if the path was used before.
 Once another book has claimed a path, the displaced book needs its own UUID to return.
 Removing the replacement and scanning the same folder again cannot transfer the original
@@ -95,12 +98,14 @@ automatically. Check the saved data before retrying it.
 
 Reader checks the owner's marker, file size and last modification time before reusing
 a previous archive or PDF validation. A different UUID always triggers a fresh check.
-If the size or timestamp changes, Reader compares the stored
-fingerprint with the current one. ZIP and CBZ use the image entries’ names, sizes and
+Reader compares any newly calculated fingerprint with the stored one, even when the file size
+and timestamp match. If a chapter disappears between scanning and saving, Reader rolls back
+that import batch. A previously stored chapter without a fingerprint requires reimport.
+ZIP and CBZ use the image entries’ names, sizes and
 CRC values in the same natural order used for reading. Repacking the same images
 in a different archive order preserves progress. PDFs use a streaming SHA-256 digest. A timestamp
-change alone updates the cache without requiring reimport. Edits that preserve both
-attributes or the indexed checksums can go unnoticed.
+change alone updates the cache without requiring reimport. A cached Refresh can miss edits
+that preserve both file attributes. ZIP edits that preserve the indexed checksums can also go unnoticed.
 Image folders use the names and sizes of their pages. Adding, removing or changing a
 chapter requires [confirmed reimport](reading.md#library). Reader preserves progress if
 all saved pages still exist. A full reset of reading progress replaces every chapter ID

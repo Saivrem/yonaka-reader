@@ -221,6 +221,8 @@ Reader takes the title from the path, leaves the description empty and looks for
 `cover` image or uses the first page. Readable chapters count as new in the import report.
 
 Reader runs **Refresh** once at startup without showing a progress indicator. You can read during the scan.
+If a saved shelf page is missing, Reader leaves the position intact and reports that the page is
+unavailable. Let **Refresh** finish before reviewing the book. Direct openings can still resume by page number.
 Click **Refresh** or **Add folder…** while it runs to show the indicator and open the current report.
 After the scan finishes, either action starts a new scan with the indicator visible.
 Opening Library shows the existing shelf without starting another scan.

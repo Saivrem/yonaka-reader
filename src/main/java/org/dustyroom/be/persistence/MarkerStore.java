@@ -38,9 +38,13 @@ final class MarkerStore {
     static void claim(Connection connection, String root, String marker) throws SQLException {
         int changed = SqliteUtils.update(connection, MarkerSql.CLAIM_WORKS, marker, root);
         if (marker != null || changed > 0) {
-            SqliteUtils.update(connection, MarkerSql.CLAIM_OPENINGS, marker, root);
-            SqliteUtils.update(connection, MarkerSql.CLAIM_BOOKMARKS, marker, root);
+            claimDirect(connection, root, marker);
         }
+    }
+
+    static void claimDirect(Connection connection, String root, String marker) throws SQLException {
+        SqliteUtils.update(connection, MarkerSql.CLAIM_OPENINGS, marker, root);
+        SqliteUtils.update(connection, MarkerSql.CLAIM_BOOKMARKS, marker, root);
     }
 
     /** A single marker can cover individually opened images and several volumes under the same folder. */

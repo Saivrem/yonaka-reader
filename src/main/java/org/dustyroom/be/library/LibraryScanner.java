@@ -93,10 +93,14 @@ public final class LibraryScanner {
         if (LibraryPaths.isRegularFile(root)) {
             BookFormat format = FileUtils.bookFormat(name(root));
             if ((format != BookFormat.ARCHIVE && format != BookFormat.PDF)
-                    || rejection(root, format, null, () -> false) != null) {
+                    || rejection(root, format, false, () -> false) != null) {
                 throw new IOException(root.toString());
             }
-            return source(parent, parent, root, null);
+            LibraryImport verified = source(parent, parent, root, null);
+            if (verified == null) {
+                throw new IOException(root.toString());
+            }
+            return verified;
         }
 
         Set<Path> roots = Set.of(parent);
@@ -222,7 +226,7 @@ public final class LibraryScanner {
                 BookFormat format = formats.get(index);
                 String cached = format == BookFormat.ARCHIVE || format == BookFormat.PDF ? stamps.apply(file) : null;
                 String reason = mixed && format != BookFormat.UNKNOWN
-                        ? "scan.mixedFormats" : rejection(file, format, cached, cancelled);
+                        ? "scan.mixedFormats" : rejection(file, format, cached != null, cancelled);
                 checkCancelled(cancelled);
                 LibraryImport accepted = null;
                 if (reason == null) {
@@ -230,6 +234,9 @@ public final class LibraryScanner {
                         images++;
                     } else {
                         accepted = source(root, folder, file, cached);
+                        if (accepted == null) {
+                            reason = "scan.unreadable";
+                        }
                     }
                 }
                 files++;
@@ -240,7 +247,9 @@ public final class LibraryScanner {
             checkCancelled(cancelled);
             done++;
             LibraryImport group = images == 0 ? null : source(root, folder, folder, null);
-            progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total, group, images, null));
+            String reason = images > 0 && group == null ? "scan.unreadable" : null;
+            progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total,
+                    group, group == null ? 0 : images, reason));
         }
         checkCancelled(cancelled);
     }
@@ -368,6 +377,10 @@ public final class LibraryScanner {
     }
 
     private static LibraryImport source(Path root, Path folder, Path source, String cached) {
+        String stamp = cached == null ? LibraryStamp.of(source) : cached;
+        if (stamp == null) {
+            return null;
+        }
         Path work = folder;
         String title = name(source);
         if (folder.equals(root)) {
@@ -379,19 +392,15 @@ public final class LibraryScanner {
             }
         }
 
-        LibrarySource chapter = new LibrarySource(source.toString(), title, source.equals(folder));
-        if (!chapter.isDirectory() && cached == null) {
-            // Fingerprint new documents on the scanner thread, before the reader reserves the SQLite writer.
-            chapter.setStamp(LibraryStamp.of(source));
-        }
+        LibrarySource chapter = new LibrarySource(source.toString(), title, source.equals(folder)).setStamp(stamp);
         return new LibraryImport(work.toString(), name(work), List.of(chapter));
     }
 
-    private static String rejection(Path file, BookFormat format, String saved, BooleanSupplier cancelled) {
+    private static String rejection(Path file, BookFormat format, boolean cached, BooleanSupplier cancelled) {
         if (!LibraryPaths.isRegularFile(file) || !Files.isReadable(file)) {
             return "scan.unreadable";
         }
-        if (LibraryStamp.isCurrent(file, saved)) {
+        if (cached) {
             return null;
         }
         try {

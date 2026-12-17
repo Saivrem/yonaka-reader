@@ -62,6 +62,20 @@ class LibraryLocationTest extends LibraryLocationFixture {
     }
 
     @Test
+    void anUnmarkedBookAtTheOldPathCannotInheritDirectReadsAfterAMove() throws IOException {
+        readImageFolder();
+        readOriginalDirectly();
+
+        reusePathAfterMove();
+        assertDirectReadUnavailable();
+        rediscoverReplacement();
+        assertDirectReadUnavailable();
+
+        restoreOriginal();
+        assertOriginalDirectRead();
+    }
+
+    @Test
     void aReplacementCannotAcquireDirectReadsByLosingItsMarker() throws IOException {
         readImageFolder();
         readOriginalDirectly();

@@ -57,7 +57,10 @@ public final class BookNavigator {
         readingMode = defaults.getDefaultReadingMode();
     }
 
-    /** Restore display choices even when the user explicitly picked a different page. */
+    /**
+     * Restore display choices even when the user explicitly picked a different page.
+     * @throws IllegalStateException if a saved shelf page is missing and needs reimport
+     */
     public void restore(BookState saved, boolean keepSelection) {
         twoPageMode = saved.isTwoPageMode();
         shiftedPairing = saved.isShiftedPairing();
@@ -71,6 +74,10 @@ public final class BookNavigator {
                 pageIndex = index;
                 return;
             }
+        }
+        if (target.getChapterId() != null) {
+            // Saving an approximate match would hide the lost page from reimport.
+            throw new IllegalStateException(I18n.text("ui.moved_missing_or_unavailable"));
         }
         pageIndex = Math.clamp(saved.getPageNumber() - 1, 0, pages.size() - 1);
     }

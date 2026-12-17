@@ -25,4 +25,6 @@ final class LibraryRefreshData {
     private List<String> unixParents;
     private String malformed;
     private String readable;
+    private String originalPage;
+    private String replacementPage;
 }

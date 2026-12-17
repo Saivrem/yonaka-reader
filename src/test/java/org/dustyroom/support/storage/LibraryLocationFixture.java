@@ -167,8 +167,21 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
         assertEquals(List.of(), store().recentBooks(2).getBooks());
     }
 
+    private Path moveOriginalAside() throws IOException {
+        return Files.move(root, root.resolveSibling(data.getDestination()));
+    }
+
+    protected final void reusePathAfterMove() throws IOException {
+        Path moved = moveOriginalAside();
+        ShelfFixture.importScanned(store(), new LibraryScanner().rescanWork(moved));
+        assertEquals(moved.toString(), store().librarySource(position.getTarget().getChapterId()).orElseThrow().getPath());
+
+        writeImages();
+        assertTrue(BookMarker.missing(root));
+    }
+
     private void putReplacement(Path incoming) throws IOException {
-        Files.move(root, root.resolveSibling(data.getDestination()));
+        moveOriginalAside();
         root = incoming;
         writeImages();
         Files.writeString(root.resolve(data.getFolderMarker()), data.getReplacementMarker(), CREATE_NEW);
@@ -247,7 +260,9 @@ public abstract class LibraryLocationFixture extends BasePersistenceTest {
     protected final void rediscoverReplacement() throws IOException {
         importBook();
         reopen();
-        assertNotEquals(original.getMarkerId(), BookMarker.read(root));
+        String marker = BookMarker.read(root);
+        assertNotNull(marker);
+        assertNotEquals(original.getMarkerId(), marker);
     }
 
     protected final void restoreOriginal() throws IOException {
