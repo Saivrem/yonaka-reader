@@ -20,7 +20,37 @@ class RecentBookLoaderTest extends RecentFixture {
         loader = new RecentBookLoader(store);
     }
 
-    @ParameterizedTest(name = "{0}")
+    @Test
+    void ungroupedHistoryShowsOnlyTheLatestSixFilesInReadingOrder() throws IOException {
+        readArchivesAsFiles();
+
+        List<RecentBook> cards = loader.load(false);
+
+        expectLatestFiles(cards);
+    }
+
+    @Test
+    void fileAndFolderGroupsRemainDistinctEvenWhenTheirLatestVolumesDiffer() throws IOException {
+        readArchivesAsFilesAndAsFolder();
+
+        List<RecentBook> cards = loader.load(true);
+
+        expectDistinctGroups(cards);
+    }
+
+    @ParameterizedTest(name = "Direct and shelf progress for {0}")
+    @CsvFileSource(resources = "/session/recent-replacements.csv")
+    void aDirectFileAndTheMatchingChapterKeepSeparateProgressAndCovers(String name, boolean grouped, boolean nested)
+            throws IOException {
+        prepareArchive(nested);
+        replaceCoverAndOpenDirectly();
+
+        List<RecentBook> cards = loader.load(grouped);
+
+        expectIndependentCards(cards, loader::cover);
+    }
+
+    @ParameterizedTest(name = "Folder replacing archive for {0}")
     @CsvFileSource(resources = "/session/recent-replacements.csv")
     void aFolderCannotReplaceAnArchiveOnTheShelf(String name, boolean grouped, boolean nested) throws IOException {
         prepareArchive(nested);
@@ -33,7 +63,7 @@ class RecentBookLoaderTest extends RecentFixture {
 
     @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
-    void aRedirectedVolumeCannotSupplyACoverAfterTheCardAppears() throws IOException {
+    void aRedirectedVolumeKeepsTheStoredCoverAndBecomesUnavailable() throws IOException {
         prepareSeries();
         RecentBook card = latestCard();
         redirectVolume();
@@ -41,6 +71,18 @@ class RecentBookLoaderTest extends RecentFixture {
         RecentBook covered = loader.cover(card);
 
         expectUnavailableSeries(covered);
+    }
+
+    @Test
+    void anOfflineVolumeKeepsItsReplacementOnExistingAndRefreshedCards() throws IOException {
+        prepareSeries();
+        replaceCover();
+        RecentBook card = latestCard();
+
+        disconnectVolume();
+
+        expectOfflineCover(loader.cover(card));
+        expectOfflineCover(loader.cover(latestCard()));
     }
 
     @Test

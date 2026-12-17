@@ -15,7 +15,7 @@
     "sources": [{"path": "pictures/volume", "title": "volume", "directory": true}]
   },
   "renamedTitle": "Test",
-  "recoveredFolders": ["offline", "文庫", "archive/manga", "pictures"],
+  "recoveredFolders": ["offline", "archive/manga", "pictures"],
   "removed": {
     "root": "文庫/series",
     "title": "Removed series",
@@ -28,10 +28,7 @@
   "selections": ["文庫/series/..", "文庫/series", "another", "文庫/.", "another"],
   "folders": ["文庫", "文庫/series", "another"],
   "owners": {
-    "offline/active.zip": "offline/active.zip",
-    "文庫/series/1.pdf": "文庫/series",
-    "文庫/series/vol2/chapter.zip": "文庫/series",
-    "文庫/series/vol3": "文庫/series"
+    "offline/active.zip": "offline/active.zip"
   },
   "additionalOwners": {
     "offline/second.pdf": "offline/second.pdf",
@@ -65,5 +62,7 @@
   "unixWorks": ["/Users/me/Manga/Title", "/Users/me/Manga/2.zip", "/Root.zip", "/", "relative/Title"],
   "unixParents": ["/Users/me/Manga", "/", "relative/Title"],
   "malformed": "invalid\u0000chapter.zip",
-  "readable": "readable.zip"
+  "readable": "readable.zip",
+  "originalPage": "02.png",
+  "replacementPage": "03.png"
 }

@@ -7,7 +7,6 @@ import org.dustyroom.be.models.book.BookFormat;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.ScanProgress;
-import org.dustyroom.be.utils.Constants;
 import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.utils.NaturalOrderComparator;
 
@@ -28,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -37,6 +37,7 @@ import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
@@ -74,7 +75,51 @@ public final class LibraryScanner {
         discover(root, roots, folders, 0, true, cancelled, progress);
         checkCancelled(cancelled);
         listedDirectory.accept(root);
-        verify(root, roots, folders, List.of(), cancelled, progress);
+        verify(root, roots, folders, List.of(), _ -> null, cancelled, progress);
+    }
+
+    /**
+     * Verifies one work from scratch before replacing its shelf entry. A document is checked
+     * alone. A directory includes only its own pages and documents and its immediate volumes.
+     *
+     * @throws IOException if a chapter fails verification, a folder is unavailable or no chapters remain
+     */
+    public LibraryImport rescanWork(Path work) throws IOException {
+        Path root = LibraryPaths.realPath(work);
+        Path parent = root.getParent();
+        if (parent == null) {
+            throw new IOException(root.toString());
+        }
+        if (LibraryPaths.isRegularFile(root)) {
+            BookFormat format = FileUtils.bookFormat(name(root));
+            if ((format != BookFormat.ARCHIVE && format != BookFormat.PDF)
+                    || rejection(root, format, false, () -> false) != null) {
+                throw new IOException(root.toString());
+            }
+            LibraryImport verified = source(parent, parent, root, null);
+            if (verified == null) {
+                throw new IOException(root.toString());
+            }
+            return verified;
+        }
+
+        Set<Path> roots = Set.of(parent);
+        Map<Path, List<Path>> folders = new LinkedHashMap<>();
+        List<LibrarySource> chapters = new ArrayList<>();
+        List<String> failed = new ArrayList<>();
+        Consumer<ScanProgress> collect = event -> {
+            if (event.getAccepted() != null) {
+                chapters.addAll(event.getAccepted().getSources());
+            } else if (event.getRejection() != null && !"scan.unsupported".equals(event.getRejection())) {
+                failed.add(event.getPath());
+            }
+        };
+        discover(root, roots, folders, 0, false, () -> false, collect);
+        verify(null, roots, folders, List.of(), _ -> null, () -> false, collect);
+        if (!failed.isEmpty() || chapters.isEmpty()) {
+            throw new IOException(failed.isEmpty() ? root.toString() : failed.getFirst());
+        }
+        return new LibraryImport(root.toString(), name(root), chapters);
     }
 
     /**
@@ -95,6 +140,12 @@ public final class LibraryScanner {
      */
     public void refresh(List<Path> directories, List<String> unreadable, BooleanSupplier cancelled,
                         Consumer<ScanProgress> progress) {
+        refresh(directories, unreadable, new LibraryOwnership(List.of()), cancelled, progress);
+    }
+
+    /** Reuse prior verification only for readable documents whose size and modification time still match. */
+    public void refresh(List<Path> directories, List<String> unreadable, LibraryOwnership ownership,
+                        BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
         checkCancelled(cancelled);
         Set<Path> roots = directories
                 .stream()
@@ -116,7 +167,7 @@ public final class LibraryScanner {
                 progress.accept(new ScanProgress(root.toString(), folders.size(), -1, found, -1, null, 0, "scan.failedFolder"));
             }
         }
-        verify(null, roots, folders, unreadable, cancelled, progress);
+        verify(null, roots, folders, unreadable, ownership::stamp, cancelled, progress);
     }
 
     private static Path refreshRoot(Path directory, BooleanSupplier cancelled) {
@@ -130,7 +181,9 @@ public final class LibraryScanner {
     }
 
     private static void verify(Path selected, Set<Path> roots, Map<Path, List<Path>> folders,
-                               List<String> unreadable, BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
+                               List<String> unreadable, Function<Path, String> stamps,
+                               BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
+        excludeArtwork(folders, cancelled);
         int total = folders.values()
                 .stream()
                 .mapToInt(List::size)
@@ -171,15 +224,19 @@ public final class LibraryScanner {
                 checkCancelled(cancelled);
 
                 BookFormat format = formats.get(index);
+                String cached = format == BookFormat.ARCHIVE || format == BookFormat.PDF ? stamps.apply(file) : null;
                 String reason = mixed && format != BookFormat.UNKNOWN
-                        ? "scan.mixedFormats" : rejection(file, format, cancelled);
+                        ? "scan.mixedFormats" : rejection(file, format, cached != null, cancelled);
                 checkCancelled(cancelled);
                 LibraryImport accepted = null;
                 if (reason == null) {
                     if (format == BookFormat.IMAGE) {
                         images++;
                     } else {
-                        accepted = source(root, folder, file);
+                        accepted = source(root, folder, file, cached);
+                        if (accepted == null) {
+                            reason = "scan.unreadable";
+                        }
                     }
                 }
                 files++;
@@ -189,10 +246,44 @@ public final class LibraryScanner {
 
             checkCancelled(cancelled);
             done++;
-            LibraryImport group = images == 0 ? null : source(root, folder, folder);
-            progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total, group, images, null));
+            LibraryImport group = images == 0 ? null : source(root, folder, folder, null);
+            String reason = images > 0 && group == null ? "scan.unreadable" : null;
+            progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total,
+                    group, group == null ? 0 : images, reason));
         }
         checkCancelled(cancelled);
+    }
+
+    // A cover beside documents or above volume folders is artwork, not an image chapter.
+    // When ordinary pages are present the cover remains a page and mixed-format checks still apply.
+    private static void excludeArtwork(Map<Path, List<Path>> folders, BooleanSupplier cancelled) {
+        Set<Path> volumes = new HashSet<>();
+        Set<Path> pages = new HashSet<>();
+        for (Map.Entry<Path, List<Path>> entry : folders.entrySet()) {
+            Path folder = entry.getKey();
+            for (Path file : entry.getValue()) {
+                checkCancelled(cancelled);
+                String name = name(file);
+                BookFormat format = FileUtils.bookFormat(name);
+                if (format == BookFormat.UNKNOWN) {
+                    continue;
+                }
+                volumes.add(folder.getParent());
+                if (format != BookFormat.IMAGE) {
+                    volumes.add(folder);
+                } else if (!CoverImage.isCover(name)) {
+                    pages.add(folder);
+                    break;
+                }
+            }
+        }
+        volumes.removeAll(pages);
+        for (Path folder : volumes) {
+            List<Path> files = folders.get(folder);
+            if (files != null) {
+                files.removeIf(file -> CoverImage.isCover(name(file)));
+            }
+        }
     }
 
     private static Path groupingRoot(Set<Path> roots, Path folder) {
@@ -269,10 +360,8 @@ public final class LibraryScanner {
     }
 
     private static boolean ignored(String name) {
-        return name.startsWith("._") || name.equalsIgnoreCase("Thumbs.db") || name.equalsIgnoreCase("desktop.ini")
-                || Constants.FILTERED_PATH_PARTS
-                        .stream()
-                        .anyMatch(name::contains);
+        return !FileUtils.isBookEntry(name) || BookMarker.isMarker(name)
+                || name.equalsIgnoreCase("Thumbs.db") || name.equalsIgnoreCase("desktop.ini");
     }
 
     private static String displayPath(Path selected, Path path) {
@@ -287,7 +376,11 @@ public final class LibraryScanner {
         return filename == null || filename.toString().isBlank() ? path.toString() : filename.toString();
     }
 
-    private static LibraryImport source(Path root, Path folder, Path source) {
+    private static LibraryImport source(Path root, Path folder, Path source, String cached) {
+        String stamp = cached == null ? LibraryStamp.of(source) : cached;
+        if (stamp == null) {
+            return null;
+        }
         Path work = folder;
         String title = name(source);
         if (folder.equals(root)) {
@@ -299,13 +392,16 @@ public final class LibraryScanner {
             }
         }
 
-        LibrarySource chapter = new LibrarySource(source.toString(), title, source.equals(folder));
+        LibrarySource chapter = new LibrarySource(source.toString(), title, source.equals(folder)).setStamp(stamp);
         return new LibraryImport(work.toString(), name(work), List.of(chapter));
     }
 
-    private static String rejection(Path file, BookFormat format, BooleanSupplier cancelled) {
-        if (!LibraryPaths.isRegularFile(file)) {
+    private static String rejection(Path file, BookFormat format, boolean cached, BooleanSupplier cancelled) {
+        if (!LibraryPaths.isRegularFile(file) || !Files.isReadable(file)) {
             return "scan.unreadable";
+        }
+        if (cached) {
+            return null;
         }
         try {
             return switch (format) {
@@ -329,7 +425,7 @@ public final class LibraryScanner {
             while (entries.hasNext()) {
                 checkCancelled(cancelled);
                 ZipEntry entry = entries.next();
-                if (!entry.isDirectory() && FileUtils.isSupportedImage(entry.getName())) {
+                if (FileUtils.isImageEntry(entry)) {
                     return null;
                 }
             }

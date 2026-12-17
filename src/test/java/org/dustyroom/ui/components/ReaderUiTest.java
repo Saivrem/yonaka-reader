@@ -1,7 +1,6 @@
 package org.dustyroom.ui.components;
 
 import org.dustyroom.ui.support.commands.ReaderFixture;
-import org.dustyroom.ui.support.motion.PageFixture;
 import org.dustyroom.ui.support.paint.PaintFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,11 +40,6 @@ class ReaderUiTest extends ReaderFixture {
     void welcomeOpensWithTheSharedActionAndGivesWayToReader() {
         showWelcome();
         loadFromWelcomeAndShowReader();
-    }
-
-    @Test
-    void restoresLastPageFitAfterManualZoom() {
-        PageFixture.checkManualZoomAcrossPages();
     }
 
     @Test

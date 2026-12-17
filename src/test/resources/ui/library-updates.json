@@ -25,6 +25,7 @@
       {
         "id": "grid",
         "title": "Grid",
+        "description": "A map of the coast.\nСеверный маяк",
         "root": "src/test/resources/motion",
         "chapters": [
           {"id": "first", "source": {"title": "Grid", "path": "src/test/resources/motion", "directory": true}},
@@ -34,6 +35,7 @@
       {
         "id": "lines",
         "title": "Grid lines",
+        "description": "",
         "root": "Lines",
         "addedAt": 10,
         "chapters": [{"id": "lines-1", "source": {"title": "Lines", "path": "Lines/1.zip"}}]
@@ -41,6 +43,7 @@
       {
         "id": "elsewhere",
         "title": "Elsewhere",
+        "description": "",
         "root": "Elsewhere",
         "addedAt": 20,
         "chapters": [{"id": "elsewhere-1", "source": {"title": "Elsewhere", "path": "Elsewhere/1.zip"}}]
@@ -48,6 +51,7 @@
       {
         "id": "read",
         "title": "Grid read",
+        "description": "A second map",
         "root": "Read",
         "addedAt": 30,
         "chapters": [{"id": "read-1", "lastRead": 2, "source": {"title": "Read", "path": "Read/1.zip"}}]

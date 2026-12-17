@@ -1,0 +1,11 @@
+{
+  "source": "volume.zip",
+  "archives": {
+    "volume.zip": {
+      "00/._Cover.png": "blue.png",
+      "00-Cover.png": "broken.txt",
+      "01.png": "cover.png",
+      "02.png": "second.png"
+    }
+  }
+}

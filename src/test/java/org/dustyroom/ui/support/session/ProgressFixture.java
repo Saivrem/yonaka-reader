@@ -1,9 +1,10 @@
 package org.dustyroom.ui.support.session;
 
-import org.dustyroom.be.iterators.ImageIterator;
-import org.dustyroom.be.iterators.ImageIteratorFactory;
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.models.state.BookState;
-import org.dustyroom.support.books.ImageTestFixtures;
+import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.sources.PageSource;
+import org.dustyroom.be.sources.PageSourceFactory;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -28,35 +29,35 @@ public abstract class ProgressFixture extends SessionFixture {
     protected void prepareReopening() {
         source = new SessionBook(data, "trilogy");
         replacement = new SessionBook(data, "trilogy");
-        Queue<ImageIterator> sources = new ArrayDeque<>(List.of(source, replacement));
+        Queue<PageSource> sources = new ArrayDeque<>(List.of(source, replacement));
         start(_ -> sources.remove());
     }
 
     protected void selectFirstImageWithSecondSaved() throws IOException {
-        Path first = ImageTestFixtures.writeImage(directory, data.getPages().getFirst());
-        Path second = ImageTestFixtures.writeImage(directory, data.getPages().getLast());
+        writePages(directory);
+        Path first = directory.resolve(data.getPages().getFirst());
+        Path second = directory.resolve(data.getPages().getLast());
         BookState position = data.getPositions().get("folder")
-                                 .setSourceId(directory.toString())
+                                 .setTarget(new ReadingTarget(directory.toString(), null, null))
                                  .setPageId(second.toString());
-        store.saveBook(position);
-        start(ImageIteratorFactory::create);
+        store.saveBook(position, null, true);
+        start(PageSourceFactory::create);
         reader.open(first.toFile());
     }
 
     protected void savePosition(String name) {
-        store.saveBook(data.getPositions().get(name));
-    }
-
-    protected void openBookmark() {
-        reader.openBookmark(data.getPositions().get("bookmark"));
+        store.saveBook(data.getPositions().get(name), null, true);
     }
 
     protected void rememberFrame() {
         reader.remember(frame());
     }
 
-    protected void makeStoreUnavailable() {
+    protected void openFolderWithUnavailableStore() throws IOException {
+        writePages(directory);
+        start(PageSourceFactory::create);
         store.unavailable = true;
+        reader.open(directory.toFile());
     }
 
     protected void preventReset() {
@@ -68,7 +69,7 @@ public abstract class ProgressFixture extends SessionFixture {
     }
 
     protected void hideMissingBook() {
-        reader.removeRecentBooks(List.of(data.getPositions().get("missing").getSourceId()));
+        reader.removeRecentBooks(List.of(BookIdentity.capture(data.getPositions().get("missing").getTarget())));
     }
 
     protected void expectOnlyEmptyHistory() {
@@ -77,9 +78,15 @@ public abstract class ProgressFixture extends SessionFixture {
         expectNoErrors();
     }
 
+    protected void expectRemovalOnClose() {
+        assertEquals(Map.of(), store.books, "Pending removal");
+        assertEquals(List.of(), view.recent, "No history update after closing");
+        expectNoErrors();
+    }
+
     protected void expectProgress(String name) {
         BookState expected = json("/session/viewer.json", SessionData.class).getPositions().get(name);
-        assertEquals(Map.of(expected.getSourceId(), expected), store.books, name);
+        assertEquals(Map.of(expected.getTarget(), expected), store.books, name);
     }
 
     protected void expectUnloaded() {

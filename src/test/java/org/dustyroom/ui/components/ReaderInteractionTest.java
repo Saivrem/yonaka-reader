@@ -34,6 +34,11 @@ class ReaderInteractionTest extends PageFixture {
     }
 
     @Test
+    void restoresLastPageFitAfterManualZoom() {
+        checkManualZoomAcrossPages();
+    }
+
+    @Test
     void changesAxisImmediatelyAndKeepsCenterDuringZoom() {
         showPage("oversized", ORIGINAL);
         panAndZoomAtCenter();

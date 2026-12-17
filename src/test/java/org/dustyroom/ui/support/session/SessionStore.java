@@ -1,7 +1,10 @@
 package org.dustyroom.ui.support.session;
 
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentHistory;
 import org.dustyroom.be.persistence.ReaderStore;
 
 import java.util.LinkedHashMap;
@@ -12,23 +15,24 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 final class SessionStore implements ReaderStore {
-    final Map<String, BookState> books = new LinkedHashMap<>();
+    final Map<ReadingTarget, BookState> books = new LinkedHashMap<>();
     boolean unavailable;
     boolean resetLocked;
     boolean closed;
 
     @Override
-    public List<BookState> recentBooks(int limit) {
+    public RecentHistory recentBooks(int limit) {
         assertFalse(closed, "Read history after closing store");
-        return books.values()
-                    .stream()
-                    .limit(limit)
-                    .toList();
+        List<BookState> history = books.values()
+                .stream()
+                .limit(limit)
+                .toList();
+        return new RecentHistory(history, Map.of());
     }
 
     @Override
-    public void removeRecent(List<String> ids) {
-        ids.forEach(books::remove);
+    public void removeRecent(List<BookSelection> selections) {
+        selections.forEach(selection -> books.remove(selection.getTarget()));
     }
 
     @Override
@@ -41,20 +45,29 @@ final class SessionStore implements ReaderStore {
     }
 
     @Override
-    public Optional<BookState> book(String id) {
+    public Optional<String> lastVolume(String root) {
+        checkAvailable();
+        return Optional.empty();
+    }
+
+    private void checkAvailable() {
         if (unavailable) {
             throw new IllegalStateException("unavailable");
         }
-        return Optional.ofNullable(books.get(id));
     }
 
     @Override
-    public void saveBook(BookState state) {
+    public Optional<BookState> book(BookSelection selection) {
+        checkAvailable();
+        return Optional.ofNullable(books.get(selection.getTarget()));
+    }
+
+    @Override
+    public String saveBook(BookState state, String expectedMarker, boolean opened) {
         assertFalse(closed, "Saved progress after closing store");
-        if (unavailable) {
-            throw new IllegalStateException("read only");
-        }
-        books.put(state.getSourceId(), state);
+        checkAvailable();
+        books.put(state.getTarget(), state);
+        return expectedMarker;
     }
 
     @Override

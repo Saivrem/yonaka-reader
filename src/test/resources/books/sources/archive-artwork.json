@@ -1,0 +1,12 @@
+{
+  "source": "volume.zip",
+  "images": {
+    "FrontCover.png": "blue.png"
+  },
+  "archives": {
+    "volume.zip": {
+      "01.png": "second.png",
+      "cover.png": "cover.png"
+    }
+  }
+}

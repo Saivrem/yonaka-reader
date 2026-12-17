@@ -4,22 +4,23 @@ import lombok.experimental.UtilityClass;
 import org.dustyroom.be.models.book.BookFormat;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import static org.dustyroom.be.utils.Constants.*;
 
 @UtilityClass
 public class FileUtils {
 
-    public final static Predicate<File[]> isNotEmpty = f -> f != null && f.length > 0;
-    public final static Predicate<File> isImage = f -> f != null && f.isFile() && isSupportedImage(f.getName());
-    public final static Predicate<File> isDirectory = f -> f != null && f.isDirectory();
-    public final static Predicate<File> isNotEmptyDirectory =
-            f -> isDirectory.test(f) && isNotEmpty.test(f.listFiles());
+    public static final Predicate<File> isImage = file -> file != null && isSupportedImage(file.getName())
+            && !Files.isSymbolicLink(file.toPath()) && file.isFile();
     public final static Predicate<File> containsImages =
             directory -> {
                 File[] children = directory == null ? null : directory.listFiles();
@@ -38,13 +39,24 @@ public class FileUtils {
         return bookFormat(path) == BookFormat.IMAGE;
     }
 
+    public static boolean isImageEntry(ZipEntry entry) {
+        return !entry.isDirectory() && isSupportedImage(entry.getName());
+    }
+
+    /** Reading and validation use the same page order, independent of the ZIP central directory. */
+    public static Stream<? extends ZipEntry> sortedImages(ZipFile archive) {
+        return archive.stream()
+                .filter(FileUtils::isImageEntry)
+                .sorted(Comparator.comparing(ZipEntry::getName, NaturalOrderComparator.INSTANCE));
+    }
+
     public static boolean isSupportedArchive(String path) {
         return bookFormat(path) == BookFormat.ARCHIVE;
     }
 
     /** Use the file name on disk, or the entire ZIP entry name to exclude metadata directories. */
     public static BookFormat bookFormat(String name) {
-        if (!isAllowedPath(name)) {
+        if (!isBookEntry(name)) {
             return BookFormat.UNKNOWN;
         }
 
@@ -70,14 +82,38 @@ public class FileUtils {
         return Optional.of(path.substring(extensionIndex + 1).toLowerCase(Locale.ROOT));
     }
 
-    private static boolean isAllowedPath(String path) {
-        return path != null && FILTERED_PATH_PARTS
+    public static boolean isBookEntry(String path) {
+        if (path == null || path.startsWith("._") || path.contains("/._") || path.contains("\\._")) {
+            return false;
+        }
+        return FILTERED_PATH_PARTS
                 .stream()
                 .noneMatch(path::contains);
     }
 
     public static List<File> getSortedFilesFromParent(File file, Predicate<File> predicate) {
         return file == null ? List.of() : getSortedFiles(file.getParentFile(), predicate);
+    }
+
+    /** Prefer the exact entry. Only the filesystem can confirm a different spelling of the same name. */
+    public static int indexOfFile(List<File> entries, File selected) {
+        int exact = entries.indexOf(selected);
+        if (exact >= 0 || Files.isSymbolicLink(selected.toPath())) {
+            return exact;
+        }
+        for (int index = 0; index < entries.size(); index++) {
+            File entry = entries.get(index);
+            if (entry.getPath().equalsIgnoreCase(selected.getPath())) {
+                try {
+                    if (!Files.isSymbolicLink(entry.toPath()) && Files.isSameFile(selected.toPath(), entry.toPath())) {
+                        return index;
+                    }
+                } catch (IOException | SecurityException unavailable) {
+                    // The entry may have disappeared since the directory was listed.
+                }
+            }
+        }
+        return -1;
     }
 
     public static List<File> getSortedFiles(File file, Predicate<File> predicate) {

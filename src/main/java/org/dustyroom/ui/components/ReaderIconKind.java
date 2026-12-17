@@ -1,6 +1,7 @@
 package org.dustyroom.ui.components;
 
 public enum ReaderIconKind {
+    EDIT,
     TRASH,
     HOME,
     LIBRARY,

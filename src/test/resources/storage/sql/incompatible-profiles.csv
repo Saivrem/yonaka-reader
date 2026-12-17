@@ -1,0 +1,4 @@
+unknown database,PRAGMA user_version=0
+previous reader,PRAGMA user_version=2
+future reader,PRAGMA user_version=6
+missing bookmark identity,ALTER TABLE bookmarks DROP COLUMN marker_id

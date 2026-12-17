@@ -1,0 +1,60 @@
+[
+  {
+    "name":"two-slots",
+    "capacity":2, "limit":1048576,
+    "initial":["first","second"],
+    "images":{
+      "first":{"width":2,"height":2},
+      "second":{"width":2,"height":2},
+      "third":{"width":2,"height":2}
+    },
+    "retained":["first","third"], "bytes":32
+  },
+  {
+    "name":"byte-limit",
+    "capacity":10, "limit":20,
+    "initial":["first"],
+    "images":{
+      "first":{"width":2,"height":2},
+      "second":{"width":2,"height":2}
+    },
+    "retained":["second"], "bytes":16
+  },
+  {
+    "name":"oversized",
+    "capacity":3, "limit":8,
+    "images":{"oversized":{"width":2,"height":2}},
+    "retained":[], "bytes":0
+  },
+  {
+    "name":"skip-oversized",
+    "capacity":3, "limit":20,
+    "initial":["retained"],
+    "images":{
+      "retained":{"width":2,"height":2},
+      "oversized":{"width":3,"height":3}
+    },
+    "retained":["retained"], "bytes":16
+  },
+  {
+    "name":"same-page",
+    "capacity":2, "limit":64,
+    "sharedPageId":"001.png",
+    "initial":["first-book"],
+    "images":{
+      "first-book":{"width":2,"height":2},
+      "second-book":{"width":3,"height":2}
+    },
+    "retained":["first-book","second-book"], "bytes":40
+  },
+  {
+    "name":"replacement",
+    "capacity":3, "limit":1048576,
+    "initial":["page"],
+    "images":{
+      "page":{"width":2,"height":2},
+      "larger":{"width":3,"height":2}
+    },
+    "retained":["page"], "bytes":24
+  }
+]

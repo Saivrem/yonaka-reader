@@ -13,10 +13,12 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
 
+import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class LibraryFixture extends BasePersistenceTest {
@@ -40,7 +42,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
 
     protected final void saveHiddenProgress() throws IOException, SQLException {
         saveProgress("library");
-        execute("hide-history", progress.getSourceId());
+        removeRecent(List.of(progress.getTarget()));
     }
 
     protected final void saveVisibleProgress() throws IOException, SQLException {
@@ -49,20 +51,18 @@ public abstract class LibraryFixture extends BasePersistenceTest {
 
     private void saveProgress(String name) throws IOException, SQLException {
         progress = book(name);
-        file = writeUserBook(progress.getSourceId());
-        progress.setSourceId(file.toString());
-        store().saveBook(progress);
-        execute("set-timestamp", changes.getLastRead(), progress.getSourceId());
+        file = writeUserBook(progress.getTarget().getSourceId());
+        progress.setTarget(shelfChapter(store(), file.toString()).getTarget());
+        saveOpening(progress);
+        execute("set-chapter-time", changes.getLastRead(), progress.getTarget().getChapterId());
     }
 
     protected final void importSeries() {
-        store().importLibrary(selection());
-        if (original == null) {
-            original = store().libraryWorks().getFirst();
-            assertFalse(original.getId().isBlank());
-            assertTrue(original.getAddedAt() > 0);
-            assertNotEquals(original.getChapters().getFirst().getId(), original.getChapters().getLast().getId());
-        }
+        store().importWorks(List.of(selection()));
+        original = store().libraryWorks().getFirst();
+        assertFalse(original.getId().isBlank());
+        assertTrue(original.getAddedAt() > 0);
+        assertNotEquals(original.getChapters().getFirst().getId(), original.getChapters().getLast().getId());
     }
 
     protected final void importFirstChapter() {
@@ -79,7 +79,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     }
 
     protected final void addUnrelatedWork() {
-        store().importLibrary(standalone(changes.getOverlappingSources().getLast()));
+        store().importWorks(List.of(standalone(changes.getOverlappingSources().getLast())));
         assertEquals(2, store().libraryWorks().size());
     }
 
@@ -92,20 +92,37 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     }
 
     protected final void renameSeries() {
-        store().renameLibrary(original.getId(), changes.getRenamed());
+        store().updateLibrary(original.getId(), changes.getRenamed(), "", null);
+    }
+
+    protected final void removeAllChapters() throws SQLException {
+        execute("delete-chapters", original.getId());
     }
 
     protected final void removeSeries() {
         store().removeLibrary(original.getId());
     }
 
-    protected final void resetLibrary() {
-        store().reset();
-        original = null;
+    protected final void reimportSeries() {
+        LibraryWork removed = original;
+        importSeries();
+        assertNotEquals(removed.getId(), original.getId());
+
+        List<String> previousIds = removed.getChapters()
+                .stream()
+                .map(LibraryChapter::getId)
+                .toList();
+        for (LibraryChapter chapter : original.getChapters()) {
+            assertFalse(previousIds.contains(chapter.getId()), chapter.getId());
+        }
+    }
+
+    protected final void importReleasedChapter() {
+        result = store().importWorks(List.of(standalone(changes.getOverlappingSources().getFirst())));
     }
 
     protected final void renameBeforeOverlap() throws SQLException {
-        store().renameLibrary(original.getId(), changes.getOverlappingTitle());
+        store().updateLibrary(original.getId(), changes.getOverlappingTitle(), "", null);
         // Ensure a deterministic order even if both works are imported in the same millisecond.
         execute("set-import-time", changes.getAddedAt(), original.getId());
         original.setAddedAt(changes.getAddedAt());
@@ -148,7 +165,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
 
     protected final void assertFirstBatch() {
         assertFirstChapterStored();
-        assertFirstPathAdded(expectedWork("first-batch", original));
+        assertFirstPathAdded(expectedWork("first-batch-unread", original));
     }
 
     protected final void assertFirstChapterStored() {
@@ -162,7 +179,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         assertEquals(original.getChapters().getLast().getId(), expanded.getChapters().getLast().getId());
         assertNotEquals(expanded.getChapters().getFirst().getId(), expanded.getChapters().getLast().getId());
         original = expanded;
-        assertFirstPathAdded(expectedWork("restored", original));
+        assertFirstPathAdded(expectedWork("expanded", original));
     }
 
     private void assertFirstPathAdded(LibraryWork expected) {
@@ -179,9 +196,9 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         assertEquals(addedPaths, result.getAddedPaths(), "New chapter paths");
     }
 
-    protected final void assertRestored() throws IOException {
+    protected final void assertExpandedSeries() throws IOException {
         assertBookUntouched(file);
-        assertSeries("restored", 1);
+        assertSeries("expanded", 1);
     }
 
     private void assertSeries(String name, int completed) {
@@ -190,7 +207,7 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         assertEquals(List.of(expected), works, name);
         assertEquals(expected.getChapters().getLast(), works.getFirst().getResumeChapter());
         assertEquals(completed, works.getFirst().getCompleted());
-        assertEquals(List.of(), store().recentBooks(12));
+        assertEquals(List.of(), store().recentBooks(12).getBooks());
         assertSaved(progress);
     }
 
@@ -228,14 +245,20 @@ public abstract class LibraryFixture extends BasePersistenceTest {
         return List.of(expectedWork("standalone", standaloneWork), expectedWork("overlap", original));
     }
 
-    protected final void assertProgressRetained() throws IOException {
-        assertBookUntouched(file);
-        assertSaved(progress);
-        assertEmptyLibrary();
+    protected final void assertStandaloneChapter() throws IOException {
+        LibraryWork current = result.getWorks().getFirst();
+        assertNotEquals(original.getId(), current.getId());
+        assertNotEquals(progress.getTarget().getChapterId(), current.getChapters().getFirst().getId());
+        assertNotNull(current.getThumbnailId());
+        LibraryWork expected = expectedWork("released", current).setThumbnailId(current.getThumbnailId());
+        assertFirstPathAdded(expected);
+        assertEquals(List.of(expected), store().libraryWorks());
+        assertClearedHistoryAndIntactBook();
     }
 
-    protected final void assertLibraryReset() throws IOException, SQLException {
+    protected final void assertLibraryCleared() throws IOException, SQLException {
         assertNoStoredWorksOrChapters();
+        assertEquals(0, scalar("metadata-count"));
         assertClearedHistoryAndIntactBook();
     }
 
@@ -245,8 +268,8 @@ public abstract class LibraryFixture extends BasePersistenceTest {
     }
 
     private void assertClearedHistoryAndIntactBook() throws IOException {
-        assertTrue(store().recentBooks(12).isEmpty());
-        assertTrue(store().book(progress.getSourceId()).isEmpty());
+        assertTrue(store().recentBooks(12).getBooks().isEmpty());
+        assertTrue(store().book(progress.getTarget()).isEmpty());
         assertBookUntouched(file);
     }
 }

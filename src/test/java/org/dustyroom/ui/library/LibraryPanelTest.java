@@ -8,7 +8,71 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
 class LibraryPanelTest extends LibraryPanelFixture {
-    @ParameterizedTest(name = "{0} to {1}")
+    @ParameterizedTest(name = "Unavailable book in {0}")
+    @CsvFileSource(resources = "/ui/library-unavailable.csv")
+    void disconnectingTheOnlyChapterDisablesReadingUntilRefresh(String language, String status, String refresh) {
+        Edt.run(() -> {
+            openEmptyLibrary(ViewerTheme.DARK);
+            panel.showSnapshot(firstImport);
+            openChapters();
+
+            panel.showSnapshot(interrupted);
+            selectLanguage(language);
+            checkOfflineCard(status, refresh);
+
+            panel.showSnapshot(firstImport);
+            openChapters();
+            checkUnavailableHint(false);
+        });
+    }
+
+    @ParameterizedTest(name = "Changed book in {0}")
+    @CsvFileSource(resources = "/ui/library-reimport.csv")
+    void changedStructureRequiresReimportEvenWhenTheFileExists(String language, String status, String action) {
+        Edt.run(() -> {
+            openEmptyLibrary(ViewerTheme.LIGHT);
+            panel.showSnapshot(interrupted);
+            selectLanguage(language);
+
+            checkBrokenCard(status, action);
+        });
+    }
+
+    @Test
+    void partialAvailabilityAllowsOpeningOnlyTheAccessibleChapter() {
+        Edt.run(() -> {
+            openEmptyLibrary(ViewerTheme.LIGHT);
+            importBatch(panel::mergeWorks);
+
+            openChapters();
+
+            checkUnavailableHint(true);
+            checkPartialSelection();
+        });
+    }
+
+    @ParameterizedTest(name = "Search for {0}")
+    @CsvFileSource(resources = "/ui/library-search.csv")
+    void searchesTitlesPathsAndDescriptions(String query, String expected) {
+        Edt.run(() -> {
+            openEmptyLibrary(ViewerTheme.LIGHT);
+            importBatch(panel::mergeWorks);
+            searchAndCheckTitles(query, expected);
+        });
+    }
+
+    @ParameterizedTest(name = "Library controls in {0}")
+    @CsvFileSource(resources = "/ui/library-actions.csv")
+    void translatesSearchAndAdjacentEditAndRemoveButtons(String language, String search, String edit, String remove) {
+        Edt.run(() -> {
+            openEmptyLibrary(ViewerTheme.DARK);
+            panel.showSnapshot(firstImport);
+            selectLanguage(language);
+            checkLibraryActions(search, edit, remove);
+        });
+    }
+
+    @ParameterizedTest(name = "clear search after switching from {0} to {1}")
     @CsvFileSource(resources = "/ui/library-themes.csv")
     void clearingSearchRestoresFilteredBooksAfterThemeAndLanguageChanges(ViewerTheme initial, ViewerTheme selected) {
         Edt.run(() -> {
@@ -67,7 +131,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
         });
     }
 
-    @ParameterizedTest(name = "{0} to {1}")
+    @ParameterizedTest(name = "first import after switching from {0} to {1}")
     @CsvFileSource(resources = "/ui/library-themes.csv")
     void firstImportUsesTheThemeSelectedWhileTheLibraryWasEmpty(ViewerTheme initial, ViewerTheme selected) {
         Edt.run(() -> {
@@ -78,7 +142,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
         });
     }
 
-    @ParameterizedTest(name = "{0} to {1}")
+    @ParameterizedTest(name = "return from chapters after switching from {0} to {1}")
     @CsvFileSource(resources = "/ui/library-themes.csv")
     void returningFromChaptersUsesTheThemeSelectedInDetails(ViewerTheme initial, ViewerTheme selected) {
         Edt.run(() -> {

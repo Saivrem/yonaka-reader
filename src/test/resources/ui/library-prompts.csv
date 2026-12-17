@@ -1,0 +1,9 @@
+remove,en-US,Remove from library,Cancel,false
+remove,ru-RU,Убрать из библиотеки,Отмена,true
+remove,ja-JP,ライブラリから削除,キャンセル,false
+reimport,en-US,Reimport,Cancel,true
+reimport,ru-RU,Реимпортировать,Отмена,false
+reimport,ja-JP,再インポート,キャンセル,true
+copy,en-US,Add copy,Cancel,false
+copy,ru-RU,Добавить копию,Отмена,true
+copy,ja-JP,コピーを追加,キャンセル,false

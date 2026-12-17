@@ -1,17 +1,27 @@
 {
   "book": "book",
-  "pages": ["1", "2", "3"],
+  "pages": ["1", "2", "3", "4", "5", "6", "7", "8"],
   "shapes": {
     "1": {"width":2, "height":1},
     "2": {"width":1, "height":2},
-    "3": {"width":1, "height":2}
+    "3": {"width":1, "height":2},
+    "4": {"width":1, "height":2},
+    "5": {"width":2, "height":1},
+    "6": {"width":1, "height":2},
+    "7": {"width":1, "height":2},
+    "8": {"width":2, "height":1}
   },
   "lookups": {
     "shifted cover": [],
     "last page": [],
     "single page": [],
     "landscape": ["1"],
-    "shifted pair": ["2", "3"]
+    "shifted pair": ["2", "3"],
+    "only first page": [],
+    "after a single landscape": ["5"],
+    "before another portrait": ["3", "2", "4"],
+    "odd portrait run": ["4", "3", "5", "2", "1"],
+    "stop at nearest landscape": ["7", "6", "8", "5"]
   },
   "selectedPortrait": 2,
   "pairAnchor": 1

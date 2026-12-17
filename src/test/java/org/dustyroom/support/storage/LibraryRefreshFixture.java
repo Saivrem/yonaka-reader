@@ -1,19 +1,25 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryInspector;
+import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryImport;
-import org.dustyroom.be.models.library.LibraryImportResult;
+import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.library.StoredChapter;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.utils.SqliteUtils;
+import org.dustyroom.support.books.ImageTestFixtures;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -23,91 +29,125 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
+import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.TestResources.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     private final LibraryRefreshData data = json("/storage/library/refresh.json", LibraryRefreshData.class);
     private final Map<String, String> owners = new HashMap<>();
     private List<LibraryWork> visible = List.of();
-    private LibraryWork seriesBeforeUpgrade;
+    private Path workRoot;
+    private LibraryImport scanned;
 
-    protected final void openOlderSeries() throws SQLException {
-        prepareRecentSeries();
-        seriesBeforeUpgrade = store().libraryWorks().getFirst();
-        closeStore();
-        execute("before-merge-subfolders");
+    private LibraryImport scanWork() throws IOException {
+        return new LibraryScanner().rescanWork(workRoot);
+    }
+
+    private Path createArchive() throws IOException {
+        workRoot = Files.createDirectory(directory.toRealPath().resolve(data.getSeries().getTitle()));
+        return ImageTestFixtures.writeZip(workRoot.resolve(data.getReadable()), data.getOriginalPage());
+    }
+
+    protected final void importVerifiedArchive() throws IOException {
+        createArchive();
+        ShelfFixture.importScanned(store(), scanWork());
+        visible = store().libraryWorks();
+    }
+
+    protected final void replacePageKeepingAttributes(boolean moved) throws IOException {
+        if (moved) {
+            workRoot = Files.move(workRoot, workRoot.resolveSibling(data.getRenamedTitle()));
+        }
+        Path archive = workRoot.resolve(data.getReadable());
+        long size = Files.size(archive);
+        FileTime timestamp = Files.getLastModifiedTime(archive);
+        ImageTestFixtures.writeZip(archive, data.getReplacementPage());
+        Files.setLastModifiedTime(archive, timestamp);
+        assertEquals(size, Files.size(archive));
+        assertEquals(timestamp, Files.getLastModifiedTime(archive));
+    }
+
+    protected final void scanThenDisconnectArchive() throws IOException {
+        Path archive = createArchive();
+        scanned = scanWork();
+        Files.delete(archive);
+    }
+
+    protected final void rejectIncompleteImport() {
+        assertThrowsExactly(IllegalStateException.class, () -> store().importWorks(List.of(scanned)));
+    }
+
+    protected final void restoreUnverifiedArchive() throws IOException {
+        store().importWorks(List.of(standalone(data.getReadable())));
+        visible = store().libraryWorks();
+        workRoot = writeUserBook(data.getReadable());
+    }
+
+    protected final void expectReimportAtOriginalLocation() throws IOException {
+        assertEquals(LibraryMatch.BROKEN, store().matchLibrary(scanWork()));
         reopen();
-
-        assertEquals(List.of(seriesBeforeUpgrade.setMergeSubfolders(false)), store().libraryWorks());
-        assertEquals(List.of(), store().seriesChapters(data.getSeries().getSources().getFirst().getPath()));
-        assertNoRecentOwners();
+        assertEquals(List.of(visible.getFirst().setBroken(true)), store().libraryWorks());
     }
 
     protected final void prepareRecentSeries() throws SQLException {
         LibraryWork work = importSeries(data.getSeries());
-        store().renameLibrary(work.getId(), data.getRenamedTitle());
+        store().updateLibrary(work.getId(), data.getRenamedTitle(), "", null);
         store().finishChapter(work.getChapters().getFirst().getId(), true);
         String chapter = data.getSeries().getSources().getLast().getPath();
-        String other = absolute(data.getVisible());
-        store().saveBook(book("library").setSourceId(chapter));
-        store().saveBook(book("library").setSourceId(other));
-        execute("set-timestamp", 1, chapter);
-        execute("set-timestamp", 2, other);
-    }
-
-    protected final void reimportSeries() {
-        LibraryImportResult expected = new LibraryImportResult(List.of(seriesBeforeUpgrade.setMergeSubfolders(true)), Set.of());
-        assertEquals(expected, store().importWorks(List.of(data.getSeries())));
-    }
-
-    protected final void assertMergedSeries() {
-        assertEquals(List.of(seriesBeforeUpgrade), store().libraryWorks());
-        for (LibrarySource source : data.getSeries().getSources()) {
-            assertEquals(seriesBeforeUpgrade.getChapters(), store().seriesChapters(source.getPath()));
-        }
-        assertRecentSeriesWindow();
+        ReadingTarget library = shelfChapter(store(), chapter).getTarget();
+        ReadingTarget direct = directTarget();
+        saveOpening(book("library").setTarget(library));
+        saveOpening(book("library").setTarget(direct));
+        execute("set-chapter-time", 1, library.getChapterId());
+        execute("set-timestamp", 2, direct.getSourceId());
     }
 
     protected final void assertRecentSeriesWindow() {
         LibrarySource source = data.getSeries().getSources().getLast();
         String id = store().libraryWorks().getFirst().getId();
-        ChapterOwner owner = new ChapterOwner(id, data.getRenamedTitle(), source.getTitle());
-        assertEquals(Map.of(), store().recentOwners(1));
-        assertEquals(Map.of(source.getPath(), owner), store().recentOwners(2));
+        ChapterOwner owner = new ChapterOwner(id, null, data.getRenamedTitle(), source.getTitle());
+        ReadingTarget library = shelfChapter(store(), source.getPath()).getTarget();
+        assertEquals(Map.of(directTarget(), directOwner()), store().recentBooks(1).getOwners());
+        assertEquals(Map.of(library, owner, directTarget(), directOwner()), store().recentBooks(2).getOwners());
+    }
+
+    private ReadingTarget directTarget() {
+        return new ReadingTarget(absolute(data.getVisible()), null, null);
+    }
+
+    private ChapterOwner directOwner() {
+        String name = Path.of(data.getVisible()).getFileName().toString();
+        return new ChapterOwner(null, BookMarker.read(Path.of(directTarget().getSourceId())), name, name);
     }
 
     protected final void removeSeries() {
         store().removeLibrary(store().libraryWorks().getFirst().getId());
     }
 
-    protected final void assertNoRecentOwners() {
-        assertEquals(Map.of(), store().recentOwners(2));
+    protected final void assertOnlyDirectHistory() {
+        assertEquals(Map.of(directTarget(), directOwner()), store().recentBooks(2).getOwners());
     }
 
-    protected final void openUpgradedLibrary() throws SQLException {
+    protected final void openUnregisteredLibrary() throws SQLException {
         prepareRemovedWork();
         LibraryWork series = importSeries(data.getSeries());
-        store().renameLibrary(series.getId(), data.getRenamedTitle());
-        store().importLibrary(standalone(data.getSibling()));
+        store().updateLibrary(series.getId(), data.getRenamedTitle(), "", null);
+        store().importWorks(List.of(standalone(data.getSibling())));
         importSeries(data.getImages());
         expectOwners(data.getAdditionalOwners());
         visible = store().libraryWorks();
         assertEquals(4, visible.size());
         store().saveSettings(settings("fit-width").setLibraryDirectory(directory.toString()));
-        upgrade();
-    }
-
-    private void upgrade() throws SQLException {
-        closeStore();
-        execute("before-refresh-folders");
         reopen();
     }
 
     protected final void prepareRemovedWork() {
-        store().importLibrary(standalone(data.getVisible()));
+        store().importWorks(List.of(standalone(data.getVisible())));
         visible = store().libraryWorks();
         assertEquals(1, visible.size());
 
@@ -132,7 +172,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
 
     protected final void rememberSelections() {
         for (String selection : data.getSelections()) {
-            assertEquals(owners, store().rememberLibraryFolder(directory.resolve(selection)), selection);
+            assertEquals(owners, rootsByPath(store().rememberLibraryFolder(directory.resolve(selection))), selection);
         }
     }
 
@@ -140,11 +180,11 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         List<String> works = File.separatorChar == '/' ? data.getWindowsWorks() : data.getUnixWorks();
         for (String path : works) {
             LibrarySource source = new LibrarySource(path, path, false);
-            store().importLibrary(new LibraryImport(path, path, List.of(source)));
+            store().importWorks(List.of(new LibraryImport(path, path, List.of(source))));
             owners.put(path, path);
         }
         addLocalWork();
-        upgrade();
+        reopen();
     }
 
     protected final void registerOnlyUnreadableFolders() throws SQLException {
@@ -155,7 +195,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     private void addLocalWork() {
-        store().importLibrary(standalone(data.getVisible()));
+        store().importWorks(List.of(standalone(data.getVisible())));
         String path = absolute(data.getVisible());
         owners.put(path, path);
     }
@@ -176,7 +216,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         Path folder = directory.resolve(data.getVisible()).getParent();
         Files.createDirectories(folder);
         writeUserBook(data.getVisible());
-        store().importLibrary(standalone(data.getVisible()));
+        store().importWorks(List.of(standalone(data.getVisible())));
         visible = store().libraryWorks();
 
         Path target = Files.move(folder, directory.resolve(data.getRenamedTitle()));
@@ -197,7 +237,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     protected final void blockReset() throws SQLException {
-        store().saveBook(book("reset"));
+        saveOpening(book("reset"));
         execute("block-book-delete");
     }
 
@@ -211,8 +251,20 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         assertEquals(0, scalar("refresh-folder-count"));
     }
 
+    private static Map<String, String> rootsByPath(List<StoredChapter> chapters) {
+        return chapters
+                .stream()
+                .collect(Collectors.toMap(StoredChapter::getPath, StoredChapter::getRoot));
+    }
+
+    private void assertRefresh(LibraryRefresh refresh, List<Path> folders, List<String> unreadable) {
+        assertEquals(folders, refresh.getFolders());
+        assertEquals(unreadable, refresh.getUnreadable());
+        assertEquals(owners, rootsByPath(refresh.getChapters()));
+    }
+
     protected final void assertRecoveredFolders(LibraryRefresh refresh) {
-        assertEquals(new LibraryRefresh(folders(data.getRecoveredFolders()), List.of(), owners), refresh);
+        assertRefresh(refresh, folders(data.getRecoveredFolders()), List.of());
         assertEquals(visible, store().libraryWorks());
     }
 
@@ -224,7 +276,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     protected final void assertPortableFolders(LibraryRefresh refresh) throws SQLException {
         List<String> unreadable = unreadableFolders();
         Path local = directory.resolve(data.getRecoveredFolders().getFirst());
-        assertEquals(new LibraryRefresh(List.of(local), unreadable, owners), refresh);
+        assertRefresh(refresh, List.of(local), unreadable);
 
         List<String> stored = new ArrayList<>(unreadable);
         stored.add(local.toString());
@@ -232,20 +284,19 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     }
 
     protected final void assertOnlyUnreadableFolders(LibraryRefresh refresh) throws SQLException {
-        assertEquals(new LibraryRefresh(List.of(), unreadableFolders(), owners), refresh);
+        assertRefresh(refresh, List.of(), unreadableFolders());
         assertRegisteredFolders(unreadableFolders());
     }
 
     protected final void assertExplicitFolders() throws SQLException {
         assertRegisteredFolders(paths(data.getFolders()));
-        LibraryRefresh expected = new LibraryRefresh(folders(data.getFolders()), List.of(), owners);
-        assertEquals(expected, store().libraryRefresh());
+        assertRefresh(store().libraryRefresh(), folders(data.getFolders()), List.of());
         assertEquals(visible, store().libraryWorks());
     }
 
     protected final void assertEmptyRefresh() throws SQLException {
         assertRegisteredFolders(List.of());
-        assertEquals(new LibraryRefresh(List.of(), List.of(), Map.of()), store().libraryRefresh());
+        assertEquals(new LibraryRefresh(List.of(), List.of(), List.of()), store().libraryRefresh());
     }
 
     private void assertRegisteredFolders(List<String> expected) throws SQLException {

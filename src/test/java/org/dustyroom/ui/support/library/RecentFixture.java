@@ -1,6 +1,8 @@
 package org.dustyroom.ui.support.library;
 
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.support.SwingFixture;
 import org.dustyroom.ui.components.RecentBooksPanel;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 
@@ -23,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public abstract class RecentFixture extends SwingFixture {
     private final RecentData data = json("/ui/recent.json", RecentData.class);
     private final RecentSeries series = RecentSeries.load();
-    private final List<String> opened = new ArrayList<>();
-    private final List<List<String>> removed = new ArrayList<>();
+    private final List<ReadingTarget> opened = new ArrayList<>();
+    private final List<List<BookSelection>> removed = new ArrayList<>();
     private RecentBooksPanel panel;
     private JButton title;
 
@@ -32,13 +35,13 @@ public abstract class RecentFixture extends SwingFixture {
     final void createRecentPanel() {
         Edt.run(() -> {
             panel = new RecentBooksPanel();
-            panel.setHandlers(opened::add, removed::add);
+            panel.setHandlers(selection -> opened.add(selection.getTarget()), removed::add);
         });
     }
 
     protected void showMissingBook() {
         Edt.run(() -> {
-            panel.showBooks(List.of(new RecentBook(data.getSingle(), false, null)));
+            panel.showBooks(List.of(new RecentBook(List.of(data.getSingle()), Map.of(), false, false, null)));
             title = titleButton();
             assertFalse(title.isEnabled());
             title.doClick(0);
@@ -47,17 +50,17 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected void removeMissingBook() {
-        Edt.run(() -> remove(data.getRemoveBook(), data.getBookIds()));
+        Edt.run(() -> remove(data.getRemoveBook(), data.getBookTargets()));
     }
 
     protected void replaceCoverAndOpenSameButton() {
         BufferedImage cover = new BufferedImage(20, 30, BufferedImage.TYPE_INT_RGB);
         Edt.run(() -> {
-            panel.showBooks(List.of(new RecentBook(data.getSingle(), true, cover)));
+            panel.showBooks(List.of(new RecentBook(List.of(data.getSingle()), Map.of(), false, true, cover)));
             assertSame(title, titleButton());
             assertTrue(title.isEnabled());
             title.doClick(0);
-            assertEquals(data.getBookIds(), opened);
+            assertEquals(data.getBookTargets(), opened);
         });
     }
 
@@ -65,20 +68,20 @@ public abstract class RecentFixture extends SwingFixture {
         Edt.run(() -> {
             panel.showBooks(List.of());
             assertTrue(Components.find(panel, JButton.class).findAny().isEmpty());
-            assertEquals(data.getBookIds(), opened);
-            assertEquals(List.of(data.getBookIds()), removed);
+            assertEquals(data.getBookTargets(), opened);
+            expectRemoved(data.getBookTargets());
         });
     }
 
     protected void showGroup() {
         Edt.run(() -> {
             List<BookState> chapters = data.getChapters();
-            panel.showBooks(List.of(new RecentBook(chapters.getFirst(), true, null, chapters)));
+            panel.showBooks(List.of(new RecentBook(chapters, Map.of(), false, true, null)));
         });
     }
 
     protected void removeAllChapters() {
-        Edt.run(() -> remove(data.getRemoveGroup(), data.getGroupIds()));
+        Edt.run(() -> remove(data.getRemoveGroup(), data.getGroupTargets()));
     }
 
     private JButton titleButton() {
@@ -94,6 +97,33 @@ public abstract class RecentFixture extends SwingFixture {
 
     protected final void showOneVolume() {
         Edt.run(() -> panel.showBooks(List.of(series.oneChapter())));
+    }
+
+    protected final void showSameFileAndChapter() {
+        Edt.run(() -> panel.showBooks(series.samePath()));
+    }
+
+    protected final void showSameFileAndFolder() {
+        Edt.run(() -> panel.showBooks(List.of(new RecentBook(List.of(data.getSingle()), Map.of(), true, true, null),
+                new RecentBook(List.of(data.getFolder()), Map.of(), false, true, null))));
+    }
+
+    protected final void checkFileAndFolderTargets() {
+        Edt.run(() -> {
+            remove(data.getRemoveFile(), data.getBookTargets());
+            titleButton(data.getFileHeading()).doClick(0);
+            titleButton().doClick(0);
+            assertEquals(List.of(data.getBookTargets().getFirst(), data.getFolderTarget()), opened);
+        });
+    }
+
+    protected final void checkSeparateTargets() {
+        Edt.run(() -> {
+            remove(series.getRemoveShelf(), List.of(series.getTarget()));
+            titleButton(series.getShelfHeading()).doClick(0);
+            titleButton(series.getDirectHeading()).doClick(0);
+            assertEquals(List.of(series.getTarget(), series.getDirectTarget()), opened);
+        });
     }
 
     protected final void renameSeries() {
@@ -118,14 +148,22 @@ public abstract class RecentFixture extends SwingFixture {
         });
     }
 
-    private void remove(String label, List<String> expected) {
+    private void expectRemoved(List<ReadingTarget> targets) {
+        List<BookSelection> selections = targets
+                .stream()
+                .map(target -> new BookSelection(target, null))
+                .toList();
+        assertEquals(List.of(selections), removed);
+    }
+
+    private void remove(String label, List<ReadingTarget> expected) {
         JButton trash = Components.find(panel, JButton.class)
                 .filter(button -> label.equals(button.getToolTipText()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError(label));
         assertEquals(label, trash.getAccessibleContext().getAccessibleName());
         trash.doClick(0);
-        assertEquals(List.of(expected), removed);
+        expectRemoved(expected);
         assertTrue(opened.isEmpty(), opened::toString);
     }
 }

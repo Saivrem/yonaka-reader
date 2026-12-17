@@ -2,6 +2,7 @@ package org.dustyroom.be.animation.gif;
 
 import lombok.experimental.UtilityClass;
 import org.dustyroom.be.models.animation.AnimationClip;
+import org.dustyroom.be.models.book.PageShape;
 import org.w3c.dom.Node;
 
 import javax.imageio.ImageReader;
@@ -15,18 +16,31 @@ import java.io.IOException;
 @UtilityClass
 public class GifDecoder {
 
-    public static BufferedImage firstFrame(ImageReader reader) throws IOException {
-        Node metadata = reader.getStreamMetadata().getAsTree("javax_imageio_gif_stream_1.0");
+    public static PageShape canvasShape(ImageReader reader) throws IOException {
+        return canvasShape(streamMetadata(reader));
+    }
+
+    static Node streamMetadata(ImageReader reader) throws IOException {
+        return reader.getStreamMetadata().getAsTree("javax_imageio_gif_stream_1.0");
+    }
+
+    static PageShape canvasShape(Node metadata) throws IOException {
         Node screen = child(metadata, "LogicalScreenDescriptor");
         int width = integer(screen, "logicalScreenWidth"), height = integer(screen, "logicalScreenHeight");
         if (width <= 0 || height <= 0) {
             throw new IOException("Invalid GIF canvas");
         }
+        return new PageShape(width, height);
+    }
+
+    public static BufferedImage firstFrame(ImageReader reader) throws IOException {
+        Node metadata = streamMetadata(reader);
+        PageShape shape = canvasShape(metadata);
         Node frameMetadata = reader.getImageMetadata(0).getAsTree("javax_imageio_gif_image_1.0");
         Node descriptor = child(frameMetadata, "ImageDescriptor");
-        BufferedImage canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage canvas = new BufferedImage(shape.getWidth(), shape.getHeight(), BufferedImage.TYPE_INT_ARGB);
         if (!"TRUE".equals(attribute(child(frameMetadata, "GraphicControlExtension"), "transparentColorFlag"))) {
-            fill(canvas, 0, 0, width, height, background(metadata));
+            fill(canvas, 0, 0, shape.getWidth(), shape.getHeight(), background(metadata));
         }
         Graphics2D g = canvas.createGraphics();
         try {

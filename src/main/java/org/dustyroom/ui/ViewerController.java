@@ -11,11 +11,14 @@ import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.ThemeMode;
 import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
+import org.dustyroom.be.persistence.RecoverableReaderStore;
 import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.utils.StorageUtils;
@@ -57,6 +60,7 @@ import static org.dustyroom.ui.utils.DialogUtils.showAbout;
 
 public class ViewerController implements SettingsHost, ViewerView {
     private final Path database;
+    private final boolean libraryAvailable;
     private final SystemThemeMonitor themeMonitor;
     private final JFrame frame;
     private final GraphicsDevice graphicsDevice;
@@ -89,6 +93,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         this.frame = frame;
         this.preferences = settings.toBuilder().build();
         this.database = store.databasePath();
+        libraryAvailable = database != null && !(store instanceof RecoverableReaderStore);
         this.lastDirectory = settings.getLastDirectory();
         this.thumbnailsVisible = settings.isThumbnailsVisible();
         this.groupRecentByFolder = settings.isGroupRecentByFolder();
@@ -116,17 +121,16 @@ public class ViewerController implements SettingsHost, ViewerView {
         this.readerSurface = readerSurface;
         this.actions = actions;
         keyBindings = new KeyBindings(actions);
-        libraryController = new LibraryController(session, this::openLibrary);
+        libraryController = new LibraryController(session, this::openTarget);
         readerSurface.setLibrary(libraryController.panel());
         ReaderGestures.install(imageComponent, scrollPane, this::swipePage, () -> {
             saveSettings();
             refreshControls();
         });
-        Consumer<String> openRecent = id -> openLibrary(new File(id));
-        readerSurface.setRecentHandlers(openRecent, session::removeRecentBooks);
+        readerSurface.setRecentHandlers(this::openRecent, session::removeRecentBooks);
         if (menuBar instanceof MenuBar menu) {
-            menu.setRecentHandlers(openRecent, session::refreshRecentBooks);
-            session.libraryTask(ReaderStore::bookmarks, this::showBookmarks, this::showPersistenceWarning);
+            menu.setRecentHandlers(this::openRecent, session::refreshRecentBooks);
+            session.refreshBookmarks();
         }
         readerSurface.setRecentGrouping(groupRecentByFolder, grouped -> {
             groupRecentByFolder = grouped;
@@ -136,6 +140,14 @@ public class ViewerController implements SettingsHost, ViewerView {
         session.setGroupRecentByFolder(groupRecentByFolder);
         navigationPanel.updateState(displayedFrame);
         refreshControls();
+        if (libraryAvailable) {
+            // Let the window finish opening and queue any file supplied at launch first.
+            SwingUtilities.invokeLater(() -> {
+                if (!exiting && !resetting && !profileSwitchPending) {
+                    libraryController.refreshOnStartup();
+                }
+            });
+        }
     }
 
     public ThumbnailPanel createThumbnailPanel() {
@@ -220,9 +232,14 @@ public class ViewerController implements SettingsHost, ViewerView {
         session.open(file);
     }
 
-    private void openLibrary(File file) {
+    private void openRecent(BookSelection selection) {
         imageComponent.setAnimationPaused(true);
-        session.openLibrary(file);
+        session.openRecent(selection);
+    }
+
+    private void openTarget(ReadingTarget target) {
+        imageComponent.setAnimationPaused(true);
+        session.open(target);
     }
 
     public void chooseFile() {
@@ -287,7 +304,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         }
         ViewerFrame selected = displayedFrame;
         BookState state = selected.bookState();
-        session.libraryTask(store -> store.bookmarkWork(state.getSourceId()), work -> {
+        session.libraryTask(store -> store.bookmarkWork(state.getTarget()), work -> {
             if (displayedFrame != selected) {
                 return;
             }
@@ -295,7 +312,7 @@ public class ViewerController implements SettingsHost, ViewerView {
                     I18n.text("bookmarks.add"), JOptionPane.PLAIN_MESSAGE, null, null,
                     work.defaultName(state.getPageNumber()));
             if (name != null && !name.isBlank()) {
-                changeBookmarks(store -> store.addBookmark(name.strip(), work, state));
+                session.addBookmark(selected, name.strip(), work);
             }
         }, this::showPersistenceWarning);
     }
@@ -308,12 +325,13 @@ public class ViewerController implements SettingsHost, ViewerView {
         changeBookmarks(store -> store.deleteBookmark(id));
     }
 
-    private void showBookmarks(List<Bookmark> entries) {
+    @Override
+    public void showBookmarks(List<Bookmark> entries) {
         bookmarks = entries;
         if (menuBar instanceof MenuBar menu) {
             menu.showBookmarks(entries, bookmark -> {
                 imageComponent.setAnimationPaused(true);
-                session.openBookmark(bookmark.state());
+                session.openBookmark(bookmark.getId());
             });
         }
         if (bookmarkPanel != null) {

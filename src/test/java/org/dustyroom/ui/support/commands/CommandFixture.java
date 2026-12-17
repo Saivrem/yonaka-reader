@@ -19,6 +19,7 @@ import javax.swing.Action;
 import javax.swing.KeyStroke;
 
 import static org.dustyroom.support.TestResources.json;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public abstract class CommandFixture extends SwingFixture {
     final CommandData commands = json("/ui/commands.json", CommandData.class);
@@ -37,7 +38,7 @@ public abstract class CommandFixture extends SwingFixture {
         action.putValue(Action.ACTION_COMMAND_KEY, name);
         action.putValue(Action.SHORT_DESCRIPTION, name);
         if (commands.getShortcuts().containsKey(name)) {
-            action.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(commands.getShortcuts().get(name)));
+            action.putValue(Action.ACCELERATOR_KEY, stroke(commands.getShortcuts().get(name)));
         }
         return action;
     }
@@ -58,6 +59,12 @@ public abstract class CommandFixture extends SwingFixture {
             }
         }
         return true;
+    }
+
+    static KeyStroke stroke(String text) {
+        KeyStroke key = KeyStroke.getKeyStroke(text);
+        assertNotNull(key, text);
+        return key;
     }
 
     static String hint(String name, KeyStroke key) {

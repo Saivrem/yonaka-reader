@@ -6,6 +6,8 @@ import org.dustyroom.support.storage.LibraryRefreshFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -13,15 +15,29 @@ import java.sql.SQLException;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LibraryRefreshTest extends LibraryRefreshFixture {
+    @ParameterizedTest(name = "Archive moved = {0}")
+    @ValueSource(booleans = {false, true})
+    void aFreshScanDetectsChangedPagesDespiteIdenticalFileAttributes(boolean moved) throws IOException {
+        importVerifiedArchive();
+        replacePageKeepingAttributes(moved);
+
+        expectReimportAtOriginalLocation();
+    }
+
     @Test
-    void importingOnlyKnownChaptersEnablesSeriesNavigationOnAnOlderProfile() throws SQLException {
-        openOlderSeries();
+    void losingTheArchiveAfterVerificationRollsBackTheImport() throws IOException, SQLException {
+        scanThenDisconnectArchive();
 
-        reimportSeries();
-
+        rejectIncompleteImport();
         reopen();
-        assertMergedSeries();
-        assertCurrentSchema();
+        assertEmptyRefresh();
+    }
+
+    @Test
+    void aChapterWithoutAStoredFingerprintRequiresVerificationWhenItReturns() throws IOException {
+        restoreUnverifiedArchive();
+
+        expectReimportAtOriginalLocation();
     }
 
     @Test
@@ -31,28 +47,34 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
         assertRecentSeriesWindow();
 
         removeSeries();
-        assertNoRecentOwners();
+        assertOnlyDirectHistory();
     }
 
     @Test
-    void upgradingAnExistingLibraryStartsWithNoRefreshFolders() throws SQLException {
-        openUpgradedLibrary();
-
+    void firstRefreshRecoversDistinctParentsOfRemainingWorksEvenWhenOffline() throws SQLException {
+        openUnregisteredLibrary();
         assertUnregisteredLibrary();
         assertCurrentSchema();
         reopen();
         assertUnregisteredLibrary();
-    }
-
-    @Test
-    void firstRefreshRecoversDistinctParentsOfActiveAndRemovedWorksEvenWhenOffline() throws SQLException {
-        openUpgradedLibrary();
 
         LibraryRefresh refresh = store().libraryRefresh();
 
         assertRecoveredFolders(refresh);
         reopen();
         assertRecoveryPersisted();
+    }
+
+    @Test
+    void deletingABookReleasesItsChaptersButPreservesDistinctFoldersInSelectionOrder() throws SQLException {
+        rememberSelections();
+        reopen();
+        assertExplicitFolders();
+
+        prepareRemovedWork();
+        reopen();
+
+        assertExplicitFolders();
     }
 
     @Test
@@ -96,7 +118,7 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
 
     @Test
     void existingSelectionsPreventRecoveryOfOtherFolders() throws SQLException {
-        openUpgradedLibrary();
+        openUnregisteredLibrary();
         rememberSelections();
 
         assertExplicitFolders();
@@ -106,22 +128,13 @@ class LibraryRefreshTest extends LibraryRefreshFixture {
 
     @Test
     void failedRecoveryRollsBackTheFirstFolder() throws SQLException {
-        openUpgradedLibrary();
+        openUnregisteredLibrary();
         blockSecondFolder();
 
         assertThrows(IllegalStateException.class, store()::libraryRefresh);
 
         reopen();
         assertUnregisteredLibrary();
-    }
-
-    @Test
-    void duplicateSelectionsKeepTheOriginalOrderAndNestedFolders() throws SQLException {
-        rememberSelections();
-
-        reopen();
-
-        assertExplicitFolders();
     }
 
     @Test

@@ -5,47 +5,52 @@ import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.BackgroundImportFixture;
 import org.dustyroom.ui.support.library.BackgroundImportReport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BackgroundImportTest extends BackgroundImportFixture {
     @Test
-    void importGroupsReadVolumesOnTheOpenHomeScreen() throws IOException {
+    void importKeepsDirectFileHistorySeparateOnHome() throws IOException {
         prepareReadVolumes();
         showHomeWithSeparateVolumes();
 
         importVolumes();
 
-        checkRecentCards("merged");
+        checkSeparateDirectReads();
     }
 
     @Test
-    void refreshRestoresTheRecentGroupWhenEveryChapterIsKnown() throws IOException {
+    void reimportingARemovedSeriesDoesNotChangeTheOriginOfEarlierReads() throws IOException {
         prepareReadVolumes();
         importVolumes();
-        hideNovel();
+        removeNovel();
         showHomeWithSeparateVolumes();
 
         refresh();
 
-        checkRecentCards("merged");
+        checkSeparateDirectReads();
     }
 
     @Test
-    void stoppingImportUpdatesRecentOnlyForTheCommittedVolume() throws IOException {
+    void stoppingImportLeavesDirectHistoryIntact() throws IOException {
         prepareReadVolumes();
         showHomeWithSeparateVolumes();
         stopOnFirstWork(controller::stopImport);
 
         importVolumes();
 
-        checkRecentCards("partial");
+        checkSeparateDirectReads();
     }
 
     @Test
@@ -60,7 +65,21 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void refreshAfterRestartFindsANewChapterAndATitleInAPreviouslyEmptyFolder()
+    void emptyRefreshShowsProgressOnlyOnManualRequest() {
+        runAndAwait(this::startQuietly);
+        assertFalse(progressVisible());
+        checkReport("noFolders");
+        checkEmptyShelf();
+
+        refresh();
+
+        assertTrue(progressVisible());
+        checkReport("noFolders");
+        checkEmptyShelf();
+    }
+
+    @Test
+    void startupRefreshFlagsAnAddedChapterAndImportsANewTitleOnlyOnce()
             throws IOException, InterruptedException, SQLException {
         importFolder();
         importEmptyFolder();
@@ -68,34 +87,150 @@ class BackgroundImportTest extends BackgroundImportFixture {
         addNestedArchive();
         addNewTitle();
 
-        refresh();
+        runAndAwait(this::startAndRequestRefresh);
 
         checkReport("twoFolders");
         checkUpdatedFolders();
+        Edt.run(this::repeatStartup);
     }
 
-    @Test
-    void refreshRestoresARemovedBookWithItsTitleProgressAndCompletionMarks() throws InterruptedException {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/ui/background-moves.csv")
+    void refreshRelocatesAMarkedSeriesOnlyWhenItsOldParentIsAvailable(
+            String name, String parent, boolean connected, String report) throws IOException {
         importFolder();
         personalizeSeries();
-        hideSeries();
-        restartLibrary();
+        moveSeries(parent, connected);
 
         refresh();
 
-        checkReport("restored");
-        checkRestoredBooks();
+        checkReport(report);
+        checkRetainedSeries();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/ui/background-move-conflict.csv")
+    void aKnownMarkerTakesPriorityOverThePreviousOccupant(String name, boolean additional) throws IOException {
+        moveOverExistingChapter(additional);
+
+        refresh();
+        checkRetainedSeries();
+        refresh();
+        checkRetainedSeries();
+
+        reimportDisplacedParent();
+        refresh();
+        checkRetainedSeries();
     }
 
     @Test
-    void refreshRestoresARemovedSeriesAndAddsOnlyItsNewChapter() throws IOException {
+    void refreshingAMissingShelfMarkerPreservesDirectReadsOfTheSameBook() {
         importFolder();
-        hideSeries();
+        readFolderAndLoseMarker();
+
+        refresh();
+
+        checkRenewedMarker();
+    }
+
+    @Test
+    void refreshFlagsTheWholeSeriesWhenAChapterWasRenamed() throws IOException {
+        importFolder();
+        personalizeSeries();
+        renameChapter();
+
+        refresh();
+
+        checkReport("changedSeries");
+        checkRetainedSeries();
+    }
+
+    @Test
+    void movingAnExpandedSeriesRequiresConfirmationBeforeRebindingIt() throws IOException {
+        importFolder();
+        personalizeSeries();
+        moveExpandedSeries();
+
+        refresh();
+        checkRetainedSeries();
+        refresh();
+        checkRetainedSeries();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"timestamps only", "repacked"})
+    void refreshCachesUnchangedDocuments(String change) throws IOException, SQLException {
+        importDocuments();
+        updateUnchangedDocuments(change);
+
+        refresh();
+
+        checkReport("cachedDocuments");
+        checkRenewedStamps();
+        checkCachedRefresh();
+    }
+
+    @ParameterizedTest(name = "{0} page")
+    @ValueSource(strings = {"renamed", "repainted"})
+    void refreshDetectsAChangedPageInAnArchiveOfTheSameSize(String change) throws IOException {
+        importDocuments();
+        changeArchiveKeepingItsSize(change);
+
+        refresh();
+
+        checkChangedArchive();
+    }
+
+    @Test
+    void refreshRejectsInvalidReplacementsWithThePreviousSizeAndTimestamp() throws IOException {
+        importDocuments();
+        damageDocumentsWithoutChangingAttributes();
+        replaceDocumentMarkers();
+
+        refresh();
+
+        checkReport("changedDocuments");
+        checkUnchangedDocuments();
+    }
+
+    @Test
+    void refreshReusesArchiveAndPdfValidationOnlyWhileTheirFileAttributesMatch() throws IOException, SQLException {
+        importDocuments();
+        checkCachedRefresh();
+
+        damageDocumentsWithoutChangingAttributes();
+        checkCachedRefresh();
+
+        changeDocumentAttributes();
+        refresh();
+
+        checkReport("changedDocuments");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/ui/background-reimport.csv")
+    void aDeletedBookIsImportedAsUnreadWithItsDefaultMetadata(String action, boolean refresh, String report)
+            throws InterruptedException {
+        importFolder();
+        personalizeSeries();
+        removeSeries();
+        restartLibrary();
+
+        scanAgain(refresh);
+
+        checkReport(report);
+        checkReimportedBooks();
+    }
+
+    @Test
+    void refreshImportsEveryChapterOfADeletedSeriesIncludingNewFiles() throws IOException {
+        importFolder();
+        removeSeries();
         addNestedArchive();
 
         refresh();
 
-        checkReport("newChapter");
+        checkReport("reimportExpanded");
         checkExpandedSeries();
     }
 
@@ -110,27 +245,37 @@ class BackgroundImportTest extends BackgroundImportFixture {
 
         refresh();
 
-        checkReport("newChapter");
+        checkReport("reimportExpanded");
         checkExpandedSeries();
     }
 
     @Test
-    void firstRefreshRecoversTheFolderEvenWhenTheLastBookWasRemoved() throws SQLException {
+    void removingASeriesBeforeTheOwnershipLookupExcludesItsChaptersAsStandaloneBooks() throws InterruptedException {
+        importFolder();
+
+        removeDuringChapterImport(controller::removeConfirmed);
+
+        checkReport("removedChapters");
+        checkEmptyShelf();
+    }
+
+    @Test
+    void removingTheOnlyUnregisteredBookLeavesNoImplicitRefreshRoot() throws SQLException {
         prepareUnregisteredSeries();
-        hideSeries();
+        removeSeries();
         checkNoFoldersRemembered();
 
         refresh();
 
-        checkReport("restored");
-        checkOriginalFolder();
-        checkRestoredBooks();
+        checkReport("noFolders");
+        checkNoFoldersRemembered();
+        checkEmptyShelf();
     }
 
     @Test
     void aRemovedBookReturnsOnlyOnceItsFolderIsAccessible() throws IOException {
         importFolder();
-        hideSeries();
+        removeSeries();
         disconnectFolder();
         refresh();
         checkReport("offline");
@@ -139,37 +284,61 @@ class BackgroundImportTest extends BackgroundImportFixture {
         reconnectFolder();
         refresh();
 
-        checkReport("restored");
-        checkRestoredBooks();
+        checkReport("reimport");
+        checkReimportedBooks();
     }
 
     @Test
-    void restoringAnImageChapterPreservesTheSeparateVolumeAtTheSamePath() throws IOException {
+    void reimportingAnImageChapterPreservesTheSeparateVolumeAtTheSamePath() throws IOException {
         importOverlappingBooks();
-        hideNovel();
+        removeNovel();
         addBonusChapter();
 
         refresh();
 
         checkReport("activeVolume");
+        confirmVolumeReimport();
         checkExpandedVolume();
     }
 
     @Test
-    void restoringASeriesPreservesTheStandaloneArchiveInItsFolder() throws IOException {
+    void reimportingASeriesPreservesTheStandaloneArchiveInItsFolder() throws IOException {
         importStandaloneAndSeries();
-        hideNovel();
+        removeNovel();
 
         refresh();
 
-        checkReport("activeStandalone");
-        checkRestoredBooks();
+        checkReport("oneNewOneKnown");
+        checkReimportedBooks();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/ui/background-rebuild.csv")
+    void confirmedReimportPreservesTheOwnerOfAnOverlappingChapter(String name, boolean nested) throws IOException {
+        changeNovelWithOverlappingChapter(nested);
+        refresh();
+
+        confirmNovelReimport();
+
+        checkOriginalOwners();
+        refresh();
+        checkOriginalOwners();
     }
 
     @Test
-    void refreshRestoresTheOriginalArchiveOnceRegardlessOfFolderCase() throws IOException, SQLException {
+    void reimportWithOnlyAnotherBooksChaptersKeepsTheWarningAndBothBooks() throws IOException {
+        removeLastOwnedChapter();
+        refresh();
+
+        assertThrowsExactly(IllegalStateException.class, this::confirmNovelReimport);
+
+        checkOriginalOwners();
+    }
+
+    @Test
+    void refreshImportsTheDeletedArchiveOnceRegardlessOfFolderCase() throws IOException, SQLException {
         importBothSpellings();
-        hideOriginalArchive();
+        removeOriginalArchive();
 
         refresh();
 
@@ -183,6 +352,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
         refresh();
 
         checkReport("earlierSpelling");
+        confirmEarlierSpellingReimport();
         checkEarlierSpelling();
     }
 
@@ -198,14 +368,6 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void refreshWithoutImportedFoldersFinishesWithoutScanningNeighbours() {
-        refresh();
-
-        checkReport("noFolders");
-        checkEmptyShelf();
-    }
-
-    @Test
     void addingAFolderOfKnownChaptersEnablesRefreshForAnExistingLibrary() throws IOException, SQLException {
         prepareUnregisteredSeries();
         importFolder();
@@ -216,6 +378,9 @@ class BackgroundImportTest extends BackgroundImportFixture {
         refresh();
 
         checkReport("newChapter");
+        checkPendingSeries();
+        removeEmptyArchive();
+        confirmSeriesReimport();
         checkExpandedSeries();
     }
 
@@ -252,6 +417,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
     void completedReportsDoNotBlockExit() {
         importFolder();
 
+        assertTrue(progressVisible());
         assertTrue(Edt.call(() -> controller.confirmExit(controller.panel())));
     }
 
@@ -264,54 +430,40 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void refreshDuringAnImportKeepsTheRunningReport() {
-        whileImporting(this::clickRefresh);
-
-        checkReport("initial");
-    }
-
-    @Test
-    void competingRequestKeepsTheRunningImportAndItsReport() {
-        whileImporting(this::repeatFolderSelection);
+    void competingRequestsKeepTheRunningImportAndItsReport() {
+        runAndAwait(this::repeatRequestsDuringImport);
 
         checkReport("initial");
         checkInitialSeries();
     }
 
     @Test
-    void repeatingAnUnchangedFolderCountsKnownChaptersOnly() {
+    void repeatedImportsKeepExistingChaptersUntilAnAdditionIsConfirmed() throws IOException {
         importFolder();
         checkReport("initial");
+        checkInitialSeries();
 
         importFolder();
-
         checkReport("known");
         checkInitialSeries();
-    }
 
-    @Test
-    void repeatingImportAddsOnlyTheNewNestedChapterToTheExistingSeries() throws IOException {
-        importFolder();
-        checkReport("initial");
-        checkInitialSeries();
         addNestedArchive();
-
         importFolder();
-
         checkReport("expanded");
-        checkExpandedSeries();
+        checkPendingSeries();
     }
 
     @Test
-    void resumingAfterAStopKeepsTheFirstChapterAndAddsTheRest() {
+    void stoppedImportLeavesTheFirstChapterReadableAndRequiresConfirmationForTheRest() {
         stopOnFirstWork(controller::stopImport);
         importFolder();
         checkReport("stoppedAfterFirst");
+        checkFirstChapterOpens();
 
         importFolder();
 
         checkReport("resumed");
-        checkInitialSeries();
+        checkPendingFirstChapter();
     }
 
     @Test
@@ -327,31 +479,42 @@ class BackgroundImportTest extends BackgroundImportFixture {
         });
     }
 
-    @Test
-    void stoppingOnTheFirstShelfUpdateKeepsThatChapterReadable() {
-        stopOnFirstWork(controller::stopImport);
-
-        importFolder();
-
-        checkReport("stoppedAfterFirst");
-        checkFirstChapterOpens();
+    private boolean progressVisible() {
+        return Edt.call(() -> controller.importButton().isVisible());
     }
 
-    private void whileImporting(Runnable request) {
-        runAndAwait(() -> {
-            controller.importFolder(root);
-            ImportReport running = controller.currentReport();
-            assertNull(running.getOutcome());
-            request.run();
-            assertSame(running, controller.currentReport());
-        });
+    private void startQuietly() {
+        controller.refreshOnStartup();
+        assertFalse(progressVisible());
     }
 
-    private void repeatFolderSelection() {
+    private void startAndRequestRefresh() {
+        startQuietly();
+        requestRefreshWhileBusy();
+    }
+
+    private void requestRefreshWhileBusy() {
+        ImportReport running = controller.currentReport();
+        assertNull(running.getOutcome());
+        clickRefresh();
+        assertTrue(progressVisible());
+        assertSame(running, controller.currentReport());
+    }
+
+    private void repeatStartup() {
+        ImportReport completed = controller.currentReport();
+        controller.refreshOnStartup();
+        assertSame(completed, controller.currentReport());
+    }
+
+    private void repeatRequestsDuringImport() {
+        controller.importFolder(root);
+        requestRefreshWhileBusy();
         ImportReport running = controller.currentReport();
         controller.importFolder(root);
         assertSame(running, controller.currentReport());
         controller.importFolder(series);
+        assertSame(running, controller.currentReport());
     }
 
     @Override

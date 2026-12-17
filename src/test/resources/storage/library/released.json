@@ -1,0 +1,18 @@
+{
+  "description": "",
+  "title": "10.zip",
+  "root": "10.zip",
+  "chapters": [
+    {
+      "source": {
+        "path": "10.zip",
+        "title": "10.zip",
+        "directory": false
+      },
+      "finished": false,
+      "page": 0,
+      "pageCount": 0,
+      "lastRead": 0
+    }
+  ]
+}

@@ -10,34 +10,44 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LibraryStoreTest extends LibraryFixture {
     @Test
-    void reimportPreservesIdentityTitleAndCompletionWithoutRestoringHiddenHistory() throws IOException, SQLException {
-        saveHiddenProgress();
+    void removingASeriesClearsItsProgressAndReimportCreatesNewChapters() throws IOException, SQLException {
         importSeries();
-        assertImported();
-
+        saveVisibleProgress();
         markLastChapterFinished();
         renameSeries();
-        removeSeries();
-        assertProgressRetained();
 
-        importSeries();
-        importSeries();
-        assertRestored();
+        removeSeries();
         reopen();
-        assertRestored();
+        assertLibraryCleared();
+
+        reimportSeries();
+        reopen();
+        assertFreshImport();
+    }
+
+    @Test
+    void aChapterReleasedByRemovalCanBecomeAStandaloneBook() throws IOException, SQLException {
+        importSeries();
+        saveVisibleProgress();
+        removeSeries();
+
+        importReleasedChapter();
+
+        reopen();
+        assertStandaloneChapter();
     }
 
     @Test
     void resetClearsLibraryAndHistoryWithoutDeletingBooks() throws IOException, SQLException {
-        saveHiddenProgress();
         importSeries();
+        saveHiddenProgress();
         assertImported();
 
-        resetLibrary();
+        store().reset();
         reopen();
-        assertLibraryReset();
+        assertLibraryCleared();
 
-        importSeries();
+        reimportSeries();
         reopen();
         assertFreshImport();
     }
@@ -48,8 +58,6 @@ class LibraryStoreTest extends LibraryFixture {
         saveVisibleProgress();
         markLastChapterFinished();
         renameBeforeOverlap();
-        removeSeries();
-        assertProgressRetained();
 
         importOverlappingBatch();
         assertOnlyStandaloneAdded();
@@ -62,26 +70,34 @@ class LibraryStoreTest extends LibraryFixture {
     }
 
     @Test
-    void laterBatchReturnsTheCompleteRestoredWorkWithOnlyTheNewPath() throws IOException, SQLException {
-        saveHiddenProgress();
+    void addingAnEarlierChapterPreservesEditsAndKeepsHiddenHistoryOffHome() throws IOException, SQLException {
         importFirstChapter();
+        saveHiddenProgress();
         assertFirstBatch();
         markLastChapterFinished();
         renameSeries();
-        removeSeries();
         reopen();
 
         importEarlierChapter();
 
         assertExpandedBatch();
         reopen();
-        assertRestored();
+        assertExpandedSeries();
+    }
+
+    @Test
+    void readingTheShelfRejectsAWorkWithNoChaptersInsteadOfHidingIt() throws SQLException {
+        importSeries();
+        removeAllChapters();
+        reopen();
+
+        assertThrows(IllegalArgumentException.class, store()::libraryWorks);
     }
 
     @Test
     void repeatingAWorkReturnsOneOwnerWithoutUnrelatedWorks() throws IOException, SQLException {
-        saveHiddenProgress();
         importSeries();
+        saveHiddenProgress();
         addUnrelatedWork();
         reopen();
 
@@ -103,8 +119,8 @@ class LibraryStoreTest extends LibraryFixture {
 
     @Test
     void failedBatchKeepsThePreviouslyCommittedChapter() throws IOException, SQLException {
-        saveHiddenProgress();
         importFirstChapter();
+        saveHiddenProgress();
         assertFirstBatch();
         blockSecondWork();
 

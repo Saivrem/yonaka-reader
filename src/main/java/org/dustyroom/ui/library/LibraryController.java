@@ -8,15 +8,14 @@ import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.ui.loading.AsyncViewerSession;
 import org.dustyroom.ui.loading.BackgroundTask;
-import org.dustyroom.ui.loading.BookCoverLoader;
 
 import javax.swing.*;
 import java.awt.Component;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -37,7 +36,7 @@ import java.util.function.Consumer;
  */
 public final class LibraryController {
     private final AsyncViewerSession session;
-    private final Consumer<File> openBook;
+    private final Consumer<ReadingTarget> openBook;
     private final AtomicLong coverGeneration = new AtomicLong();
     @Getter
     @Accessors(fluent = true)
@@ -52,7 +51,7 @@ public final class LibraryController {
     private final Set<String> availableDuringRefresh = new HashSet<>();
     private SwingWorker<LibrarySnapshot, Void> availability;
 
-    public LibraryController(AsyncViewerSession session, Consumer<File> openBook) {
+    public LibraryController(AsyncViewerSession session, Consumer<ReadingTarget> openBook) {
         this.session = session;
         this.openBook = openBook;
         panel = new LibraryPanel(this);
@@ -103,13 +102,13 @@ public final class LibraryController {
         covers.clear();
     }
 
-    void cover(LibraryChapter chapter, Consumer<BufferedImage> loaded) {
-        covers.addLast(new LibraryCoverRequest(coverGeneration.get(), chapter, loaded));
+    void cover(LibraryWork work, Consumer<BufferedImage> loaded) {
+        covers.addLast(new LibraryCoverRequest(coverGeneration.get(), work, loaded));
         pumpCover();
     }
 
-    void cancelCover(LibraryChapter chapter) {
-        covers.removeIf(request -> request.chapter().getId().equals(chapter.getId()));
+    void cancelCover(LibraryWork work) {
+        covers.removeIf(request -> request.getWork().getId().equals(work.getId()));
     }
 
     private void pumpCover() {
@@ -118,15 +117,15 @@ public final class LibraryController {
         }
         LibraryCoverRequest next = covers.removeFirst();
         coverPending = true;
-        session.libraryTask(_ -> {
-            if (next.generation() != coverGeneration.get()) {
+        session.libraryTask(store -> {
+            if (next.getGeneration() != coverGeneration.get()) {
                 return null;
             }
-            return BookCoverLoader.load(next.chapter().getSource().getPath());
+            return store.thumbnail(next.getWork().getThumbnailId());
         }, image -> {
             coverPending = false;
-            if (next.generation() == coverGeneration.get()) {
-                next.loaded().accept(image);
+            if (next.getGeneration() == coverGeneration.get()) {
+                next.getLoaded().accept(image);
             }
             pumpCover();
         }, _ -> {
@@ -138,40 +137,46 @@ public final class LibraryController {
     void open(LibraryChapter chapter) {
         // The normal reader validates the source and restores page, direction and spread mode.
         invalidateCovers();
-        openBook.accept(new File(chapter.getSource().getPath()));
+        openBook.accept(chapter.getTarget());
     }
 
-    void rename(LibraryWork work) {
-        String name = JOptionPane.showInputDialog(panel, I18n.text("ui.library_title_files_will_not_be_renamed"), work.getTitle());
-        if (name != null && !name.isBlank()) {
-            mutate(store -> store.renameLibrary(work.getId(), name));
-        }
+    void edit(LibraryWork work) {
+        LibraryEditor editor = new LibraryEditor(panel, session, work, () -> {
+            reload();
+            session.refreshBookmarks();
+            session.refreshRecentBooks();
+        });
+        editor.setVisible(true);
     }
 
     void remove(LibraryWork work) {
-        String message = I18n.text("library.remove", work.getTitle());
-        if (JOptionPane.showConfirmDialog(panel, message,
-                I18n.text("ui.remove_from_library_label"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+        if (LibraryPrompt.remove(work).confirm(panel)) {
             removeConfirmed(work);
         }
     }
 
-    void removeConfirmed(LibraryWork work) {
-        if (importing != null) {
-            importing.exclude(work);
+    void reimport(LibraryWork work) {
+        if (LibraryPrompt.reimport(work).confirm(panel)) {
+            session.reimportLibrary(work.getId(), this::reload, this::error);
         }
-        mutate(store -> store.removeLibrary(work.getId()));
+    }
+
+    boolean confirmCopy(Path copy) {
+        return LibraryPrompt.copy(copy).confirm(panel);
+    }
+
+    void removeConfirmed(LibraryWork work) {
+        ImportWorker scan = importing;
+        session.removeLibrary(work.getId(), () -> {
+            if (scan != null) {
+                scan.exclude(work);
+            }
+        }, this::reload, this::error);
     }
 
     void finish(LibraryChapter chapter) {
-        mutate(store -> store.finishChapter(chapter.getId(), !chapter.isFinished()));
-    }
-
-    private void mutate(Consumer<ReaderStore> operation) {
-        session.libraryTask(store -> {
-            operation.accept(store);
-            return true;
-        }, _ -> reload(), this::error);
+        session.libraryWrite(store -> store.finishChapter(chapter.getId(), !chapter.isFinished()),
+                this::reload, this::error);
     }
 
     void chooseFolder() {
@@ -197,24 +202,28 @@ public final class LibraryController {
     }
 
     public void importFolder(Path directory) {
-        startImport(new ImportReport(directory.toAbsolutePath().normalize()));
+        startImport(new ImportReport(directory.toAbsolutePath().normalize()), true);
     }
 
     /** Scan remembered folders for new sources and books previously removed from the shelf. */
     public void refresh() {
-        startImport(new ImportReport());
+        startImport(new ImportReport(), true);
     }
 
-    private void startImport(ImportReport report) {
+    /** A manual import started before the startup callback takes precedence. */
+    public void refreshOnStartup() {
+        if (imports.current() == null) {
+            startImport(new ImportReport(), false);
+        }
+    }
+
+    private void startImport(ImportReport report, boolean showProgress) {
         if (importing != null) {
             imports.showReport(imports);
             return;
         }
 
-        if (report.isRefresh()) {
-            reload();
-        }
-        imports.start(report);
+        imports.start(report, showProgress);
         importing = new ImportWorker(this, session, report);
         importing.execute();
     }
@@ -247,7 +256,7 @@ public final class LibraryController {
             boolean quit = exitPrompt.confirm(parent);
             if (!quit && importing == null) {
                 // The import finished while the exit question was open.
-                refreshRecentBooks();
+                refreshAfterImport();
             }
             return quit;
         } finally {
@@ -270,16 +279,15 @@ public final class LibraryController {
         if (exitPrompt != null) {
             exitPrompt.finished();
         } else if (!closing) {
-            refreshRecentBooks();
+            refreshAfterImport();
         }
     }
 
-    private void refreshRecentBooks() {
-        ImportReport report = imports.current();
-        // A scan can restore a hidden series using only previously known chapters.
-        if (report.getAdded() > 0 || report.getKnown() > 0) {
-            session.refreshRecentBooks();
-        }
+    private void refreshAfterImport() {
+        // Even a scan with no accepted chapters can change availability or flag a conflict.
+        reload();
+        session.refreshRecentBooks();
+        session.refreshBookmarks();
     }
 
     void committed(List<LibraryWork> works, Set<String> accepted) {

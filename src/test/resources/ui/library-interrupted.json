@@ -1,0 +1,24 @@
+{
+  "works": [
+    {
+      "id": "grid",
+      "title": "Grid",
+      "description": "",
+      "root": "src/test/resources/motion",
+      "chapters": [
+        {"id": "first", "source": {"title": "Grid", "path": "src/test/resources/motion", "directory": true}}
+      ]
+    },
+    {
+      "id": "changed",
+      "title": "Reordered",
+      "description": "",
+      "root": "My Library/シリーズ",
+      "broken": true,
+      "chapters": [
+        {"id": "changed-1", "source": {"title": "One", "path": "My Library/シリーズ/01.cbz"}}
+      ]
+    }
+  ],
+  "available": ["changed-1"]
+}

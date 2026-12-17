@@ -1,6 +1,7 @@
 package org.dustyroom.support.storage;
 
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
 
@@ -26,7 +27,7 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
         if (example.isDirectory()) {
             Files.createDirectories(source);
         }
-        return store().bookmarkWork(source.toString());
+        return store().bookmarkWork(new ReadingTarget(source.toString(), null, null));
     }
 
     protected final void assertGroup(BookmarkGroupCase example, BookmarkWork group) {
@@ -36,7 +37,7 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
 
     private BookmarkWork expectedGroup(String name) {
         BookmarkWork relative = json("/storage/books/" + name + ".json", BookmarkWork.class);
-        return new BookmarkWork(directory.resolve(relative.path()).toString(), relative.title(), relative.chapter());
+        return new BookmarkWork(directory.resolve(relative.getPath()).toString(), relative.getTitle(), relative.getChapter());
     }
 
     protected final void saveBookmarksOnDifferentPages() throws IOException {
@@ -48,36 +49,31 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
     }
 
     private void saveBookmarks(String firstPage, String secondPage) throws IOException {
-        BookState first = chapter(firstPage);
-        BookState second = chapter(secondPage);
-        Files.createDirectories(Path.of(first.getSourceId()));
-        BookmarkWork group = store().bookmarkWork(first.getSourceId());
+        BookState first = book(firstPage);
+        BookState second = book(secondPage);
+        Files.createDirectories(Path.of(first.getTarget().getSourceId()));
+        BookmarkWork group = store().bookmarkWork(first.getTarget());
         String name = text("/storage/books/bookmark-name.txt").stripTrailing();
-        store().addBookmark(name, group, first);
-        store().addBookmark(name, group, second);
+        saveBookmark(name, group, first);
+        saveBookmark(name, group, second);
 
         List<Bookmark> snapshots = store().bookmarks();
         assertEquals(2, snapshots.size());
-        long firstId = snapshots.getFirst().id();
-        long secondId = snapshots.getLast().id();
+        long firstId = snapshots.getFirst().getId();
+        long secondId = snapshots.getLast().getId();
         assertTrue(firstId < secondId, snapshots.toString());
         BookmarkWork work = expectedGroup("bookmark-group");
         expected = List.of(
-                new Bookmark(firstId, name, work.path(), work.title(), chapter(firstPage)),
-                new Bookmark(secondId, name, work.path(), work.title(), chapter(secondPage)));
+                new Bookmark(firstId, name, null, work.getPath(), work.getTitle(), book(firstPage)),
+                new Bookmark(secondId, name, null, work.getPath(), work.getTitle(), book(secondPage)));
         assertEquals(expected, snapshots);
     }
 
-    private BookState chapter(String name) {
-        BookState state = book(name);
-        return state.setSourceId(directory.resolve(state.getSourceId()).toString());
-    }
-
     protected final void eraseReadingHistory() {
-        BookState position = chapter("bookmark");
-        store().saveBook(position);
-        store().removeRecent(List.of(position.getSourceId()));
-        assertTrue(store().book(position.getSourceId()).isEmpty());
+        BookState position = book("bookmark");
+        saveOpening(position);
+        removeRecent(List.of(position.getTarget()));
+        assertTrue(store().book(position.getTarget()).isEmpty());
     }
 
     protected final void assertBothSnapshots() {
@@ -85,7 +81,7 @@ public abstract class BookmarksFixture extends BasePersistenceTest {
     }
 
     protected final void deleteBookmarkAt(int index) {
-        store().deleteBookmark(expected.get(index).id());
+        store().deleteBookmark(expected.get(index).getId());
     }
 
     protected final void assertOnlyBookmarkRemains(int index) {

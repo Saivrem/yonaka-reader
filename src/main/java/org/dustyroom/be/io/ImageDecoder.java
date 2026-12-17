@@ -1,6 +1,8 @@
 package org.dustyroom.be.io;
 
+import org.apache.commons.lang3.function.FailableFunction;
 import org.dustyroom.be.animation.gif.GifDecoder;
+import org.dustyroom.be.models.book.PageShape;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -38,7 +40,33 @@ public final class ImageDecoder {
         return ImageIO.createImageInputStream(input);
     }
 
-    public static BufferedImage read(ImageInputStream imageInput) throws IOException {
+    public static PageShape shape(ImageInputStream input) throws IOException {
+        try {
+            return readWith(input, reader -> {
+                if ("gif".equalsIgnoreCase(reader.getFormatName())) {
+                    return GifDecoder.canvasShape(reader);
+                }
+                return new PageShape(reader.getWidth(0), reader.getHeight(0));
+            });
+        } catch (RuntimeException invalidHeader) {
+            throw new IOException("Invalid image dimensions", invalidHeader);
+        }
+    }
+
+    public static BufferedImage read(ImageInputStream input) throws IOException {
+        return readWith(input, reader -> {
+            if ("gif".equalsIgnoreCase(reader.getFormatName())) {
+                return GifDecoder.firstFrame(reader);
+            }
+            if (isJpeg(reader) && hasJfifMarker(input) && !reader.getImageTypes(0).hasNext()) {
+                return readUnsupportedJfif(reader);
+            }
+            return reader.read(0);
+        });
+    }
+
+    private static <T> T readWith(ImageInputStream imageInput,
+                                  FailableFunction<ImageReader, T, IOException> decode) throws IOException {
         if (imageInput == null) {
             return null;
         }
@@ -50,15 +78,8 @@ public final class ImageDecoder {
 
         ImageReader reader = readers.next();
         try {
-            boolean jfif = isJpeg(reader) && hasJfifMarker(imageInput);
             reader.setInput(imageInput, false, false);
-            if ("gif".equalsIgnoreCase(reader.getFormatName())) {
-                return GifDecoder.firstFrame(reader);
-            }
-            if (jfif && !reader.getImageTypes(0).hasNext()) {
-                return readUnsupportedJfif(reader);
-            }
-            return reader.read(0);
+            return decode.apply(reader);
         } finally {
             reader.dispose();
         }

@@ -1,6 +1,6 @@
 {
-  "sourceId": "/books/other",
-  "pageId": "/books/other/3.png",
+  "target": {"sourceId": "other"},
+  "pageId": "3.png",
   "pageNumber": 3,
   "pageCount": 8,
   "twoPageMode": false,

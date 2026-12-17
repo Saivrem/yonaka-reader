@@ -1,9 +1,11 @@
 package org.dustyroom.ui.loading;
 
+import org.dustyroom.be.models.direction.ReadingMode;
+import org.dustyroom.ui.support.session.DirectBook;
 import org.dustyroom.ui.support.session.NavigationFixture;
-import org.dustyroom.ui.support.session.SpreadCase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
@@ -12,6 +14,35 @@ import static org.dustyroom.be.models.state.VolumeBoundary.NEXT_VOLUME;
 import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
 
 class SessionNavigationTest extends NavigationFixture {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("directBooks")
+    void directNavigationStaysWithinTheSelection(DirectBook book) throws IOException {
+        openSelection(book);
+
+        followVolumesForward();
+        reopenLastVolumeFromRecent(book);
+        turnPagesBackToTheBeginning();
+    }
+
+    @Test
+    void aDifferentSpellingOfTheSelectedImageStillOpensThatPage() throws IOException {
+        openLastImageInUpperCase();
+
+        expectSpread("second");
+        expectNoErrors();
+    }
+
+    @Test
+    void aDifferentSpellingOfTheSelectedArchiveKeepsItsPlaceInTheSequence() throws IOException {
+        openFirstArchiveInUpperCase();
+        expectSpread("first");
+
+        reader.nextVolume();
+
+        expectVolume(2, "first");
+        expectNoErrors();
+    }
+
     @Test
     void stopAndWrapStayInsideTheCurrentVolume() throws IOException {
         openFirstVolume();
@@ -51,16 +82,17 @@ class SessionNavigationTest extends NavigationFixture {
         expectHints("bookLimits");
     }
 
-    @Test
-    void automaticVolumeWrappingUsesTheOppositeEndOfTheBook() throws IOException {
-        openFirstVolume();
-        enableAutomaticVolumeWrapping();
-        expectVolume(1, "first");
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/wrap-volume.csv")
+    void automaticVolumeWrappingUsesTheOppositeEndOfTheBook(String name, boolean twoPages, String first, String last)
+            throws IOException {
+        openWrappingVolumes(twoPages);
+        expectVolume(1, first);
 
         reader.previous();
-        expectVolume(2, "second");
+        expectVolume(2, last);
         reader.next();
-        expectVolume(1, "first");
+        expectVolume(1, first);
         expectHints("none");
     }
 
@@ -77,18 +109,46 @@ class SessionNavigationTest extends NavigationFixture {
         expectHints("bookStart");
     }
 
-    @Test
-    void reachingTheBookBoundaryDoesNotLoseAPendingVolumeChange() throws IOException {
-        deferCallbacks();
-        openFirstVolume();
-        expectVolume(1, "first");
-
-        reader.nextVolume();
-        reader.nextVolume();
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/pending-volume.csv")
+    void aSecondRequestKeepsTheLastReadableVolume(String name, String damaged, boolean waitForDecode,
+                                                 String hint, String error) throws IOException {
+        queueVolumeChanges(damaged, waitForDecode);
 
         expectVolume(2, "first");
-        expectHints("bookEnd");
-        expectNoErrors();
+        expectFrames(2);
+        expectHints(hint);
+        expectErrors(error);
+        expectSecondVolumeRemembered();
+
+        reader.next();
+        expectVolume(2, "second");
+        expectErrors(error);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/damaged-volume.csv")
+    void aDamagedOpeningSpreadLeavesTheCurrentArchiveReadable(String name, boolean automatic, int attempts,
+                                                             int brokenPage, boolean twoPage, String first,
+                                                             String last, String error) throws IOException {
+        openBeforeDamagedArchive(brokenPage, twoPage);
+        readFirstVolume(first, last);
+
+        advanceToDamagedVolume(automatic, attempts);
+
+        checkFailedSwitch(first, last, error);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/rejected-volume.csv")
+    void failureToOpenAnotherDocumentLeavesTheCurrentVolumeReadable(String name, String first, String rejected,
+                                                                    boolean automatic, String error) throws IOException {
+        openBeforeRejectedDocument(first, rejected);
+        readFirstVolume("first", "second");
+
+        advanceToDamagedVolume(automatic, 1);
+
+        checkFailedSwitch("first", "second", error);
     }
 
     @Test
@@ -134,80 +194,74 @@ class SessionNavigationTest extends NavigationFixture {
         expectSpread("comicsEnd");
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("pairings")
-    void shiftedSpreadsNavigateInBothDirections(SpreadCase pairing) {
-        preparePairs(pairing);
-        openBook();
-        expectPair("opening");
+    @ParameterizedTest(name = "{0} with {1} pages")
+    @CsvFileSource(resources = "/session/pairing.csv")
+    void shiftedSpreadsNavigateInBothDirections(ReadingMode mode, String book, String opening, String next,
+                                                String shifted, String cover, String last) {
+        openPairs(book, mode);
+        expectSpread(opening);
         reader.next();
-        expectPair("next");
+        expectSpread(next);
 
         reader.shiftPairing();
-        expectPair("shifted");
+        expectSpread(shifted);
         reader.previous();
-        expectPair("cover");
+        expectSpread(cover);
         reader.previous();
-        expectPair("cover");
+        expectSpread(cover);
 
         reader.next();
-        expectPair("shifted");
+        expectSpread(shifted);
         reader.next();
-        expectPair("last");
+        expectSpread(last);
         reader.next();
-        expectPair("last");
+        expectSpread(last);
         reader.previous();
-        expectPair("shifted");
+        expectSpread(shifted);
         reader.shiftPairing();
-        expectPair("opening");
+        expectSpread(opening);
     }
 
     @Test
-    void shiftedLandscapePairIsSplitIntoTwoSinglePages() {
-        prepare("cover");
-        openBook();
-        reader.toggleTwoPageMode();
-        reader.shiftPairing();
-        expectSpread("shiftedCover");
-        reader.next();
-        expectSpread("shiftedLandscape");
-        reader.next();
-        expectSpread("afterLandscape");
-        reader.previous();
-        expectSpread("shiftedLandscape");
-    }
+    void aFailedFacingPageLeavesTheSinglePageModeIntact() {
+        openBeforeBrokenPage();
 
-    @Test
-    void portraitSpreadAdvancesByTwoAndPreviousRestoresItsAnchor() {
-        prepare("trilogy");
-        openAndDecode();
         enableSpread();
-        expectTitle("portraits");
+        expectErrors("navigation");
+        expectFrames(1);
 
-        turnForward();
-        expectTitle("latest");
-        turnBack();
-        expectTitle("portraits");
+        showFirst();
+        expectFrames(2);
+        expectSpread("first");
+        expectErrors("navigation");
     }
 
     @Test
-    void landscapePageRemainsSingleInTwoPageMode() {
-        prepare("landscape");
-        openAndDecode();
-        enableSpread();
+    void aLandscapeStaysSingleAndItsFollowingPairsSurviveAShiftAndReset() {
+        openLandscapeInSpreadMode();
         expectDecodes("landscapeOnly");
         expectTitle("wide");
 
         turnForward();
-        expectTitle("portrait");
+        expectTitle("portraits");
+        expectSpread("afterWide");
+        turnForward();
+        expectSpread("finalPair");
+
+        reader.shiftPairing();
+        expectSpread("shiftedFinalPair");
+        reader.shiftPairing();
+        expectSpread("finalPair");
+
+        turnBack();
+        expectSpread("afterWide");
+        turnForward();
+        expectSpread("finalPair");
     }
 
     @Test
     void decodingFailureKeepsTheLastGoodFrameAndRollsBackNavigation() {
-        prepare("damaged");
-        breakPage(2);
-        openAndDecode();
-        expectFrames(1);
+        openBeforeBrokenPage();
 
         turnForward();
         expectFrames(1);

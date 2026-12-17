@@ -1,6 +1,7 @@
 package org.dustyroom.ui.support.commands;
 
 import org.dustyroom.be.models.state.ThemeMode;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.ui.components.MenuBar;
 import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.RecentSeries;
@@ -30,7 +31,7 @@ public abstract class MenuFixture extends CommandFixture {
     private ThemeMode requested;
     private boolean accepted;
     private final RecentSeries series = RecentSeries.load();
-    private final List<String> opened = new ArrayList<>();
+    private final List<ReadingTarget> opened = new ArrayList<>();
 
     @BeforeEach
     final void openMenu() {
@@ -40,7 +41,7 @@ public abstract class MenuFixture extends CommandFixture {
                 return accepted;
             });
             themes = (JMenu) bar.getMenu(4).getItem(3);
-            bar.setRecentHandlers(opened::add, () -> {});
+            bar.setRecentHandlers(selection -> opened.add(selection.getTarget()), () -> {});
         });
     }
 
@@ -51,7 +52,7 @@ public abstract class MenuFixture extends CommandFixture {
             JMenuItem fullscreen = view.getItem(view.getItemCount() - 1);
             assertInstanceOf(JCheckBoxMenuItem.class, fullscreen);
             assertSame(viewer.toggleFullscreen(), fullscreen.getAction());
-            KeyStroke shortcut = KeyStroke.getKeyStroke(commands.getFullscreenKey());
+            KeyStroke shortcut = stroke(commands.getFullscreenKey());
             viewer.toggleFullscreen().putValue(Action.ACCELERATOR_KEY, shortcut);
             assertEquals(shortcut, fullscreen.getAccelerator());
         });
@@ -117,7 +118,7 @@ public abstract class MenuFixture extends CommandFixture {
             JMenuItem open = bar.getMenu(0).getItem(0);
             assertSame(viewer.openFile(), open.getAction());
             assertEquals(commands.getOpenTitle(), open.getText());
-            assertEquals(KeyStroke.getKeyStroke(commands.getOpenKey()), open.getAccelerator());
+            assertEquals(stroke(commands.getOpenKey()), open.getAccelerator());
             open.doClick(0);
             assertEquals(commands.getOpenInvocations(), invoked);
         });
@@ -131,7 +132,7 @@ public abstract class MenuFixture extends CommandFixture {
         Edt.run(() -> {
             JMenuItem item = recentEntry();
             assertEquals(series.getSingleEntry(), item.getText());
-            assertEquals(series.getTarget(), item.getToolTipText());
+            assertEquals(series.getTarget().getSourceId(), item.getToolTipText());
             item.doClick(0);
             assertEquals(List.of(series.getTarget()), opened);
         });

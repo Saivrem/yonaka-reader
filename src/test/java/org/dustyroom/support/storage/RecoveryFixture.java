@@ -3,15 +3,13 @@ package org.dustyroom.support.storage;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.persistence.RecoverableReaderStore;
 import org.dustyroom.be.persistence.SqliteReaderStore;
-import org.dustyroom.be.persistence.schema.SqlitePragmas;
-import org.dustyroom.be.utils.SqliteUtils;
+import org.dustyroom.be.utils.TransactionOutcome;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -28,28 +26,19 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
     private Path bookFile;
     private byte[] original;
 
-    private void saveCurrentData() throws IOException {
+    protected final void saveCurrentData() throws IOException {
         BookState saved = book("reset");
-        bookFile = writeUserBook(saved.getSourceId());
-        store().importLibrary(standalone(saved.getSourceId()));
+        bookFile = writeUserBook(saved.getTarget().getSourceId());
+        store().importWorks(List.of(standalone(bookFile.getFileName().toString())));
         assertEquals(1, store().libraryWorks().getFirst().getChapters().size());
-        store().saveBook(saved.setSourceId(bookFile.toString()));
+        saveOpening(saved);
+        assertThumbnailCount(2);
         closeStore();
     }
 
-    protected final void unknownReaderVersion(int version) throws IOException, SQLException {
+    protected final void incompatibleDatabase(String change) throws IOException, SQLException {
         saveCurrentData();
-        try (Connection connection = SqliteUtils.connect(database);
-             Statement statement = connection.createStatement()) {
-            statement.execute(SqlitePragmas.schemaVersion(version));
-        }
-        original = Files.readAllBytes(database);
-    }
-
-    protected final void unknownLibraryVersion() throws IOException, SQLException {
-        saveCurrentData();
-        execute("set-library-version");
-        original = Files.readAllBytes(database);
+        original = ProfileFixture.changeLayout(database, change);
     }
 
     protected final void unreadableDatabase() throws IOException {
@@ -80,19 +69,24 @@ public abstract class RecoveryFixture extends BasePersistenceTest {
         }
     }
 
-    protected final void assertFreshStartup() throws IOException, SQLException {
+    protected final void assertFreshStartup(TransactionOutcome outcome) throws IOException, SQLException {
+        // Opening the profile also cleans orphaned thumbnails, which can hide a missed commit callback.
+        assertThumbnailCount(outcome == TransactionOutcome.COMMITTED ? 0 : 2);
+
         assertEquals(settings("defaults"), store().settings());
         assertTrue(store().libraryWorks().isEmpty());
-        assertTrue(store().recentBooks(12).isEmpty());
-        assertTrue(store().book(bookFile.toString()).isEmpty());
+        assertTrue(store().recentBooks(12).getBooks().isEmpty());
+        assertTrue(store().book(book("reset").getTarget()).isEmpty());
         assertCurrentSchema();
+        assertThumbnailCount(0);
         closeStore();
         assertNoBackups();
         assertBookUntouched(bookFile);
     }
 
     private void assertNoBackups() throws IOException {
-        Set<Path> expected = bookFile == null ? Set.of(database) : Set.of(database, bookFile);
+        Set<Path> expected = bookFile == null ? Set.of(database) : Set.of(database, bookFile,
+                directory.resolve("thumbs"), documentMarker(bookFile));
         try (Stream<Path> files = Files.list(directory)) {
             assertEquals(expected, files.collect(Collectors.toSet()));
         }

@@ -1,0 +1,44 @@
+[
+  {
+    "name": "An explicit image stays in its own page folder",
+    "selection": "Series/V1/2.png",
+    "imageFolders": ["Series", "Series/V1", "Series/V1/Bonus", "Series/V2"],
+    "initialPage": "second",
+    "expectedVolumes": ["Series/V1"]
+  },
+  {
+    "name": "The selected image folder comes before its child volumes",
+    "selection": "Series",
+    "openingRoot": "Series",
+    "imageFolders": ["Another", "Series/V10", "Series", "Series/V2", "Sibling"],
+    "expectedVolumes": ["Series", "Series/V2", "Series/V10"]
+  },
+  {
+    "name": "A folder without pages starts in its first image volume",
+    "selection": "Series",
+    "openingRoot": "Series",
+    "imageFolders": ["Another", "Series/V10", "Series/V2", "Sibling"],
+    "expectedVolumes": ["Series/V2", "Series/V10"]
+  },
+  {
+    "name": "A folder includes its own archives and its child archives in natural order",
+    "selection": "Series",
+    "openingRoot": "Series",
+    "archives": ["Another/00.zip", "Series/01.zip", "Series/V10/03.zip", "Series/V2/02.cbz", "Sibling/04.cbz"],
+    "expectedVolumes": ["Series/01.zip", "Series/V2/02.cbz", "Series/V10/03.zip"]
+  },
+  {
+    "name": "An explicit archive visits only sibling ZIP and CBZ files",
+    "selection": "Series/V1/01.zip",
+    "archives": ["Series/00.zip", "Series/V1/01.zip", "Series/V1/03.cbz", "Series/V1/Bonus/04.zip", "Series/V2/05.zip"],
+    "pdfs": ["Series/V1/02.pdf"],
+    "expectedVolumes": ["Series/V1/01.zip", "Series/V1/03.cbz"]
+  },
+  {
+    "name": "An explicit PDF visits only sibling PDF files",
+    "selection": "Series/V1/01.pdf",
+    "pdfs": ["Series/00.pdf", "Series/V1/01.pdf", "Series/V1/03.PDF", "Series/V1/Bonus/04.pdf", "Series/V2/05.pdf"],
+    "archives": ["Series/V1/02.zip"],
+    "expectedVolumes": ["Series/V1/01.pdf", "Series/V1/03.PDF"]
+  }
+]

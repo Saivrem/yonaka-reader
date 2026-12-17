@@ -1,9 +1,11 @@
 package org.dustyroom.ui.support.session;
 
-import org.dustyroom.be.iterators.ImageIterator;
-import org.dustyroom.be.iterators.ImageIteratorException;
+import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.view.ViewerFrame;
+import org.dustyroom.be.sources.PageSource;
+import org.dustyroom.be.sources.PageSourceException;
 import org.dustyroom.support.LanguageFixture;
+import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.support.storage.SpreadSnapshot;
 import org.dustyroom.ui.loading.AsyncViewerSession;
 import org.dustyroom.ui.loading.BoundedImageCache;
@@ -16,6 +18,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.function.Executable;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -44,6 +48,12 @@ public abstract class SessionFixture extends LanguageFixture {
     SessionBook replacement;
     protected AsyncViewerSession reader;
 
+    final void writePages(Path folder) throws IOException {
+        for (String page : data.getPages()) {
+            ImageTestFixtures.writeImage(folder, page);
+        }
+    }
+
     protected void prepare(String book) {
         source = new SessionBook(data, book);
         start(_ -> source);
@@ -64,11 +74,11 @@ public abstract class SessionFixture extends LanguageFixture {
     protected void prepareUnreadableSource() {
         source = new SessionBook(data, "broken");
         start(file -> {
-            throw new ImageIteratorException("Broken source", file);
+            throw new PageSourceException("Broken source", file);
         });
     }
 
-    final void start(Function<File, ImageIterator> factory) {
+    final void start(Function<File, PageSource> factory) {
         reader = new AsyncViewerSession(view, factory, worker, ui, cache,
                 new SpreadPlanner(), new SpreadRenderer(), store);
     }
@@ -77,10 +87,20 @@ public abstract class SessionFixture extends LanguageFixture {
         ui = callbacks::add;
     }
 
+    protected void limitCacheToOneByte() {
+        cache = new BoundedImageCache(1, 1);
+    }
+
     protected void prepareBlockedDecode() throws InterruptedException {
+        prepareBlockedDecode(1);
+    }
+
+    protected void prepareBlockedDecode(int page) throws InterruptedException {
         worker = new SerialPriorityExecutor();
-        prepare("single");
-        source.blockOn(1);
+        boolean spread = page == 2;
+        prepare(spread ? "pair" : "single");
+        reader.configureDefaults(ReaderSettings.defaults().setDefaultTwoPageMode(spread));
+        source.blockOn(page);
         openBook();
         source.gate.awaitEntry();
     }
@@ -162,12 +182,8 @@ public abstract class SessionFixture extends LanguageFixture {
     }
 
     protected void expectSpread(String name) {
-        expectSpread(name, data.getSpreads().get(name));
-    }
-
-    final void expectSpread(String name, SpreadSnapshot expected) {
         finishRequests();
-        assertEquals(expected, SpreadSnapshot.from(frame()), name);
+        assertEquals(data.getSpreads().get(name), SpreadSnapshot.from(frame()), name);
     }
 
     protected void expectTitle(String name) {

@@ -1,8 +1,7 @@
 package org.dustyroom.ui.components;
 
 import lombok.Getter;
-
-import org.dustyroom.ui.rendering.ThumbnailRenderer;
+import org.dustyroom.be.io.ThumbnailRenderer;
 
 import javax.swing.*;
 import java.awt.*;

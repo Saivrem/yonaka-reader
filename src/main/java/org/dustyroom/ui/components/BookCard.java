@@ -59,17 +59,17 @@ public abstract class BookCard extends JPanel {
         body.add(details, BorderLayout.CENTER);
     }
 
-    protected static JButton trashButton(String label, Runnable remove) {
-        JButton button = new JButton(new ReaderIcon(ReaderIconKind.TRASH, 16));
+    protected static JButton iconButton(ReaderIconKind kind, String label, Runnable action) {
+        JButton button = new JButton(new ReaderIcon(kind, 16));
         button.putClientProperty("JButton.buttonType", "toolBarButton");
         button.setToolTipText(label);
         button.getAccessibleContext().setAccessibleName(label);
-        button.addActionListener(_ -> remove.run());
+        button.addActionListener(_ -> action.run());
         return button;
     }
 
     protected final void setFooter(JComponent leading, JComponent trailing) {
-        footer.add(leading, BorderLayout.WEST);
+        footer.add(leading, BorderLayout.CENTER);
         footer.add(trailing, BorderLayout.EAST);
     }
 
@@ -84,6 +84,13 @@ public abstract class BookCard extends JPanel {
     protected final void setProgress(String text, int page, int count) {
         progress.setText(text);
         bar.setValue((int) (100L * page / Math.max(1, count)));
+    }
+
+    protected final void setDetailsEnabled(boolean enabled, String hint) {
+        cover.setEnabled(enabled);
+        progress.setEnabled(enabled);
+        bar.setEnabled(enabled);
+        subtitle.setToolTipText(hint);
     }
 
     protected final void setAvailability(String message) {
@@ -102,5 +109,6 @@ public abstract class BookCard extends JPanel {
         this.image = image;
         cover.setIcon(image == null ? new ReaderIcon(ReaderIconKind.OPEN)
                 : new BookCoverIcon(image, cover.getPreferredSize()));
+        cover.setDisabledIcon(cover.getIcon());
     }
 }

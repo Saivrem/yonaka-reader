@@ -1,5 +1,7 @@
 package org.dustyroom.be.persistence;
 
+import org.dustyroom.support.storage.JdbcFault;
+import org.dustyroom.support.storage.ReadingSession;
 import org.dustyroom.support.storage.StoreFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -8,6 +10,7 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 import java.io.IOException;
 import java.sql.SQLException;
 
+import static org.dustyroom.be.utils.TransactionOutcome.COMMITTED;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SqliteReaderStoreTest extends StoreFixture {
@@ -26,15 +29,15 @@ class SqliteReaderStoreTest extends StoreFixture {
     }
 
     @Test
-    void updatingOneBookPreservesTheOtherAcrossReopen() {
+    void updatingOneBookPreservesTheOtherAcrossReopen() throws IOException {
         assertFirstBookMissing();
         saveIndependentBooks();
         reopen();
-        assertOriginalBooks();
+        assertSavedPair("first");
 
         updateFirstBook();
         reopen();
-        assertOnlyFirstBookChanged();
+        assertSavedPair("updated");
     }
 
     @Test
@@ -81,7 +84,20 @@ class SqliteReaderStoreTest extends StoreFixture {
 
         store().reset();
 
+        assertResetFiles(COMMITTED);
         assertCleared();
+        reopen();
+        assertCleared();
+    }
+
+    @ParameterizedTest
+    @CsvFileSource(resources = "/storage/sql/reset-failures.csv")
+    void resetWarnsAndClosesTheSessionAfterCommit(JdbcFault fault, String warning) throws IOException, SQLException {
+        seedCurrentDatabase();
+
+        withTransactionFailure(fault, warning, SqliteReaderStore::new, ReadingSession::resetAndClose);
+
+        assertResetFiles(fault.getExpected());
         reopen();
         assertCleared();
     }

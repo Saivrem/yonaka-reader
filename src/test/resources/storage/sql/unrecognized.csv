@@ -1,3 +1,14 @@
-unrecognized reader,3
-future reader,4
-distant future reader,99
+unrecognized reader,PRAGMA user_version=3
+unreleased inline covers,PRAGMA user_version=4
+missing bookmarks,DROP TABLE bookmarks
+missing saved folders,DROP TABLE root_directories
+missing recent history,DROP TABLE recent
+missing settings,DROP TABLE settings
+missing import time,ALTER TABLE library_works DROP COLUMN added_at
+missing path ownership,ALTER TABLE library_works DROP COLUMN marker_required
+missing opening ownership,ALTER TABLE file_openings DROP COLUMN marker_required
+missing bookmark ownership,ALTER TABLE bookmarks DROP COLUMN marker_required
+missing chapter title,ALTER TABLE library_chapters DROP COLUMN title
+missing direct path,ALTER TABLE file_openings RENAME COLUMN source_path TO filename
+missing description,ALTER TABLE metadata DROP COLUMN description
+missing spread alignment,ALTER TABLE reading_positions RENAME COLUMN shifted_pairing TO shifted

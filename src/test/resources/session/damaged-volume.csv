@@ -1,0 +1,6 @@
+Manual switch with a damaged first image,false,1,1,false,first,second,corruptEntry
+Automatic switch with a damaged first image,true,1,1,false,first,second,corruptEntry
+Manual switch with a damaged second image in a spread,false,1,2,true,openingPair,lastSingle,corruptSecond
+Automatic switch with a damaged second image in a spread,true,1,2,true,openingPair,lastSingle,corruptSecond
+Two queued volume changes with a damaged opening spread,false,2,2,true,openingPair,lastSingle,corruptSecond
+Two queued page turns with a damaged opening spread,true,2,2,true,openingPair,lastSingle,corruptSecond

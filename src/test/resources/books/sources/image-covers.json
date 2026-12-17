@@ -1,0 +1,8 @@
+{
+  "source": "series/vol1",
+  "images": {
+    "series/Book COVER.png": "cover.png",
+    "series/vol1/01.png": "blue.png",
+    "series/vol1/cover.png": "second.png"
+  }
+}

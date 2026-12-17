@@ -1,6 +1,7 @@
 package org.dustyroom.be.models.library;
 
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.state.ReadingTarget;
 import lombok.*;
 import lombok.experimental.Accessors;
 
@@ -25,6 +26,10 @@ public final class LibraryChapter {
         this.page = page;
         this.pageCount = pageCount;
         this.lastRead = lastRead;
+    }
+
+    public ReadingTarget getTarget() {
+        return new ReadingTarget(source.getPath(), id, null);
     }
 
     public String getProgress() {

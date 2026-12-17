@@ -1,11 +1,12 @@
 package org.dustyroom.ui.components;
 
-import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.io.ThumbnailRenderer;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.book.PictureMetadata;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.be.models.state.ThemeMode;
@@ -13,7 +14,6 @@ import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.ui.actions.ViewerActionState;
 import org.dustyroom.ui.actions.ViewerActions;
-import org.dustyroom.ui.rendering.ThumbnailRenderer;
 import org.dustyroom.ui.utils.BrandAssets;
 import org.dustyroom.ui.utils.DialogUtils;
 import org.dustyroom.ui.utils.UiUtils;
@@ -200,17 +200,14 @@ public final class ReaderUiPreview {
     }
 
     private static RecentBook sampleBook(int index) {
-        String path = index == 0 ? "/books/夜中/Chapter 03.zip" : "/books/Volume " + (index + 1) + ".zip";
-        BookState state = new BookState(path, "page-24", 24 + index, 180, true, ReadingMode.MANGA);
         List<BookState> chapters;
         if (index == 0) {
             chapters = IntStream
                     .range(1, 4)
-                    .mapToObj(number -> new BookState("/books/夜中/Chapter 0" + number + ".zip",
-                            "page", 24, 180, true, ReadingMode.MANGA))
+                    .mapToObj(number -> samplePosition("/books/夜中/Chapter 0" + number + ".zip", 24))
                     .toList();
         } else {
-            chapters = List.of(new BookState(path, "page", 24 + index, 180, true, ReadingMode.MANGA));
+            chapters = List.of(samplePosition("/books/Volume " + (index + 1) + ".zip", 24 + index));
         }
 
         boolean available = index != 2;
@@ -222,7 +219,11 @@ public final class ReaderUiPreview {
             }
             cover = ThumbnailRenderer.renderCover(page);
         }
-        return new RecentBook(state, available, cover, chapters);
+        return new RecentBook(chapters, Map.of(), false, available, cover);
+    }
+
+    private static BookState samplePosition(String path, int page) {
+        return new BookState(new ReadingTarget(path, null, null), "page", page, 180, true, ReadingMode.MANGA);
     }
 
     private static void layout(Container container) {

@@ -3,7 +3,7 @@ package org.dustyroom.ui.loading;
 import org.dustyroom.ui.support.session.ImageCacheFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 class BoundedImageCacheTest extends ImageCacheFixture {
     @Test
@@ -15,10 +15,13 @@ class BoundedImageCacheTest extends ImageCacheFixture {
         expectCache();
     }
 
-    @Test
-    void enforcesEstimatedByteLimit() {
-        prepareCache("byte-limit");
-        put("second");
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/cache-insertions.csv")
+    void retainsExpectedPagesAndByteCountAfterInsertion(String name, String scenario, String page) {
+        prepareCache(scenario);
+
+        put(page);
+
         expectCache();
     }
 
@@ -30,20 +33,5 @@ class BoundedImageCacheTest extends ImageCacheFixture {
 
         clearCache();
         expectEmptyCache();
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"oversized", "skip-oversized"})
-    void rejectsOversizedImagesWithoutChangingTheCache(String scenario) {
-        prepareCache(scenario);
-        put("oversized");
-        expectCache();
-    }
-
-    @Test
-    void keepsSameNamedPagesFromDifferentBooksSeparate() {
-        prepareCache("same-page");
-        put("second-book");
-        expectCache();
     }
 }

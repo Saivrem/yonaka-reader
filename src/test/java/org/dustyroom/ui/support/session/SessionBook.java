@@ -1,12 +1,14 @@
 package org.dustyroom.ui.support.session;
 
-import org.dustyroom.be.iterators.ImageIterator;
-import org.dustyroom.be.iterators.ImageIteratorException;
+import lombok.Getter;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
+import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.book.PictureMetadata;
+import org.dustyroom.be.sources.PageSource;
+import org.dustyroom.be.sources.PageSourceException;
 
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
@@ -20,8 +22,10 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /** An image source with observable decodes and an optional gate for concurrency tests. */
-final class SessionBook implements ImageIterator {
-    private final File root;
+final class SessionBook implements PageSource {
+    @Getter
+    private final File volumeRoot;
+    @Getter
     private final List<PageRef> pages;
     private final Map<String, BufferedImage> images = new ConcurrentHashMap<>();
     private final Map<String, Integer> loads = new ConcurrentHashMap<>();
@@ -34,11 +38,11 @@ final class SessionBook implements ImageIterator {
     private volatile String blocked;
 
     SessionBook(SessionData data, String name) {
-        root = new File(name);
+        volumeRoot = new File(name);
         pages = data.getBooks().get(name)
-                    .stream()
-                    .map(page -> new PageRef(new PageKey(name, page), new PictureMetadata(page, name, root)))
-                    .toList();
+                .stream()
+                .map(page -> new PageRef(new PageKey(name, page), new PictureMetadata(page, name, volumeRoot)))
+                .toList();
         for (PageRef page : pages) {
             String id = page.getKey().pageId();
             Dimension size = data.getPageSizes().getOrDefault(id, data.getPortrait());
@@ -66,6 +70,11 @@ final class SessionBook implements ImageIterator {
     }
 
     @Override
+    public PageShape shape(PageRef page) {
+        return PageShape.from(images.get(page.getKey().pageId()));
+    }
+
+    @Override
     public Picture load(PageRef page) {
         String id = page.getKey().pageId();
         loads.merge(id, 1, Integer::sum);
@@ -74,7 +83,7 @@ final class SessionBook implements ImageIterator {
             gate.block();
         }
         if (id.equals(broken)) {
-            throw new ImageIteratorException("Failed to decode " + id, root);
+            throw new PageSourceException("Failed to decode " + id, volumeRoot);
         }
         return new Picture(images.get(id), page.getMetadata());
     }
@@ -90,67 +99,12 @@ final class SessionBook implements ImageIterator {
     }
 
     @Override
-    public File getVolumeRoot() {
-        return root;
-    }
-
-    @Override
-    public List<PageRef> pages() {
-        return pages;
-    }
-
-    @Override
-    public int initialPageIndex() {
-        return 0;
+    public Predicate<File> getVolumeFilter() {
+        return volumeRoot::equals;
     }
 
     @Override
     public void close() {
         closes.incrementAndGet();
-    }
-
-    @Override
-    public void init() {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public void setFile(File file) {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Picture next() {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Picture prev() {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Picture first() {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Picture last() {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Picture nextVol() {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Picture prevVol() {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Predicate<File> volumeFilter() {
-        throw new UnsupportedOperationException();
     }
 }

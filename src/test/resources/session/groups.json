@@ -1,5 +1,19 @@
 [
   {
+    "name": "An explicitly opened folder keeps its volumes separate from direct files and other folders",
+    "grouped": true,
+    "history": ["A/vol1/01.zip", "A/vol1/02.cbz", "A/vol2/03.zip", "B/vol1/01.zip", "A/vol1/04.zip"],
+    "owners": {
+      "A/vol1/01.zip": {"title": "A", "chapter": "01.zip"},
+      "A/vol1/02.cbz": {"title": "02.cbz", "chapter": "02.cbz"},
+      "A/vol2/03.zip": {"title": "A", "chapter": "03.zip"},
+      "B/vol1/01.zip": {"title": "B", "chapter": "01.zip"},
+      "A/vol1/04.zip": {"title": "04.zip", "chapter": "04.zip"}
+    },
+    "roots": {"A/vol1/01.zip": "A", "A/vol2/03.zip": "A", "B/vol1/01.zip": "B"},
+    "expected": [["A/vol1/01.zip", "A/vol2/03.zip"], ["A/vol1/02.cbz", "A/vol1/04.zip"], ["B/vol1/01.zip"]]
+  },
+  {
     "name": "An invalid archive path does not hide other recent books",
     "grouped": true,
     "history": ["broken\u0000name/01.zip", "Backup__MACOSX/local/1.zip", "Backup__MACOSX/local/2.cbz"],
@@ -14,12 +28,12 @@
       "shelf/G/page.pdf", "shelf/A/Том 3/01.pdf", "shelf/A/Том 4/pages"
     ],
     "owners": {
-      "shelf/A/Том 2/01.zip": {"id": "A", "title": "Renamed", "chapter": "Том 2/01.zip"},
-      "shelf/A/Том 1/01.zip": {"id": "A", "title": "Renamed", "chapter": "Том 1/01.zip"},
-      "shelf/A/Том 1/02.zip": {"id": "A", "title": "Renamed", "chapter": "Том 1/02.zip"},
-      "shelf/A/Том 3/01.pdf": {"id": "A", "title": "Renamed", "chapter": "Том 3/01.pdf"},
-      "shelf/A/Том 4/pages": {"id": "A", "title": "Renamed", "chapter": "Том 4/pages"},
-      "shelf/B/Том 1/01.zip": {"id": "B", "title": "Renamed", "chapter": "Том 1/01.zip"}
+      "shelf/A/Том 2/01.zip": {"workId": "A", "title": "Renamed", "chapter": "Том 2/01.zip"},
+      "shelf/A/Том 1/01.zip": {"workId": "A", "title": "Renamed", "chapter": "Том 1/01.zip"},
+      "shelf/A/Том 1/02.zip": {"workId": "A", "title": "Renamed", "chapter": "Том 1/02.zip"},
+      "shelf/A/Том 3/01.pdf": {"workId": "A", "title": "Renamed", "chapter": "Том 3/01.pdf"},
+      "shelf/A/Том 4/pages": {"workId": "A", "title": "Renamed", "chapter": "Том 4/pages"},
+      "shelf/B/Том 1/01.zip": {"workId": "B", "title": "Renamed", "chapter": "Том 1/01.zip"}
     },
     "expected": [
       ["shelf/A/Том 2/01.zip", "shelf/A/Том 1/01.zip", "shelf/A/Том 3/01.pdf", "shelf/A/Том 4/pages"],
@@ -31,7 +45,7 @@
     "grouped": true,
     "history": ["A/Том 1/01.zip", "A/Том 1/02.zip", "A/Том 1/03.cbz", "A/Том 2/04.zip"],
     "owners": {
-      "A/Том 1/01.zip": {"id": "A", "title": "Series", "chapter": "Том 1/01.zip"}
+      "A/Том 1/01.zip": {"workId": "A", "title": "Series", "chapter": "Том 1/01.zip"}
     },
     "expected": [["A/Том 1/01.zip"], ["A/Том 1/02.zip", "A/Том 1/03.cbz"], ["A/Том 2/04.zip"]]
   },
@@ -40,175 +54,19 @@
     "grouped": false,
     "history": ["A/Том 2/01.zip", "A/Том 1/01.zip"],
     "owners": {
-      "A/Том 2/01.zip": {"id": "A", "title": "Series", "chapter": "Том 2/01.zip"},
-      "A/Том 1/01.zip": {"id": "A", "title": "Series", "chapter": "Том 1/01.zip"}
+      "A/Том 2/01.zip": {"workId": "A", "title": "Series", "chapter": "Том 2/01.zip"},
+      "A/Том 1/01.zip": {"workId": "A", "title": "Series", "chapter": "Том 1/01.zip"}
     },
     "expected": [["A/Том 2/01.zip"], ["A/Том 1/01.zip"]]
   },
   {
-    "name": "Forty chapters leave room for another series and an image directory",
+    "name": "Grouping many archives leaves room for another series and an image folder with the same parent",
     "grouped": true,
-    "history": [
-      "series-a/chapter-0.zip",
-      "series-a/chapter-1.zip",
-      "series-a/chapter-2.zip",
-      "series-a/chapter-3.zip",
-      "series-a/chapter-4.zip",
-      "series-a/chapter-5.zip",
-      "series-a/chapter-6.zip",
-      "series-a/chapter-7.zip",
-      "series-a/chapter-8.zip",
-      "series-a/chapter-9.zip",
-      "series-a/chapter-10.zip",
-      "series-a/chapter-11.zip",
-      "series-a/chapter-12.zip",
-      "series-a/chapter-13.zip",
-      "series-a/chapter-14.zip",
-      "series-a/chapter-15.zip",
-      "series-a/chapter-16.zip",
-      "series-a/chapter-17.zip",
-      "series-a/chapter-18.zip",
-      "series-a/chapter-19.zip",
-      "series-a/chapter-20.zip",
-      "series-a/chapter-21.zip",
-      "series-a/chapter-22.zip",
-      "series-a/chapter-23.zip",
-      "series-a/chapter-24.zip",
-      "series-a/chapter-25.zip",
-      "series-a/chapter-26.zip",
-      "series-a/chapter-27.zip",
-      "series-a/chapter-28.zip",
-      "series-a/chapter-29.zip",
-      "series-a/chapter-30.zip",
-      "series-a/chapter-31.zip",
-      "series-a/chapter-32.zip",
-      "series-a/chapter-33.zip",
-      "series-a/chapter-34.zip",
-      "series-a/chapter-35.zip",
-      "series-a/chapter-36.zip",
-      "series-a/chapter-37.zip",
-      "series-a/chapter-38.zip",
-      "series-a/chapter-39.zip",
-      "series-b/chapter-1.zip",
-      "series-a/images"
-    ],
+    "history": ["A/1.zip", "A/2.zip", "A/3.zip", "A/4.zip", "A/5.zip", "A/6.zip", "A/7.zip", "B/1.zip", "A/images"],
     "expected": [
-      [
-        "series-a/chapter-0.zip",
-        "series-a/chapter-1.zip",
-        "series-a/chapter-2.zip",
-        "series-a/chapter-3.zip",
-        "series-a/chapter-4.zip",
-        "series-a/chapter-5.zip",
-        "series-a/chapter-6.zip",
-        "series-a/chapter-7.zip",
-        "series-a/chapter-8.zip",
-        "series-a/chapter-9.zip",
-        "series-a/chapter-10.zip",
-        "series-a/chapter-11.zip",
-        "series-a/chapter-12.zip",
-        "series-a/chapter-13.zip",
-        "series-a/chapter-14.zip",
-        "series-a/chapter-15.zip",
-        "series-a/chapter-16.zip",
-        "series-a/chapter-17.zip",
-        "series-a/chapter-18.zip",
-        "series-a/chapter-19.zip",
-        "series-a/chapter-20.zip",
-        "series-a/chapter-21.zip",
-        "series-a/chapter-22.zip",
-        "series-a/chapter-23.zip",
-        "series-a/chapter-24.zip",
-        "series-a/chapter-25.zip",
-        "series-a/chapter-26.zip",
-        "series-a/chapter-27.zip",
-        "series-a/chapter-28.zip",
-        "series-a/chapter-29.zip",
-        "series-a/chapter-30.zip",
-        "series-a/chapter-31.zip",
-        "series-a/chapter-32.zip",
-        "series-a/chapter-33.zip",
-        "series-a/chapter-34.zip",
-        "series-a/chapter-35.zip",
-        "series-a/chapter-36.zip",
-        "series-a/chapter-37.zip",
-        "series-a/chapter-38.zip",
-        "series-a/chapter-39.zip"
-      ],
-      [
-        "series-b/chapter-1.zip"
-      ],
-      [
-        "series-a/images"
-      ]
-    ]
-  },
-  {
-    "name": "Ungrouped cards follow history order",
-    "grouped": false,
-    "history": [
-      "series-a/chapter-0.zip",
-      "series-a/chapter-1.zip",
-      "series-a/chapter-2.zip",
-      "series-a/chapter-3.zip",
-      "series-a/chapter-4.zip",
-      "series-a/chapter-5.zip",
-      "series-a/chapter-6.zip",
-      "series-a/chapter-7.zip",
-      "series-a/chapter-8.zip",
-      "series-a/chapter-9.zip",
-      "series-a/chapter-10.zip",
-      "series-a/chapter-11.zip",
-      "series-a/chapter-12.zip",
-      "series-a/chapter-13.zip",
-      "series-a/chapter-14.zip",
-      "series-a/chapter-15.zip",
-      "series-a/chapter-16.zip",
-      "series-a/chapter-17.zip",
-      "series-a/chapter-18.zip",
-      "series-a/chapter-19.zip",
-      "series-a/chapter-20.zip",
-      "series-a/chapter-21.zip",
-      "series-a/chapter-22.zip",
-      "series-a/chapter-23.zip",
-      "series-a/chapter-24.zip",
-      "series-a/chapter-25.zip",
-      "series-a/chapter-26.zip",
-      "series-a/chapter-27.zip",
-      "series-a/chapter-28.zip",
-      "series-a/chapter-29.zip",
-      "series-a/chapter-30.zip",
-      "series-a/chapter-31.zip",
-      "series-a/chapter-32.zip",
-      "series-a/chapter-33.zip",
-      "series-a/chapter-34.zip",
-      "series-a/chapter-35.zip",
-      "series-a/chapter-36.zip",
-      "series-a/chapter-37.zip",
-      "series-a/chapter-38.zip",
-      "series-a/chapter-39.zip",
-      "series-b/chapter-1.zip",
-      "series-a/images"
-    ],
-    "expected": [
-      [
-        "series-a/chapter-0.zip"
-      ],
-      [
-        "series-a/chapter-1.zip"
-      ],
-      [
-        "series-a/chapter-2.zip"
-      ],
-      [
-        "series-a/chapter-3.zip"
-      ],
-      [
-        "series-a/chapter-4.zip"
-      ],
-      [
-        "series-a/chapter-5.zip"
-      ]
+      ["A/1.zip", "A/2.zip", "A/3.zip", "A/4.zip", "A/5.zip", "A/6.zip", "A/7.zip"],
+      ["B/1.zip"],
+      ["A/images"]
     ]
   },
   {

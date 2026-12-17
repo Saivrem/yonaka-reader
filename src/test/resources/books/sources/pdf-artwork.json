@@ -1,0 +1,11 @@
+{
+  "source": "novel.pdf",
+  "images": {
+    "front COVER 1.png": "broken.txt",
+    "front COVER 2.png": "blue.png",
+    "front COVER 10.png": "cover.png"
+  },
+  "pdfs": {
+    "novel.pdf": ["#ffffff"]
+  }
+}

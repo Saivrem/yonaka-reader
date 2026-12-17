@@ -7,15 +7,6 @@ import java.io.IOException;
 
 class SessionProgressTest extends ProgressFixture {
     @Test
-    void opensBookmarkByPageIdWithSavedPresentationInsteadOfLatestHistory() {
-        prepare("four");
-        savePosition("history");
-
-        openBookmark();
-        expectSpread("bookmark");
-    }
-
-    @Test
     void unloadFlushesProgressClosesSourceAndAllowsReopening() throws InterruptedException {
         prepareReopening();
         openBook();
@@ -69,10 +60,8 @@ class SessionProgressTest extends ProgressFixture {
     }
 
     @Test
-    void storageFailureDoesNotStopReadingAndIsReportedOnce() {
-        prepare("pair");
-        makeStoreUnavailable();
-        openBook();
+    void storageFailureDoesNotStopFolderReadingAndIsReportedOnce() throws IOException {
+        openFolderWithUnavailableStore();
         expectSpread("first");
 
         rememberFrame();
@@ -130,5 +119,16 @@ class SessionProgressTest extends ProgressFixture {
         finishRequests();
         expectReset();
         expectOnlyEmptyHistory();
+    }
+
+    @Test
+    void closingDrainsAnAcceptedRemovalBeforeClosingTheStore() throws InterruptedException {
+        prepare("single");
+        savePosition("missing");
+
+        hideMissingBook();
+        closeSession();
+
+        expectRemovalOnClose();
     }
 }

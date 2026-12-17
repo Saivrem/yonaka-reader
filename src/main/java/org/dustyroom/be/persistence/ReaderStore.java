@@ -1,14 +1,17 @@
 package org.dustyroom.be.persistence;
 
 import org.dustyroom.be.library.LibraryStore;
-import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.state.RecentHistory;
 
 import org.dustyroom.be.i18n.I18n;
 
+import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -30,34 +33,52 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
 
     void saveSettings(ReaderSettings settings);
 
-    Optional<BookState> book(String sourceId);
-
-    void saveBook(BookState state);
-
-    default List<BookState> recentBooks(int limit) {
-        return List.of();
+    /** Look up a fresh opening without an earlier selection to verify. */
+    default Optional<BookState> book(ReadingTarget target) {
+        return book(new BookSelection(target, null));
     }
 
-    /** Returns series metadata by source path for the same visible history window as recentBooks. */
-    default Map<String, ChapterOwner> recentOwners(int limit) {
-        return Map.of();
+    /** Resume only if the saved owner still matches the selection and the book on disk. */
+    Optional<BookState> book(BookSelection selection);
+
+    /** Last direct volume read under this explicitly selected folder. */
+    default Optional<String> lastVolume(String root) {
+        return Optional.empty();
     }
 
-    default void removeRecent(List<String> sourceIds) {
+    /**
+     * Save a displayed position for the observed owner. Only an opening may replace a previous book.
+     * @return the direct marker to retain for later frames, including a newly created one
+     */
+    String saveBook(BookState state, String expectedMarker, boolean opened);
+
+    /** The most recent visible positions and their metadata in reading order. */
+    default RecentHistory recentBooks(int limit) {
+        return new RecentHistory(List.of(), Map.of());
     }
 
-    default void showRecent(String sourceId) {
+    /** Returns the saved cover for this reading context even when its volume is offline. */
+    default BufferedImage recentCover(ReadingTarget target) {
+        return null;
+    }
+
+    default void removeRecent(List<BookSelection> selections) {
     }
 
     default List<Bookmark> bookmarks() {
         return List.of();
     }
 
-    default BookmarkWork bookmarkWork(String sourceId) {
+    /** Resolve the selected bookmark after possible relocation, detachment or deletion on the worker. */
+    default Optional<BookState> bookmark(long id) {
+        return Optional.empty();
+    }
+
+    default BookmarkWork bookmarkWork(ReadingTarget target) {
         throw new IllegalStateException(I18n.text("settings.storageUnavailable"));
     }
 
-    default void addBookmark(String name, BookmarkWork work, BookState state) {
+    default void addBookmark(String name, BookmarkWork work, BookState state, String marker) {
         throw new IllegalStateException(I18n.text("settings.storageUnavailable"));
     }
 

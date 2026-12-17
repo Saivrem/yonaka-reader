@@ -2,6 +2,7 @@
   "works": [{
     "id": "grid",
     "title": "Grid",
+    "description": "",
     "root": "src/test/resources/motion",
     "chapters": [{
       "id": "first",

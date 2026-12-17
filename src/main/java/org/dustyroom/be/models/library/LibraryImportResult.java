@@ -7,7 +7,7 @@ import java.util.Set;
 
 /**
  * Complete works touched by one committed batch, including the original owners of known chapters.
- * A path is new only when the batch inserted its chapter, even if it also restored a hidden work.
+ * A path is new only when this batch inserted its chapter.
  */
 @Value
 public class LibraryImportResult {

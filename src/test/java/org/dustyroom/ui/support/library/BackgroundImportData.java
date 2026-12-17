@@ -11,8 +11,11 @@ final class BackgroundImportData {
     private String root;
     private String series;
     private String renamed;
+    private String description;
     private BookState progress;
     private String page;
+    private String newPage;
+    private List<String> zeroPages;
     private List<String> archives;
     private String empty;
     private String additional;
@@ -27,10 +30,11 @@ final class BackgroundImportData {
     private String volume;
     private String bonus;
     private String standalone;
+    private String pdf;
     private String sibling;
     private List<String> expandedVolume;
     private List<String> expandedNovel;
     private List<String> readVolumes;
-    private Map<String, List<List<String>>> recentCards;
+    private List<List<String>> recentCards;
     private Map<String, BackgroundImportReport> reports;
 }

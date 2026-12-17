@@ -10,7 +10,11 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.27.1 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.28.0 include Java. Building from source requires JDK 25.
+
+**Upgrading from 0.27.1 or earlier?** This version starts with an empty [V2 profile](docs/storage.md).
+Your old library, settings, history and bookmarks remain available to the previous version.
+Use **Add folder…** to populate the new library.
 The standalone JAR runs on Java 25.
 
 Download the installer or portable package from the [latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
@@ -69,6 +73,10 @@ By default, **Previous volume** and **Next volume** stop at the beginning and en
 Enable **Settings → Reading → Wrap volumes** to go from the last volume to the first and back.
 This also applies when you choose to continue into the adjacent volume by turning a page.
 
+Opening an image keeps you in its folder. Open a folder to include the volumes directly
+inside it and in its immediate subfolders. Opening an archive or PDF takes you to compatible
+neighbors in the same directory. A library book follows its own chapter list.
+
 ## Bookmarks
 
 Choose **Bookmarks → Add bookmark…** or click the ribbon with a plus beside the page grid.
@@ -84,25 +92,39 @@ or file with an ambiguous name has its own group.
 
 **Home** keeps your six most recent books or series.
 Click a card to resume the saved page, direction and spread mode. With grouping enabled,
-chapters in different volume folders of one library book share a card.
+chapters of one library book share a card. The same file opened directly has its own reading position.
+Removing a library card from Home preserves the chapter's progress on the shelf.
+Removing a direct entry clears its saved position and details. Both actions keep bookmarks and files.
 
 Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import books in the background.
 For `Manga/Title/Volume 1/04.zip` and `Manga/Title/Volume 2/05.zip`, add **Manga**.
 Open **Title** from Library or Home to step from chapter 4 to chapter 5.
 ZIP and CBZ archives can share a folder and follow one natural order. Keep PDFs and loose
-images in separate folders. The scan report explains which files were skipped in mixed folders.
+image pages in separate folders. A cover image such as `Front Cover.jpg` can sit beside the archives.
+The scan report explains which files were skipped in mixed folders.
 [How the reader groups chapters](docs/reading.md#library).
-You can read existing books and open new chapters as they appear. Click the progress indicator
+You can read while the first import adds books to the shelf. Click the progress indicator
 in the upper-right corner of Library to see counts, skipped paths and reasons or to stop the import.
 Reports stay available even at 100% until you quit. If you close Reader during an import
 or refresh, choose **Stop and quit** to keep the chapters already saved and exit, or **Cancel**
 to keep working. If the scan finishes while you decide, the dialog shows the result before Reader quits.
 
-Click **Refresh** to check all remembered folders for new titles and chapters in the background.
+Reader checks remembered folders quietly at startup. The progress indicator appears only when
+you request a refresh or import. If a scan is already running, you’ll see its report.
+If a drive is disconnected, its books stay on the shelf as **Unavailable**. Reconnect it and refresh.
+When a book gains or loses chapters, or an existing chapter changes, click **Reimport**
+on the card to confirm the new layout. Reader keeps your edits. If any saved
+position or bookmark points to a missing page, confirming clears the book’s entire shelf
+progress, history, completion marks and bookmarks. Direct reads stay separate.
+
+On writable media, Reader creates a hidden [.yonaka identity file](docs/storage.md#book-identity)
+in the book folder or beside a standalone document. Move it with the book. If both copies
+are available, choose **Add copy** to give the new one a separate identity.
+
 The same progress indicator shows one report for all folders. If no folders are registered,
-Refresh uses the saved paths of all books, including those removed from the shelf, to find
-and remember their parent folders.
-Renamed titles and reading progress are preserved. Click the **×** inside the search field to clear the query
+Refresh uses the paths of books still on the shelf to find and remember their parent folders.
+Refresh keeps your edits and reading progress. Search by title, description or path.
+Click the **×** inside the search field to clear the query
 while keeping the filter and sort order.
 
 Use **Continue reading** to reopen the last chapter. Scroll through the cards to browse the collection. Opening Library again
@@ -112,9 +134,22 @@ returns to the top of the shelf.
   <img src="docs/images/library-shelf.png" width="900" alt="Library shelf showing After the Rain as a folder and a CBZ archive">
 </p>
 
-To remove a work from the library, click the trash button in the lower-right
-corner of its card and confirm. Your book files stay where you put them. The next **Refresh**
-restores the book with its title and progress if it finds a readable chapter.
+Reader looks for an image with `cover` anywhere in its filename when importing or opening a book.
+If none is readable, it uses the first page. Library and Home show the saved thumbnail even when the
+book is offline. Keep the [profile's thumbs folder](docs/storage.md#cover-thumbnails) with its database.
+
+Click the <img src="docs/images/controls/edit.png" width="22" height="22" alt="pencil"> **Edit book** button beside the trash button.
+Edit the title and description, then choose an image for the cover or select **Use first page**.
+**Save** updates the library without renaming or modifying your files.
+
+<p align="center">
+  <img src="docs/images/library-editor.png" width="529" alt="Edit book with the title, description and cover for After the Rain">
+</p>
+
+Click the trash button on a library card and confirm **Remove from library** to delete
+the book's title, description, thumbnail, library history, progress and bookmarks for all chapters.
+Reader keeps your files and all progress and bookmarks from direct openings. If **Refresh** or
+**Add folder…** finds the book again, it starts unread with its original title and a new thumbnail.
 
 <p align="center">
   <img src="docs/images/library-card.png" width="450" alt="After the Rain card with chapter count, Start reading and the trash button">

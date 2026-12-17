@@ -79,6 +79,11 @@ public record ReaderIcon(ReaderIconKind kind, int size) implements Icon {
             }
             g.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             switch (kind) {
+                case EDIT -> {
+                    line(g, 3, 21, 4, 16, 17, 3, 21, 7, 8, 20, 3, 21);
+                    line(g, 14, 6, 18, 10);
+                    line(g, 4, 16, 8, 20);
+                }
                 case TRASH -> {
                     line(g, 4, 6, 20, 6);
                     line(g, 9, 6, 9, 3, 15, 3, 15, 6);

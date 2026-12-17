@@ -19,7 +19,7 @@ Run the full verification and build an executable fat JAR:
 The resulting application is written to:
 
 ```text
-build/libs/yonaka-reader-0.27.1.jar
+build/libs/yonaka-reader-0.28.0.jar
 ```
 
 ## Run
@@ -27,7 +27,7 @@ build/libs/yonaka-reader-0.27.1.jar
 Open the application without an initial file:
 
 ```bash
-java -jar build/libs/yonaka-reader-0.27.1.jar
+java -jar build/libs/yonaka-reader-0.28.0.jar
 ```
 
 For development, use `./gradlew run` or the shared **Yonaka Reader** run configuration
@@ -41,15 +41,15 @@ The executable JAR and native packages already include the required options.
 Open an image, a directory of images, a PDF volume, or a ZIP/CBZ archive immediately:
 
 ```bash
-java -jar build/libs/yonaka-reader-0.27.1.jar /path/to/page.jpg
-java -jar build/libs/yonaka-reader-0.27.1.jar /path/to/chapter
-java -jar build/libs/yonaka-reader-0.27.1.jar /path/to/volume.zip
-java -jar build/libs/yonaka-reader-0.27.1.jar /path/to/volume.pdf
+java -jar build/libs/yonaka-reader-0.28.0.jar /path/to/page.jpg
+java -jar build/libs/yonaka-reader-0.28.0.jar /path/to/chapter
+java -jar build/libs/yonaka-reader-0.28.0.jar /path/to/volume.zip
+java -jar build/libs/yonaka-reader-0.28.0.jar /path/to/volume.pdf
 ```
 
 ## Project structure
 
-- `src/main/java/org/dustyroom/be` — file discovery, ordering, models, and image iterators
+- `src/main/java/org/dustyroom/be` — file discovery, ordering, models, and page sources
 - `src/main/java/org/dustyroom/ui` — Swing window, actions, components, navigation, and rendering
 - `src/test/java` — automated tests
 

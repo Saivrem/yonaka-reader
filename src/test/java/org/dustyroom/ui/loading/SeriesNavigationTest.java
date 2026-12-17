@@ -1,31 +1,90 @@
 package org.dustyroom.ui.loading;
 
+import org.dustyroom.be.models.direction.Direction;
 import org.dustyroom.ui.support.session.SeriesNavigationFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.sql.SQLException;
 
 import static org.dustyroom.be.models.state.VolumeBoundary.NEXT_VOLUME;
 import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
 
 class SeriesNavigationTest extends SeriesNavigationFixture {
     @Test
+    void aConfirmedRemovalSurvivesImmediateExit() throws IOException {
+        importSeries();
+        requestRemoval();
+
+        closeReader();
+
+        expectEmptyShelf();
+    }
+
+    @Test
+    void opensBookmarkByPageIdWithSavedPresentationInsteadOfLatestHistory() {
+        bookmarkWithDifferentPresentation("first");
+
+        openCapturedBookmark();
+
+        expectBookmarkedSpread("first");
+    }
+
+    @ParameterizedTest(name = "Missing page opened through {0}")
+    @ValueSource(strings = {"recent", "chapter", "bookmark"})
+    void aMissingShelfPageCannotBeReplacedByItsNeighborBeforeRefresh(String entry) throws IOException {
+        removeSavedPageBeforeRefresh();
+
+        reopenShelfPage(entry);
+
+        expectMissingPagePreserved();
+    }
+
+    @Test
+    void aDirectBookmarkOnTheSamePageCannotDetachAShelfBookmark() throws IOException {
+        importSeries();
+        bookmarkLastPage("first");
+        replaceBookWithMatchingDirectBookmark();
+
+        openCapturedBookmark();
+
+        expectUnavailableSelection("missingVolume");
+    }
+
+    @Test
+    void aDeletedBookmarkCannotBeOpenedFromAStaleMenu() {
+        bookmarkWithDifferentPresentation("first");
+        deleteCapturedBookmark();
+
+        openCapturedBookmark();
+
+        expectUnavailableSelection("missingSelection");
+    }
+
+    @Test
+    void aRemovedShelfBookmarkStaysUnavailableAfterReimport() throws IOException {
+        importSeries();
+        bookmarkLastPage("first");
+        requestRemoval();
+        expectShelfBookmarkRemoved();
+        importSeries();
+
+        openCapturedBookmark();
+
+        expectUnavailableSelection("missingSelection");
+    }
+
+    @Test
     void zipAndCbzSkipAnImportedPdfUnderAMacOsMetadataPrefix() throws IOException {
-        importSeriesWithPdf();
-        selectChapter("fourth");
+        openSeriesWithPdf();
 
-        reader.nextVolume();
-        expectChapter("fifth");
-        reader.previousVolume();
-        expectChapter("fourth");
-
-        setBoundary(NEXT_VOLUME);
-        turnPastEnd();
-        expectChapter("fifth");
-        reader.previous();
-        expectLastPage("fourth");
+        checkManualAndAutomaticSwitches();
     }
 
     @Test
@@ -76,13 +135,247 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         expectChapter("first");
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/stale-recent.csv")
+    void staleRecentEntryCannotOpenAReplacement(String name, boolean grouped, boolean saved) {
+        replaceRecentVolume(grouped, saved);
+
+        openCapturedRecent();
+
+        expectUnavailableSelection("missingVolume");
+    }
+
+    @ParameterizedTest(name = "Replacement opened through {0}")
+    @ValueSource(strings = {"image", "folder"})
+    void replacingAnAlbumRetiresBothDirectPositions(String opening) throws IOException {
+        rememberAlbumBothWays();
+
+        replaceAlbum(opening);
+        rememberPosition();
+        expectOnlyReplacement();
+        removeCurrentVolume();
+
+        expectNoEarlierVolumes();
+    }
+
+    @Test
+    void removingAnOldCardCannotDeleteTheReplacement() {
+        replaceRecentVolume(false, true);
+
+        removeCapturedRecent();
+
+        expectReplacementStillSaved();
+    }
+
+    @Test
+    void aLateSaveCannotOverwriteAnotherReadersReplacement() {
+        replaceInSecondReader();
+
+        saveOldPage();
+
+        expectReplacementStillSaved();
+    }
+
+    @Test
+    void aBookmarkDialogCannotAttachTheDisplayedPageToAReplacement() {
+        openSeriesFolder();
+        expectChapter("first");
+        rememberPosition();
+
+        tryBookmarkingReplacedFolder();
+    }
+
+    @Test
+    void aBookmarkCannotResumeAnotherBookInTheSameFolder() {
+        bookmarkFolderAndReplaceIt();
+
+        openCapturedBookmark();
+
+        expectUnavailableSelection("missingSelection");
+    }
+
+    @ParameterizedTest(name = "Continuing automatically = {0}")
+    @ValueSource(booleans = {false, true})
+    void changingVolumesCannotEnterTheReplacementBook(boolean automatic) {
+        replaceActiveFolder();
+
+        changeFromLastPage(automatic);
+
+        expectUnavailableSelection("missingVolume");
+    }
+
     @Test
     void recentSelectionWithoutALibraryEntryUsesItsFolder() {
-        selectChapter("first");
+        openDirectly("first");
+        rememberPosition();
+        reader.unload();
+
+        openRecentArchive("first");
+        expectChapter("first");
 
         reader.nextVolume();
 
         expectChapter("fourth");
+    }
+
+    @Test
+    void coverBesideChildVolumesDoesNotBecomeAnExtraImageVolume() throws IOException {
+        addSeriesCover();
+
+        openSeriesFolder();
+
+        expectChapter("first");
+        reader.nextVolume();
+        expectChapter("fourth");
+    }
+
+    @Test
+    void reopeningTheSelectedDirectoryResumesItsVolumeIndependentlyOfTheShelf() throws IOException {
+        importSeries();
+        openSeriesFolder();
+        expectChapter("first");
+        reader.nextVolume();
+        reader.last();
+        expectLastPage("fourth");
+        rememberPosition();
+        selectChapter("first");
+        rememberPosition();
+
+        openSeriesFolder();
+
+        expectLastPage("fourth");
+    }
+
+    @Test
+    void anotherSeriesAtTheSamePathStartsOnTheFirstPageOfEachVolume() {
+        replaceSeriesAfterReadingTwoVolumes();
+
+        openSeriesFolder();
+
+        expectChapter("first");
+        reader.nextVolume();
+        expectChapter("fourth");
+    }
+
+    @Test
+    void replacingALostFolderMarkerKeepsTheEarlierVolumeReadableAtItsSavedPage() {
+        loseMarkerAfterReadingTwoVolumes();
+        openSeriesFolder();
+        expectLastPage("fourth");
+        rememberPosition();
+        expectFolderMarker();
+
+        reader.previousVolume();
+
+        expectLastPage("first");
+    }
+
+    @Test
+    void savingANewFirstVolumeRetiresEveryDirectVolumeOfTheReplacedFolder() throws IOException {
+        replaceSeriesAfterReadingTwoVolumes();
+        openReplacementWithNewFirstVolume();
+
+        rememberPosition();
+        expectOnlyReplacement();
+        removeCurrentVolume();
+
+        expectNoEarlierVolumes();
+    }
+
+    @Test
+    void turningAfterAFailedFirstSaveRetriesTheWholeReplacement() throws IOException, SQLException {
+        replaceSeriesAfterReadingTwoVolumes();
+        openSeriesFolder();
+        expectChapter("first");
+        rejectFirstFrame();
+
+        reader.next();
+        expectLastPage("first");
+        rememberPosition();
+
+        expectOnlyReplacement();
+    }
+
+    @Test
+    void reopeningAFolderSkipsTheSavedImageVolumeWhenItHasLostItsPages() throws IOException {
+        emptySavedImageVolume();
+
+        openSeriesFolder();
+
+        expectRemainingImageVolume();
+        expectBookBoundary(reader::nextVolume, "bookEnd");
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void anExplicitArchiveLinkUsesItsOwnFolderAndSkipsOtherLinks() throws IOException {
+        openLinkedArchive();
+
+        reader.nextVolume();
+
+        expectSiblingOfLink();
+        expectBookBoundary(reader::nextVolume, "bookEnd");
+    }
+
+    @ParameterizedTest(name = "Reopen {0}")
+    @CsvFileSource(resources = "/session/restore-spread.csv")
+    void reversingAfterReopeningRestoresEverySpread(String name, String pages, boolean shifted, String spreads)
+            throws IOException {
+        openSpreads(pages, shifted, spreads);
+        readToLastSpread();
+        reopenCurrentSpread();
+
+        returnToFirstSpread();
+    }
+
+    @ParameterizedTest(name = "Wrap {0}")
+    @CsvFileSource(resources = "/session/restore-spread.csv")
+    void wrappingBackRestoresEverySpreadBeforeAndAfterAForwardPass(String name, String pages, boolean shifted,
+                                                                  String spreads) throws IOException {
+        openSpreads(pages, shifted, spreads);
+        setBoundary(WRAP);
+
+        wrapBackToLastSpread();
+        returnToFirstSpread();
+
+        readToLastSpread();
+        wrapForwardToFirstSpread();
+        wrapBackToLastSpread();
+        returnToFirstSpread();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/damaged-spread.csv")
+    void anEarlierUnreadablePageDoesNotBlockThePreviousSpread(String name, String layout, String expected)
+            throws IOException {
+        openLastImage(layout);
+
+        reader.previous();
+
+        expectFolderSpread(expected);
+    }
+
+    @Test
+    void revisitingTheSameArchiveThroughRecentRetainsItsDirectPositionAndLimits() throws IOException {
+        importSeries();
+        openDirectly("fourth");
+        reader.last();
+        expectLastPage("fourth");
+        rememberPosition();
+
+        selectChapter("fourth");
+        rememberPosition();
+
+        openRecentArchive("fourth");
+        expectLastPage("fourth");
+        expectBookBoundary(reader::nextVolume, "bookEnd");
+    }
+
+    @Test
+    void flatLibraryBooksSkipArchivesThatWereNeverImported() throws IOException {
+        openFlatBookWithUnlistedArchive();
+
+        checkManualAndAutomaticSwitches();
     }
 
     @Test
@@ -112,10 +405,10 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     }
 
     @Test
-    void aFlatBookAlreadyOpenOnTheShelfPicksUpItsFirstVolumeDuringImport() throws IOException {
+    void anOpenFlatBookPicksUpItsFirstVolumeAfterConfirmedReimport() throws IOException {
         openFlatBook();
 
-        importSeries();
+        confirmSeriesExpansion();
         reader.nextVolume();
 
         expectChapter("first");
@@ -125,51 +418,38 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
     void volumeNavigationSkipsImageFoldersThatHaveLostTheirPages() throws IOException {
         openImageSeriesWithEmptyMiddleVolume();
 
-        reader.nextVolume();
-        expectSecondOfFormat();
-        reader.previousVolume();
-        expectFirstOfFormat();
-        setBoundary(NEXT_VOLUME);
-        turnPastEnd();
-        expectSecondOfFormat();
+        checkManualAndAutomaticSwitches();
     }
 
     @Test
-    void aRefreshDuringReadingCanExtendTheCurrentSeries() throws IOException {
+    void confirmedReimportExtendsTheSeriesDuringReading() throws IOException {
         disconnectChapter("fifth");
         importSeries();
         selectChapter("fourth");
         reconnectChapter("fifth");
-        importSeries();
+        confirmSeriesExpansion();
 
         reader.nextVolume();
 
         expectChapter("fifth");
     }
 
-    @Test
-    void switchingChaptersRestoresTheSavedPageAndReadingMode() throws IOException {
-        importSeries();
-        saveChapterPosition();
-        selectChapter("fourth");
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/restore-volume.csv")
+    void switchingChaptersRestoresTheSavedPageAndReadingMode(String name, String start, Direction direction,
+                                                            boolean automatic) throws IOException {
+        openBesideSavedChapter(start);
 
-        reader.nextVolume();
+        switchChapter(direction, automatic);
 
         expectSavedPosition();
     }
 
     @ParameterizedTest
-    @MethodSource("legacyFormats")
-    void oldMixedSeriesOnlyNavigateWithinTheSelectedFormat(String format) throws IOException {
-        importMixedSeries(format);
-        selectFirstOfFormat();
+    @MethodSource("mixedFormats")
+    void mixedSeriesOnlyNavigateWithinTheSelectedFormat(String format) throws IOException {
+        openMixedSeries(format);
 
-        reader.nextVolume();
-        expectSecondOfFormat();
-        reader.previousVolume();
-        expectFirstOfFormat();
-        setBoundary(NEXT_VOLUME);
-        turnPastEnd();
-        expectSecondOfFormat();
+        checkManualAndAutomaticSwitches();
     }
 }

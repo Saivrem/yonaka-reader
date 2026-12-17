@@ -1,0 +1,20 @@
+{
+  "root": "shelf",
+  "page": "only the archive index is needed",
+  "archives": {
+    "Novel/01.zip": "p.png",
+    "Novel/Part2/02.cbz": "p.png",
+    "Novel/Part2/bonus/ignored.zip": "p.png",
+    "Incomplete/read.zip": "p.png",
+    "no-pages.zip": "notes.txt"
+  },
+  "files": {
+    "Novel/.yonaka": "marker",
+    "Novel/notes.txt": "extra notes",
+    "Incomplete/volume/bad.zip": "damaged",
+    "broken.pdf": "damaged",
+    "Empty/notes.txt": "extra notes"
+  },
+  "images": ["Novel/Part10/page.png"],
+  "pdfs": ["standalone.pdf"]
+}

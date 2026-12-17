@@ -80,22 +80,18 @@ public final class AnimationFixture implements AutoCloseable {
         Edt.run(() -> component.setAnimationPaused(true));
     }
 
-    public void queueWhilePaused() {
-        Edt.run(() -> component.setAnimations(List.of(page(left, 0, size))));
+    public void queueWhilePaused(boolean replaceClip) {
+        Edt.run(() -> {
+            AnimatedPage queued = page(replaceClip ? right : left, 0, size);
+            component.setAnimations(List.of(queued));
+            if (replaceClip) {
+                // A player created too early would already have captured the old clip.
+                queued.setClip(page(left, 0, size).getClip());
+            }
+        });
         Edt.run(() -> {
             assertTrue(opened.isEmpty(), "Decoder opened while paused");
             checkImage(data.getStill());
-            component.resetRepaints();
-        });
-    }
-
-    public void updateClipWhilePaused() {
-        Edt.run(() -> {
-            AnimatedPage queued = page(right, 0, size);
-            component.setAnimations(List.of(queued));
-            // A prematurely created player has already captured the old clip,
-            // even if the worker hasn't had a chance to open it yet.
-            queued.setClip(page(left, 0, size).getClip());
             component.resetRepaints();
         });
     }

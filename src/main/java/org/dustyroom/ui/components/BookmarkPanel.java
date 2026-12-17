@@ -34,29 +34,16 @@ public final class BookmarkPanel extends JPanel {
 
     public void showBookmarks(List<Bookmark> bookmarks, LongConsumer remove) {
         rows.removeAll();
-        String previous = null;
-        for (Bookmark bookmark : bookmarks) {
-            if (!bookmark.workPath().equals(previous)) {
-                previous = bookmark.workPath();
-                JLabel group = new JLabel();
-                group.putClientProperty("html.disable", true);
-                group.setText(bookmark.workTitle());
-                group.setToolTipText(previous);
-                group.setBorder(BorderFactory.createEmptyBorder(8, 4, 2, 0));
-                group.setAlignmentX(LEFT_ALIGNMENT);
-                rows.add(group);
-            }
-            JPanel row = new JPanel(new BorderLayout(8, 0));
-            row.setAlignmentX(LEFT_ALIGNMENT);
-            JLabel label = new JLabel();
-            label.putClientProperty("html.disable", true);
-            label.setText(bookmark.name());
-            row.add(label);
-            JButton delete = new JButton(I18n.text("bookmarks.delete"));
-            delete.addActionListener(_ -> remove.accept(bookmark.id()));
-            row.add(delete, BorderLayout.EAST);
-            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
-            rows.add(row);
+        for (List<Bookmark> members : Bookmark.byWork(bookmarks)) {
+            Bookmark first = members.getFirst();
+            JLabel group = new JLabel();
+            group.putClientProperty("html.disable", true);
+            group.setText(first.getWorkTitle());
+            group.setToolTipText(first.getWorkPath());
+            group.setBorder(BorderFactory.createEmptyBorder(8, 4, 2, 0));
+            group.setAlignmentX(LEFT_ALIGNMENT);
+            rows.add(group);
+            members.forEach(bookmark -> addEntry(bookmark, remove));
         }
         if (bookmarks.isEmpty()) {
             rows.add(new JLabel(I18n.text("bookmarks.empty")));
@@ -64,5 +51,19 @@ public final class BookmarkPanel extends JPanel {
         clear.setEnabled(!bookmarks.isEmpty());
         revalidate();
         repaint();
+    }
+
+    private void addEntry(Bookmark bookmark, LongConsumer remove) {
+        JPanel row = new JPanel(new BorderLayout(8, 0));
+        row.setAlignmentX(LEFT_ALIGNMENT);
+        JLabel label = new JLabel();
+        label.putClientProperty("html.disable", true);
+        label.setText(bookmark.getName());
+        row.add(label);
+        JButton delete = new JButton(I18n.text("bookmarks.delete"));
+        delete.addActionListener(_ -> remove.accept(bookmark.getId()));
+        row.add(delete, BorderLayout.EAST);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+        rows.add(row);
     }
 }

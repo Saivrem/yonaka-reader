@@ -9,6 +9,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 
+import static org.dustyroom.support.books.ImageTestFixtures.pixels;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,7 +29,7 @@ public final class BluePage {
         try (ImageInputStream input = ImageDecoder.openStream(new ByteArrayInputStream(data), size)) {
             BufferedImage image = ImageDecoder.read(input);
             assertBlue(image);
-            return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+            return pixels(image);
         }
     }
 

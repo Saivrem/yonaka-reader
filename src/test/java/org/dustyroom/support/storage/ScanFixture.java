@@ -1,12 +1,16 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.library.LibraryOwnership;
 import org.dustyroom.be.library.LibraryScanner;
+import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.models.library.ScanProgress;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.provider.Arguments;
 
@@ -27,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public abstract class ScanFixture extends LanguageFixture {
     private Path directory;
     private Path linkedFolder;
+    private Path work;
     private int checks;
 
     @BeforeEach
@@ -67,6 +72,27 @@ public abstract class ScanFixture extends LanguageFixture {
         expectScan(createLibraryTree(input), expected);
     }
 
+    protected static Stream<Named<LibraryImport>> rescanWorks() {
+        LibraryImport[] works = json("/storage/library/scan-works.json", LibraryImport[].class);
+        return Arrays
+                .stream(works)
+                .map(work -> Named.of(work.getTitle(), work));
+    }
+
+    protected final void prepareRescan(String path) throws IOException {
+        work = createLibraryTree("works-input").resolve(path);
+    }
+
+    protected final void expectRescan(LibraryImport expected) throws IOException {
+        prepareRescan(expected.getRoot());
+        resolve(work.getParent(), expected);
+        assertEquals(expected, rescan());
+    }
+
+    protected final LibraryImport rescan() throws IOException {
+        return new LibraryScanner().rescanWork(work);
+    }
+
     protected static Stream<Arguments> refreshCases() {
         String[][] cases = json("/storage/library/scan-refresh-cases.json", String[][].class);
         return Arrays
@@ -100,8 +126,11 @@ public abstract class ScanFixture extends LanguageFixture {
 
     protected final void expectRedirectedRefreshSkipped() throws IOException {
         Path parent = createLibraryTree("refresh-input");
+        Path chapter = parent.resolve("Standalone/issue.cbz");
+        StoredChapter stored = new StoredChapter(chapter.toString(), chapter.toString(), null, LibraryStamp.of(chapter));
+        LibraryOwnership owners = new LibraryOwnership(List.of(stored));
         List<ScanProgress> events = new ArrayList<>();
-        new LibraryScanner().refresh(List.of(parent.resolve("Standalone")), () -> false, event -> {
+        new LibraryScanner().refresh(List.of(chapter.getParent()), List.of(), owners, () -> false, event -> {
             if (event.getTotalFiles() >= 0 && event.getFiles() == 0) {
                 redirect(parent);
             }
@@ -182,10 +211,7 @@ public abstract class ScanFixture extends LanguageFixture {
     private static ScanProgress resolve(Path root, ScanProgress event, boolean absolute) {
         LibraryImport work = event.getAccepted();
         if (work != null) {
-            work.setRoot(root.resolve(work.getRoot()).toString());
-            for (LibrarySource source : work.getSources()) {
-                source.setPath(root.resolve(source.getPath()).toString());
-            }
+            resolve(root, work);
         }
 
         Path path = Path.of(event.getPath());
@@ -194,6 +220,13 @@ public abstract class ScanFixture extends LanguageFixture {
         }
         return new ScanProgress(path.toString(), event.getFolders(), event.getTotalFolders(),
                 event.getFiles(), event.getTotalFiles(), work, event.getAcceptedFiles(), event.getRejection());
+    }
+
+    private static void resolve(Path root, LibraryImport work) {
+        work.setRoot(root.resolve(work.getRoot()).toString());
+        for (LibrarySource source : work.getSources()) {
+            source.setPath(root.resolve(source.getPath()).toString());
+        }
     }
 
     protected final void scanUntilCancelled(int checksBeforeCancellation) throws IOException {

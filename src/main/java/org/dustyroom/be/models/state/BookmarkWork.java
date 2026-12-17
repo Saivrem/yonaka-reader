@@ -1,9 +1,16 @@
 package org.dustyroom.be.models.state;
 
+import lombok.Value;
+
 import java.nio.file.Path;
 import java.util.regex.Pattern;
 
-public record BookmarkWork(String path, String title, String chapter) {
+@Value
+public class BookmarkWork {
+    String path;
+    String title;
+    String chapter;
+
     private static final Pattern CHAPTER = Pattern.compile(
             "(?iu)(?:^|[\\s._-])(?:ch(?:apter)?|vol(?:ume)?|глава|том)[\\s._-]*\\d|^\\d+(?:[._-]\\d+)*$|第\\d+[話巻]");
 

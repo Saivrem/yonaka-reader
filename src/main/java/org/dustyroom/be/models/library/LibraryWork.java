@@ -13,9 +13,13 @@ import java.util.List;
 public final class LibraryWork {
     private String id;
     private String title;
+    private String description = "";
+    private String thumbnailId;
     private String root;
+    private boolean broken;
+    @EqualsAndHashCode.Exclude
+    private String markerId;
     private long addedAt;
-    private boolean mergeSubfolders;
     private List<LibraryChapter> chapters;
 
     @Builder

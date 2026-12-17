@@ -1,12 +1,16 @@
 {
-  "single": {"sourceId":"/books/volume.zip","pageId":"p2","pageNumber":2,"pageCount":10,"readingMode":"MANGA"},
+  "single": {"target":{"sourceId":"/books/volume.zip"},"pageId":"p2","pageNumber":2,"pageCount":10,"readingMode":"MANGA"},
+  "folder": {"target":{"sourceId":"/books/volume.zip","openingRoot":"/books"},"pageId":"p3","pageNumber":3,"pageCount":10,"readingMode":"MANGA"},
+  "folderTarget": {"sourceId":"/books/volume.zip","openingRoot":"/books"},
+  "fileHeading": "books (File)",
   "chapters": [
-    {"sourceId":"/books/1.zip","pageId":"a","pageNumber":1,"pageCount":2,"readingMode":"MANGA"},
-    {"sourceId":"/books/2.zip","pageId":"b","pageNumber":2,"pageCount":2,"readingMode":"MANGA"}
+    {"target":{"sourceId":"/books/1.zip","openingRoot":"/books"},"pageId":"a","pageNumber":1,"pageCount":2,"readingMode":"MANGA"},
+    {"target":{"sourceId":"/books/2.zip","openingRoot":"/books"},"pageId":"b","pageNumber":2,"pageCount":2,"readingMode":"MANGA"}
   ],
   "heading": "books",
-  "removeBook": "Clear reading history for volume.zip",
-  "removeGroup": "Clear reading history for all 2 chapters",
-  "bookIds": ["/books/volume.zip"],
-  "groupIds": ["/books/1.zip", "/books/2.zip"]
+  "removeBook": "Clear reading history for books — volume.zip",
+  "removeFile": "Clear reading history for books (File) — volume.zip",
+  "removeGroup": "Clear reading history for books — all 2 chapters",
+  "bookTargets": [{"sourceId": "/books/volume.zip"}],
+  "groupTargets": [{"sourceId": "/books/1.zip", "openingRoot": "/books"}, {"sourceId": "/books/2.zip", "openingRoot": "/books"}]
 }

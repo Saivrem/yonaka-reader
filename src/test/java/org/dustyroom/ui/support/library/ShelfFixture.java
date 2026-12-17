@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.library;
 
+import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.ui.support.Edt;
 
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import javax.swing.JPanel;
 import javax.swing.JViewport;
 
@@ -17,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class ShelfFixture {
     private final ShelfData data = json("/ui/shelf.json", ShelfData.class);
-    private final List<LibraryWork> works = data.works();
+    private final List<LibraryWork> works = worksFrom(0, data.getLastThumbnail());
     private final List<Integer> requested = new ArrayList<>();
     private final List<Integer> cancelled = new ArrayList<>();
     protected final JViewport viewport = Edt.call(JViewport::new);
@@ -42,7 +44,29 @@ public abstract class ShelfFixture {
     }
 
     protected List<LibraryWork> worksWithEarlierTitles() {
-        return data.worksWithEarlierTitles();
+        return worksFrom(-data.getEarlierTitles(), data.getLastThumbnail());
+    }
+
+    protected List<LibraryWork> worksWithNewThumbnail() {
+        cancelled.clear();
+        return worksFrom(0, data.getReplacement());
+    }
+
+    private List<LibraryWork> worksFrom(int first, String lastThumbnail) {
+        List<LibraryWork> books = IntStream.range(first, data.getCount())
+                .mapToObj(Integer::toString)
+                .map(id -> new LibraryWork(id, id, id, 0, List.of(LibraryChapter.builder().id(id).build())))
+                .toList();
+        books.getLast().setThumbnailId(lastThumbnail);
+        return books;
+    }
+
+    protected void checkLastCoverReplaced() {
+        List<Integer> last = List.of(data.getBottom().getLast());
+        assertEquals(last, cancelled, "Cancelled covers");
+        assertEquals(last, requested, "Requested covers");
+        checkMounted(data.getBottom());
+        assertEquals(bottom, viewport.getViewPosition());
     }
 
     protected void checkCard(ShelfCard card, LibraryWork work) {

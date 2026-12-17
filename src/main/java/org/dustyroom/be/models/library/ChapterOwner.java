@@ -2,10 +2,11 @@ package org.dustyroom.be.models.library;
 
 import lombok.Value;
 
-/** The library identity and labels for a recently read chapter of a multi-folder work. */
+/** Labels and identity for a shelf chapter or a direct reading context in Recent. */
 @Value
 public class ChapterOwner {
-    String id;
+    String workId;
+    String markerId;
     String title;
     String chapter;
 }

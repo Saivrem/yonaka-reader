@@ -2,19 +2,24 @@ package org.dustyroom.be.persistence;
 
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.LibraryPaths;
+import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.library.LibraryStore;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
+import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.persistence.schema.LibrarySql;
 import org.dustyroom.be.utils.NaturalOrderComparator;
 import org.dustyroom.be.utils.SqliteUtils;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -22,15 +27,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,16 +48,20 @@ final class SqliteLibraryStore implements LibraryStore {
     private static final Pattern FOREIGN_ROOT = File.separatorChar == '\\'
             ? Pattern.compile("/(?!/)")
             : Pattern.compile("[A-Za-z]:/|//[^/]+/[^/]+(?:/|$)");
+    private static final Comparator<LibraryChapter> CHAPTER_ORDER =
+            Comparator.comparing(chapter -> chapter.getSource().getTitle(), NaturalOrderComparator.INSTANCE);
     private final Connection connection;
+    private final Path database;
+    private final BiFunction<String, SQLException, IllegalStateException> databaseError;
 
-    private static IllegalStateException failure(SQLException exception) {
-        return new IllegalStateException(I18n.text("database.library"), exception);
+    private IllegalStateException failure(SQLException exception) {
+        return databaseError.apply("database.library", exception);
     }
 
     @Override
-    public Map<String, String> rememberLibraryFolder(Path directory) {
+    public List<StoredChapter> rememberLibraryFolder(Path directory) {
         String folder = directory.toAbsolutePath().normalize().toString();
-        Map<String, String> owners = new HashMap<>();
+        List<StoredChapter> owners = new ArrayList<>();
         try (Statement sql = connection.createStatement()) {
             SqliteUtils.inTransaction(connection, () -> {
                 SqliteUtils.update(connection, LibrarySql.REMEMBER_FOLDER, folder);
@@ -61,13 +70,13 @@ final class SqliteLibraryStore implements LibraryStore {
         } catch (SQLException exception) {
             throw failure(exception);
         }
-        return Map.copyOf(owners);
+        return List.copyOf(owners);
     }
 
     @Override
     public LibraryRefresh libraryRefresh() {
         Set<String> registered = new LinkedHashSet<>();
-        Map<String, String> owners = new HashMap<>();
+        List<StoredChapter> owners = new ArrayList<>();
         try (Statement sql = connection.createStatement()) {
             SqliteUtils.inTransaction(connection, () -> {
                 readFolders(sql, registered);
@@ -88,10 +97,10 @@ final class SqliteLibraryStore implements LibraryStore {
         return new LibraryRefresh(folders, unreadable, owners);
     }
 
-    private static void readOwners(Statement sql, Map<String, String> owners) throws SQLException {
+    static void readOwners(Statement sql, List<StoredChapter> owners) throws SQLException {
         try (ResultSet rows = sql.executeQuery(LibrarySql.SELECT_OWNERS)) {
             while (rows.next()) {
-                owners.put(rows.getString(1), rows.getString(2));
+                owners.add(new StoredChapter(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4)));
             }
         }
     }
@@ -142,12 +151,10 @@ final class SqliteLibraryStore implements LibraryStore {
 
     @Override
     public List<LibraryWork> libraryWorks() {
-        List<LibraryWork> works = new ArrayList<>();
-        try (PreparedStatement sql = connection.prepareStatement(LibrarySql.SELECT_WORKS);
-             ResultSet rows = sql.executeQuery()) {
-            while (rows.next()) {
-                works.add(readWork(rows));
-            }
+        try (Statement sql = connection.createStatement();
+             ResultSet rows = sql.executeQuery(LibrarySql.SELECT_WORKS)) {
+            List<LibraryWork> works = new ArrayList<>();
+            readWorks(rows, works);
             return List.copyOf(works);
         } catch (SQLException exception) {
             throw failure(exception);
@@ -155,29 +162,87 @@ final class SqliteLibraryStore implements LibraryStore {
     }
 
     @Override
-    public Optional<LibrarySource> librarySource(String sourceId) {
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SOURCE, sourceId);
+    public Optional<LibrarySource> librarySource(String chapterId) {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SOURCE, chapterId);
              ResultSet row = sql.executeQuery()) {
-            return row.next() ? Optional.of(readSource(row)) : Optional.empty();
+            return row.next() && readable(row) ? Optional.of(readSource(row)) : Optional.empty();
         } catch (SQLException exception) {
             throw failure(exception);
         }
     }
 
     @Override
-    public List<LibraryChapter> seriesChapters(String sourceId) {
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SERIES_ID, sourceId);
+    public List<LibraryChapter> seriesChapters(String chapterId) {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SOURCE, chapterId);
              ResultSet row = sql.executeQuery()) {
-            return row.next() ? chapters(row.getString("id")) : List.of();
+            return row.next() && readable(row) ? chapters(row.getString("work_id")) : List.of();
         } catch (SQLException exception) {
             throw failure(exception);
         }
     }
 
-    private LibraryWork readWork(ResultSet row) throws SQLException {
-        String id = row.getString("id");
-        return new LibraryWork(id, row.getString("title"), row.getString("root"),
-                row.getLong("added_at"), chapters(id)).setMergeSubfolders(row.getBoolean("merge_subfolders"));
+    @Override
+    public LibraryMatch matchLibrary(LibraryImport selection) {
+        try {
+            return new LibraryReconciliation(connection, database).match(selection);
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
+    public void reviewLibrary(Set<String> checkedRoots) {
+        try {
+            new LibraryReconciliation(connection, database).review(checkedRoots);
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
+    public void reimportLibrary(String id) {
+        try {
+            new LibraryReconciliation(connection, database).reimport(id);
+        } catch (SQLException exception) {
+            throw databaseError.apply("library.reimportFailed", exception);
+        } catch (IOException | RuntimeException exception) {
+            throw new IllegalStateException(I18n.text("library.reimportFailed"), exception);
+        }
+    }
+
+    private static boolean readable(ResultSet row) throws SQLException {
+        return row.getString("repair_root") == null
+                && BookIdentity.matches(row.getString("root"), row.getString("marker_id"));
+    }
+
+    /** Consume one ordered result set, including works with missing chapters so the model can reject them. */
+    private static void readWorks(ResultSet rows, List<LibraryWork> works) throws SQLException {
+        boolean more = rows.next();
+        while (more) {
+            String id = rows.getString("work_id");
+            String title = rows.getString("work_title");
+            String root = rows.getString("root");
+            long addedAt = rows.getLong("added_at");
+            boolean broken = rows.getString("repair_root") != null;
+            String marker = rows.getString("marker_id");
+            String description = rows.getString("description");
+            String thumbnail = rows.getString("thumbnail_id");
+
+            List<LibraryChapter> chapters = new ArrayList<>();
+            do {
+                if (rows.getString("id") != null) {
+                    chapters.add(readChapter(rows));
+                }
+                more = rows.next();
+            } while (more && id.equals(rows.getString("work_id")));
+
+            chapters.sort(CHAPTER_ORDER);
+            works.add(new LibraryWork(id, title, root, addedAt, chapters)
+                    .setBroken(broken)
+                    .setMarkerId(marker)
+                    .setDescription(description)
+                    .setThumbnailId(thumbnail));
+        }
     }
 
     private List<LibraryChapter> chapters(String work) throws SQLException {
@@ -185,15 +250,19 @@ final class SqliteLibraryStore implements LibraryStore {
         try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_CHAPTERS, work);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
-                chapters.add(new LibraryChapter(rows.getString("id"), readSource(rows),
-                        rows.getBoolean("finished"), rows.getInt("page_number"), rows.getInt("page_count"), rows.getLong("updated_at")));
+                chapters.add(readChapter(rows));
             }
         }
-        chapters.sort((left, right) -> NaturalOrderComparator.INSTANCE.compare(left.getSource().getTitle(), right.getSource().getTitle()));
+        chapters.sort(CHAPTER_ORDER);
         return List.copyOf(chapters);
     }
 
-    private static LibrarySource readSource(ResultSet row) throws SQLException {
+    private static LibraryChapter readChapter(ResultSet row) throws SQLException {
+        return new LibraryChapter(row.getString("id"), readSource(row), row.getBoolean("finished"),
+                row.getInt("page_number"), row.getInt("page_count"), row.getLong("updated_at"));
+    }
+
+    static LibrarySource readSource(ResultSet row) throws SQLException {
         return new LibrarySource(row.getString("source_path"), row.getString("title"), row.getBoolean("directory"));
     }
 
@@ -219,89 +288,89 @@ final class SqliteLibraryStore implements LibraryStore {
             throw failure(exception);
         }
 
+        for (LibraryWork work : works) {
+            if (work.getMarkerId() == null) {
+                attachMarker(work);
+            }
+        }
         works.sort(Comparator.comparingLong(LibraryWork::getAddedAt).reversed().thenComparing(LibraryWork::getId));
         return new LibraryImportResult(works, addedPaths);
+    }
+
+    private void attachMarker(LibraryWork work) {
+        Path root = LibraryPaths.localPath(work.getRoot()).orElse(null);
+        if (root == null) {
+            return;
+        }
+        try {
+            work.setMarkerId(new MarkerStore(connection, database).attach(work.getId(), root, null, null));
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
     }
 
     private void readImportedWorks(Set<String> owners, List<LibraryWork> works) throws SQLException {
         try (PreparedStatement sql = connection.prepareStatement(LibrarySql.SELECT_WORK)) {
             for (String id : owners) {
-                sql.setString(1, id);
-                try (ResultSet row = sql.executeQuery()) {
-                    if (!row.next()) {
+                SqliteUtils.bind(sql, id);
+                try (ResultSet rows = sql.executeQuery()) {
+                    int before = works.size();
+                    readWorks(rows, works);
+                    if (works.size() == before) {
                         throw new SQLException("Missing imported work " + id);
                     }
-                    LibraryWork work = readWork(row);
-                    if (!work.isMergeSubfolders() && hasSubfolders(work)) {
-                        SqliteUtils.update(connection, LibrarySql.MERGE_SUBFOLDERS, id);
-                        work.setMergeSubfolders(true);
-                    }
-                    works.add(work);
                 }
             }
         }
     }
 
-    // Work from the stored owner, including when an old profile is scanned through an overlapping root.
-    private static boolean hasSubfolders(LibraryWork work) {
-        Optional<Path> root = LibraryPaths.localPath(work.getRoot());
-        if (root.isEmpty()) {
-            return false;
-        }
-        for (LibraryChapter chapter : work.getChapters()) {
-            LibrarySource source = chapter.getSource();
-            Optional<Path> path = LibraryPaths.localPath(source.getPath());
-            if (path.isEmpty()) {
-                continue;
-            }
-            Path folder = source.isDirectory() ? path.get() : path.get().getParent();
-            // Ownership is already known. Compare depth so a case alias of the root still works.
-            if (folder != null && folder.getNameCount() == root.get().getNameCount() + 1) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private void importWork(LibraryImport selection, Set<String> owners, Set<String> addedPaths) throws SQLException {
+        String root = selection.getRoot();
+        String marker = BookIdentity.at(root);
         List<LibrarySource> newSources = new ArrayList<>();
-        try (PreparedStatement owner = connection.prepareStatement(LibrarySql.CHAPTER_OWNER);
-             PreparedStatement restore = connection.prepareStatement(LibrarySql.RESTORE_WORK)) {
+        try (PreparedStatement owner = connection.prepareStatement(LibrarySql.CHAPTER_OWNER)) {
             for (LibrarySource source : selection.getSources()) {
-                owner.setString(1, source.getPath());
+                SqliteUtils.bind(owner, source.getPath(), root, marker);
                 try (ResultSet row = owner.executeQuery()) {
                     if (row.next()) {
-                        String id = row.getString(1);
-                        if (owners.add(id)) {
-                            SqliteUtils.addBatch(restore, id);
-                        }
+                        owners.add(row.getString(1));
                     } else if (addedPaths.add(source.getPath())) {
                         newSources.add(source);
                     }
                 }
             }
-            restore.executeBatch();
         }
         if (newSources.isEmpty()) {
             return;
         }
-        String work = UUID.randomUUID().toString();
-        SqliteUtils.update(connection, LibrarySql.IMPORT_WORK,
-                work, selection.getRoot(), selection.getTitle().strip(), System.currentTimeMillis());
-
-        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.FIND_WORK, selection.getRoot());
+        String work;
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.FIND_WORK, root, marker);
              ResultSet row = sql.executeQuery()) {
-            row.next();
-            work = row.getString(1);
+            if (row.next()) {
+                work = row.getString("id");
+            } else {
+                work = UUID.randomUUID().toString();
+                SqliteUtils.update(connection, LibrarySql.IMPORT_WORK, work, root, System.currentTimeMillis(), marker);
+                MarkerStore.claim(connection, root, marker);
+                SqliteUtils.update(connection, LibrarySql.IMPORT_METADATA, work, selection.getTitle().strip());
+            }
         }
         owners.add(work);
+        insertChapters(connection, work, newSources);
+    }
+
+    static void insertChapters(Connection connection, String work, Collection<LibrarySource> newSources) throws SQLException {
+        if (newSources.isEmpty()) {
+            return;
+        }
         try (PreparedStatement sql = connection.prepareStatement(LibrarySql.IMPORT_CHAPTER)) {
             for (LibrarySource source : newSources) {
                 SqliteUtils.addBatch(sql, UUID.randomUUID().toString(),
                         work,
                         source.getPath(),
                         source.getTitle(),
-                        source.isDirectory());
+                        source.isDirectory(),
+                        LibraryStamp.forChapter(source));
             }
             sql.executeBatch();
         }
@@ -309,15 +378,9 @@ final class SqliteLibraryStore implements LibraryStore {
 
     @Override
     public void removeLibrary(String id) {
+        // The outer store owns the transaction. Reset, unlike explicit removal, keeps bookmarks.
+        update(LibrarySql.DELETE_BOOKMARKS, id);
         update(LibrarySql.REMOVE_WORK, id);
-    }
-
-    @Override
-    public void renameLibrary(String id, String title) {
-        if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException(I18n.text("errors.a_title_is_required"));
-        }
-        update(LibrarySql.RENAME_WORK, title.strip(), id);
     }
 
     @Override

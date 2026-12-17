@@ -6,6 +6,7 @@ import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.state.ReadingTarget;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -24,6 +25,9 @@ public class LibraryInspector {
     public static LibrarySnapshot inspect(List<LibraryWork> works) {
         Set<String> available = new HashSet<>();
         for (LibraryWork work : works) {
+            if (!BookIdentity.readable(work)) {
+                continue;
+            }
             for (LibraryChapter chapter : work.getChapters()) {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new CancellationException();
@@ -41,10 +45,10 @@ public class LibraryInspector {
      *
      * @throws IllegalStateException if the chapter no longer exists or cannot be read
      */
-    public static int availableChapterIndex(List<LibraryChapter> chapters, String path) {
+    public static int availableChapterIndex(List<LibraryChapter> chapters, ReadingTarget current) {
         for (int index = 0; index < chapters.size(); index++) {
-            LibrarySource chapter = chapters.get(index).getSource();
-            if (path.equals(chapter.getPath()) && LibraryInspector.isAvailable(chapter)) {
+            LibraryChapter chapter = chapters.get(index);
+            if (current.equals(chapter.getTarget()) && isAvailable(chapter.getSource())) {
                 return index;
             }
         }

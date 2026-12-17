@@ -1,7 +1,7 @@
 package org.dustyroom.ui.components;
 
 import org.dustyroom.ui.i18n.UiText;
-import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.view.RecentBook;
 
 import javax.swing.*;
@@ -18,10 +18,10 @@ public final class RecentBooksPanel extends JPanel {
     private final JCheckBox groupByFolder = UiText.checkbox("ui.group_archives_by_folder", true);
     private final BookCardGrid cards = new BookCardGrid();
     private final JLabel empty = UiText.label("ui.your_recently_read_books_will_appear_here");
-    private final Map<String, RecentBookCard> entries = new LinkedHashMap<>();
-    private Consumer<String> open = _ -> {
+    private final Map<BookSelection, RecentBookCard> entries = new LinkedHashMap<>();
+    private Consumer<BookSelection> open = _ -> {
     };
-    private Consumer<List<String>> remove = _ -> {
+    private Consumer<List<BookSelection>> remove = _ -> {
     };
 
     public RecentBooksPanel() {
@@ -49,28 +49,28 @@ public final class RecentBooksPanel extends JPanel {
         groupByFolder.addActionListener(_ -> change.accept(groupByFolder.isSelected()));
     }
 
-    public void setHandlers(Consumer<String> open, Consumer<List<String>> remove) {
+    public void setHandlers(Consumer<BookSelection> open, Consumer<List<BookSelection>> remove) {
         this.open = open;
         this.remove = remove;
     }
 
     public void showBooks(List<RecentBook> books) {
-        List<String> ids = books
+        List<BookSelection> targets = books
                 .stream()
-                .map(RecentBook::getState)
-                .map(BookState::getSourceId)
+                .map(RecentBook::getSelection)
                 .toList();
-        if (!ids.equals(List.copyOf(entries.keySet()))) {
+        if (!targets.equals(List.copyOf(entries.keySet()))) {
             entries.clear();
             cards.removeAll();
-            for (RecentBook book : books) {
-                RecentBookCard card = new RecentBookCard(book.getState().getSourceId(), id -> open.accept(id), id -> remove.accept(id));
-                entries.put(book.getState().getSourceId(), card);
+            for (BookSelection target : targets) {
+                RecentBookCard card = new RecentBookCard(target,
+                        value -> open.accept(value), values -> remove.accept(values));
+                entries.put(target, card);
                 cards.addCard(card);
             }
         }
         for (RecentBook book : books) {
-            entries.get(book.getState().getSourceId()).update(book);
+            entries.get(book.getSelection()).update(book);
         }
         remove(empty);
         remove(cards);
@@ -78,5 +78,4 @@ public final class RecentBooksPanel extends JPanel {
         revalidate();
         repaint();
     }
-
 }

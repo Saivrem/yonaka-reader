@@ -1,7 +1,9 @@
 {
   "library": "Backup__MACOSX/Manga",
   "work": "Series",
-  "opening": "00.zip",
+  "cover": "Series CoVer.png",
+  "flat": ["00.zip", "02.cbz"],
+  "unlisted": "01.zip",
   "supplement": "Том 2/insert.pdf",
   "emptyVolume": "Alpha2",
   "chapters": {
@@ -15,11 +17,17 @@
     "archives": ["Alpha/01.zip", "Beta/06.cbz"],
     "pdf": ["Alpha/03.pdf", "Beta/07.pdf"]
   },
+  "savedPages": ["1.png", "2.png", "3.png"],
+  "spreadSamples": {
+    "broken": "/books/samples/broken.txt",
+    "wide": "/motion/grid.png",
+    "portrait": "/books/samples/blue.png"
+  },
   "saved": {
-    "sourceId": "Том 3/ch05.cbz",
+    "target": {"sourceId": "Том 3/ch05.cbz"},
     "pageId": "2.png",
     "pageNumber": 2,
-    "pageCount": 2,
+    "pageCount": 3,
     "twoPageMode": false,
     "shiftedPairing": false,
     "readingMode": "COMICS"

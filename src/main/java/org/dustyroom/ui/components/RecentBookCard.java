@@ -3,12 +3,11 @@ package org.dustyroom.ui.components;
 import org.dustyroom.ui.i18n.UiText;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.view.RecentBook;
-import org.dustyroom.be.utils.FileUtils;
 
 import javax.swing.*;
 import java.awt.*;
-import java.io.File;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -17,40 +16,43 @@ final class RecentBookCard extends BookCard {
     private final JButton chapters = new JButton();
     private RecentBook current;
 
-    RecentBookCard(String id, Consumer<String> open, Consumer<List<String>> remove) {
-        super(id, () -> open.accept(id));
-        trash = trashButton(I18n.text("ui.remove_from_recent"), () -> remove.accept(current.getChapters()
+    RecentBookCard(BookSelection selection, Consumer<BookSelection> open,
+                   Consumer<List<BookSelection>> remove) {
+        super(selection.getTarget().getSourceId(), () -> open.accept(selection));
+        trash = iconButton(ReaderIconKind.TRASH, I18n.text("ui.remove_from_recent"), () -> remove.accept(current.getChapters()
                 .stream()
-                .map(BookState::getSourceId)
+                .map(current::selection)
                 .toList()));
         chapters.putClientProperty("JButton.buttonType", "borderless");
+        chapters.setHorizontalAlignment(SwingConstants.LEADING);
         chapters.addActionListener(_ -> showChapters(open, remove));
         setFooter(chapters, trash);
         UiText.bind(this, "content", RecentBookCard::refreshLanguage);
     }
 
-    private void showChapters(Consumer<String> open, Consumer<List<String>> remove) {
+    private void showChapters(Consumer<BookSelection> open, Consumer<List<BookSelection>> remove) {
         JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), current.getTitle(),
                 Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         JPanel rows = new JPanel(new GridLayout(0, 1, 0, 4));
         for (BookState chapter : current.getChapters()) {
-            String id = chapter.getSourceId();
             String name = current.chapterTitle(chapter);
             JButton entry = new JButton();
             entry.putClientProperty("html.disable", true);
             entry.setText(name + " — " + chapter.getPageNumber() + "/" + chapter.getPageCount());
-            entry.setToolTipText(id);
+            entry.setToolTipText(chapter.getTarget().getSourceId());
             entry.setHorizontalAlignment(SwingConstants.LEADING);
+            entry.setEnabled(current.canSelect(chapter));
+            BookSelection selection = current.selection(chapter);
             entry.addActionListener(_ -> {
                 dialog.dispose();
-                open.accept(id);
+                open.accept(selection);
             });
             JPanel row = new JPanel(new BorderLayout());
             row.add(entry, BorderLayout.CENTER);
-            row.add(trashButton(I18n.text("recent.clearBook", name), () -> {
+            row.add(iconButton(ReaderIconKind.TRASH, I18n.text("recent.clearBook", name), () -> {
                 dialog.dispose();
-                remove.accept(List.of(id));
+                remove.accept(List.of(selection));
             }), BorderLayout.EAST);
             rows.add(row);
         }
@@ -73,18 +75,10 @@ final class RecentBookCard extends BookCard {
     void update(RecentBook book) {
         current = book;
         boolean grouped = book.getChapters().size() > 1;
-        File file = new File(book.getState().getSourceId());
-        File parent = file.getParentFile();
         String heading = book.getTitle();
+        String detail = book.getDetail();
         String chapter = book.chapterTitle(book.getState());
-        String detail = parent == null ? "" : parent.getName();
-        if (!book.getOwners().isEmpty()) {
-            detail = chapter;
-        } else if (!detail.isBlank() && FileUtils.isSupportedArchive(file.getName())) {
-            heading = detail;
-            detail = chapter;
-        }
-        String scope = grouped ? I18n.text("recent.allChapters", book.getChapters().size()) : book.getEntryTitle();
+        String scope = grouped ? heading + " — " + I18n.text("recent.allChapters", book.getChapters().size()) : book.getEntryTitle();
         String label = I18n.text("recent.clearBook", scope);
         trash.setToolTipText(label);
         trash.getAccessibleContext().setAccessibleName(label);

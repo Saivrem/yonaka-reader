@@ -6,6 +6,7 @@ import org.dustyroom.be.io.JsonSerde;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.persistence.SqliteReaderStore;
+import org.dustyroom.be.settings.ProfileManager;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -85,7 +86,7 @@ public final class PackagedStoreSmoke {
     private void checkDatabase() throws IOException {
         Path directory = Files.createTempDirectory(Path.of("build"), "packaged-smoke-");
         try {
-            Path database = directory.resolve("reader.sqlite3");
+            Path database = ProfileManager.resolve(directory, null);
             try (ReaderStore store = new SqliteReaderStore(database)) {
                 store.saveSettings(fixture(settings, ReaderSettings.class));
             }

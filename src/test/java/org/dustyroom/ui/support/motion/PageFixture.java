@@ -154,8 +154,7 @@ public abstract class PageFixture {
         assertEquals(expected, scroll.getViewport().getViewPosition());
     }
 
-    public static void checkManualZoomAcrossPages() {
-        PageData data = json("/motion/pages.json", PageData.class);
+    protected void checkManualZoomAcrossPages() {
         MotionStep zoom = data.getPageZoom();
         BufferedImage small = data.page("miniature");
         BufferedImage large = data.page("doubleSize");

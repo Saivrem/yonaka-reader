@@ -7,12 +7,12 @@ import java.awt.image.BufferedImage;
 /**
  * Paints a cached cover without resizing the original image.
  */
-final class BookCoverIcon implements Icon {
+public final class BookCoverIcon implements Icon {
     private final BufferedImage image;
 
     private final Dimension size;
 
-    BookCoverIcon(BufferedImage image, Dimension size) {
+    public BookCoverIcon(BufferedImage image, Dimension size) {
         this.size = size;
         this.image = image;
     }
@@ -34,6 +34,9 @@ final class BookCoverIcon implements Icon {
         int height = Math.max(1, (int) Math.round(image.getHeight() * scale));
         Graphics2D copy = (Graphics2D) graphics.create();
         try {
+            if (component != null && !component.isEnabled()) {
+                copy.setComposite(AlphaComposite.SrcOver.derive(0.45f));
+            }
             copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             copy.drawImage(image, x + (size.width - width) / 2, y + (size.height - height) / 2, width, height, null);
         } finally {

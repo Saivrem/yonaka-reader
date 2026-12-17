@@ -1,0 +1,35 @@
+{
+  "selection": {
+    "root": "Series",
+    "title": "Imported series",
+    "sources": [
+      {"path": "Series/Volume 2/Moon.cbz", "title": "Volume 2 — Moon", "directory": false}
+    ]
+  },
+  "pages": ["01.png", "02.png", "03.png"],
+  "positions": {
+    "shelf": {"pageId": "02.png", "pageNumber": 2, "pageCount": 3, "readingMode": "MANGA"},
+    "file": {"pageId": "01.png", "pageNumber": 1, "pageCount": 3, "readingMode": "COMICS", "twoPageMode": true},
+    "folder": {"pageId": "03.png", "pageNumber": 3, "pageCount": 3, "readingMode": "MANGA", "twoPageMode": true, "shiftedPairing": true}
+  },
+  "recent": ["folder", "file", "shelf"],
+  "edited": {
+    "title": "月の旅",
+    "description": "Volume two\nA walk under the moon.",
+    "root": "Series",
+    "chapters": [
+      {
+        "source": {"path": "Series/Volume 2/Moon.cbz", "title": "Volume 2 — Moon", "directory": false},
+        "page": 2,
+        "pageCount": 3,
+        "lastRead": 25
+      }
+    ]
+  },
+  "firstPage": "blue.png",
+  "orphan": "2055f35b-62de-4358-818a-089a5c1565f9",
+  "unmanaged": "keep.png",
+  "cover": "/books/samples/cover.png",
+  "fileTitle": "Moon",
+  "bookmarkNames": {"shelf": "Shelf page", "file": "Opening spread", "folder": "Closing page"}
+}

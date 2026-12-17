@@ -8,7 +8,6 @@ import java.util.List;
 final class PdfCase {
     private int scanSize;
     private int[][] scanPixels;
-    private String lastVolume;
     private int firstPageColor;
     private int secondPageColor;
     private int previewWidth;

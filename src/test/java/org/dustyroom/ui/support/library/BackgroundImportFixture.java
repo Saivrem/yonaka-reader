@@ -1,14 +1,20 @@
 package org.dustyroom.ui.support.library;
 
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.library.BookIdentity;
+import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.library.ScanProgress;
 import org.dustyroom.be.models.state.BookState;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.persistence.SqliteReaderStore;
+import org.dustyroom.be.settings.ProfileManager;
+import org.dustyroom.be.utils.SqliteUtils;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.ui.library.LibraryController;
 import org.dustyroom.ui.loading.AsyncViewerSession;
@@ -27,10 +33,16 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
+import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -40,11 +52,17 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
+import static org.dustyroom.support.TestResources.text;
 import static org.dustyroom.support.storage.LibraryRefreshFixture.registeredFolders;
+import static org.dustyroom.support.storage.MarkerFixture.replaceMarker;
+import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,6 +71,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     private final ShelfData shelf = json("/ui/shelf.json", ShelfData.class);
     private final List<Path> opened = new ArrayList<>();
     private SessionView view;
+    private List<RecentBook> beforeImport;
     private AsyncViewerSession session;
     @TempDir
     Path directory;
@@ -65,6 +84,8 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     private Path volume;
     private boolean distinctRoots;
     private List<LibraryWork> originalShelf;
+    private Map<String, String> originalStamps;
+    private LibraryWork removed;
     protected LibraryController controller;
 
     @BeforeEach
@@ -81,7 +102,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         }
         ImageTestFixtures.writeZip(series.resolve(data.getEmpty()));
 
-        database = directory.resolve("reader.sqlite3");
+        database = directory.resolve(ProfileManager.DATABASE_NAME);
         openLibrary();
     }
 
@@ -89,7 +110,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         view = new SessionView();
         session = new AsyncViewerSession(view, new SqliteReaderStore(database));
         Edt.run(() -> {
-            controller = new LibraryController(session, file -> opened.add(file.toPath()));
+            controller = new LibraryController(session, target -> opened.add(Path.of(target.getSourceId())));
             controller.panel().setSize(shelf.getViewport());
             controller.panel().showCollection();
         });
@@ -119,6 +140,14 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         runAndAwait(this::clickRefresh);
     }
 
+    protected final void scanAgain(boolean useRefresh) {
+        if (useRefresh) {
+            refresh();
+        } else {
+            importFolder();
+        }
+    }
+
     protected final void importFolder() {
         importFolder(root);
     }
@@ -130,7 +159,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
                 Path source = novel.resolve(chapter);
                 Files.createDirectories(source.getParent());
                 ImageTestFixtures.writeZip(source, data.getPage());
-                store.saveBook(data.getProgress().setSourceId(source.toString()));
+                saveOpening(store, data.getProgress().setTarget(new ReadingTarget(source.toString(), null, null)));
             }
         }
     }
@@ -141,20 +170,23 @@ public abstract class BackgroundImportFixture extends SwingFixture {
 
     protected final void showHomeWithSeparateVolumes() {
         Edt.run(session::refreshRecentBooks);
-        checkRecentCards("separate");
+        checkSeparateDirectReads();
+        beforeImport = Edt.call(view::getRecentBooks);
     }
 
-    protected final void checkRecentCards(String scenario) {
-        List<List<String>> expected = data.getRecentCards().get(scenario);
-        assertNotNull(expected, scenario);
-        await("Recent cards " + scenario)
+    protected final void checkSeparateDirectReads() {
+        await("updated Home cards for direct files")
                 .atMost(Duration.ofSeconds(5))
-                .untilAsserted(() -> assertEquals(expected, Edt.call(this::recentCards)));
+                .untilAsserted(() -> assertEquals(data.getRecentCards(), Edt.call(this::recentCards)));
     }
 
     private List<List<String>> recentCards() {
+        List<RecentBook> books = view.getRecentBooks();
+        assertNotSame(beforeImport, books);
         List<List<String>> cards = new ArrayList<>();
-        for (RecentBook book : view.getRecentBooks()) {
+        for (RecentBook book : books) {
+            assertNotNull(book.getCover());
+            assertNull(book.getState().getTarget().getChapterId());
             List<String> labels = new ArrayList<>();
             labels.add(book.getTitle());
             for (BookState chapter : book.getChapters()) {
@@ -180,6 +212,13 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void stopQueuedRefresh(Runnable stop) throws InterruptedException {
+        queueWhileReaderIsBusy(() -> {
+            controller.refreshOnStartup();
+            stop.run();
+        });
+    }
+
+    private void queueWhileReaderIsBusy(Runnable action) throws InterruptedException {
         CountDownLatch busy = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         AtomicReference<String> failure = new AtomicReference<>();
@@ -187,7 +226,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
             busy.countDown();
             try {
                 if (!release.await(10, TimeUnit.SECONDS)) {
-                    throw new IllegalStateException("Timed out waiting for Stop");
+                    throw new IllegalStateException("Timed out waiting for the queued action");
                 }
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
@@ -197,10 +236,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         }, _ -> {}, failure::set);
         try {
             assertTrue(busy.await(5, TimeUnit.SECONDS), "Reader queue did not start");
-            Edt.run(() -> {
-                clickRefresh();
-                stop.run();
-            });
+            Edt.run(action);
         } finally {
             release.countDown();
         }
@@ -221,26 +257,286 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         ImageTestFixtures.writeZip(title.resolve(data.getNewChapter()), data.getPage());
     }
 
-    protected final void personalizeSeries() {
+    private static void saveOpening(SqliteReaderStore store, BookState state) {
+        store.saveBook(state, BookIdentity.current(state.getTarget()), true);
+    }
+
+    protected final void readFolderAndLoseMarker() {
+        LibraryWork work = currentSeries();
+        originalShelf = List.of(work);
+        BookState progress = data.getProgress();
+        Path path = series.resolve(progress.getTarget().getSourceId());
+        progress.setTarget(new ReadingTarget(path.toString(), null, series.toString()));
         try (SqliteReaderStore store = new SqliteReaderStore(database)) {
-            LibraryWork work = bookAt(store.libraryWorks(), series.toString());
-            store.renameLibrary(work.getId(), data.getRenamed());
-            store.finishChapter(work.getChapters().getFirst().getId(), true);
-            BookState progress = data.getProgress();
-            store.saveBook(progress.setSourceId(series.resolve(progress.getSourceId()).toString()));
+            saveOpening(store, progress);
+            store.addBookmark(data.getPage(), store.bookmarkWork(progress.getTarget()), progress, BookIdentity.current(progress.getTarget()));
+        }
+        BookMarker.remove(series, work.getMarkerId());
+        assertTrue(BookMarker.missing(series));
+    }
+
+    protected final void checkRenewedMarker() {
+        String replacement = BookMarker.read(series);
+        assertNotNull(replacement);
+        assertNotEquals(originalShelf.getFirst().getMarkerId(), replacement);
+        originalShelf.getFirst().setMarkerId(replacement);
+        checkRetainedSeries();
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            BookState expected = data.getProgress();
+            assertEquals(expected, store.book(expected.getTarget()).orElseThrow());
+            assertEquals(expected, store.bookmark(store.bookmarks().getFirst().getId()).orElseThrow());
+            assertEquals(replacement, store.recentBooks(1).getOwners().get(expected.getTarget()).getMarkerId());
         }
     }
 
-    protected final void removeDuringRefresh(Consumer<LibraryWork> remove) {
-        LibraryWork work;
+    protected final void personalizeSeries() {
         try (SqliteReaderStore store = new SqliteReaderStore(database)) {
-            work = bookAt(store.libraryWorks(), series.toString());
+            LibraryWork work = bookAt(store.libraryWorks(), series.toString());
+            store.updateLibrary(work.getId(), data.getRenamed(), data.getDescription(), null);
+            store.finishChapter(work.getChapters().getFirst().getId(), true);
+            BookState progress = data.getProgress();
+            String path = series.resolve(progress.getTarget().getSourceId()).toString();
+            saveOpening(store, progress.setTarget(shelfChapter(store, path).getTarget()));
         }
+    }
+
+    protected final void moveSeries(String parent, boolean connected) throws IOException {
+        Path target = directory.resolve(parent);
+        if (target.equals(secondRoot)) {
+            importEmptyFolder();
+        } else {
+            Files.createDirectory(target);
+        }
+        relocateSeries(target, connected);
+    }
+
+    protected final void moveExpandedSeries() throws IOException {
+        importEmptyFolder();
+        originalShelf = List.of(currentSeries().setBroken(true));
+        addNestedArchive();
+        Files.move(series, secondRoot.resolve(series.getFileName()));
+    }
+
+    private void relocateSeries(Path target, boolean connected) throws IOException {
+        LibraryWork expected = currentSeries();
+        assertNotNull(expected.getMarkerId());
+        assertEquals(expected.getMarkerId(), BookMarker.read(series));
+        Path destination = Files.move(series, target.resolve(series.getFileName()));
+        originalShelf = List.of(expected);
+        if (!connected) {
+            Files.move(root, shelfRoot);
+            return;
+        }
+
+        expected.setRoot(destination.toString());
+        for (LibraryChapter chapter : expected.getChapters()) {
+            LibrarySource source = chapter.getSource();
+            source.setPath(destination.resolve(series.relativize(Path.of(source.getPath()))).toString());
+        }
+        BookState progress = data.getProgress();
+        ReadingTarget reading = progress.getTarget();
+        Path path = destination.resolve(series.relativize(Path.of(reading.getSourceId())));
+        progress.setTarget(reading.withSourceId(path.toString()));
+    }
+
+    protected final void moveOverExistingChapter(boolean additional) throws IOException {
+        removeEmptyArchive();
+        if (!additional) {
+            Files.delete(series.resolve(data.getInitial().getFirst()));
+        }
+        Path parent = root.resolve(data.getNovel());
+        Path previous = Files.createDirectories(parent.resolve(series.getFileName()));
+        String chapter = data.getProgress().getTarget().getSourceId();
+        Files.copy(series.resolve(chapter), previous.resolve(chapter));
+        ImageTestFixtures.writeZip(parent.resolve(data.getSibling()), data.getPage());
+        importFolder();
+        personalizeSeries();
+
+        LibraryWork displaced;
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            displaced = bookAt(store.libraryWorks(), parent.toString());
+            assertEquals(2, displaced.getChapters().size());
+        }
+        Files.move(previous, secondRoot);
+        relocateSeries(parent, true);
+        originalShelf = List.of(originalShelf.getFirst(), displaced.setBroken(true));
+    }
+
+    protected final void checkRetainedSeries() {
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            List<LibraryWork> works = store.libraryWorks();
+            assertEquals(originalShelf.size(), works.size());
+            for (LibraryWork expected : originalShelf) {
+                LibraryWork actual = bookAt(works, expected.getRoot());
+                assertEquals(expected, actual);
+                assertEquals(expected.getMarkerId(), actual.getMarkerId());
+                boolean available = !expected.isBroken() && Files.exists(Path.of(expected.getRoot()));
+                for (LibraryChapter chapter : expected.getChapters()) {
+                    assertEquals(available, store.librarySource(chapter.getId()).isPresent());
+                }
+            }
+            assertEquals(List.of(data.getProgress()), store.recentBooks(12).getBooks());
+        }
+    }
+
+    protected final void reimportDisplacedParent() {
+        LibraryWork parent = originalShelf.getLast();
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            store.reimportLibrary(parent.getId());
+        }
+        parent.setBroken(false).setChapters(parent.getChapters()
+                .stream()
+                .filter(chapter -> chapter.getSource().getTitle().equals(data.getSibling()))
+                .toList());
+    }
+
+    protected final void renameChapter() throws IOException {
+        originalShelf = List.of(currentSeries().setBroken(true));
+        Files.move(series.resolve(data.getInitial().getLast()), series.resolve(data.getNewChapter()));
+    }
+
+    protected final void checkCachedRefresh() throws SQLException {
+        // SQLite compares data_version on a single connection across commits by other connections.
+        try (Connection observer = SqliteUtils.connect(database);
+             Statement statement = observer.createStatement()) {
+            long original = dataVersion(statement);
+            refresh();
+            assertEquals(original, dataVersion(statement), "Unexpected database write during refresh");
+        }
+        checkReport("cachedDocuments");
+        checkUnchangedDocuments();
+    }
+
+    private static long dataVersion(Statement statement) throws SQLException {
+        try (ResultSet result = statement.executeQuery(text("/ui/data-version.sql"))) {
+            assertTrue(result.next());
+            return result.getLong(1);
+        }
+    }
+
+    private static Map<String, String> stamps(SqliteReaderStore store) {
+        return store.libraryRefresh().getChapters()
+                .stream()
+                .collect(Collectors.toMap(StoredChapter::getPath, StoredChapter::getStamp));
+    }
+
+    protected final void importDocuments() throws IOException {
+        Files.createDirectories(novel);
+        writeDocumentArchive("original");
+        ImageTestFixtures.writePdf(novel.resolve(data.getPdf()), 1);
+        importFolder(shelfRoot);
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            originalShelf = store.libraryWorks();
+            originalStamps = stamps(store);
+            assertEquals(2, originalStamps.size());
+        }
+    }
+
+    private void writeDocumentArchive(String change) throws IOException {
+        String first = "renamed".equals(change) ? data.getNewPage() : data.getPage();
+        String frame = "repainted".equals(change) ? "retain.gif" : "fast.gif";
+        LinkedHashMap<String, byte[]> pages = new LinkedHashMap<>();
+        byte[] image = bytes("/books/samples/blue.png");
+        pages.put(first, image);
+        data.getZeroPages().forEach(name -> pages.put(name, image));
+        pages.put("animation.gif", bytes("/books/samples/" + frame));
+        ImageTestFixtures.writeZip(shelfRoot.resolve(data.getStandalone()),
+                "repacked".equals(change) ? pages.reversed() : pages);
+    }
+
+    protected final void updateUnchangedDocuments(String change) throws IOException {
+        if ("repacked".equals(change)) {
+            writeDocumentArchive(change);
+        }
+        for (String source : originalStamps.keySet()) {
+            touch(Path.of(source));
+        }
+    }
+
+    private void touch(Path file) throws IOException {
+        Files.setLastModifiedTime(file, FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 60_000));
+    }
+
+    protected final void checkRenewedStamps() {
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            assertEquals(originalShelf, store.libraryWorks());
+            Map<String, String> renewed = stamps(store);
+            assertEquals(originalStamps.keySet(), renewed.keySet());
+            originalStamps.forEach((source, stamp) -> assertNotEquals(stamp, renewed.get(source), source));
+            originalStamps = renewed;
+        }
+    }
+
+    protected final void changeArchiveKeepingItsSize(String change) throws IOException {
+        Path zip = shelfRoot.resolve(data.getStandalone());
+        long size = Files.size(zip);
+        writeDocumentArchive(change);
+        assertEquals(size, Files.size(zip));
+        touch(zip);
+    }
+
+    protected final void checkChangedArchive() {
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            bookAt(originalShelf, shelfRoot.resolve(data.getStandalone()).toString()).setBroken(true);
+            assertEquals(originalShelf, check.libraryWorks());
+            assertEquals(originalStamps, stamps(check));
+        }
+    }
+
+    protected final void damageDocumentsWithoutChangingAttributes() throws IOException {
+        // Poison both inputs so that any accidental ZIP/PDF parsing is observable in the report.
+        for (String path : originalStamps.keySet()) {
+            Path file = Path.of(path);
+            FileTime timestamp = Files.getLastModifiedTime(file);
+            Files.write(file, new byte[Math.toIntExact(Files.size(file))]);
+            Files.setLastModifiedTime(file, timestamp);
+        }
+    }
+
+    protected final void checkUnchangedDocuments() {
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            assertEquals(originalShelf, store.libraryWorks());
+            assertEquals(originalStamps, stamps(store));
+        }
+    }
+
+    protected final void replaceDocumentMarkers() {
+        for (LibraryWork work : originalShelf) {
+            replaceMarker(Path.of(work.getRoot()), work.getMarkerId());
+        }
+    }
+
+    protected final void changeDocumentAttributes() throws IOException {
+        Path zip = shelfRoot.resolve(data.getStandalone());
+        FileTime timestamp = Files.getLastModifiedTime(zip);
+        Files.write(zip, new byte[1], StandardOpenOption.APPEND);
+        Files.setLastModifiedTime(zip, timestamp);
+        Path pdf = novel.resolve(data.getPdf());
+        touch(pdf);
+    }
+
+    protected final void removeDuringRefresh(Consumer<LibraryWork> remove) {
+        LibraryWork work = currentSeries();
         // Both actions run on the EDT before the first batch can reach the shelf.
         runAndAwait(() -> {
             clickRefresh();
             remove.accept(work);
         });
+    }
+
+    protected final void removeDuringChapterImport(Consumer<LibraryWork> remove) throws InterruptedException {
+        LibraryWork work = currentSeries();
+        // The interactive removal runs before the import can look up the chapters' owner.
+        queueWhileReaderIsBusy(() -> {
+            controller.importFolder(series);
+            remove.accept(work);
+        });
+    }
+
+    private LibraryWork currentSeries() {
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            return bookAt(store.libraryWorks(), series.toString());
+        }
     }
 
     protected final void disconnectFolder() throws IOException {
@@ -251,23 +547,21 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         Files.move(secondRoot, root);
     }
 
-    protected final void hideSeries() {
-        hideBook(series);
+    protected final void removeSeries() {
+        removeBook(series);
     }
 
-    protected final void hideNovel() {
-        hideBook(novel);
+    protected final void removeNovel() {
+        removeBook(novel);
     }
 
-    private void hideBook(Path path) {
+    private void removeBook(Path path) {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
             originalShelf = check.libraryWorks();
-            LibraryWork removed = bookAt(originalShelf, path.toString());
+            removed = bookAt(originalShelf, path.toString());
             check.removeLibrary(removed.getId());
 
-            List<LibraryWork> remaining = new ArrayList<>(originalShelf);
-            remaining.remove(removed);
-            assertEquals(remaining, check.libraryWorks());
+            assertEquals(otherWorks(originalShelf), check.libraryWorks());
         }
     }
 
@@ -297,6 +591,10 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         checkExpandedBook(volume.toString(), data.getExpandedVolume());
     }
 
+    protected final void confirmVolumeReimport() {
+        confirmReimport(volume.toString());
+    }
+
     protected final void prepareEarlierSpelling() throws IOException {
         Files.createDirectories(novel);
         ImageTestFixtures.writeZip(novel.resolve(data.getStandalone()), data.getPage());
@@ -312,10 +610,19 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         ImageTestFixtures.writeZip(volume.resolve(data.getSibling()), data.getPage());
     }
 
+    protected final void confirmEarlierSpellingReimport() {
+        LibraryWork retained = originalShelf.getFirst();
+        confirmReimport(retained.getRoot());
+        // A complete rescan uses the filesystem spelling even when an older profile used an alias.
+        retained.setRoot(novel.toString());
+        retained.getChapters().getFirst().getSource().setPath(novel.resolve(data.getStandalone()).toString());
+    }
+
     protected final void checkEarlierSpelling() {
-        checkExpandedBook(originalShelf.getFirst().getRoot(), data.getExpandedNovel());
+        checkExpandedBook(novel.toString(), data.getExpandedNovel());
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            assertTrue(check.libraryWorks().getFirst().isMergeSubfolders());
+            List<LibraryChapter> chapters = check.libraryWorks().getFirst().getChapters();
+            assertEquals(chapters, check.seriesChapters(chapters.getFirst().getId()));
         }
     }
 
@@ -323,15 +630,11 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
             List<LibraryWork> works = check.libraryWorks();
             assertEquals(originalShelf.size(), works.size());
-            LibraryWork retained = bookAt(originalShelf, path);
-            int expanded = originalShelf.indexOf(retained);
-            for (int index = 0; index < works.size(); index++) {
-                if (index != expanded) {
-                    assertEquals(originalShelf.get(index), works.get(index));
-                }
+            if (removed != null) {
+                checkFreshBook(bookAt(works, removed.getRoot()));
             }
-
-            LibraryWork current = works.get(expanded);
+            LibraryWork retained = bookAt(originalShelf, path);
+            LibraryWork current = bookAt(works, path);
             assertEquals(retained.getId(), current.getId());
             assertEquals(retained.getRoot(), current.getRoot());
             assertEquals(retained.getTitle(), current.getTitle());
@@ -342,17 +645,90 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void importStandaloneAndSeries() throws IOException {
-        Files.createDirectories(novel);
-        Path standalone = novel.resolve(data.getStandalone());
+        importOverlappingArchive(novel);
+    }
+
+    private void importOverlappingArchive(Path folder) throws IOException {
+        Path standalone = Files.createDirectories(folder).resolve(data.getStandalone());
         ImageTestFixtures.writeZip(standalone, data.getPage());
         importFolder(novel);
         ImageTestFixtures.writeZip(novel.resolve(data.getSibling()), data.getPage());
         importFolder(shelfRoot);
     }
 
-    protected final void checkRestoredBooks() {
+    protected final void changeNovelWithOverlappingChapter(boolean nested) throws IOException {
+        prepareOverlappingNovel(nested);
+        ImageTestFixtures.writeZip(novel.resolve(data.getSibling()), data.getPage(), data.getNewPage());
+    }
+
+    protected final void removeLastOwnedChapter() throws IOException {
+        prepareOverlappingNovel(true);
+        Files.delete(novel.resolve(data.getSibling()));
+        bookAt(originalShelf, novel.toString()).setBroken(true);
+    }
+
+    private void prepareOverlappingNovel(boolean nested) throws IOException {
+        importOverlappingArchive(nested ? volume : novel);
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            originalShelf = check.libraryWorks();
+            assertEquals(2, originalShelf.size());
+            Path owner = nested ? volume : novel.resolve(data.getStandalone());
+            assertEquals(List.of(data.getStandalone()), chapterNames(bookAt(originalShelf, owner.toString())));
+            assertEquals(List.of(data.getSibling()), chapterNames(bookAt(originalShelf, novel.toString())));
+        }
+    }
+
+    protected final void confirmNovelReimport() {
+        confirmReimport(novel.toString());
+    }
+
+    protected final void confirmSeriesReimport() {
+        confirmReimport(series.toString());
+    }
+
+    private void confirmReimport(String root) {
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            LibraryWork changed = bookAt(check.libraryWorks(), root);
+            assertTrue(changed.isBroken());
+            check.reimportLibrary(changed.getId());
+        }
+    }
+
+    protected final void checkOriginalOwners() {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
             assertEquals(originalShelf, check.libraryWorks());
+        }
+    }
+
+    protected final void checkReimportedBooks() {
+        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
+            List<LibraryWork> works = check.libraryWorks();
+            assertEquals(originalShelf.size(), works.size());
+            checkFreshBook(bookAt(works, removed.getRoot()));
+            assertEquals(otherWorks(originalShelf), otherWorks(works));
+            assertEquals(List.of(), check.recentBooks(12).getBooks());
+        }
+    }
+
+    private List<LibraryWork> otherWorks(List<LibraryWork> works) {
+        return works
+                .stream()
+                .filter(work -> !work.getRoot().equals(removed.getRoot()))
+                .toList();
+    }
+
+    private void checkFreshBook(LibraryWork fresh) {
+        assertNotEquals(removed.getId(), fresh.getId());
+        assertNotNull(fresh.getThumbnailId());
+        assertNotEquals(removed.getThumbnailId(), fresh.getThumbnailId());
+        assertEquals(Path.of(removed.getRoot()).getFileName().toString(), fresh.getTitle());
+        assertEquals("", fresh.getDescription());
+        assertEquals(removed.getChapters().size(), fresh.getChapters().size());
+        for (int index = 0; index < fresh.getChapters().size(); index++) {
+            LibraryChapter before = removed.getChapters().get(index);
+            LibraryChapter actual = fresh.getChapters().get(index);
+            assertNotEquals(before.getId(), actual.getId());
+            assertEquals(new LibraryChapter(actual.getId(), before.getSource(), false, 0, 0, 0), actual);
         }
     }
 
@@ -370,19 +746,19 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         importFolder(alternate);
     }
 
-    protected final void hideOriginalArchive() {
-        hideBook(shelfRoot.resolve(data.getStandalone()));
+    protected final void removeOriginalArchive() {
+        removeBook(shelfRoot.resolve(data.getStandalone()));
     }
 
     protected final void checkCaseSensitiveRootsAndBooks() throws SQLException {
         if (distinctRoots) {
             checkFolders(List.of(shelfRoot, directory.resolve(data.getOtherSpelling())));
-            checkReport("distinctRoots");
+            checkReport("oneNewOneKnown");
         } else {
             checkFolders(List.of(shelfRoot));
             checkReport("sameRoot");
         }
-        checkRestoredBooks();
+        checkReimportedBooks();
     }
 
     protected final void checkEmptyShelf() {
@@ -397,7 +773,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
                 .map(name -> new LibrarySource(series.resolve(name).toString(), name, false))
                 .toList();
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            check.importLibrary(new LibraryImport(series.toString(), data.getSeries(), sources));
+            check.importWorks(List.of(new LibraryImport(series.toString(), data.getSeries(), sources)));
         }
     }
 
@@ -437,12 +813,18 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     private void checkUpdatedFolders(List<Path> folders) throws SQLException {
         checkFolders(folders);
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            Map<String, List<String>> expected = Map.of(data.getSeries(), data.getExpanded(),
+            Map<String, List<String>> expected = Map.of(data.getSeries(), data.getInitial(),
                     data.getNewTitle(), List.of(data.getNewChapter()));
-            Map<String, List<String>> actual = check.libraryWorks()
+            List<LibraryWork> books = check.libraryWorks();
+            Map<String, List<String>> actual = books
                     .stream()
                     .collect(Collectors.toMap(LibraryWork::getTitle, BackgroundImportFixture::chapterNames));
             assertEquals(expected, actual);
+            assertEquals(List.of(data.getSeries()), books
+                    .stream()
+                    .filter(LibraryWork::isBroken)
+                    .map(LibraryWork::getTitle)
+                    .toList());
         }
     }
 
@@ -462,6 +844,10 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         Path archive = series.resolve(data.getAdditional());
         Files.createDirectories(archive.getParent());
         ImageTestFixtures.writeZip(archive, data.getPage());
+    }
+
+    protected final void removeEmptyArchive() throws IOException {
+        Files.delete(series.resolve(data.getEmpty()));
     }
 
     protected final void stopOnFirstWork(Runnable stop) {
@@ -507,16 +893,24 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     protected final void checkInitialSeries() {
-        checkStored(data.getInitial());
+        checkStored(data.getInitial(), false);
+    }
+
+    protected final void checkPendingSeries() {
+        checkStored(data.getInitial(), true);
+    }
+
+    protected final void checkPendingFirstChapter() {
+        checkStored(List.of(data.getInitial().getFirst()), true);
     }
 
     protected final void checkExpandedSeries() {
-        checkStored(data.getExpanded());
+        checkStored(data.getExpanded(), false);
     }
 
     protected final void checkFirstChapterOpens() {
         String first = data.getInitial().getFirst();
-        checkStored(List.of(first));
+        checkStored(List.of(first), false);
         Edt.run(() -> {
             Components.layout(controller.panel());
             JButton start = Components
@@ -529,11 +923,12 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         });
     }
 
-    private void checkStored(List<String> chapters) {
+    private void checkStored(List<String> chapters, boolean broken) {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
             List<LibraryWork> works = check.libraryWorks();
             assertEquals(1, works.size());
             LibraryWork work = works.getFirst();
+            assertEquals(broken, work.isBroken());
             assertEquals(data.getSeries(), work.getTitle());
             assertEquals(series.toString(), work.getRoot());
             List<LibrarySource> expected = chapters

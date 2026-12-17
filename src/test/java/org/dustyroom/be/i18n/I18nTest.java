@@ -24,17 +24,12 @@ class I18nTest extends LanguageFixture {
     }
 
     @Test
-    void partialTranslationsFallBackAndCanReorderArguments() {
+    void partialCatalogKeepsReorderedArgumentsAndFallsBackForMissingOrInvalidMessages() {
         Language language = parse("partial.json");
+
         assertEquals(sample.getReordered(),
                 I18n.format(language, "reading.progress", sample.getPage(), sample.getPages()));
         assertEquals(sample.getOpen(), I18n.format(language, "ui.open_a_book"));
-    }
-
-    @Test
-    void invalidArgumentIndexFallsBackToEnglish() {
-        Language language = parse("partial.json");
-
         assertEquals(sample.getResume(), I18n.format(language, "recent.menuContinue", sample.getChapter()));
     }
 

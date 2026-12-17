@@ -1,0 +1,21 @@
+{
+  "folder": "Album",
+  "archive": "Album.zip",
+  "sidecar": ".Album.zip.yonaka",
+  "destination": "Moved",
+  "firstPage": "01.png",
+  "renamed": "02-screen.png",
+  "bookmark": "Blue frame",
+  "title": "Blue hour",
+  "description": "Keep this edited description",
+  "folderMarker": ".yonaka",
+  "replacementMarker": "yonaka-reader:45145b7b-9e4c-4c21-a38d-280aade87c81\n",
+  "position": {
+    "pageId": "02-Screen.PNG",
+    "pageNumber": 2,
+    "pageCount": 2,
+    "twoPageMode": true,
+    "readingMode": "MANGA",
+    "shiftedPairing": true
+  }
+}

@@ -57,14 +57,14 @@ final class ImportReport extends AbstractTableModel {
         }
     }
 
-    void committed(int addedFiles, int knownFiles, List<ScanProgress> removed) {
+    void committed(int addedFiles, int knownFiles, Map<ScanProgress, String> excluded) {
         added += addedFiles;
         known += knownFiles;
         int first = failures.size();
-        for (ScanProgress event : removed) {
-            reject(event.getPath(), "scan.removed");
+        excluded.forEach((event, reason) -> {
+            reject(event.getPath(), reason);
             skipped += event.getAcceptedFiles() - 1;
-        }
+        });
         notifyRows(first);
     }
 

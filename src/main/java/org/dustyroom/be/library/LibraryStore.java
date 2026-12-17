@@ -4,14 +4,17 @@ import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
+import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.library.StoredChapter;
 
+import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Synchronous storage; use the reader's serial worker.
@@ -26,30 +29,29 @@ public interface LibraryStore {
     }
 
     /** Returns the expected file or folder for an active chapter without loading its siblings. */
-    default Optional<LibrarySource> librarySource(String sourceId) {
+    default Optional<LibrarySource> librarySource(String chapterId) {
         return Optional.empty();
     }
 
-    /** Returns chapters in shelf order, or an empty list when local folder order applies. */
-    default List<LibraryChapter> seriesChapters(String sourceId) {
+    /** Returns chapters in shelf order, or an empty list for a source outside the library. */
+    default List<LibraryChapter> seriesChapters(String chapterId) {
         return List.of();
     }
 
     /**
      * Remembers an explicitly imported directory once, preserving the first selection order.
-     * Returns each stored source path mapped to its original work root, including removed works.
+     * Returns the existing chapters and their owners for this scan.
      *
      * @throws IllegalStateException if saving the directory or reading the library fails
      */
-    default Map<String, String> rememberLibraryFolder(Path directory) {
+    default List<StoredChapter> rememberLibraryFolder(Path directory) {
         throw unavailable();
     }
 
     /**
      * Prepares an explicit refresh. If no folders are registered, remembers the parent
-     * directories of all stored works, including those removed from the shelf.
+     * directories of the works still on the shelf.
      * Returns source ownership and reports non-local paths separately.
-     * A removed work stays hidden until an import finds a readable source.
      *
      * @throws IllegalStateException if the library cannot be read or its folders cannot be saved
      */
@@ -57,8 +59,23 @@ public interface LibraryStore {
         throw unavailable();
     }
 
-    default void importLibrary(LibraryImport selection) {
-        importWorks(List.of(selection));
+    /** Reconcile the marker and the prior book layout before admitting any chapters. */
+    default LibraryMatch matchLibrary(LibraryImport selection) {
+        return LibraryMatch.IMPORT;
+    }
+
+    /** Assign a fresh identity only after the user has confirmed this specific copy. */
+    default boolean assignCopy(Path root, String expected) {
+        throw unavailable();
+    }
+
+    /** Check works without a single accepted source after a completed refresh. */
+    default void reviewLibrary(Set<String> checkedRoots) {
+    }
+
+    /** Rebuild a changed work after explicit confirmation. */
+    default void reimportLibrary(String id) {
+        throw unavailable();
     }
 
     /**
@@ -72,11 +89,21 @@ public interface LibraryStore {
         throw unavailable();
     }
 
+    /**
+     * Deletes a shelf work, its metadata, cover, chapters, reading progress and shelf bookmarks.
+     * Direct openings and their bookmarks, registered import folders and user files survive.
+     */
     default void removeLibrary(String id) {
         throw unavailable();
     }
 
-    default void renameLibrary(String id, String title) {
+    /** Reads only the profile PNG. A missing or unreadable thumbnail leaves the card empty. */
+    default BufferedImage thumbnail(String thumbnailId) {
+        return null;
+    }
+
+    /** Commit a replacement with the edited text. Passing null preserves the stored thumbnail. */
+    default void updateLibrary(String id, String title, String description, BufferedImage replacement) {
         throw unavailable();
     }
 

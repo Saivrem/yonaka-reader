@@ -9,6 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SqliteQueryTest extends BatchFixture {
     @Test
+    void aCommittedRowSurvivesBothAutoCommitAndCleanupFailures() throws SQLException {
+        commitWithFailingCleanup();
+
+        assertOnlyCompleteRowStored();
+    }
+
+    @Test
     void incompleteBatchRowCannotReuseValuesFromPreviousRow() throws SQLException {
         addCompleteRow();
 

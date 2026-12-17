@@ -1,2 +1,8 @@
-cover,cover.png
-cover-cbz,cover.png
+ZIP first page in reading order,cover,,cover.png
+CBZ first page in reading order,cover-cbz,,cover.png
+Named artwork in nested CBZ entries,named-cover,,second.png
+No readable named artwork in the ZIP,damaged-cover,,cover.png
+Image selection stays inside its page folder,image-covers,,second.png
+Explicit folder gives priority to artwork at the book root,image-covers,series,cover.png
+A cover next to a PDF wins over its first page,pdf-artwork,,blue.png
+A cover next to an archive wins over its internal artwork,archive-artwork,,blue.png
