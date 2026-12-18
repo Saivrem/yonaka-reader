@@ -148,6 +148,13 @@ entries. Each keeps its own page, direction, spread mode and volume navigation l
 Reader checks that the selected entry still belongs to the saved book. To start a
 replacement book at the same path, use **Open**.
 
+Two library books can have a chapter with the same name, for example when one book
+replaces another at the same path. In a shared card, **Chapters** and **Open Recent**
+show each book's title beside the chapter name. If both titles match, a short part of
+the book ID distinguishes them, for example `Series [a47f2803] — 01.pdf`. With grouping
+off, the ID appears in the card title when both entries would look the same.
+The extra text disappears when the remaining entries are distinct.
+
 The trash button removes the entries on that card from Home and Open Recent.
 
 - For a library chapter, **Continue reading** on the shelf still resumes the saved position.

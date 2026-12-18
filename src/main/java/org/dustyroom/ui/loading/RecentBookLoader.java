@@ -26,6 +26,7 @@ final class RecentBookLoader {
     List<RecentBook> load(boolean grouped) {
         RecentHistory history = store.recentBooks(grouped ? HISTORY_LIMIT : RecentGroups.MAX_CARDS);
         List<List<BookState>> groups = RecentGroups.select(history, grouped);
+        Map<ReadingTarget, ChapterOwner> labels = RecentGroups.labels(history, groups, grouped);
         Set<String> direct = new HashSet<>();
         Set<String> folders = new HashSet<>();
         for (List<BookState> group : groups) {
@@ -41,7 +42,7 @@ final class RecentBookLoader {
         }
         return groups
                 .stream()
-                .map(chapters -> inspectGroup(chapters, history.getOwners(), direct, folders))
+                .map(chapters -> inspectGroup(chapters, labels, direct, folders))
                 .toList();
     }
 

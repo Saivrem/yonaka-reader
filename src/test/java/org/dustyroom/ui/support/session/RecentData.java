@@ -27,6 +27,8 @@ final class RecentData {
     private List<String> contextLabels;
     private List<String> contexts;
     private List<String> nestedContexts;
+    private String replacementTitle;
+    private List<String> reusedPathLabels;
     private String read;
     private List<String> pages;
     private BookState chapter;

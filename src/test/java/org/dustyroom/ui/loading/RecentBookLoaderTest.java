@@ -48,6 +48,17 @@ class RecentBookLoaderTest extends RecentFixture {
     }
 
     @Test
+    void sameNamedChaptersAtAReusedPathIdentifyTheirOwnLibraryBooks() throws IOException {
+        readReplacementAtSamePath();
+
+        List<RecentBook> cards = loader.load(true);
+        expectBothLibraryBooks(cards);
+
+        hideOriginalChapter(cards);
+        expectOnlyReplacementInRecent(loader.load(true));
+    }
+
+    @Test
     void eachOpeningOfOneArchiveResumesItsOwnPositionFromTheSameCard() throws IOException {
         readArchiveInAllContexts();
 

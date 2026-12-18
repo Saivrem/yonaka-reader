@@ -96,7 +96,9 @@ For example, two PDFs in `Development` share a card. A PDF in `Development/java`
 
 Click the card to continue the last entry, or choose **Chapters** to resume or remove
 one entry. **File**, **Folder** and **Library** each keep their own page, direction and
-spread mode. The card's trash button removes the whole group from Recent.
+spread mode. If two library entries have the same chapter name, Reader shows the book
+titles and adds a short ID when those titles also match.
+The card's trash button removes the whole group from Recent.
 Removing a library entry preserves its progress on the shelf. Removing a direct entry
 clears its saved position and details. Both actions keep bookmarks and files.
 [How Recent groups books](docs/reading.md#recently-read).

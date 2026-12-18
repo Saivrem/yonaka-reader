@@ -1,0 +1,36 @@
+{
+  "history": {
+    "books": [
+      {"target": {"sourceId": "/Books/01.pdf", "chapterId": "a"}, "pageId": "1", "pageNumber": 1, "pageCount": 2, "readingMode": "COMICS"},
+      {"target": {"sourceId": "/Books/01.pdf", "chapterId": "b"}, "pageId": "1", "pageNumber": 1, "pageCount": 2, "readingMode": "COMICS"},
+      {"target": {"sourceId": "/Books/01.pdf", "chapterId": "c"}, "pageId": "1", "pageNumber": 1, "pageCount": 2, "readingMode": "COMICS"},
+      {"target": {"sourceId": "/Books/01.pdf", "chapterId": "d"}, "pageId": "1", "pageNumber": 1, "pageCount": 2, "readingMode": "COMICS"},
+      {"target": {"sourceId": "/Album", "chapterId": "e"}, "pageId": "/Album/a.jpg", "pageNumber": 1, "pageCount": 2, "readingMode": "COMICS"},
+      {"target": {"sourceId": "/Album/Album", "chapterId": "f"}, "pageId": "/Album/Album/b.jpg", "pageNumber": 1, "pageCount": 2, "readingMode": "COMICS"}
+    ],
+    "owners": [
+      [{"sourceId": "/Books/01.pdf", "chapterId": "a"}, {"workId": "12345678-b222-4111-8111-111111111111", "title": "Series", "chapter": "01.pdf", "workRoot": "/Books"}],
+      [{"sourceId": "/Books/01.pdf", "chapterId": "b"}, {"workId": "abcdef01-1111-4111-8111-111111111111", "title": "Series", "chapter": "01.pdf", "workRoot": "/Books"}],
+      [{"sourceId": "/Books/01.pdf", "chapterId": "c"}, {"workId": "12345678-a111-4111-8111-111111111111", "title": "Series", "chapter": "01.pdf", "workRoot": "/Books"}],
+      [{"sourceId": "/Books/01.pdf", "chapterId": "d"}, {"workId": "12345678-a333-4111-8111-111111111111", "title": "01.pdf", "chapter": "01.pdf", "workRoot": "/Books"}],
+      [{"sourceId": "/Album", "chapterId": "e"}, {"workId": "33333333-3333-4333-8333-333333333333", "title": "Photos", "chapter": "Album", "workRoot": "/Album"}],
+      [{"sourceId": "/Album/Album", "chapterId": "f"}, {"workId": "33333333-3333-4333-8333-333333333333", "title": "Photos", "chapter": "Album", "workRoot": "/Album"}]
+    ]
+  },
+  "groupedLabels": [
+    ["Series", "Series [12345678-b] — 01.pdf"],
+    ["Series", "Series [abcdef01] — 01.pdf"],
+    ["Series", "Series [12345678-a] — 01.pdf"],
+    ["01.pdf", "01.pdf"],
+    ["Photos", "Album"],
+    ["Photos", "Album"]
+  ],
+  "separateLabels": [
+    ["Series [12345678-b]", "01.pdf"],
+    ["Series [abcdef01]", "01.pdf"],
+    ["Series [12345678-a]", "01.pdf"],
+    ["01.pdf", "01.pdf"],
+    ["Photos", "Album"],
+    ["Photos", "Album"]
+  ]
+}
