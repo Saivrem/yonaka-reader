@@ -163,8 +163,8 @@ public class RecentBook {
         return target.getOpeningRoot() == null ? "ui.file" : "recent.folder";
     }
 
-    public String chapterProgress(BookState chapter) {
-        return chapterTitle(chapter) + " — " + chapter.getPageNumber() + "/" + chapter.getPageCount();
+    public static String chapterProgress(String title, BookState chapter) {
+        return title + " — " + chapter.getPageNumber() + "/" + chapter.getPageCount();
     }
 
     public List<BookState> menuChapters() {

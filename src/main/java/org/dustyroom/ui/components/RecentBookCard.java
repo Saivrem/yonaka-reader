@@ -39,7 +39,7 @@ final class RecentBookCard extends BookCard {
             String name = current.chapterTitle(chapter);
             JButton entry = new JButton();
             entry.putClientProperty("html.disable", true);
-            entry.setText(current.chapterProgress(chapter));
+            entry.setText(RecentBook.chapterProgress(name, chapter));
             entry.setToolTipText(chapter.getTarget().getSourceId());
             entry.setHorizontalAlignment(SwingConstants.LEADING);
             entry.setEnabled(current.canSelect(chapter));

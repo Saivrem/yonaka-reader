@@ -244,7 +244,8 @@ public class MenuBar extends JMenuBar {
                 for (BookState chapter : book.menuChapters()) {
                     JMenuItem entry = new JMenuItem();
                     entry.putClientProperty("html.disable", true);
-                    entry.setText(book.isMixedOpenings() ? book.chapterProgress(chapter) : book.chapterTitle(chapter));
+                    String title = book.chapterTitle(chapter);
+                    entry.setText(book.isMixedOpenings() ? RecentBook.chapterProgress(title, chapter) : title);
                     entry.setToolTipText(chapter.getTarget().getSourceId());
                     entry.setEnabled(book.canSelect(chapter));
                     entry.addActionListener(_ -> openRecent.accept(book.selection(chapter)));

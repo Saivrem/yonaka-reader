@@ -15,6 +15,7 @@
   "sharedLabels": ["Том 2", "01.zip (File)", "Том 2 (2 chapters)"],
   "contextLabels": ["Том 2", "01.zip (Folder)", "Том 2 (3 chapters)"],
   "contexts": ["01.zip (Folder)", "01.zip (File)", "01.zip (Library)"],
+  "nestedContexts": ["Том 2/01.zip (Folder)", "Том 1/01.zip (Folder)", "Том 2/01.zip (Library)"],
   "sources": ["Том 1/01.zip", "Том 2/01.zip"],
   "read": "Том 2/01.zip",
   "pages": ["first.png", "second.png", "third.png"],

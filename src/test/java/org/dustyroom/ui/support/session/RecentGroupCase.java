@@ -5,6 +5,7 @@ import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.RecentHistory;
+import org.dustyroom.be.utils.FileUtils;
 import org.junit.jupiter.api.Named;
 
 import java.io.File;
@@ -49,7 +50,7 @@ public final class RecentGroupCase {
     }
 
     private List<BookState> chapterList(List<String> chapters) {
-        BookState position = json("/session/recent.json", RecentData.class).getPosition();
+        BookState position = RecentData.load().getPosition();
         return chapters
                 .stream()
                 .map(path -> chapter(path, position))
@@ -58,7 +59,13 @@ public final class RecentGroupCase {
 
     private BookState chapter(String path, BookState position) {
         String image = imagePages.get(path);
-        String pageId = image == null ? position.getPageId() : absolute(image);
+        String pageId = position.getPageId();
+        if (image != null) {
+            pageId = absolute(image);
+        } else if (FileUtils.isSupportedPdf(path)) {
+            pageId = Integer.toString(position.getPageNumber());
+        }
+
         return new BookState(target(path), pageId, position.getPageNumber(), position.getPageCount(),
                 position.isTwoPageMode(), position.getReadingMode()).setShiftedPairing(position.isShiftedPairing());
     }

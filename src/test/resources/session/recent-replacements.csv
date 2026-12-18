@@ -1,4 +1,5 @@
-flat archive with grouping enabled,true,false
-flat archive with grouping disabled,false,false
-volume archive with grouping enabled,true,true
-volume archive with grouping disabled,false,true
+# Scenario, grouping enabled, nested volume, file and shelf chapter share a card
+flat archive with grouping enabled,true,false,true
+flat archive with grouping disabled,false,false,false
+volume archive with grouping enabled,true,true,false
+volume archive with grouping disabled,false,true,false

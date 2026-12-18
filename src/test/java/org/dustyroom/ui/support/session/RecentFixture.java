@@ -28,7 +28,6 @@ import java.util.function.UnaryOperator;
 import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.image;
-import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.books.BookFixture.expectCover;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 public abstract class RecentFixture extends LanguageFixture {
     @TempDir
     Path directory;
-    private final RecentData data = json("/session/recent.json", RecentData.class);
+    private final RecentData data = RecentData.load();
     private Path source;
     protected SqliteReaderStore store;
     private ChapterOwner owner;
@@ -59,8 +58,16 @@ public abstract class RecentFixture extends LanguageFixture {
 
     protected final void readArchivesAsFilesAndAsFolder() throws IOException {
         readArchivesAsFiles();
-        Path root = source.getParent();
-        for (String volume : data.getFiles().reversed()) {
+        readFolder(source.getParent(), data.getFiles().reversed());
+    }
+
+    protected final void readSeriesFromShelfAndFolder() throws IOException {
+        prepareSeries();
+        readFolder(Path.of(owner.getWorkRoot()), data.getSources());
+    }
+
+    private void readFolder(Path root, List<String> volumes) {
+        for (String volume : volumes) {
             source = root.resolve(volume);
             store.saveBook(position(root.toString()), null, true);
         }
@@ -77,6 +84,11 @@ public abstract class RecentFixture extends LanguageFixture {
     protected final void expectGroupedVolumes(List<RecentBook> cards) {
         assertEquals(1, cards.size());
         expectLabels(data.getGroupedLabels(), cards.getFirst());
+    }
+
+    protected final void expectNestedVolumes(List<RecentBook> cards) {
+        assertEquals(1, cards.size());
+        expectChapterTitles(data.getNestedContexts(), cards.getFirst());
     }
 
     private static void expectLabels(List<String> labels, RecentBook card) {
@@ -106,7 +118,8 @@ public abstract class RecentFixture extends LanguageFixture {
         String id = store.libraryWorks().getFirst().getId();
         store.updateLibrary(id, data.getTitle(), "", null);
         ReadingTarget chapter = shelfChapter(store, source.toString()).getTarget();
-        store.saveBook(data.getChapter().setTarget(chapter), null, true);
+        data.getChapter().setTarget(chapter);
+        store.saveBook(RecentData.load().getChapter().setTarget(chapter), null, true);
         owner = new ChapterOwner(id, null, data.getTitle(), nested ? data.getRead() : data.getDirectLabel(), root.toString());
     }
 
@@ -125,11 +138,7 @@ public abstract class RecentFixture extends LanguageFixture {
         assertEquals(1, cards.size());
         RecentBook card = cards.getFirst();
         expectLabels(data.getContextLabels(), card);
-        List<String> titles = card.getChapters()
-                .stream()
-                .map(card::chapterTitle)
-                .toList();
-        assertEquals(data.getContexts(), titles);
+        expectChapterTitles(data.getContexts(), card);
 
         ReadingTarget file = new ReadingTarget(source.toString(), null, null);
         BookState folder = data.getFolder().setTarget(file.withOpeningRoot(source.getParent().toString()));
@@ -148,6 +157,14 @@ public abstract class RecentFixture extends LanguageFixture {
                 .map(selection -> BookProbe.resumeRecent(selection, store))
                 .toList();
         assertEquals(expected, resumed);
+    }
+
+    private static void expectChapterTitles(List<String> expected, RecentBook card) {
+        List<String> titles = card.getChapters()
+                .stream()
+                .map(card::chapterTitle)
+                .toList();
+        assertEquals(expected, titles);
     }
 
     protected final void replaceCover() {
@@ -248,7 +265,7 @@ public abstract class RecentFixture extends LanguageFixture {
 
     private BookState position(String root) {
         ReadingTarget target = new ReadingTarget(source.toString(), null, root);
-        RecentData input = json("/session/recent.json", RecentData.class);
+        RecentData input = RecentData.load();
         BookState state = root == null ? input.getPosition() : input.getFolder();
         return state.setTarget(target);
     }

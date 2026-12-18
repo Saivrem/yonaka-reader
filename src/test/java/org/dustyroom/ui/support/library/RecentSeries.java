@@ -2,6 +2,7 @@ package org.dustyroom.ui.support.library;
 
 import lombok.Getter;
 import org.dustyroom.be.models.library.ChapterOwner;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
@@ -32,10 +33,11 @@ public final class RecentSeries {
     private String originalGroup;
     private String renamedGroup;
     private List<String> entries;
-    private List<ReadingTarget> targets;
+    private List<BookSelection> selections;
     private List<BookState> contexts;
+    private Map<ReadingTarget, ChapterOwner> contextOwners;
     private Map<String, List<String>> contextEntries;
-    private List<ReadingTarget> contextTargets;
+    private List<BookSelection> contextSelections;
 
     public static Set<String> languages() {
         return load().getContextEntries().keySet();
@@ -46,7 +48,7 @@ public final class RecentSeries {
     }
 
     public RecentBook sharedFolder() {
-        return new RecentBook(contexts, Map.of(), true, true, null);
+        return new RecentBook(contexts, contextOwners, true, true, null);
     }
 
     public RecentBook original() {
