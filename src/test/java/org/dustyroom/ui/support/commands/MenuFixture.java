@@ -1,7 +1,7 @@
 package org.dustyroom.ui.support.commands;
 
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.ThemeMode;
-import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.ui.components.MenuBar;
 import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.RecentSeries;
@@ -31,7 +31,7 @@ public abstract class MenuFixture extends CommandFixture {
     private ThemeMode requested;
     private boolean accepted;
     private final RecentSeries series = RecentSeries.load();
-    private final List<ReadingTarget> opened = new ArrayList<>();
+    private final List<BookSelection> opened = new ArrayList<>();
 
     @BeforeEach
     final void openMenu() {
@@ -41,7 +41,7 @@ public abstract class MenuFixture extends CommandFixture {
                 return accepted;
             });
             themes = (JMenu) bar.getMenu(4).getItem(3);
-            bar.setRecentHandlers(selection -> opened.add(selection.getTarget()), () -> {});
+            bar.setRecentHandlers(opened::add, () -> {});
         });
     }
 
@@ -134,7 +134,7 @@ public abstract class MenuFixture extends CommandFixture {
             assertEquals(series.getSingleEntry(), item.getText());
             assertEquals(series.getTarget().getSourceId(), item.getToolTipText());
             item.doClick(0);
-            assertEquals(List.of(series.getTarget()), opened);
+            assertEquals(List.of(new BookSelection(series.getTarget(), null)), opened);
         });
     }
 
@@ -147,9 +147,25 @@ public abstract class MenuFixture extends CommandFixture {
     }
 
     protected final void checkRenamedSeries() {
+        Edt.run(() -> assertEquals(series.getRenamedGroup(), recentEntry().getText()));
+        checkEntries(series.getEntries(), series.getSelections());
+    }
+
+    protected final void showSharedFolder() {
+        Edt.run(() -> bar.showRecentBooks(List.of(series.sharedFolder())));
+    }
+
+    protected final void switchMenuLanguage(String language) {
+        Edt.run(() -> selectLanguage(language));
+    }
+
+    protected final void checkSharedFolder(String language) {
+        checkEntries(series.getContextEntries().get(language), series.getContextSelections());
+    }
+
+    private void checkEntries(List<String> labels, List<BookSelection> selections) {
         Edt.run(() -> {
             JMenu group = assertInstanceOf(JMenu.class, recentEntry());
-            assertEquals(series.getRenamedGroup(), group.getText());
             List<String> entries = new ArrayList<>();
             for (int index = 0; index < group.getItemCount(); index++) {
                 JMenuItem item = group.getItem(index);
@@ -160,8 +176,8 @@ public abstract class MenuFixture extends CommandFixture {
                     item.doClick(0);
                 }
             }
-            assertEquals(series.getEntries(), entries);
-            assertEquals(series.getTargets(), opened);
+            assertEquals(labels, entries);
+            assertEquals(selections, opened);
         });
     }
 

@@ -19,17 +19,21 @@ import static org.dustyroom.be.utils.Constants.*;
 @UtilityClass
 public class FileUtils {
 
-    public static final Predicate<File> isImage = file -> file != null && isSupportedImage(file.getName())
-            && !Files.isSymbolicLink(file.toPath()) && file.isFile();
-    public final static Predicate<File> containsImages =
-            directory -> {
-                File[] children = directory == null ? null : directory.listFiles();
-                return children != null && Arrays.stream(children)
-                        .anyMatch(isImage);
-            };
-    public final static Predicate<File> isZipFile =
-            f -> f != null && f.isFile() && isSupportedArchive(f.getName());
-    public static final Predicate<File> isPdf = f -> f != null && f.isFile() && isSupportedPdf(f.getName());
+    public static final Predicate<File> isImage = file -> file != null &&
+            isSupportedImage(file.getName()) &&
+            !Files.isSymbolicLink(file.toPath()) &&
+            file.isFile();
+    public static final Predicate<File> containsImages = directory -> {
+        File[] children = directory == null ? null : directory.listFiles();
+        return children != null && Arrays.stream(children)
+                .anyMatch(isImage);
+    };
+    public static final Predicate<File> isZipFile = file -> file != null &&
+            file.isFile() &&
+            isSupportedArchive(file.getName());
+    public static final Predicate<File> isPdf = file -> file != null &&
+            file.isFile() &&
+            isSupportedPdf(file.getName());
 
     public static boolean isSupportedPdf(String path) {
         return bookFormat(path) == BookFormat.PDF;
@@ -43,7 +47,9 @@ public class FileUtils {
         return !entry.isDirectory() && isSupportedImage(entry.getName());
     }
 
-    /** Reading and validation use the same page order, independent of the ZIP central directory. */
+    /**
+     * Reading and validation use the same page order, independent of the ZIP central directory.
+     */
     public static Stream<? extends ZipEntry> sortedImages(ZipFile archive) {
         return archive.stream()
                 .filter(FileUtils::isImageEntry)
@@ -54,7 +60,9 @@ public class FileUtils {
         return bookFormat(path) == BookFormat.ARCHIVE;
     }
 
-    /** Use the file name on disk, or the entire ZIP entry name to exclude metadata directories. */
+    /**
+     * Use the file name on disk, or the entire ZIP entry name to exclude metadata directories.
+     */
     public static BookFormat bookFormat(String name) {
         if (!isBookEntry(name)) {
             return BookFormat.UNKNOWN;
@@ -95,7 +103,9 @@ public class FileUtils {
         return file == null ? List.of() : getSortedFiles(file.getParentFile(), predicate);
     }
 
-    /** Prefer the exact entry. Only the filesystem can confirm a different spelling of the same name. */
+    /**
+     * Prefer the exact entry. Only the filesystem can confirm a different spelling of the same name.
+     */
     public static int indexOfFile(List<File> entries, File selected) {
         int exact = entries.indexOf(selected);
         if (exact >= 0 || Files.isSymbolicLink(selected.toPath())) {

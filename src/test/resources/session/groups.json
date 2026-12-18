@@ -1,6 +1,58 @@
 [
   {
-    "name": "An explicitly opened folder keeps its volumes separate from direct files and other folders",
+    "name": "Direct PDFs in Development share a card while the java subfolder keeps its own",
+    "grouped": true,
+    "history": ["Development/1.pdf", "Development/2.pdf", "Development/java/3.pdf"],
+    "expected": [["Development/1.pdf", "Development/2.pdf"], ["Development/java/3.pdf"]]
+  },
+  {
+    "name": "Disabling grouping gives each of the three PDFs its own card",
+    "grouped": false,
+    "history": ["Development/1.pdf", "Development/2.pdf", "Development/java/3.pdf"],
+    "expected": [["Development/1.pdf"], ["Development/2.pdf"], ["Development/java/3.pdf"]]
+  },
+  {
+    "name": "Loose images, PDF, ZIP and CBZ share a card only in the same folder",
+    "grouped": true,
+    "history": [
+      "Books/Series", "Books/Other/1.pdf", "Books/Series/1.PDF", "Backup/Series/1.PDF",
+      "Books/Series/2.zip", "Books/Series/3.CBZ"
+    ],
+    "imagePages": {"Books/Series": "Books/Series/cover.jpg"},
+    "expected": [
+      ["Books/Series", "Books/Series/1.PDF", "Books/Series/2.zip", "Books/Series/3.CBZ"],
+      ["Books/Other/1.pdf"], ["Backup/Series/1.PDF"]
+    ]
+  },
+  {
+    "name": "A folder named images.pdf groups its own images and documents separately from its parent",
+    "grouped": true,
+    "history": ["Books/images.pdf", "Books/1.pdf", "Books/images.pdf/2.pdf"],
+    "imagePages": {"Books/images.pdf": "Books/images.pdf/01.png"},
+    "expected": [["Books/images.pdf", "Books/images.pdf/2.pdf"], ["Books/1.pdf"]]
+  },
+  {
+    "name": "A direct file, an explicitly selected folder and a shelf chapter share their common root",
+    "grouped": true,
+    "history": ["Books/A/vol1/01.pdf", "Books/A/02.pdf", "Books/A/vol2/01.pdf", "Books/A/vol1/03.pdf"],
+    "roots": {"Books/A/vol1/01.pdf": "Books/A"},
+    "owners": {
+      "Books/A/vol2/01.pdf": {"workId": "A", "workRoot": "Books/A", "title": "Renamed", "chapter": "vol2/01.pdf"}
+    },
+    "expected": [["Books/A/vol1/01.pdf", "Books/A/02.pdf", "Books/A/vol2/01.pdf"], ["Books/A/vol1/03.pdf"]]
+  },
+  {
+    "name": "Single documents imported as separate works share their parent with direct files",
+    "grouped": true,
+    "history": ["Books/1.pdf", "Books/2.pdf", "Books/3.pdf", "Other/1.pdf"],
+    "owners": {
+      "Books/1.pdf": {"workId": "A", "workRoot": "Books/1.pdf", "title": "First", "chapter": "1.pdf"},
+      "Books/2.pdf": {"workId": "B", "workRoot": "Books/2.pdf", "title": "Second", "chapter": "2.pdf"}
+    },
+    "expected": [["Books/1.pdf", "Books/2.pdf", "Books/3.pdf"], ["Other/1.pdf"]]
+  },
+  {
+    "name": "A selected root keeps its volumes separate from files opened directly in a subfolder",
     "grouped": true,
     "history": ["A/vol1/01.zip", "A/vol1/02.cbz", "A/vol2/03.zip", "B/vol1/01.zip", "A/vol1/04.zip"],
     "owners": {
@@ -12,6 +64,12 @@
     },
     "roots": {"A/vol1/01.zip": "A", "A/vol2/03.zip": "A", "B/vol1/01.zip": "B"},
     "expected": [["A/vol1/01.zip", "A/vol2/03.zip"], ["A/vol1/02.cbz", "A/vol1/04.zip"], ["B/vol1/01.zip"]]
+  },
+  {
+    "name": "Folder keys retain the saved case when a profile moves to a different filesystem",
+    "grouped": true,
+    "history": ["Books/A/1.pdf", "Books/a/2.pdf", "Books/A/3.cbz"],
+    "expected": [["Books/A/1.pdf", "Books/A/3.cbz"], ["Books/a/2.pdf"]]
   },
   {
     "name": "An invalid archive path does not hide other recent books",
@@ -28,24 +86,25 @@
       "shelf/G/page.pdf", "shelf/A/Том 3/01.pdf", "shelf/A/Том 4/pages"
     ],
     "owners": {
-      "shelf/A/Том 2/01.zip": {"workId": "A", "title": "Renamed", "chapter": "Том 2/01.zip"},
-      "shelf/A/Том 1/01.zip": {"workId": "A", "title": "Renamed", "chapter": "Том 1/01.zip"},
-      "shelf/A/Том 1/02.zip": {"workId": "A", "title": "Renamed", "chapter": "Том 1/02.zip"},
-      "shelf/A/Том 3/01.pdf": {"workId": "A", "title": "Renamed", "chapter": "Том 3/01.pdf"},
-      "shelf/A/Том 4/pages": {"workId": "A", "title": "Renamed", "chapter": "Том 4/pages"},
-      "shelf/B/Том 1/01.zip": {"workId": "B", "title": "Renamed", "chapter": "Том 1/01.zip"}
+      "shelf/A/Том 2/01.zip": {"workId": "A", "workRoot": "shelf/A", "title": "Renamed", "chapter": "Том 2/01.zip"},
+      "shelf/A/Том 1/01.zip": {"workId": "A", "workRoot": "shelf/A", "title": "Renamed", "chapter": "Том 1/01.zip"},
+      "shelf/A/Том 1/02.zip": {"workId": "A", "workRoot": "shelf/A", "title": "Renamed", "chapter": "Том 1/02.zip"},
+      "shelf/A/Том 3/01.pdf": {"workId": "A", "workRoot": "shelf/A", "title": "Renamed", "chapter": "Том 3/01.pdf"},
+      "shelf/A/Том 4/pages": {"workId": "A", "workRoot": "shelf/A", "title": "Renamed", "chapter": "Том 4/pages"},
+      "shelf/B/Том 1/01.zip": {"workId": "B", "workRoot": "shelf/B", "title": "Renamed", "chapter": "Том 1/01.zip"}
     },
+    "imagePages": {"shelf/A/Том 4/pages": "shelf/A/Том 4/pages/1.gif"},
     "expected": [
       ["shelf/A/Том 2/01.zip", "shelf/A/Том 1/01.zip", "shelf/A/Том 3/01.pdf", "shelf/A/Том 4/pages"],
       ["shelf/B/Том 1/01.zip"], ["shelf/C/page.pdf"], ["shelf/D/page.pdf"], ["shelf/E/page.pdf"], ["shelf/F/page.pdf"]
     ]
   },
   {
-    "name": "A shared folder does not absorb a library work and unregistered volumes keep their own cards",
+    "name": "A work rooted above the direct files keeps its own card",
     "grouped": true,
     "history": ["A/Том 1/01.zip", "A/Том 1/02.zip", "A/Том 1/03.cbz", "A/Том 2/04.zip"],
     "owners": {
-      "A/Том 1/01.zip": {"workId": "A", "title": "Series", "chapter": "Том 1/01.zip"}
+      "A/Том 1/01.zip": {"workId": "A", "workRoot": "A", "title": "Series", "chapter": "Том 1/01.zip"}
     },
     "expected": [["A/Том 1/01.zip"], ["A/Том 1/02.zip", "A/Том 1/03.cbz"], ["A/Том 2/04.zip"]]
   },
@@ -54,8 +113,8 @@
     "grouped": false,
     "history": ["A/Том 2/01.zip", "A/Том 1/01.zip"],
     "owners": {
-      "A/Том 2/01.zip": {"workId": "A", "title": "Series", "chapter": "Том 2/01.zip"},
-      "A/Том 1/01.zip": {"workId": "A", "title": "Series", "chapter": "Том 1/01.zip"}
+      "A/Том 2/01.zip": {"workId": "A", "workRoot": "A", "title": "Series", "chapter": "Том 2/01.zip"},
+      "A/Том 1/01.zip": {"workId": "A", "workRoot": "A", "title": "Series", "chapter": "Том 1/01.zip"}
     },
     "expected": [["A/Том 2/01.zip"], ["A/Том 1/01.zip"]]
   },
@@ -63,6 +122,7 @@
     "name": "Grouping many archives leaves room for another series and an image folder with the same parent",
     "grouped": true,
     "history": ["A/1.zip", "A/2.zip", "A/3.zip", "A/4.zip", "A/5.zip", "A/6.zip", "A/7.zip", "B/1.zip", "A/images"],
+    "imagePages": {"A/images": "A/images/01.jpg"},
     "expected": [
       ["A/1.zip", "A/2.zip", "A/3.zip", "A/4.zip", "A/5.zip", "A/6.zip", "A/7.zip"],
       ["B/1.zip"],

@@ -127,19 +127,33 @@ Default bindings:
 
 ## Recently read
 
-Home and **File → Open Recent** show up to six books or groups. Reopening a card restores
-its page, direction, spread mode and navigation limits. If you open a chapter directly
-and also read it from Library, the two cards have independent positions. The shelf card
-is marked **Library** when both appear. When a direct archive and a folder opening
-share a chapter, **File** identifies the direct archive group. Choosing a chapter checks
-that it still belongs to the saved book. To start a replacement book at the same path,
-use **Open**.
+Home and **File → Open Recent** show up to six cards. **Group by folder** is on by
+default. Reader groups up to 1,000 recent positions by the full path of the folder.
+Turn grouping off to see the six most recent individual entries. Reader remembers this setting.
 
-**Group archives by folder** is enabled by default. Library chapters group by work.
-Direct archives group by parent folder. When you explicitly open a directory, its volumes
-group by the selected directory. Choose **Chapters** to open or remove just one entry.
-Reader groups up to 1,000 recent positions. Turn grouping off to see the six most
-recent individual entries. Reader remembers this preference.
+| How you opened the book | Folder used for grouping |
+| --- | --- |
+| A PDF, ZIP, CBZ or image file | The folder containing the file |
+| A folder | The folder you selected, including volumes in its subfolders |
+| A series from Library | The series folder |
+| A standalone document from Library | The folder containing the document |
+
+Two PDFs in the root of an imported folder remain separate titles on the shelf. Once you
+read them, they share a card in Recent. A card shows the last entry's cover and progress.
+Click it to resume that entry, or use **Chapters** to open or remove a specific position.
+The **Open Recent** submenu lists up to 20 positions per card.
+
+If a group combines opening methods, **File**, **Folder** and **Library** identify the
+entries. Each keeps its own page, direction, spread mode and volume navigation limits.
+Reader checks that the selected entry still belongs to the saved book. To start a
+replacement book at the same path, use **Open**.
+
+Two library books can have a chapter with the same name, for example when one book
+replaces another at the same path. In a shared card, **Chapters** and **Open Recent**
+show each book's title beside the chapter name. If both titles match, a short part of
+the book ID distinguishes them, for example `Series [a47f2803] — 01.pdf`. With grouping
+off, the ID appears in the card title when both entries would look the same.
+The extra text disappears when the remaining entries are distinct.
 
 The trash button removes the entries on that card from Home and Open Recent.
 

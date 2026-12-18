@@ -2,6 +2,7 @@ package org.dustyroom.ui.support.library;
 
 import lombok.Getter;
 import org.dustyroom.be.models.library.ChapterOwner;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
@@ -9,6 +10,7 @@ import org.dustyroom.be.models.view.RecentBook;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.dustyroom.support.TestResources.json;
 
@@ -31,17 +33,30 @@ public final class RecentSeries {
     private String originalGroup;
     private String renamedGroup;
     private List<String> entries;
-    private List<ReadingTarget> targets;
+    private List<BookSelection> selections;
+    private List<BookState> contexts;
+    private Map<ReadingTarget, ChapterOwner> contextOwners;
+    private Map<String, List<String>> contextEntries;
+    private List<BookSelection> contextSelections;
+
+    public static Set<String> languages() {
+        return load().getContextEntries().keySet();
+    }
 
     public static RecentSeries load() {
         return json("/ui/recent-series.json", RecentSeries.class);
+    }
+
+    public RecentBook sharedFolder() {
+        return new RecentBook(contexts, contextOwners, true, true, null);
     }
 
     public RecentBook original() {
         Map<ReadingTarget, ChapterOwner> initial = new HashMap<>();
         for (BookState state : chapters) {
             ChapterOwner owner = owners.get(state.getTarget().getSourceId());
-            initial.put(state.getTarget(), new ChapterOwner(owner.getWorkId(), null, previousTitle, owner.getChapter()));
+            initial.put(state.getTarget(), new ChapterOwner(owner.getWorkId(), null, previousTitle,
+                    owner.getChapter(), owner.getWorkRoot()));
         }
         return new RecentBook(chapters, initial, false, true, null);
     }

@@ -30,24 +30,53 @@ class RecentBookLoaderTest extends RecentFixture {
     }
 
     @Test
-    void fileAndFolderGroupsRemainDistinctEvenWhenTheirLatestVolumesDiffer() throws IOException {
+    void aSharedCardShowsTheLastVolumeReadThroughTheFolder() throws IOException {
         readArchivesAsFilesAndAsFolder();
 
         List<RecentBook> cards = loader.load(true);
 
-        expectDistinctGroups(cards);
+        expectGroupedVolumes(cards);
+    }
+
+    @Test
+    void aSharedCardIdentifiesSameNamedFilesByVolumeAndOpeningMethod() throws IOException {
+        readSeriesFromShelfAndFolder();
+
+        List<RecentBook> cards = loader.load(true);
+
+        expectNestedVolumes(cards);
+    }
+
+    @Test
+    void sameNamedChaptersAtAReusedPathIdentifyTheirOwnLibraryBooks() throws IOException {
+        readReplacementAtSamePath();
+
+        List<RecentBook> cards = loader.load(true);
+        expectBothLibraryBooks(cards);
+
+        hideOriginalChapter(cards);
+        expectOnlyReplacementInRecent(loader.load(true));
+    }
+
+    @Test
+    void eachOpeningOfOneArchiveResumesItsOwnPositionFromTheSameCard() throws IOException {
+        readArchiveInAllContexts();
+
+        List<RecentBook> cards = loader.load(true);
+
+        expectSeparatePositions(cards);
     }
 
     @ParameterizedTest(name = "Direct and shelf progress for {0}")
     @CsvFileSource(resources = "/session/recent-replacements.csv")
-    void aDirectFileAndTheMatchingChapterKeepSeparateProgressAndCovers(String name, boolean grouped, boolean nested)
-            throws IOException {
+    void aDirectFileAndTheMatchingChapterKeepSeparateProgressAndCovers(
+            String name, boolean grouped, boolean nested, boolean together) throws IOException {
         prepareArchive(nested);
         replaceCoverAndOpenDirectly();
 
         List<RecentBook> cards = loader.load(grouped);
 
-        expectIndependentCards(cards, loader::cover);
+        expectFileAndChapter(cards, loader::cover, together);
     }
 
     @ParameterizedTest(name = "Folder replacing archive for {0}")

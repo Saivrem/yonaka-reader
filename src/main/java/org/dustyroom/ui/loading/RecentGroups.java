@@ -1,22 +1,26 @@
 package org.dustyroom.ui.loading;
 
 import lombok.experimental.UtilityClass;
+import org.apache.commons.lang3.StringUtils;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.RecentHistory;
-import org.dustyroom.be.utils.FileUtils;
+import org.dustyroom.be.models.view.RecentBook;
 
-import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableSet;
+import java.util.TreeSet;
 
-/** Groups the visible history without merging shelf chapters with direct opens of the same file. */
+/** Limit the number of folders while keeping every position in each visible folder. */
 @UtilityClass
 class RecentGroups {
     static final int MAX_CARDS = 6;
+    private static final int SHORT_ID_LENGTH = 8;
 
     static List<List<BookState>> select(RecentHistory history, boolean grouped) {
         if (!grouped) {
@@ -28,8 +32,7 @@ class RecentGroups {
 
         Map<String, List<BookState>> groups = new LinkedHashMap<>();
         for (BookState book : history.getBooks()) {
-            ReadingTarget target = book.getTarget();
-            String key = groupKey(target, history.getOwners().get(target));
+            String key = RecentBook.folderOf(book, history.getOwners().get(book.getTarget()));
             if (groups.size() < MAX_CARDS || groups.containsKey(key)) {
                 groups.computeIfAbsent(key, _ -> new ArrayList<>()).add(book);
             }
@@ -40,18 +43,59 @@ class RecentGroups {
                 .toList();
     }
 
-    private static String groupKey(ReadingTarget target, ChapterOwner owner) {
-        if (target.getChapterId() != null) {
-            return owner == null ? "chapter:" + target.getChapterId() : "work:" + owner.getWorkId();
+    /** Compare chapter names within a card, or across the visible individual entries when grouping is off. */
+    static Map<ReadingTarget, ChapterOwner> labels(RecentHistory history, List<List<BookState>> groups, boolean grouped) {
+        Map<ReadingTarget, ChapterOwner> labels = new HashMap<>(history.getOwners());
+        List<List<BookState>> scopes = grouped ? groups : List.of(history.getBooks());
+        for (List<BookState> scope : scopes) {
+            Map<String, List<ReadingTarget>> chapters = new HashMap<>();
+            for (BookState book : scope) {
+                ReadingTarget target = book.getTarget();
+                ChapterOwner owner = labels.get(target);
+                if (owner != null && owner.getWorkId() != null) {
+                    chapters.computeIfAbsent(owner.getChapter(), _ -> new ArrayList<>()).add(target);
+                }
+            }
+            for (List<ReadingTarget> matches : chapters.values()) {
+                if (matches.size() > 1) {
+                    distinguishWorks(matches, labels, grouped);
+                }
+            }
         }
-        if (target.getOpeningRoot() != null) {
-            return "root:" + target.getOpeningRoot();
+        return labels;
+    }
+
+    private static void distinguishWorks(List<ReadingTarget> matches, Map<ReadingTarget, ChapterOwner> labels,
+                                         boolean grouped) {
+        Map<String, NavigableSet<String>> works = new HashMap<>();
+        for (ReadingTarget target : matches) {
+            ChapterOwner owner = labels.get(target);
+            works.computeIfAbsent(owner.getTitle(), _ -> new TreeSet<>()).add(owner.getWorkId());
         }
 
-        File file = new File(target.getSourceId());
-        if (FileUtils.isSupportedArchive(file.getName()) && file.getParent() != null) {
-            return "folder:" + file.getParent();
+        for (ReadingTarget target : matches) {
+            ChapterOwner owner = labels.get(target);
+            String title = owner.getTitle();
+            NavigableSet<String> ids = works.get(title);
+            if (ids.size() > 1) {
+                title += " [" + shortId(owner.getWorkId(), ids) + "]";
+            } else if (works.size() == 1) {
+                continue;
+            }
+
+            if (grouped) {
+                String name = owner.getTitle().equals(owner.getChapter()) ? title : title + " — " + owner.getChapter();
+                labels.put(target, owner.withChapter(name));
+            } else {
+                labels.put(target, owner.withTitle(title));
+            }
         }
-        return "book:" + target.getSourceId();
+    }
+
+    private static String shortId(String id, NavigableSet<String> ids) {
+        // Only the two sorted neighbours can share the longest prefix with this ID.
+        int previous = StringUtils.indexOfDifference(id, ids.lower(id));
+        int next = StringUtils.indexOfDifference(id, ids.higher(id));
+        return StringUtils.left(id, Math.max(SHORT_ID_LENGTH, Math.max(previous, next) + 1));
     }
 }

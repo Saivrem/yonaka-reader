@@ -1,7 +1,7 @@
 {
   "missing": "moved",
   "broken": "broken.zip",
-  "progress": "Page 2 / 10",
+  "progress": "Page 1 / 3",
   "title": "Renamed",
   "shelfLabel": "Renamed (Library)",
   "directLabel": "01.zip",
@@ -11,13 +11,17 @@
   "book": "Series",
   "files": ["01.zip", "02.cbz", "03.zip", "04.zip", "05.zip", "06.zip", "07.cbz"],
   "latest": ["07.cbz", "06.zip", "05.zip", "04.zip", "03.zip", "02.cbz"],
-  "groupedLabels": [
-    ["Series", "01.zip", "Series (7 chapters)"],
-    ["Series (File)", "07.cbz", "Series (File) (7 chapters)"]
-  ],
+  "groupedLabels": ["Series", "01.zip (Folder)", "Series (14 chapters)"],
+  "sharedLabels": ["Том 2", "01.zip (File)", "Том 2 (2 chapters)"],
+  "contextLabels": ["Том 2", "01.zip (Folder)", "Том 2 (3 chapters)"],
+  "contexts": ["01.zip (Folder)", "01.zip (File)", "01.zip (Library)"],
+  "nestedContexts": ["Том 2/01.zip (Folder)", "Том 1/01.zip (Folder)", "Том 2/01.zip (Library)"],
+  "replacementTitle": "Replacement",
+  "reusedPathLabels": ["Replacement — 01.zip", "Renamed — 01.zip"],
   "sources": ["Том 1/01.zip", "Том 2/01.zip"],
   "read": "Том 2/01.zip",
-  "pages": ["first.png", "second.png"],
-  "chapter": {"pageId": "second.png", "pageNumber": 2, "pageCount": 2, "readingMode": "MANGA"},
-  "position": {"pageId":"page", "pageNumber":2, "pageCount":10, "readingMode":"MANGA"}
+  "pages": ["first.png", "second.png", "third.png"],
+  "chapter": {"pageId": "second.png", "pageNumber": 2, "pageCount": 3, "readingMode": "MANGA"},
+  "position": {"pageId": "first.png", "pageNumber": 1, "pageCount": 3, "readingMode": "COMICS"},
+  "folder": {"pageId": "third.png", "pageNumber": 3, "pageCount": 3, "readingMode": "MANGA"}
 }

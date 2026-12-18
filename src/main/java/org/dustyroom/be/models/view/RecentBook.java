@@ -2,14 +2,16 @@ package org.dustyroom.be.models.view;
 
 import lombok.Value;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
-import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.BookSelection;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.utils.FileUtils;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -19,6 +21,7 @@ public class RecentBook {
     List<BookState> chapters;
     Map<ReadingTarget, ChapterOwner> owners;
     boolean sharedPath;
+    boolean mixedOpenings;
     boolean available;
     BufferedImage cover;
 
@@ -27,8 +30,33 @@ public class RecentBook {
         this.chapters = List.copyOf(chapters);
         this.owners = Map.copyOf(owners);
         this.sharedPath = sharedPath;
+        String context = contextKey(getState().getTarget());
+        this.mixedOpenings = this.chapters
+                .stream()
+                .anyMatch(chapter -> !context.equals(contextKey(chapter.getTarget())));
         this.available = available;
         this.cover = cover;
+    }
+
+    /** Group by the saved folder spelling, even on a case-insensitive filesystem or an offline drive. */
+    public static String folderOf(BookState state, ChapterOwner owner) {
+        ReadingTarget target = state.getTarget();
+        if (target.getOpeningRoot() != null) {
+            return target.getOpeningRoot();
+        }
+        String source = target.getSourceId();
+        if (owner != null && owner.getWorkRoot() != null && !source.equals(owner.getWorkRoot())) {
+            return owner.getWorkRoot();
+        }
+
+        // Loose pages use the folder itself as their source. Standalone documents use the file.
+        if (state.getPageId() != null && source.equals(new File(state.getPageId()).getParent())) {
+            return source;
+        }
+        return LibraryPaths.localPath(source)
+                           .map(Path::getParent)
+                           .map(Path::toString)
+                           .orElse(source);
     }
 
     public BookState getState() {
@@ -50,18 +78,28 @@ public class RecentBook {
 
     public String getTitle() {
         ReadingTarget target = getState().getTarget();
+        ChapterOwner owner = owners.get(target);
+        if (chapters.size() > 1 && (mixedOpenings || !singleWork(owner))) {
+            return displayName(new File(folderOf(getState(), owner)));
+        }
         String title = baseTitle(target);
         if (sharedPath) {
-            String context = target.getChapterId() == null ? "ui.file" : "ui.library";
-            title += " (" + I18n.text(context) + ")";
+            title += " (" + I18n.text(contextKey(target)) + ")";
         }
         return title;
+    }
+
+    private boolean singleWork(ChapterOwner owner) {
+        return owner != null && owner.getWorkId() != null && owners.values()
+                .stream()
+                .allMatch(other -> owner.getWorkId().equals(other.getWorkId()));
     }
 
     public String getDetail() {
         ReadingTarget target = getState().getTarget();
         File source = new File(target.getSourceId());
-        if (target.getChapterId() != null || target.getOpeningRoot() != null || FileUtils.isSupportedArchive(source.getName())) {
+        if (chapters.size() > 1 || target.getChapterId() != null || target.getOpeningRoot() != null
+                || FileUtils.isSupportedArchive(source.getName())) {
             return chapterTitle(getState());
         }
         File parent = source.getParentFile();
@@ -93,13 +131,40 @@ public class RecentBook {
         if (target.getOpeningRoot() != null) {
             file = new File(target.getOpeningRoot());
         }
+        return displayName(file);
+    }
+
+    private static String displayName(File file) {
         String name = file.getName();
         return name.isBlank() ? file.getPath() : name;
     }
 
     public String chapterTitle(BookState chapter) {
-        ChapterOwner owner = owners.get(chapter.getTarget());
-        return owner == null ? new File(chapter.getTarget().getSourceId()).getName() : owner.getChapter();
+        ReadingTarget target = chapter.getTarget();
+        ChapterOwner owner = owners.get(target);
+        File source = new File(target.getSourceId());
+        String name = owner == null ? displayName(source) : owner.getChapter();
+        if (target.getOpeningRoot() != null) {
+            File parent = source.getParentFile();
+            if (parent != null && target.getOpeningRoot().equals(parent.getParent())) {
+                name = parent.getName() + "/" + name;
+            }
+        }
+        if (mixedOpenings) {
+            name += " (" + I18n.text(contextKey(target)) + ")";
+        }
+        return name;
+    }
+
+    private static String contextKey(ReadingTarget target) {
+        if (target.getChapterId() != null) {
+            return "ui.library";
+        }
+        return target.getOpeningRoot() == null ? "ui.file" : "recent.folder";
+    }
+
+    public static String chapterProgress(String title, BookState chapter) {
+        return title + " — " + chapter.getPageNumber() + "/" + chapter.getPageCount();
     }
 
     public List<BookState> menuChapters() {

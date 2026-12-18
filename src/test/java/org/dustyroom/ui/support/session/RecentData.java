@@ -5,6 +5,8 @@ import org.dustyroom.be.models.state.BookState;
 
 import java.util.List;
 
+import static org.dustyroom.support.TestResources.json;
+
 @Getter
 final class RecentData {
     private String missing;
@@ -20,9 +22,20 @@ final class RecentData {
     private List<String> sources;
     private List<String> files;
     private List<String> latest;
-    private List<List<String>> groupedLabels;
+    private List<String> groupedLabels;
+    private List<String> sharedLabels;
+    private List<String> contextLabels;
+    private List<String> contexts;
+    private List<String> nestedContexts;
+    private String replacementTitle;
+    private List<String> reusedPathLabels;
     private String read;
     private List<String> pages;
     private BookState chapter;
     private BookState position;
+    private BookState folder;
+
+    static RecentData load() {
+        return json("/session/recent.json", RecentData.class);
+    }
 }
