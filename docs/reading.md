@@ -135,8 +135,9 @@ share a chapter, **File** identifies the direct archive group. Choosing a chapte
 that it still belongs to the saved book. To start a replacement book at the same path,
 use **Open**.
 
-**Group archives by folder** is enabled by default. Library chapters group by work.
-Direct archives group by parent folder. When you explicitly open a directory, its volumes
+**Group by folder** is enabled by default. Library chapters group by work.
+When you open files directly, ZIP and CBZ archives group by parent folder and each PDF
+keeps its own card. When you explicitly open a directory, its volumes
 group by the selected directory. Choose **Chapters** to open or remove just one entry.
 Reader groups up to 1,000 recent positions. Turn grouping off to see the six most
 recent individual entries. Reader remembers this preference.

@@ -4,7 +4,7 @@
 
 ## V2 profiles
 
-Reader 0.28.0 uses a new database named `reader-v2.sqlite3`. The first launch starts
+Reader 0.28.0 introduced a new database named `reader-v2.sqlite3`. The first launch starts
 with default settings and an empty library, history and bookmark list. There is no
 automatic transfer. Older versions still use their original `reader.sqlite3`, `profile.path`
 and switch journal. V2 uses separate files for profile selection and interrupted moves,
@@ -156,7 +156,7 @@ Custom translation files live in the active data folder under `translations/`. W
 For portable storage, override the directory before `-jar`:
 
 ```bash
-java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.28.0.jar
+java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.28.1.jar
 ```
 
 ### Reset and compatibility

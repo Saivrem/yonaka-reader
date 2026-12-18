@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 
 import static org.dustyroom.support.TestResources.json;
@@ -37,6 +38,29 @@ public abstract class RecentFixture extends SwingFixture {
             panel = new RecentBooksPanel();
             panel.setHandlers(selection -> opened.add(selection.getTarget()), removed::add);
         });
+    }
+
+    protected void disableGrouping() {
+        Edt.run(() -> grouping().doClick(0));
+    }
+
+    protected void changeLanguage(String language) {
+        Edt.run(() -> selectLanguage(language));
+    }
+
+    protected void expectGroupingOff(String label) {
+        Edt.run(() -> {
+            JCheckBox grouping = grouping();
+            assertEquals(label, grouping.getText());
+            assertEquals(label, grouping.getAccessibleContext().getAccessibleName());
+            assertFalse(grouping.isSelected());
+        });
+    }
+
+    private JCheckBox grouping() {
+        return Components.find(panel, JCheckBox.class)
+                         .findFirst()
+                         .orElseThrow();
     }
 
     protected void showMissingBook() {

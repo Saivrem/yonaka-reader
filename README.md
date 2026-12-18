@@ -10,7 +10,7 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.28.0 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.28.1 include Java. Building from source requires JDK 25.
 
 **Upgrading from 0.27.1 or earlier?** This version starts with an empty [V2 profile](docs/storage.md).
 Your old library, settings, history and bookmarks remain available to the previous version.
@@ -91,8 +91,10 @@ or file with an ambiguous name has its own group.
 ## Pick up where you left off
 
 **Home** keeps your six most recent books or series.
-Click a card to resume the saved page, direction and spread mode. With grouping enabled,
-chapters of one library book share a card. The same file opened directly has its own reading position.
+Click a card to resume the saved page, direction and spread mode. With **Group by folder**
+enabled, ZIP and CBZ files opened directly from the same folder share a card. Each PDF
+opened directly keeps its own card. Library chapters group by book and keep their own
+reading positions.
 Removing a library card from Home preserves the chapter's progress on the shelf.
 Removing a direct entry clears its saved position and details. Both actions keep bookmarks and files.
 
