@@ -47,10 +47,11 @@ public class ReaderSql {
     public static final String HIDE_CHAPTER = "DELETE FROM recent WHERE position_id=(SELECT id FROM reading_positions WHERE chapter_id=?)";
     public static final String SELECT_RECENTS = """
             SELECT p.*,coalesce(c.source_path,f.source_path) AS source_id,NULLIF(f.root,'') AS opening_root,
-                   c.work_id,f.marker_id,c.title AS chapter,coalesce(w.title,d.title) AS title
+                   c.work_id,b.root AS work_root,f.marker_id,c.title AS chapter,coalesce(w.title,d.title) AS title
             FROM reading_positions p JOIN recent r ON r.position_id=p.id
             LEFT JOIN file_openings f ON f.id=p.opening_id
             LEFT JOIN library_chapters c ON c.id=p.chapter_id
+            LEFT JOIN library_works b ON b.id=c.work_id
             LEFT JOIN metadata w ON w.work_id=c.work_id
             LEFT JOIN metadata d ON d.opening_id=p.opening_id
             ORDER BY p.updated_at DESC,p.id DESC LIMIT ?

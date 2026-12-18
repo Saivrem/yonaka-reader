@@ -30,12 +30,21 @@ class RecentBookLoaderTest extends RecentFixture {
     }
 
     @Test
-    void fileAndFolderGroupsRemainDistinctEvenWhenTheirLatestVolumesDiffer() throws IOException {
+    void aSharedCardShowsTheLastVolumeReadThroughTheFolder() throws IOException {
         readArchivesAsFilesAndAsFolder();
 
         List<RecentBook> cards = loader.load(true);
 
-        expectDistinctGroups(cards);
+        expectGroupedVolumes(cards);
+    }
+
+    @Test
+    void eachOpeningOfOneArchiveResumesItsOwnPositionFromTheSameCard() throws IOException {
+        readArchiveInAllContexts();
+
+        List<RecentBook> cards = loader.load(true);
+
+        expectSeparatePositions(cards);
     }
 
     @ParameterizedTest(name = "Direct and shelf progress for {0}")
@@ -47,7 +56,7 @@ class RecentBookLoaderTest extends RecentFixture {
 
         List<RecentBook> cards = loader.load(grouped);
 
-        expectIndependentCards(cards, loader::cover);
+        expectFileAndChapter(cards, loader::cover, grouped && !nested);
     }
 
     @ParameterizedTest(name = "Folder replacing archive for {0}")

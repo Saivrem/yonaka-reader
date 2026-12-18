@@ -9,4 +9,5 @@ public class ChapterOwner {
     String markerId;
     String title;
     String chapter;
+    String workRoot;
 }

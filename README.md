@@ -10,7 +10,7 @@ the book, Yonaka picks up where you left off.
 
 ## Install
 
-The native packages for Yonaka Reader 0.28.1 include Java. Building from source requires JDK 25.
+The native packages for Yonaka Reader 0.29.0 include Java. Building from source requires JDK 25.
 
 **Upgrading from 0.27.1 or earlier?** This version starts with an empty [V2 profile](docs/storage.md).
 Your old library, settings, history and bookmarks remain available to the previous version.
@@ -90,13 +90,16 @@ or file with an ambiguous name has its own group.
 
 ## Pick up where you left off
 
-**Home** keeps your six most recent books or series.
-Click a card to resume the saved page, direction and spread mode. With **Group by folder**
-enabled, ZIP and CBZ files opened directly from the same folder share a card. Each PDF
-opened directly keeps its own card. Library chapters group by book and keep their own
-reading positions.
-Removing a library card from Home preserves the chapter's progress on the shelf.
-Removing a direct entry clears its saved position and details. Both actions keep bookmarks and files.
+**Home** and **File → Open Recent** show up to six cards. With **Group by folder**
+enabled, books from the same folder share a card across formats and opening methods.
+For example, two PDFs in `Development` share a card. A PDF in `Development/java` has its own.
+
+Click the card to continue the last entry, or choose **Chapters** to resume or remove
+one entry. **File**, **Folder** and **Library** each keep their own page, direction and
+spread mode. The card's trash button removes the whole group from Recent.
+Removing a library entry preserves its progress on the shelf. Removing a direct entry
+clears its saved position and details. Both actions keep bookmarks and files.
+[How Recent groups books](docs/reading.md#recently-read).
 
 Use **File → Library**, the Library toolbar button or **Cmd/Ctrl+Shift+L** to keep a series on your shelf. Choose **Add folder…** and confirm a directory to import books in the background.
 For `Manga/Title/Volume 1/04.zip` and `Manga/Title/Volume 2/05.zip`, add **Manga**.

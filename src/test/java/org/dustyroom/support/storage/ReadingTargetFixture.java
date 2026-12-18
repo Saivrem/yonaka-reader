@@ -167,9 +167,9 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
 
         String filename = file.getFileName().toString();
         Map<String, ChapterOwner> owners = Map.of(
-                "shelf", new ChapterOwner(workId, null, title, data.getSelection().getSources().getFirst().getTitle()),
-                "file", new ChapterOwner(null, BookMarker.read(file), filename, filename),
-                "folder", new ChapterOwner(null, BookMarker.read(root), root.getFileName().toString(), filename));
+                "shelf", new ChapterOwner(workId, null, title, data.getSelection().getSources().getFirst().getTitle(), root.toString()),
+                "file", new ChapterOwner(null, BookMarker.read(file), filename, filename, null),
+                "folder", new ChapterOwner(null, BookMarker.read(root), root.getFileName().toString(), filename, null));
         Map<ReadingTarget, ChapterOwner> visible = new HashMap<>();
         for (String name : names) {
             visible.put(data.getPositions().get(name).getTarget(), owners.get(name));

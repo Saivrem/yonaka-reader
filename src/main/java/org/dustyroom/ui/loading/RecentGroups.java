@@ -1,19 +1,16 @@
 package org.dustyroom.ui.loading;
 
 import lombok.experimental.UtilityClass;
-import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
-import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.RecentHistory;
-import org.dustyroom.be.utils.FileUtils;
+import org.dustyroom.be.models.view.RecentBook;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Groups the visible history without merging shelf chapters with direct opens of the same file. */
+/** Limit the number of folders while keeping every position in each visible folder. */
 @UtilityClass
 class RecentGroups {
     static final int MAX_CARDS = 6;
@@ -28,8 +25,7 @@ class RecentGroups {
 
         Map<String, List<BookState>> groups = new LinkedHashMap<>();
         for (BookState book : history.getBooks()) {
-            ReadingTarget target = book.getTarget();
-            String key = groupKey(target, history.getOwners().get(target));
+            String key = RecentBook.folderOf(book, history.getOwners().get(book.getTarget()));
             if (groups.size() < MAX_CARDS || groups.containsKey(key)) {
                 groups.computeIfAbsent(key, _ -> new ArrayList<>()).add(book);
             }
@@ -38,20 +34,5 @@ class RecentGroups {
                 .stream()
                 .map(List::copyOf)
                 .toList();
-    }
-
-    private static String groupKey(ReadingTarget target, ChapterOwner owner) {
-        if (target.getChapterId() != null) {
-            return owner == null ? "chapter:" + target.getChapterId() : "work:" + owner.getWorkId();
-        }
-        if (target.getOpeningRoot() != null) {
-            return "root:" + target.getOpeningRoot();
-        }
-
-        File file = new File(target.getSourceId());
-        if (FileUtils.isSupportedArchive(file.getName()) && file.getParent() != null) {
-            return "folder:" + file.getParent();
-        }
-        return "book:" + target.getSourceId();
     }
 }

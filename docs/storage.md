@@ -55,7 +55,8 @@ Reset clears the folder list along with the library and keeps your documents and
 The library keeps works and chapters in `library_works` and `library_chapters`.
 Direct file and directory sessions use `file_openings`. Each `reading_positions` row belongs
 to a chapter or a direct opening. Membership in `recent` is independent of chapter progress.
-Removing a direct opening also removes its position, card and private metadata.
+Grouping entries on Home leaves their positions and metadata independent.
+Removing a direct opening also removes its position and private metadata.
 Removing a library entry from Recent keeps the book and its progress.
 Removing the book from the shelf deletes its metadata, chapters, chapter positions,
 shelf bookmarks and associated Recent entries together. Direct openings and their
@@ -121,8 +122,8 @@ contents alone. The marker is separate from the UUID of the cover thumbnail.
 
 Keep `thumbs/` beside `reader-v2.sqlite3` when copying the profile. Each book or direct opening
 owns one PNG named `thumbs/<uuid>.png`. The `metadata.thumbnail_id` column stores only the UUID.
-The shelf and Recent card for the same library work use the same image. Browsing these cards
-does not decode the original pages.
+Each Recent card displays the thumbnail of its latest entry. For a library chapter this is the
+same image as on the shelf. Browsing these cards does not decode the original pages.
 
 On import or direct opening, Reader looks for a supported image whose filename contains
 `cover` in any letter case. It checks the work root, the folder beside a document and the
@@ -156,7 +157,7 @@ Custom translation files live in the active data folder under `translations/`. W
 For portable storage, override the directory before `-jar`:
 
 ```bash
-java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.28.1.jar
+java -Dyonaka.dataDir=./reader-data -jar build/libs/yonaka-reader-0.29.0.jar
 ```
 
 ### Reset and compatibility

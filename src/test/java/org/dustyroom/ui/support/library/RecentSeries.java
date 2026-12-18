@@ -9,6 +9,7 @@ import org.dustyroom.be.models.view.RecentBook;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.dustyroom.support.TestResources.json;
 
@@ -32,16 +33,28 @@ public final class RecentSeries {
     private String renamedGroup;
     private List<String> entries;
     private List<ReadingTarget> targets;
+    private List<BookState> contexts;
+    private Map<String, List<String>> contextEntries;
+    private List<ReadingTarget> contextTargets;
+
+    public static Set<String> languages() {
+        return load().getContextEntries().keySet();
+    }
 
     public static RecentSeries load() {
         return json("/ui/recent-series.json", RecentSeries.class);
+    }
+
+    public RecentBook sharedFolder() {
+        return new RecentBook(contexts, Map.of(), true, true, null);
     }
 
     public RecentBook original() {
         Map<ReadingTarget, ChapterOwner> initial = new HashMap<>();
         for (BookState state : chapters) {
             ChapterOwner owner = owners.get(state.getTarget().getSourceId());
-            initial.put(state.getTarget(), new ChapterOwner(owner.getWorkId(), null, previousTitle, owner.getChapter()));
+            initial.put(state.getTarget(), new ChapterOwner(owner.getWorkId(), null, previousTitle,
+                    owner.getChapter(), owner.getWorkRoot()));
         }
         return new RecentBook(chapters, initial, false, true, null);
     }

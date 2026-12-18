@@ -25,6 +25,7 @@ public final class RecentGroupCase {
     private List<String> history;
     private Map<String, ChapterOwner> owners = Map.of();
     private Map<String, String> roots = Map.of();
+    private Map<String, String> imagePages = Map.of();
     private List<List<String>> expected;
 
     public static Stream<Named<RecentGroupCase>> cases() {
@@ -33,9 +34,9 @@ public final class RecentGroupCase {
     }
 
     public RecentHistory recent() {
-        Map<ReadingTarget, ChapterOwner> labels = owners.entrySet()
+        Map<ReadingTarget, ChapterOwner> labels = owners.keySet()
                 .stream()
-                .collect(Collectors.toMap(entry -> target(entry.getKey()), Map.Entry::getValue));
+                .collect(Collectors.toMap(this::target, this::owner));
         return new RecentHistory(chapterList(history), labels);
     }
 
@@ -51,16 +52,30 @@ public final class RecentGroupCase {
         BookState position = json("/session/recent.json", RecentData.class).getPosition();
         return chapters
                 .stream()
-                .map(this::target)
-                .map(target -> new BookState(target, position.getPageId(), position.getPageNumber(),
-                        position.getPageCount(), position.isTwoPageMode(), position.getReadingMode())
-                        .setShiftedPairing(position.isShiftedPairing()))
+                .map(path -> chapter(path, position))
                 .toList();
+    }
+
+    private BookState chapter(String path, BookState position) {
+        String image = imagePages.get(path);
+        String pageId = image == null ? position.getPageId() : absolute(image);
+        return new BookState(target(path), pageId, position.getPageNumber(), position.getPageCount(),
+                position.isTwoPageMode(), position.getReadingMode()).setShiftedPairing(position.isShiftedPairing());
     }
 
     private ReadingTarget target(String path) {
         ChapterOwner owner = owners.get(path);
         String chapterId = owner != null && owner.getWorkId() != null ? path : null;
-        return new ReadingTarget(new File(path).getPath(), chapterId, roots.get(path));
+        return new ReadingTarget(absolute(path), chapterId, absolute(roots.get(path)));
+    }
+
+    private ChapterOwner owner(String path) {
+        ChapterOwner owner = owners.get(path);
+        return new ChapterOwner(owner.getWorkId(), owner.getMarkerId(), owner.getTitle(), owner.getChapter(),
+                absolute(owner.getWorkRoot()));
+    }
+
+    private static String absolute(String path) {
+        return path == null ? null : new File(path).getAbsolutePath();
     }
 }

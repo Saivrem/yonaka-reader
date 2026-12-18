@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.dustyroom.be.models.state.ThemeMode.DARK;
 import static org.dustyroom.be.models.state.ThemeMode.LIGHT;
@@ -40,6 +42,16 @@ class MenuBarTest extends MenuFixture {
         renameRecentSeries();
 
         checkRenamedSeries();
+    }
+
+    @ParameterizedTest(name = "Open Recent positions in {0}")
+    @MethodSource("org.dustyroom.ui.support.library.RecentSeries#languages")
+    void changingLanguageKeepsEachOpeningOfTheSamePdfSelectable(String language) {
+        showSharedFolder();
+
+        switchMenuLanguage(language);
+
+        checkSharedFolder(language);
     }
 
     @Test

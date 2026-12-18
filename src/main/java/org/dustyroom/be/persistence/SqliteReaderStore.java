@@ -378,7 +378,7 @@ public final class SqliteReaderStore implements ReaderStore {
                     chapter = new File(path).getName();
                 }
                 owners.put(book.getTarget(), new ChapterOwner(rows.getString("work_id"), rows.getString("marker_id"),
-                        title == null ? chapter : title, chapter));
+                        title == null ? chapter : title, chapter, rows.getString("work_root")));
             }
             return new RecentHistory(books, owners);
         } catch (SQLException exception) {

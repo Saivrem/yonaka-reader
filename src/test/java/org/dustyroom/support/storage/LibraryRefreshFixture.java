@@ -110,7 +110,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     protected final void assertRecentSeriesWindow() {
         LibrarySource source = data.getSeries().getSources().getLast();
         String id = store().libraryWorks().getFirst().getId();
-        ChapterOwner owner = new ChapterOwner(id, null, data.getRenamedTitle(), source.getTitle());
+        ChapterOwner owner = new ChapterOwner(id, null, data.getRenamedTitle(), source.getTitle(), data.getSeries().getRoot());
         ReadingTarget library = shelfChapter(store(), source.getPath()).getTarget();
         assertEquals(Map.of(directTarget(), directOwner()), store().recentBooks(1).getOwners());
         assertEquals(Map.of(library, owner, directTarget(), directOwner()), store().recentBooks(2).getOwners());
@@ -122,7 +122,7 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
 
     private ChapterOwner directOwner() {
         String name = Path.of(data.getVisible()).getFileName().toString();
-        return new ChapterOwner(null, BookMarker.read(Path.of(directTarget().getSourceId())), name, name);
+        return new ChapterOwner(null, BookMarker.read(Path.of(directTarget().getSourceId())), name, name, null);
     }
 
     protected final void removeSeries() {

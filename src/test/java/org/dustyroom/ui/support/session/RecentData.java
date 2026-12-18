@@ -20,9 +20,13 @@ final class RecentData {
     private List<String> sources;
     private List<String> files;
     private List<String> latest;
-    private List<List<String>> groupedLabels;
+    private List<String> groupedLabels;
+    private List<String> sharedLabels;
+    private List<String> contextLabels;
+    private List<String> contexts;
     private String read;
     private List<String> pages;
     private BookState chapter;
     private BookState position;
+    private BookState folder;
 }

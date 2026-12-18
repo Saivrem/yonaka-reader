@@ -147,9 +147,25 @@ public abstract class MenuFixture extends CommandFixture {
     }
 
     protected final void checkRenamedSeries() {
+        Edt.run(() -> assertEquals(series.getRenamedGroup(), recentEntry().getText()));
+        checkEntries(series.getEntries(), series.getTargets());
+    }
+
+    protected final void showSharedFolder() {
+        Edt.run(() -> bar.showRecentBooks(List.of(series.sharedFolder())));
+    }
+
+    protected final void switchMenuLanguage(String language) {
+        Edt.run(() -> selectLanguage(language));
+    }
+
+    protected final void checkSharedFolder(String language) {
+        checkEntries(series.getContextEntries().get(language), series.getContextTargets());
+    }
+
+    private void checkEntries(List<String> labels, List<ReadingTarget> targets) {
         Edt.run(() -> {
             JMenu group = assertInstanceOf(JMenu.class, recentEntry());
-            assertEquals(series.getRenamedGroup(), group.getText());
             List<String> entries = new ArrayList<>();
             for (int index = 0; index < group.getItemCount(); index++) {
                 JMenuItem item = group.getItem(index);
@@ -160,8 +176,8 @@ public abstract class MenuFixture extends CommandFixture {
                     item.doClick(0);
                 }
             }
-            assertEquals(series.getEntries(), entries);
-            assertEquals(series.getTargets(), opened);
+            assertEquals(labels, entries);
+            assertEquals(targets, opened);
         });
     }
 

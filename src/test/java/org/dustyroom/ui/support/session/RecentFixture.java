@@ -4,6 +4,7 @@ import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
@@ -11,6 +12,7 @@ import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.books.ImageTestFixtures;
+import org.dustyroom.ui.navigation.BookProbe;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
@@ -72,12 +74,13 @@ public abstract class RecentFixture extends LanguageFixture {
         assertEquals(data.getLatest(), latest);
     }
 
-    protected final void expectDistinctGroups(List<RecentBook> cards) {
-        List<List<String>> labels = cards
-                .stream()
-                .map(card -> List.of(card.getTitle(), card.getDetail(), card.getEntryTitle()))
-                .toList();
-        assertEquals(data.getGroupedLabels(), labels);
+    protected final void expectGroupedVolumes(List<RecentBook> cards) {
+        assertEquals(1, cards.size());
+        expectLabels(data.getGroupedLabels(), cards.getFirst());
+    }
+
+    private static void expectLabels(List<String> labels, RecentBook card) {
+        assertEquals(labels, List.of(card.getTitle(), card.getDetail(), card.getEntryTitle()));
     }
 
     protected final void prepareSeries() throws IOException {
@@ -104,7 +107,7 @@ public abstract class RecentFixture extends LanguageFixture {
         store.updateLibrary(id, data.getTitle(), "", null);
         ReadingTarget chapter = shelfChapter(store, source.toString()).getTarget();
         store.saveBook(data.getChapter().setTarget(chapter), null, true);
-        owner = new ChapterOwner(id, null, data.getTitle(), nested ? data.getRead() : data.getDirectLabel());
+        owner = new ChapterOwner(id, null, data.getTitle(), nested ? data.getRead() : data.getDirectLabel(), root.toString());
     }
 
     protected final void replaceCoverAndOpenDirectly() {
@@ -112,21 +115,63 @@ public abstract class RecentFixture extends LanguageFixture {
         store.saveBook(position(null), null, true);
     }
 
+    protected final void readArchiveInAllContexts() throws IOException {
+        prepareArchive(false);
+        replaceCoverAndOpenDirectly();
+        store.saveBook(position(source.getParent().toString()), null, true);
+    }
+
+    protected final void expectSeparatePositions(List<RecentBook> cards) {
+        assertEquals(1, cards.size());
+        RecentBook card = cards.getFirst();
+        expectLabels(data.getContextLabels(), card);
+        List<String> titles = card.getChapters()
+                .stream()
+                .map(card::chapterTitle)
+                .toList();
+        assertEquals(data.getContexts(), titles);
+
+        ReadingTarget file = new ReadingTarget(source.toString(), null, null);
+        BookState folder = data.getFolder().setTarget(file.withOpeningRoot(source.getParent().toString()));
+        List<BookState> expected = List.of(folder, data.getPosition().setTarget(file), data.getChapter());
+        assertEquals(expected, card.getChapters());
+        List<BookSelection> selections = card.getChapters()
+                .stream()
+                .map(card::selection)
+                .toList();
+        assertEquals(List.of(new BookSelection(folder.getTarget(), BookMarker.read(source.getParent())),
+                new BookSelection(file, BookMarker.read(source)),
+                new BookSelection(data.getChapter().getTarget(), null)), selections);
+
+        List<BookState> resumed = selections
+                .stream()
+                .map(selection -> BookProbe.resumeRecent(selection, store))
+                .toList();
+        assertEquals(expected, resumed);
+    }
+
     protected final void replaceCover() {
         store.updateLibrary(owner.getWorkId(), data.getTitle(), "", image("/books/samples/" + data.getReplacement()));
     }
 
-    protected final void expectIndependentCards(List<RecentBook> cards, UnaryOperator<RecentBook> loadCover) throws IOException {
-        assertEquals(2, cards.size());
+    protected final void expectFileAndChapter(List<RecentBook> cards, UnaryOperator<RecentBook> loadCover,
+                                             boolean together) throws IOException {
+        assertEquals(together ? 1 : 2, cards.size());
         BookState direct = data.getPosition().setTarget(new ReadingTarget(source.toString(), null, null));
-        int directIndex = cards.getFirst().getState().getTarget().getChapterId() == null ? 0 : 1;
-        RecentBook file = loadCover.apply(cards.get(directIndex));
-        RecentBook chapter = loadCover.apply(cards.get(1 - directIndex));
+        RecentBook file = loadCover.apply(cards.getFirst());
+        expectCover(file.getCover(), data.getFirstPage());
+        if (together) {
+            expectLabels(data.getSharedLabels(), file);
+            assertEquals(List.of(direct, data.getChapter()), file.getChapters());
+            expectCover(store.recentCover(data.getChapter().getTarget()), data.getReplacement());
+            return;
+        }
+
+        RecentBook chapter = loadCover.apply(cards.getLast());
         assertEquals(List.of(direct), file.getChapters());
         assertEquals(List.of(data.getChapter()), chapter.getChapters());
         assertEquals(data.getDirectHeading(), file.getTitle());
         assertEquals(data.getShelfLabel(), chapter.getTitle());
-        expectCover(file.getCover(), data.getFirstPage());
         expectCover(chapter.getCover(), data.getReplacement());
     }
 
@@ -203,13 +248,15 @@ public abstract class RecentFixture extends LanguageFixture {
 
     private BookState position(String root) {
         ReadingTarget target = new ReadingTarget(source.toString(), null, root);
-        return json("/session/recent.json", RecentData.class).getPosition().setTarget(target);
+        RecentData input = json("/session/recent.json", RecentData.class);
+        BookState state = root == null ? input.getPosition() : input.getFolder();
+        return state.setTarget(target);
     }
 
     protected void expectBook(RecentBook book, boolean available) {
         BookState expected = data.getPosition().setTarget(new ReadingTarget(source.toString(), null, null));
         String fileName = source.getFileName().toString();
-        ChapterOwner direct = new ChapterOwner(null, BookMarker.read(source), fileName, fileName);
+        ChapterOwner direct = new ChapterOwner(null, BookMarker.read(source), fileName, fileName, null);
         assertEquals(new RecentBook(List.of(expected), Map.of(expected.getTarget(), direct), false, available, null), book);
         assertEquals(data.getProgress(), book.getProgress());
     }
