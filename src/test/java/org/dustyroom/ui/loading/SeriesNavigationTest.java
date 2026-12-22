@@ -28,9 +28,9 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         followChapterOrder(Direction.PREV);
     }
 
-    @ParameterizedTest(name = "Volume folders with {1} via {0}")
+    @ParameterizedTest(name = "{0} via {1}")
     @CsvFileSource(resources = "/session/volume-folders.csv")
-    void visitsVolumeFoldersInOrderAcrossManualAndAutomaticTurns(String opening, String format,
+    void visitsVolumeFoldersInOrderAcrossManualAndAutomaticTurns(String example, String opening, String format,
                                                                  String first, String second) throws IOException {
         openVolumeFolders(opening, format, first, second);
 

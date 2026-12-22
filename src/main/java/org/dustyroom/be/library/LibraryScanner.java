@@ -47,7 +47,8 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 /** Scans the selected directory, its titles and one level of volumes below each title. */
 public final class LibraryScanner {
-    private static final Comparator<Path> BY_NAME = Comparator.comparing(LibraryScanner::name, NaturalOrderComparator.INSTANCE);
+    private static final Comparator<Path> BY_NAME =
+            Comparator.comparing(path -> path.getFileName().toString(), NaturalOrderComparator.INSTANCE);
 
     /**
      * Lists files without opening books, then reports each source as soon as it passes verification.

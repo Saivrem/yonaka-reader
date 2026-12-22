@@ -1,4 +1,8 @@
-folder,archives,5/01.zip,5.5/01.zip
-shelf,archives,5/01.zip,5.5/01.zip
-folder,images,"",5
-shelf,images,"",5
+Whole before fractional folder,folder,archives,5/01.zip,5.5/01.zip
+Whole before fractional folder,shelf,archives,5/01.zip,5.5/01.zip
+Numbered folder before ideographic space (U+3000),folder,archives,5/01.zip,"　/01.zip"
+Numbered folder before ideographic space (U+3000),shelf,archives,5/01.zip,"　/01.zip"
+Letter before ideographic space (U+3000),folder,archives,A/01.zip,"　/01.zip"
+Letter before ideographic space (U+3000),shelf,archives,A/01.zip,"　/01.zip"
+Root images before subfolder,folder,images,"",5
+Root images before subfolder,shelf,images,"",5

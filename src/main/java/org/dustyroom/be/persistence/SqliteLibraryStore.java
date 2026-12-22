@@ -51,6 +51,9 @@ final class SqliteLibraryStore implements LibraryStore {
             : Pattern.compile("[A-Za-z]:/|//[^/]+/[^/]+(?:/|$)");
     private static final Comparator<LibraryChapter> BY_TITLE =
             FileUtils.chapterOrder(chapter -> chapter.getSource().getTitle(), chapter -> !chapter.getSource().isDirectory());
+    private static final Comparator<LibraryChapter> CHAPTER_ORDER =
+            Comparator.comparing(SqliteLibraryStore::volumeFolder, NaturalOrderComparator.INSTANCE)
+                    .thenComparing(BY_TITLE);
     private final Connection connection;
     private final Path database;
     private final BiFunction<String, SQLException, IllegalStateException> databaseError;
@@ -179,10 +182,7 @@ final class SqliteLibraryStore implements LibraryStore {
     public List<LibraryChapter> seriesChapters(String chapterId) {
         try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SOURCE, chapterId);
              ResultSet row = sql.executeQuery()) {
-            if (!row.next() || !readable(row)) {
-                return List.of();
-            }
-            return chapters(row.getString("work_id"), row.getString("root"));
+            return row.next() && readable(row) ? chapters(row.getString("work_id")) : List.of();
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -243,7 +243,7 @@ final class SqliteLibraryStore implements LibraryStore {
                 more = rows.next();
             } while (more && id.equals(rows.getString("work_id")));
 
-            chapters.sort(chapterOrder(root));
+            chapters.sort(CHAPTER_ORDER);
             works.add(new LibraryWork(id, title, root, addedAt, chapters)
                     .setBroken(broken)
                     .setMarkerId(marker)
@@ -252,7 +252,7 @@ final class SqliteLibraryStore implements LibraryStore {
         }
     }
 
-    private List<LibraryChapter> chapters(String work, String root) throws SQLException {
+    private List<LibraryChapter> chapters(String work) throws SQLException {
         List<LibraryChapter> chapters = new ArrayList<>();
         try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_CHAPTERS, work);
              ResultSet rows = sql.executeQuery()) {
@@ -260,26 +260,13 @@ final class SqliteLibraryStore implements LibraryStore {
                 chapters.add(readChapter(rows));
             }
         }
-        chapters.sort(chapterOrder(root));
+        chapters.sort(CHAPTER_ORDER);
         return List.copyOf(chapters);
     }
 
-    /** Keep root chapters first, then compare folder names before the documents inside them. */
-    private static Comparator<LibraryChapter> chapterOrder(String root) {
-        return Comparator.comparing((LibraryChapter chapter) -> volumeFolder(chapter.getSource(), root),
-                        NaturalOrderComparator.INSTANCE)
-                .thenComparing(BY_TITLE);
-    }
-
-    private static String volumeFolder(LibrarySource source, String root) {
-        String title = source.getTitle();
-        if (source.isDirectory()) {
-            return root.equals(source.getPath()) ? "" : title;
-        }
-
-        // The scanner uses "folder/document" on every platform.
-        int separator = title.indexOf('/');
-        return separator < 0 ? "" : title.substring(0, separator);
+    private static String volumeFolder(LibraryChapter chapter) {
+        LibrarySource source = chapter.getSource();
+        return source.isDirectory() ? source.getPath() : folderForWork(source.getPath());
     }
 
     private static LibraryChapter readChapter(ResultSet row) throws SQLException {

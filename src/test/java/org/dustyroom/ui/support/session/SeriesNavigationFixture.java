@@ -447,8 +447,10 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         expectPage(work, spread);
     }
 
-    protected final void importSeries() throws IOException {
-        importScanned(store(), new LibraryScanner().rescanWork(work));
+    protected final LibraryImport importSeries() throws IOException {
+        LibraryImport series = new LibraryScanner().rescanWork(work);
+        importScanned(store(), series);
+        return series;
     }
 
     protected final void openNumberedSeries(String opening) throws IOException {
@@ -471,7 +473,16 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
             case "file" -> reader.open(first.toFile());
             case "folder" -> openSeriesFolder();
             case "shelf" -> {
-                importSeries();
+                List<Path> expected = chapters
+                        .stream()
+                        .map(work::resolve)
+                        .toList();
+                List<Path> scanned = importSeries().getSources()
+                        .stream()
+                        .map(LibrarySource::getPath)
+                        .map(Path::of)
+                        .toList();
+                assertEquals(expected, scanned, "Scanned volumes");
                 reader.open(store().libraryWorks().getFirst().getResumeChapter().getTarget());
             }
             default -> throw new IllegalArgumentException(opening);
