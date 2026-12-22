@@ -24,10 +24,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.bytes;
@@ -106,6 +108,17 @@ public abstract class RecentFixture extends LanguageFixture {
         prepareArchive(true);
     }
 
+    protected final void prepareIllustratedSeries() throws IOException {
+        Path root = directory.toRealPath().resolve(data.getBook());
+        for (Map.Entry<String, String> image : data.getSeriesImages().entrySet()) {
+            Path file = root.resolve(image.getKey());
+            Files.createDirectories(file.getParent());
+            Files.write(file, bytes("/books/samples/" + image.getValue()));
+        }
+        prepareSeries();
+        expectShelfCover(data.getSeriesCover());
+    }
+
     protected final void prepareArchive(boolean nested) throws IOException {
         Path root = directory.toRealPath().resolve(data.getBook());
         source = root.resolve(data.getRead());
@@ -117,7 +130,13 @@ public abstract class RecentFixture extends LanguageFixture {
         for (String title : titles) {
             Path path = root.resolve(title);
             Files.createDirectories(path.getParent());
-            ImageTestFixtures.writeZip(path, data.getPages().toArray(String[]::new));
+            if (nested && title.equals(data.getSources().getFirst())) {
+                Map<String, byte[]> pages = new LinkedHashMap<>();
+                data.getFirstVolumePages().forEach((name, sample) -> pages.put(name, bytes("/books/samples/" + sample)));
+                ImageTestFixtures.writeZip(path, pages);
+            } else {
+                ImageTestFixtures.writeZip(path, data.getPages().toArray(String[]::new));
+            }
             chapters.add(new LibrarySource(path.toString(), title, false));
         }
 
@@ -130,9 +149,69 @@ public abstract class RecentFixture extends LanguageFixture {
         owner = new ChapterOwner(id, null, data.getTitle(), nested ? data.getRead() : data.getDirectLabel(), root.toString());
     }
 
+    private List<Path> volumeCovers() throws IOException {
+        String shelfImage = store.libraryWorks().getFirst().getThumbnailId() + ".png";
+        try (Stream<Path> files = Files.list(directory.resolve("thumbs"))) {
+            return files
+                    .filter(path -> !path.getFileName().toString().equals(shelfImage))
+                    .toList();
+        }
+    }
+
+    protected final void prepareVolumeCache(boolean cached) throws IOException {
+        prepareSeries();
+        replaceCover();
+        if (!cached) {
+            List<Path> volumes = volumeCovers();
+            assertEquals(1, volumes.size());
+            Files.delete(volumes.getFirst());
+        }
+        expectShelfCover(data.getReplacement());
+    }
+
     protected final void replaceCoverAndOpenDirectly() {
         replaceCover();
         store.saveBook(position(null), null, true);
+    }
+
+    protected final void readFirstVolume() {
+        Path first = Path.of(owner.getWorkRoot()).resolve(data.getSources().getFirst());
+        ReadingTarget target = shelfChapter(store, first.toString()).getTarget();
+        data.getPosition().setTarget(target);
+        store.saveBook(RecentData.load().getPosition().setTarget(target), null, true);
+    }
+
+    protected final void expectVolumeCovers(List<RecentBook> cards, UnaryOperator<RecentBook> loadCover, boolean grouped)
+            throws IOException {
+        assertEquals(grouped ? 1 : 2, cards.size());
+        RecentBook latest = loadCover.apply(cards.getFirst());
+        List<BookState> positions = grouped ? List.of(data.getPosition(), data.getChapter()) : List.of(data.getPosition());
+        assertEquals(positions, latest.getChapters());
+        expectCover(latest.getCover(), data.getFirstVolumeCover());
+        if (!grouped) {
+            expectSeriesCover(loadCover.apply(cards.getLast()));
+        }
+        expectShelfCover(data.getSeriesCover());
+    }
+
+    protected final void readIllustratedVolumeDirectly() {
+        store.saveBook(position(null), null, true);
+        store.saveBook(position(owner.getWorkRoot()), null, true);
+    }
+
+    protected final void expectContextCovers(List<RecentBook> cards, UnaryOperator<RecentBook> loadCover)
+            throws IOException {
+        List<String> covers = data.getContextCovers();
+        assertEquals(covers.size(), cards.size());
+        for (int index = 0; index < cards.size(); index++) {
+            expectCover(loadCover.apply(cards.get(index)).getCover(), covers.get(index));
+        }
+        expectShelfCover(data.getSeriesCover());
+    }
+
+    private void expectShelfCover(String expected) throws IOException {
+        LibraryWork work = store.libraryWorks().getFirst();
+        expectCover(store.thumbnail(work.getThumbnailId()), expected);
     }
 
     protected final void readReplacementAtSamePath() throws IOException {
@@ -314,7 +393,8 @@ public abstract class RecentFixture extends LanguageFixture {
         assertEquals(List.of(direct), file.getChapters());
         assertEquals(List.of(data.getChapter()), chapter.getChapters());
         expectCover(file.getCover(), data.getFirstPage());
-        expectCover(chapter.getCover(), data.getReplacement());
+        expectCover(chapter.getCover(), nested ? data.getFirstPage() : data.getReplacement());
+        expectShelfCover(data.getReplacement());
     }
 
     protected final void replaceArchiveWithImageFolder() throws IOException {
@@ -331,16 +411,14 @@ public abstract class RecentFixture extends LanguageFixture {
         Files.createSymbolicLink(source.getParent(), replacement);
     }
 
-    protected final void expectOfflineCover(RecentBook book) throws IOException {
+    protected final void expectOfflineCover(RecentBook book, boolean cached) throws IOException {
         expectSeries(List.of(book));
         assertFalse(book.isAvailable());
-        expectCover(book.getCover(), data.getReplacement());
-    }
-
-    protected final void expectUnavailableSeries(RecentBook book) throws IOException {
-        assertFalse(book.isAvailable());
-        expectCover(book.getCover(), data.getFirstPage());
-        expectSeries(List.of(book));
+        if (cached) {
+            expectCover(book.getCover(), data.getFirstPage());
+        } else {
+            assertNull(book.getCover());
+        }
     }
 
     protected final void expectUnavailableArchive(List<RecentBook> cards) {
@@ -362,8 +440,8 @@ public abstract class RecentFixture extends LanguageFixture {
         assertEquals(data.getRead(), book.chapterTitle(state));
     }
 
-    protected final void expectSeriesCover(RecentBook book) {
-        assertNotNull(book.getCover());
+    protected final void expectSeriesCover(RecentBook book) throws IOException {
+        expectCover(book.getCover(), data.getFirstPage());
         expectSeries(List.of(book));
     }
 

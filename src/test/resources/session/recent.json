@@ -24,6 +24,19 @@
   "sources": ["Том 1/01.zip", "Том 2/01.zip"],
   "read": "Том 2/01.zip",
   "pages": ["first.png", "second.png", "third.png"],
+  "firstVolumePages": {
+    "first.png": "blue.png",
+    "second COVER.png": "second.png",
+    "third.png": "blue.png"
+  },
+  "seriesImages": {
+    "Series cover.png": "cover.png",
+    "Том 1/cover.png": "blue.png",
+    "Том 2/cover.png": "second.png"
+  },
+  "seriesCover": "cover.png",
+  "firstVolumeCover": "second.png",
+  "contextCovers": ["cover.png", "second.png", "blue.png"],
   "chapter": {"pageId": "second.png", "pageNumber": 2, "pageCount": 3, "readingMode": "MANGA"},
   "position": {"pageId": "first.png", "pageNumber": 1, "pageCount": 3, "readingMode": "COMICS"},
   "folder": {"pageId": "third.png", "pageNumber": 3, "pageCount": 3, "readingMode": "MANGA"}

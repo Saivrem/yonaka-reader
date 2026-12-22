@@ -57,7 +57,7 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
         return new RecentHistory(List.of(), Map.of());
     }
 
-    /** Returns the saved cover for this reading context even when its volume is offline. */
+    /** Load the saved cover or prepare a series volume's preview on the worker if it is missing. */
     default BufferedImage recentCover(ReadingTarget target) {
         return null;
     }

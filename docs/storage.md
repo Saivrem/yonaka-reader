@@ -110,13 +110,16 @@ of the same name and size can also go unnoticed.
 
 ## Cover thumbnails
 
-Reader prefers a readable image with `cover` anywhere in its filename, ignoring case.
-It looks around the book and inside the selected volume, including ZIP and CBZ entries,
-then falls back to the first page. For a series it checks the first chapter.
+For shelf covers and direct openings, Reader looks for `cover` anywhere in an image
+filename, ignoring case. It checks around the book and inside the volume, then falls
+back to the first page. Import creates one shelf cover per series using its first volume.
 **Edit book → Choose image…** accepts JPEG, PNG or GIF. **Use first page** ignores named artwork.
 
-Reader saves a PNG preview in `thumbs/<uuid>.png`, up to 640 × 768 pixels.
-Home and Library can display it offline. The database stores only its ID.
+When you open a volume in a library series, Reader saves a separate preview for Home.
+It uses the first page of a PDF. For a ZIP, CBZ or image folder, it looks for a cover
+inside that volume, then falls back to its first page.
+
+Reader stores previews in `thumbs/<uuid>.png` at up to 640 × 768 pixels for offline use.
 Keep the original artwork if you may need it again. Reader can regenerate a default
 cover from the book, but a missing custom preview cannot be recovered from SQLite.
 At startup Reader removes unreferenced UUID-named PNGs from `thumbs/`.

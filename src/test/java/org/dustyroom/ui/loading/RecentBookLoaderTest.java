@@ -122,28 +122,50 @@ class RecentBookLoaderTest extends RecentFixture {
         expectUnavailableArchive(cards);
     }
 
+    @ParameterizedTest(name = "Library volumes grouped = {0}")
+    @ValueSource(booleans = {true, false})
+    void recentUsesEachVolumesOwnArtworkAndLeavesTheSeriesCoverOnTheShelf(boolean grouped) throws IOException {
+        prepareIllustratedSeries();
+        expectSeriesCover(loader.cover(latestCard()));
+
+        readFirstVolume();
+
+        expectVolumeCovers(loader.load(grouped), loader::cover, grouped);
+    }
+
     @Test
+    void onlyDirectOpeningsUseArtworkBesideOrAboveTheVolume() throws IOException {
+        prepareIllustratedSeries();
+        readIllustratedVolumeDirectly();
+
+        List<RecentBook> cards = loader.load(false);
+
+        expectContextCovers(cards, loader::cover);
+    }
+
+    @ParameterizedTest(name = "Volume cover cached before redirection = {0}")
+    @ValueSource(booleans = {true, false})
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
-    void aRedirectedVolumeKeepsTheStoredCoverAndBecomesUnavailable() throws IOException {
-        prepareSeries();
+    void aRedirectedVolumeCannotSupplyNewArtwork(boolean cached) throws IOException {
+        prepareVolumeCache(cached);
         RecentBook card = latestCard();
         redirectVolume();
 
         RecentBook covered = loader.cover(card);
 
-        expectUnavailableSeries(covered);
+        expectOfflineCover(covered, cached);
     }
 
-    @Test
-    void anOfflineVolumeKeepsItsReplacementOnExistingAndRefreshedCards() throws IOException {
-        prepareSeries();
-        replaceCover();
+    @ParameterizedTest(name = "Volume cover cached before disconnect = {0}")
+    @ValueSource(booleans = {true, false})
+    void offlineCardsShowOnlyPreviouslyCachedVolumeCovers(boolean cached) throws IOException {
+        prepareVolumeCache(cached);
         RecentBook card = latestCard();
 
         disconnectVolume();
 
-        expectOfflineCover(loader.cover(card));
-        expectOfflineCover(loader.cover(latestCard()));
+        expectOfflineCover(loader.cover(card), cached);
+        expectOfflineCover(loader.cover(latestCard()), cached);
     }
 
     @Test

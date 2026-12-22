@@ -233,11 +233,15 @@ public final class SqliteReaderStore implements ReaderStore {
                 SqliteUtils.update(connection, ReaderSql.SHOW_RECENT, position);
             });
             // The progress transaction stands even when artwork cannot be written.
-            if (opened && direct) {
+            if (!opened) {
+                return marker;
+            }
+            if (direct) {
                 String assigned = marker == null ? markers.attach(target) : marker;
                 thumbnails.ensureDirect(target);
                 return assigned;
             }
+            thumbnails.ensureVolume(target, library);
             return marker;
         } catch (SQLException exception) {
             throw failure(exception);
@@ -389,7 +393,7 @@ public final class SqliteReaderStore implements ReaderStore {
     @Override
     public BufferedImage recentCover(ReadingTarget target) {
         try {
-            return thumbnail(thumbnails.find(target));
+            return thumbnails.recentCover(target, library);
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -519,6 +523,7 @@ public final class SqliteReaderStore implements ReaderStore {
             removeWithOwners(markers, removed -> {
                 markers.collectWork(id);
                 removed.add(thumbnails.forWork(id));
+                thumbnails.collectVolumes(id, removed);
                 library.removeLibrary(id);
             });
         } catch (SQLException exception) {

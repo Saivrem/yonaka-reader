@@ -96,7 +96,10 @@ and opening method. If you read one PDF three ways, you get two cards.
 | From library | Books | Opened from **Library** |
 
 Each position keeps its own page, reading direction and spread settings. Click a card
-to resume its latest entry. Choose **Chapters** to open or remove one position.
+to resume its latest entry. For a library series, Home shows the cover of the volume
+you’ll resume. The shelf keeps the series cover.
+
+Choose **Chapters** to open or remove one position.
 The opening method and page appear first. Hover for the full name and path.
 If library chapters share a name, the book title and, when needed, a short ID distinguish them.
 

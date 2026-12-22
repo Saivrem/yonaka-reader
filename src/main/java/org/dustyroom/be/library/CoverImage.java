@@ -35,6 +35,12 @@ public class CoverImage {
         return BookIdentity.readable(work) && LibraryInspector.isAvailable(first) ? discover(work.getRoot(), first.getPath()) : null;
     }
 
+    /** Only artwork inside the resumed volume belongs to its Recent card. */
+    public static BufferedImage forVolume(LibrarySource volume) {
+        File file = LibraryInspector.availableFile(volume);
+        return file == null ? null : fromVolume(file, true);
+    }
+
     /** Prefer artwork at the selected root, then beside the document, then inside this volume. */
     public static BufferedImage discover(String root, String sourcePath) {
         Path source = LibraryPaths.localPath(sourcePath).orElse(null);

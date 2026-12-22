@@ -1,0 +1,14 @@
+{
+  "series": "Series",
+  "firstVolume": "01.cbz",
+  "position": {
+    "target": {"sourceId": "02.cbz"},
+    "pageId": "01.png",
+    "pageNumber": 1,
+    "pageCount": 1,
+    "readingMode": "MANGA"
+  },
+  "originalCover": "second.png",
+  "replacementCover": "cover.png",
+  "offline": "Disconnected"
+}

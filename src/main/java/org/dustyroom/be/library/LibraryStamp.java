@@ -50,7 +50,12 @@ public class LibraryStamp {
         if (saved.equals(current)) {
             return true;
         }
-        return saved.substring(saved.lastIndexOf(':') + 1).equals(current.substring(current.lastIndexOf(':') + 1));
+        return contentKey(saved).equals(contentKey(current));
+    }
+
+    /** Exclude the fast-path size and modification time when identifying the same content. */
+    public static String contentKey(String stamp) {
+        return stamp.substring(stamp.lastIndexOf(':') + 1);
     }
 
     /** Reuse a verified document only while its attributes still match the candidate. */

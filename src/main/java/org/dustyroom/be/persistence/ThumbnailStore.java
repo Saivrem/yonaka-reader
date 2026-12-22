@@ -3,6 +3,8 @@ package org.dustyroom.be.persistence;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.ArrayUtils;
 import org.dustyroom.be.library.CoverImage;
+import org.dustyroom.be.library.LibraryStamp;
+import org.dustyroom.be.library.LibraryStore;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.persistence.schema.MetadataSql;
@@ -10,6 +12,7 @@ import org.dustyroom.be.utils.SqliteUtils;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -39,10 +42,83 @@ final class ThumbnailStore {
         return find(MetadataSql.WORK_COVER, id);
     }
 
-    String find(ReadingTarget target) throws SQLException {
-        if (target.getChapterId() != null) {
-            return find(MetadataSql.CHAPTER_COVER, target.getChapterId());
+    BufferedImage recentCover(ReadingTarget target, LibraryStore library) throws SQLException {
+        if (target.getChapterId() == null) {
+            return read(directCover(target));
         }
+
+        String id = volumeId(target);
+        if (id == null) {
+            return read(find(MetadataSql.CHAPTER_COVER, target.getChapterId(), target.getSourceId()));
+        }
+
+        // Existing profiles and retained positions after reimport may not have this preview yet.
+        BufferedImage saved = read(id);
+        if (saved != null || !files.needsGeneration(id)) {
+            return saved;
+        }
+        return generateVolume(target, id, library);
+    }
+
+    void ensureVolume(ReadingTarget target, LibraryStore library) throws SQLException {
+        String id = volumeId(target);
+        if (id != null && files.needsGeneration(id)) {
+            generateVolume(target, id, library);
+        }
+    }
+
+    private String volumeId(ReadingTarget target) throws SQLException {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, MetadataSql.VOLUME_COVER,
+                target.getChapterId(), target.getSourceId());
+             ResultSet row = sql.executeQuery()) {
+            return row.next() ? volumeId(row) : null;
+        }
+    }
+
+    // A confirmed reimport can change a volume's contents without changing its chapter UUID.
+    private static String volumeId(ResultSet row) throws SQLException {
+        String stamp = row.getString("stamp");
+        String content = stamp == null ? "" : LibraryStamp.contentKey(stamp);
+        String name = row.getString("id") + ":" + content;
+        return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private BufferedImage generateVolume(ReadingTarget target, String id, LibraryStore library) throws SQLException {
+        BufferedImage image = library.librarySource(target.getChapterId())
+                .filter(source -> target.getSourceId().equals(source.getPath()))
+                .map(CoverImage::forVolume)
+                .orElse(null);
+        if (image == null) {
+            return null;
+        }
+
+        try {
+            byte[] png = encode(image);
+            SqliteUtils.inTransaction(connection, () -> {
+                // A reset or reimport in another window can retire the chapter during rendering.
+                SqliteUtils.update(connection, MetadataSql.RESERVE_WRITER);
+                if (id.equals(volumeId(target)) && files.needsGeneration(id)) {
+                    // A zero-byte preview must release its deterministic name before CREATE_NEW.
+                    files.remove(id);
+                    write(id, png);
+                }
+            });
+        } catch (SQLException failure) {
+            reportGenerationFailure(failure);
+        }
+        return image;
+    }
+
+    void collectVolumes(String work, List<String> removed) throws SQLException {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, MetadataSql.WORK_VOLUMES, work);
+             ResultSet rows = sql.executeQuery()) {
+            while (rows.next()) {
+                removed.add(volumeId(rows));
+            }
+        }
+    }
+
+    private String directCover(ReadingTarget target) throws SQLException {
         return find(MetadataSql.FILE_COVER, target.getSourceId(), target.getOpeningRoot());
     }
 
@@ -60,7 +136,7 @@ final class ThumbnailStore {
     }
 
     void ensureDirect(ReadingTarget target) throws SQLException {
-        generate(find(target), () -> CoverImage.discover(target.getOpeningRoot(), target.getSourceId()),
+        generate(directCover(target), () -> CoverImage.discover(target.getOpeningRoot(), target.getSourceId()),
                 MetadataSql.SET_FILE_COVER, target.getSourceId(), target.getOpeningRoot());
     }
 
@@ -79,13 +155,17 @@ final class ThumbnailStore {
             save(id, previous, image, query, ArrayUtils.addAll(new Object[]{id, previous}, keys));
             return id;
         } catch (SQLException failure) {
-            if (connection.isClosed()) {
-                throw failure;
-            }
-            // The book or position has already committed. A later import/open can retry.
-            LOG.log(System.Logger.Level.WARNING, "Cannot save generated thumbnail", failure);
+            reportGenerationFailure(failure);
             return previous;
         }
+    }
+
+    private void reportGenerationFailure(SQLException failure) throws SQLException {
+        if (connection.isClosed()) {
+            throw failure;
+        }
+        // The book or position has already committed. A later import/open can retry.
+        LOG.log(System.Logger.Level.WARNING, "Cannot save generated thumbnail", failure);
     }
 
     void edit(String work, String title, String description, BufferedImage replacement) throws SQLException {
@@ -102,22 +182,29 @@ final class ThumbnailStore {
     private void save(String id, String previous, BufferedImage image, String update, Object... parameters)
             throws SQLException {
         // Finish decoding and compression before reserving the database writer.
-        byte[] png;
-        try {
-            png = ThumbnailFiles.encode(image);
-        } catch (IOException failure) {
-            throw new SQLException("Cannot encode thumbnail", failure);
-        }
+        byte[] png = encode(image);
         SqliteUtils.inTransaction(connection, () -> {
             if (SqliteUtils.update(connection, update, parameters) != 1) {
                 throw new SQLException("Book metadata changed during edit");
             }
-            try {
-                files.write(id, png);
-            } catch (IOException failure) {
-                throw new SQLException("Cannot write thumbnail " + id, failure);
-            }
+            write(id, png);
         }, () -> files.remove(previous));
+    }
+
+    private static byte[] encode(BufferedImage image) throws SQLException {
+        try {
+            return ThumbnailFiles.encode(image);
+        } catch (IOException failure) {
+            throw new SQLException("Cannot encode thumbnail", failure);
+        }
+    }
+
+    private void write(String id, byte[] png) throws SQLException {
+        try {
+            files.write(id, png);
+        } catch (IOException failure) {
+            throw new SQLException("Cannot write thumbnail " + id, failure);
+        }
     }
 
     void remove(List<String> obsolete) {
@@ -148,6 +235,11 @@ final class ThumbnailStore {
             try (ResultSet rows = sql.executeQuery(MetadataSql.SELECT_COVERS)) {
                 while (rows.next()) {
                     referenced.add(rows.getString(1));
+                }
+            }
+            try (ResultSet rows = sql.executeQuery(MetadataSql.VOLUME_COVERS)) {
+                while (rows.next()) {
+                    referenced.add(volumeId(rows));
                 }
             }
         }
