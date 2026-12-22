@@ -19,8 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FileUtilsTest extends PathFixture {
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/files/chapter-order.csv")
-    void comparesChapterNames(String example, String first, boolean firstFolder, String second, boolean secondFolder)
-            throws IOException {
+    void comparesChapterNames(String example, String first, boolean firstFolder, String second, boolean secondFolder) {
         expectChapterOrder(first, firstFolder, second, secondFolder);
     }
 

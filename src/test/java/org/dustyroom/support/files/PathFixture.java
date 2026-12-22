@@ -1,5 +1,6 @@
 package org.dustyroom.support.files;
 
+import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.support.TestResources;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,12 +33,11 @@ public abstract class PathFixture {
         return Files.createFile(path).toFile();
     }
 
-    protected void expectChapterOrder(String first, boolean firstFolder, String second, boolean secondFolder)
-            throws IOException {
-        File before = entry(first, firstFolder);
-        File after = entry(second, secondFolder);
+    protected void expectChapterOrder(String first, boolean firstFolder, String second, boolean secondFolder) {
+        LibrarySource before = new LibrarySource(first, first, firstFolder);
+        LibrarySource after = new LibrarySource(second, second, secondFolder);
 
-        Comparator<File> order = FileUtils.chapterOrder(File::getName, File::isFile);
+        Comparator<LibrarySource> order = FileUtils.chapterOrder(LibrarySource::getTitle, source -> !source.isDirectory());
 
         assertTrue(order.compare(before, after) < 0, first + " before " + second);
         assertTrue(order.compare(after, before) > 0, second + " after " + first);

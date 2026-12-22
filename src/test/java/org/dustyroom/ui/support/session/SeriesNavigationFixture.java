@@ -452,17 +452,27 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     }
 
     protected final void openNumberedSeries(String opening) throws IOException {
+        openVolumes(opening, "archives", data.getChapterOrder());
+    }
+
+    protected final void openVolumeFolders(String opening, String format, String first, String second) throws IOException {
+        openVolumes(opening, format, List.of(first, second));
+        firstVolume = work.resolve(first);
+        secondVolume = work.resolve(second);
+    }
+
+    private void openVolumes(String opening, String format, List<String> chapters) throws IOException {
         work = directory.toRealPath().resolve(data.getWork());
-        for (String name : data.getChapterOrder().reversed()) {
-            writeChapter("archives", name);
+        for (String name : chapters.reversed()) {
+            writeChapter(format, name);
         }
-        Path first = work.resolve(data.getChapterOrder().getFirst());
+        Path first = work.resolve(chapters.getFirst());
         switch (opening) {
             case "file" -> reader.open(first.toFile());
             case "folder" -> openSeriesFolder();
             case "shelf" -> {
                 importSeries();
-                reader.open(shelfChapter(store(), first.toString()).getTarget());
+                reader.open(store().libraryWorks().getFirst().getResumeChapter().getTarget());
             }
             default -> throw new IllegalArgumentException(opening);
         }

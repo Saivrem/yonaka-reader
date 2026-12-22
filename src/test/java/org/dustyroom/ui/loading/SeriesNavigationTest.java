@@ -28,6 +28,15 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         followChapterOrder(Direction.PREV);
     }
 
+    @ParameterizedTest(name = "Volume folders with {1} via {0}")
+    @CsvFileSource(resources = "/session/volume-folders.csv")
+    void visitsVolumeFoldersInOrderAcrossManualAndAutomaticTurns(String opening, String format,
+                                                                 String first, String second) throws IOException {
+        openVolumeFolders(opening, format, first, second);
+
+        checkManualAndAutomaticSwitches();
+    }
+
     @ParameterizedTest(name = "First opening via {0}")
     @ValueSource(strings = {"file", "folder", "shelf"})
     void recentShowsTheOpeningPreviewEvenWhenItsPngDisappearsBeforeRefresh(String opening) throws IOException {

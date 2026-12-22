@@ -11,10 +11,16 @@
   "newPage": "next.png",
   "zeroPages": ["0.png", "00.png"],
   "archives": ["10.zip", "2.cbz"],
-  "extraChapters": ["14.5.zip", "5.6.zip", "4.zip", "5.5.zip", "14.zip", "6.zip", "5.zip"],
-  "chapterOrder": ["2.cbz", "4.zip", "5.zip", "5.5.zip", "5.6.zip", "6.zip", "10.zip", "14.zip", "14.5.zip"],
+  "extraChapters": [
+    "14.5.zip", "5.6.zip", "4.zip", "5.5.zip", "14.zip", "6.zip", "5.zip",
+    "5.5/01.zip", "5/01.5.cbz", "5/01.zip", "5.5/01.5.cbz"
+  ],
+  "chapterOrder": [
+    "2.cbz", "4.zip", "5.zip", "5.5.zip", "5.6.zip", "6.zip", "10.zip", "14.zip", "14.5.zip",
+    "5/01.zip", "5/01.5.cbz", "5.5/01.zip", "5.5/01.5.cbz"
+  ],
   "fractionalPosition": {
-    "target": {"sourceId": "5.5.zip"}, "pageId": "page.png", "pageNumber": 2, "pageCount": 2,
+    "target": {"sourceId": "5.5/01.zip"}, "pageId": "page.png", "pageNumber": 2, "pageCount": 2,
     "readingMode": "MANGA", "twoPageMode": false, "shiftedPairing": false
   },
   "empty": "empty.zip",
@@ -39,7 +45,7 @@
   "reports": {
     "fractionalChapters": {
       "outcome": "import.complete", "percent": 100,
-      "added": 0, "known": 9, "skipped": 0, "processed": 9, "folders": 2, "totalFolders": 2, "totalFiles": 9,
+      "added": 0, "known": 13, "skipped": 0, "processed": 13, "folders": 4, "totalFolders": 4, "totalFiles": 13,
       "rejections": []
     },
     "mixed": {
