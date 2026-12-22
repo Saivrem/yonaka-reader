@@ -19,9 +19,10 @@ The way you open a book determines which volumes you can reach and where it appe
 | Folder | Compatible volumes in the folder and its immediate subfolders | Selected folder |
 | Library book | Available chapters of the same kind in shelf order | Series folder or standalone document’s parent |
 
-Opening a folder resumes its last available volume. On a first visit, Reader looks for loose
-pages first, then documents in the root, then volumes in subfolders. The volume you start
-with determines which formats you can visit. Opening an image explicitly goes to that page.
+Reader resumes the last volume you read through that folder if it’s still available.
+Otherwise it opens the first volume it finds, checking loose pages, root documents
+and subfolders in that order. The starting volume determines which formats you can
+visit. Opening an image explicitly goes to that page.
 
 ## Switching volumes
 
@@ -88,7 +89,8 @@ Text fields keep their editing keys and suspend reading shortcuts.
 Switching to Home or Library saves your place and closes the book.
 **Home** shows up to six cards, newest first. Each title has an icon and a label below it.
 With **Group by folder** on, Reader groups the last 1,000 positions by full folder path
-and opening method. If you read one PDF three ways, you get two cards.
+and source. Open `Books/Series/01.pdf` as a file, through `Series` and from Library
+to see two cards. Opening the same PDF through `Books` adds a third card.
 
 | Label | Icon | Saved positions |
 | --- | --- | --- |

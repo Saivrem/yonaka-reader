@@ -92,8 +92,9 @@ Reader normally relies on the path.
 - **Keeping both copies** — With both locations accessible, choose **Add copy** to give
   the copy a new ID and separate progress.
 - **Replacing a book** — A different ID starts a new history at that path. Open the new
-  book directly. Saving the first displayed page replaces the old direct positions and artwork
-  for that opening, including other volumes under a replaced folder. Direct history
+  book directly. Saving the first displayed page clears the old direct positions and artwork
+  for all volumes that shared the marker. For an image folder, this includes positions
+  saved by opening individual images and by opening the folder itself. Direct history
   and bookmarks at the old location do not follow a shelf move.
 
 Several openings can share a marker. Reader can remove it when you remove the last
@@ -117,7 +118,9 @@ back to the first page. Import creates one shelf cover per series using its firs
 
 When you open a volume in a library series, Reader saves a separate preview for Home.
 It uses the first page of a PDF. For a ZIP, CBZ or image folder, it looks for a cover
-inside that volume, then falls back to its first page.
+inside that volume, then falls back to its first page. Reader checks the volume’s
+fingerprint before creating or repairing a preview. If the contents have changed,
+run **Refresh** and review any reimport prompt.
 
 Reader stores previews in `thumbs/<uuid>.png` at up to 640 × 768 pixels for offline use.
 Home and Library reuse previews in memory for the current cards and nearby shelf rows.
