@@ -44,6 +44,13 @@ class CoverImageTest extends CoverFixture {
     }
 
     @Test
+    void automaticDiscoveryRejectsAReplacedBookBeforeChoosingArtwork() throws IOException {
+        LibraryWork original = replacedBook();
+
+        assertNull(CoverImage.discover(original));
+    }
+
+    @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
     void ignoresAnExternalCoverBehindASymbolicLink() throws IOException {
         String archive = archiveWithLinkedCover();

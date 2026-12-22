@@ -42,7 +42,10 @@ public final class LibraryController {
     @Accessors(fluent = true)
     private final LibraryPanel panel;
     private final Deque<LibraryCoverRequest> covers = new ArrayDeque<>();
+    private final Map<String, BufferedImage> images = new HashMap<>();
     private boolean coverPending;
+    private boolean reloading;
+    private boolean inspectionScheduled;
     private long request;
     private final ImportButton imports = new ImportButton(this::stopImport);
     private ImportWorker importing;
@@ -60,6 +63,7 @@ public final class LibraryController {
     /** Reload the shelf and availability without starting an import on each library visit. */
     public void reload() {
         long current = ++request;
+        reloading = true;
         if (availability != null) {
             availability.cancel(true);
             availability = null;
@@ -72,29 +76,80 @@ public final class LibraryController {
             if (current != request) {
                 return;
             }
-            availability = new BackgroundTask<>(_ -> LibraryInspector.inspect(works), task -> {
-                if (current != request) {
-                    return;
-                }
-                availability = null;
-                try {
-                    panel.showSnapshot(task.get(), List.copyOf(duringRefresh.values()), availableDuringRefresh);
-                } catch (CancellationException ignored) {
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                } catch (ExecutionException exception) {
-                    error(I18n.text("errors.checkLibrary", exception.getCause().getMessage()));
-                } finally {
-                    duringRefresh.clear();
-                    availableDuringRefresh.clear();
-                }
+            inspect(panel.inspectionTargets(works), snapshot -> {
+                reloading = false;
+                panel.showSnapshot(works, snapshot, List.copyOf(duringRefresh.values()), availableDuringRefresh);
             });
-            availability.execute();
         }, message -> {
             if (current == request) {
+                reloading = false;
                 error(message);
             }
         });
+    }
+
+    /** A selection can change while the old viewport or the entire unavailable filter is being checked. */
+    void inspectionScopeChanged() {
+        if (availability == null) {
+            return;
+        }
+        if (reloading && panel.isShowing()) {
+            reload();
+            return;
+        }
+        SwingWorker<LibrarySnapshot, Void> previous = availability;
+        availability = null;
+        previous.cancel(true);
+        duringRefresh.clear();
+        availableDuringRefresh.clear();
+        reloading = false;
+        panel.status("");
+    }
+
+    /** Coalesce viewport changes and inspect the rows still mounted when the worker is free. */
+    void scheduleInspection() {
+        if (reloading || inspectionScheduled || availability != null) {
+            return;
+        }
+        inspectionScheduled = true;
+        SwingUtilities.invokeLater(() -> {
+            inspectionScheduled = false;
+            if (!reloading && panel.isShowing() && availability == null) {
+                List<LibraryWork> pending = panel.pendingChecks();
+                if (!pending.isEmpty()) {
+                    panel.status("ui.checking_library");
+                    inspect(pending, panel::applyChecks);
+                }
+            }
+        });
+    }
+
+    private void inspect(List<LibraryWork> works, Consumer<LibrarySnapshot> apply) {
+        long current = request;
+        availability = new BackgroundTask<>(_ -> LibraryInspector.inspect(works), task -> {
+            if (current != request || task != availability) {
+                return;
+            }
+            availability = null;
+            try {
+                LibrarySnapshot result = task.get();
+                if (!reloading) {
+                    panel.status("");
+                }
+                apply.accept(result);
+                scheduleInspection();
+            } catch (CancellationException ignored) {
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException exception) {
+                reloading = false;
+                error(I18n.text("errors.checkLibrary", exception.getCause().getMessage()));
+            } finally {
+                duringRefresh.clear();
+                availableDuringRefresh.clear();
+            }
+        });
+        availability.execute();
     }
 
     void invalidateCovers() {
@@ -103,35 +158,54 @@ public final class LibraryController {
     }
 
     void cover(LibraryWork work, Consumer<BufferedImage> loaded) {
-        covers.addLast(new LibraryCoverRequest(coverGeneration.get(), work, loaded));
-        pumpCover();
+        BufferedImage image = images.get(work.getThumbnailId());
+        if (image != null) {
+            loaded.accept(image);
+        } else if (!reloading) {
+            covers.addLast(new LibraryCoverRequest(coverGeneration.get(), work.getId(), work.getThumbnailId(), loaded));
+            if (covers.size() == 1 && !coverPending) {
+                // Let a filter change or reload in the same EDT turn replace these requests first.
+                SwingUtilities.invokeLater(this::pumpCover);
+            }
+        }
+    }
+
+    void retainCovers(List<LibraryWork> mounted) {
+        Set<String> ids = new HashSet<>();
+        mounted.forEach(work -> ids.add(work.getThumbnailId()));
+        images.keySet().retainAll(ids);
     }
 
     void cancelCover(LibraryWork work) {
-        covers.removeIf(request -> request.getWork().getId().equals(work.getId()));
+        images.remove(work.getThumbnailId());
+        covers.removeIf(request -> request.getWorkId().equals(work.getId()));
     }
 
     private void pumpCover() {
         if (coverPending || covers.isEmpty()) {
             return;
         }
-        LibraryCoverRequest next = covers.removeFirst();
+        LibraryCoverRequest next = covers.getFirst();
         coverPending = true;
         session.libraryTask(store -> {
             if (next.getGeneration() != coverGeneration.get()) {
                 return null;
             }
-            return store.thumbnail(next.getWork().getThumbnailId());
-        }, image -> {
-            coverPending = false;
-            if (next.getGeneration() == coverGeneration.get()) {
-                next.getLoaded().accept(image);
+            return store.thumbnail(next.getThumbnailId());
+        }, image -> completeCover(next, image), _ -> completeCover(next, null));
+    }
+
+    private void completeCover(LibraryCoverRequest next, BufferedImage image) {
+        coverPending = false;
+        // Scrolling can drop a card without changing the generation of its neighbors.
+        if (covers.peekFirst() == next) {
+            covers.removeFirst();
+            if (image != null) {
+                images.put(next.getThumbnailId(), image);
             }
-            pumpCover();
-        }, _ -> {
-            coverPending = false;
-            pumpCover();
-        });
+            next.getLoaded().accept(image);
+        }
+        pumpCover();
     }
 
     void open(LibraryChapter chapter) {
@@ -294,7 +368,7 @@ public final class LibraryController {
         Set<String> available = new HashSet<>();
         List<LibraryWork> restored = new ArrayList<>();
         for (LibraryWork work : works) {
-            boolean unseen = panel.work(work.getId()) == null;
+            boolean unseen = panel.needsInspection(work.getId());
             boolean checkOtherChapters = false;
             for (LibraryChapter chapter : work.getChapters()) {
                 if (accepted.contains(chapter.getSource().getPath())) {
@@ -315,7 +389,7 @@ public final class LibraryController {
     }
 
     private void merge(List<LibraryWork> works, Set<String> available) {
-        if (availability != null) {
+        if (reloading && availability != null) {
             // The full snapshot may have been read before these chapters were committed.
             works.forEach(work -> duringRefresh.put(work.getId(), work));
             availableDuringRefresh.addAll(available);

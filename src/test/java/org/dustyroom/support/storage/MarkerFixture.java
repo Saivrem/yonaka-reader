@@ -126,6 +126,18 @@ public abstract class MarkerFixture extends BasePersistenceTest {
         assertEquals(DATA.getContent(), Files.readString(folderMarker));
     }
 
+    protected final void replaceDocumentWithLink() throws IOException {
+        assertEquals(DATA.getId(), BookMarker.read(file));
+        Path moved = Files.move(file, directory.resolve(file.getFileName()));
+        Files.createSymbolicLink(file, moved);
+    }
+
+    protected final void expectSidecarIgnored() throws IOException {
+        assertFalse(BookMarker.missing(file));
+        assertUnmanaged(file);
+        assertKnownMarker();
+    }
+
     protected final void rejectLinkedFolder() throws IOException {
         writeKnownMarker();
         Path alias = Files.createSymbolicLink(directory.resolve("alias"), folder);

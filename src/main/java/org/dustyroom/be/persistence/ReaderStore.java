@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 /**
  * Synchronous API. Call on the startup or session worker thread, never on the EDT.
@@ -51,6 +52,16 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
      * @return the direct marker to retain for later frames, including a newly created one
      */
     String saveBook(BookState state, String expectedMarker, boolean opened);
+
+    /**
+     * Save the same position and pass a newly committed opening preview to the caller on this worker.
+     * The recipient must match its ID against the current history before displaying it.
+     * @return the direct marker to retain for later frames
+     */
+    default String saveBook(BookState state, String expectedMarker, boolean opened,
+                            BiConsumer<String, BufferedImage> generatedCover) {
+        return saveBook(state, expectedMarker, opened);
+    }
 
     /** The most recent visible positions and their metadata in reading order. */
     default RecentHistory recentBooks(int limit) {

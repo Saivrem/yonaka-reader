@@ -16,6 +16,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Locale;
 
 /** Selects and scales one cover on the worker without changing the order of pages. */
@@ -31,8 +32,12 @@ public class CoverImage {
     }
 
     public static BufferedImage discover(LibraryWork work) {
+        if (!BookIdentity.readable(work)) {
+            return null;
+        }
         LibrarySource first = work.getChapters().getFirst().getSource();
-        return BookIdentity.readable(work) && LibraryInspector.isAvailable(first) ? discover(work.getRoot(), first.getPath()) : null;
+        Path path = LibraryInspector.availablePath(first);
+        return path == null ? null : discover(work.getRoot(), path, first.isDirectory());
     }
 
     /** Only artwork inside the resumed volume belongs to its Recent card. */
@@ -47,11 +52,11 @@ public class CoverImage {
         if (source == null) {
             return null;
         }
-        boolean directory = LibraryPaths.isDirectory(source);
-        if (!directory && !LibraryPaths.isRegularFile(source)) {
-            return null;
-        }
+        BasicFileAttributes attributes = LibraryPaths.bookAttributes(source);
+        return attributes == null ? null : discover(root, source, attributes.isDirectory());
+    }
 
+    private static BufferedImage discover(String root, Path source, boolean directory) {
         Path folder = directory ? source : source.getParent();
         Path parent = folder.getParent();
         if (parent != null && parent.toString().equals(root)) {

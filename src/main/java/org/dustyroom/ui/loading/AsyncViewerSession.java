@@ -304,7 +304,7 @@ public final class AsyncViewerSession implements AutoCloseable {
             }
             boolean opening = !remembered;
             boolean saved = persist(() -> {
-                String marker = store.saveBook(state, activeBook.getMarkerId(), opening);
+                String marker = store.saveBook(state, activeBook.getMarkerId(), opening, recentBooks::rememberCover);
                 if (opening) {
                     activeBook = new BookSelection(state.getTarget(), marker);
                     remembered = true;

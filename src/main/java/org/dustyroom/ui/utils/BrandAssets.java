@@ -5,7 +5,9 @@ import lombok.experimental.Accessors;
 
 import lombok.experimental.UtilityClass;
 
-import javax.imageio.ImageIO;
+import org.dustyroom.be.io.ImageDecoder;
+
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BaseMultiResolutionImage;
@@ -35,7 +37,10 @@ public class BrandAssets {
             if (stream == null) {
                 throw new IOException("Missing Yonaka icon");
             }
-            BufferedImage source = ImageIO.read(stream);
+            BufferedImage source;
+            try (MemoryCacheImageInputStream input = new MemoryCacheImageInputStream(stream)) {
+                source = ImageDecoder.read(input);
+            }
             if (source == null) {
                 throw new IOException("Invalid Yonaka icon");
             }

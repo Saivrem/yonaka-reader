@@ -16,6 +16,7 @@ import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -97,23 +98,49 @@ public class LibraryStamp {
         }
     }
 
+    /**
+     * Verify and fingerprint an archive from a single reading of its index.
+     * Use the regular file attributes just checked by the scanner. Return null if there are no pages.
+     *
+     * @throws IOException if the archive cannot be opened or read
+     */
+    static String verifyArchive(Path file, BasicFileAttributes attributes, Runnable checkCancelled) throws IOException {
+        MessageDigest digest = newDigest();
+        if (!updateArchive(digest, file, checkCancelled)) {
+            return null;
+        }
+        return prefix(attributes) + HexFormat.of().formatHex(digest.digest());
+    }
+
     /** ZIP already indexes its entries and their checksums. A PDF needs a streaming digest. */
     private static String documentDigest(Path file) throws IOException {
         MessageDigest digest = newDigest();
         if (FileUtils.isZipFile.test(file.toFile())) {
-            try (ZipFile zip = new ZipFile(file.toFile());
-                 Stream<? extends ZipEntry> entries = FileUtils.sortedImages(zip)) {
-                entries.forEachOrdered(entry -> {
-                    update(digest, entry.getName(), entry.getSize());
-                    update(digest, "crc", entry.getCrc());
-                });
-            }
+            updateArchive(digest, file, () -> {});
         } else {
             try (DigestOutputStream output = new DigestOutputStream(OutputStream.nullOutputStream(), digest)) {
                 Files.copy(file, output);
             }
         }
         return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static boolean updateArchive(MessageDigest digest, Path file, Runnable checkCancelled) throws IOException {
+        try (ZipFile zip = new ZipFile(file.toFile());
+             Stream<? extends ZipEntry> entries = zip
+                     .stream()
+                     .peek(_ -> checkCancelled.run())) {
+            Iterator<? extends ZipEntry> pages = FileUtils.sortedImages(entries)
+                    .iterator();
+            if (!pages.hasNext()) {
+                return false;
+            }
+            pages.forEachRemaining(entry -> {
+                update(digest, entry.getName(), entry.getSize());
+                update(digest, "crc", entry.getCrc());
+            });
+            return true;
+        }
     }
 
     private static void update(MessageDigest digest, String name, long value) {

@@ -9,6 +9,7 @@ import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.persistence.schema.MetadataSql;
 import org.dustyroom.be.utils.SqliteUtils;
+import org.dustyroom.be.utils.TransactionOutcome;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -22,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 import static org.sqlite.SQLiteErrorCode.SQLITE_BUSY;
@@ -30,6 +32,7 @@ import static org.sqlite.SQLiteErrorCode.SQLITE_LOCKED;
 /** Coordinates thumbnail ownership with the same transactions that edit metadata. */
 @RequiredArgsConstructor
 final class ThumbnailStore {
+    static final BiConsumer<String, BufferedImage> IGNORE_COVER = (_, _) -> {};
     private static final System.Logger LOG = System.getLogger(ThumbnailStore.class.getName());
     private final Connection connection;
     private final ThumbnailFiles files;
@@ -63,14 +66,15 @@ final class ThumbnailStore {
         if (!id.equals(volumeId(target))) {
             return null;
         }
-        BufferedImage generated = generateVolume(target, id, library);
+        BufferedImage generated = generateVolume(target, id, library, IGNORE_COVER);
         return id.equals(volumeId(target)) ? generated : null;
     }
 
-    void ensureVolume(ReadingTarget target, LibraryStore library) throws SQLException {
+    void ensureVolume(ReadingTarget target, LibraryStore library,
+                      BiConsumer<String, BufferedImage> generatedCover) throws SQLException {
         String id = volumeId(target);
         if (id != null && files.needsGeneration(id)) {
-            generateVolume(target, id, library);
+            generateVolume(target, id, library, generatedCover);
         }
     }
 
@@ -90,7 +94,8 @@ final class ThumbnailStore {
         return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
-    private BufferedImage generateVolume(ReadingTarget target, String id, LibraryStore library) throws SQLException {
+    private BufferedImage generateVolume(ReadingTarget target, String id, LibraryStore library,
+                                         BiConsumer<String, BufferedImage> generatedCover) throws SQLException {
         BufferedImage image = library.librarySource(target.getChapterId())
                 .filter(source -> target.getSourceId().equals(source.getPath()))
                 .map(CoverImage::forVolume)
@@ -101,15 +106,20 @@ final class ThumbnailStore {
 
         try {
             byte[] png = encode(image);
-            SqliteUtils.inTransaction(connection, () -> {
+            TransactionOutcome outcome = SqliteUtils.commitIf(connection, () -> {
                 // A reset or reimport in another window can retire the chapter during rendering.
                 SqliteUtils.update(connection, MetadataSql.RESERVE_WRITER);
-                if (id.equals(volumeId(target)) && files.needsGeneration(id)) {
-                    // A zero-byte preview must release its deterministic name before CREATE_NEW.
-                    files.remove(id);
-                    write(id, png);
+                if (!id.equals(volumeId(target)) || !files.needsGeneration(id)) {
+                    return false;
                 }
+                // A zero-byte preview must release its deterministic name before CREATE_NEW.
+                files.remove(id);
+                write(id, png);
+                return true;
             });
+            if (outcome == TransactionOutcome.COMMITTED) {
+                generatedCover.accept(id, image);
+            }
         } catch (SQLException failure) {
             reportGenerationFailure(failure);
         }
@@ -137,17 +147,18 @@ final class ThumbnailStore {
     }
 
     void ensure(LibraryWork work) throws SQLException {
-        String id = generate(work.getThumbnailId(), () -> CoverImage.discover(work),
+        String id = generate(work.getThumbnailId(), () -> CoverImage.discover(work), IGNORE_COVER,
                 MetadataSql.SET_WORK_COVER, work.getId());
         work.setThumbnailId(id);
     }
 
-    void ensureDirect(ReadingTarget target) throws SQLException {
+    void ensureDirect(ReadingTarget target, BiConsumer<String, BufferedImage> generatedCover) throws SQLException {
         generate(directCover(target), () -> CoverImage.discover(target.getOpeningRoot(), target.getSourceId()),
-                MetadataSql.SET_FILE_COVER, target.getSourceId(), target.getOpeningRoot());
+                generatedCover, MetadataSql.SET_FILE_COVER, target.getSourceId(), target.getOpeningRoot());
     }
 
-    private String generate(String previous, Supplier<BufferedImage> discover, String query, Object... keys)
+    private String generate(String previous, Supplier<BufferedImage> discover,
+                            BiConsumer<String, BufferedImage> generatedCover, String query, Object... keys)
             throws SQLException {
         if (!files.needsGeneration(previous)) {
             return previous;
@@ -160,6 +171,7 @@ final class ThumbnailStore {
         String id = UUID.randomUUID().toString();
         try {
             save(id, previous, image, query, ArrayUtils.addAll(new Object[]{id, previous}, keys));
+            generatedCover.accept(id, image);
             return id;
         } catch (SQLException failure) {
             reportGenerationFailure(failure);

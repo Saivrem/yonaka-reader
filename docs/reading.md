@@ -146,7 +146,8 @@ your files and direct readings intact. A later scan can add the book back as unr
 
 ### Refresh and reimport
 
-Reader checks saved folders quietly at startup. Opening Library shows the existing shelf.
+Reader scans saved folders quietly at startup. Library checks book availability as you
+scroll. Select **Unavailable** to check the whole shelf for missing books or chapters.
 Click **Refresh** to scan again. During a scan, **Refresh** or **Add folder…** opens its report.
 If no folders are registered, Reader uses the parents of books still on the shelf.
 

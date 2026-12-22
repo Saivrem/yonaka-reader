@@ -200,9 +200,9 @@ public class ViewerController implements SettingsHost, ViewerView {
             return;
         }
         leaveReader();
+        libraryController.reload();
         readerSurface.showLibrary();
         libraryController.panel().showCollection();
-        libraryController.reload();
     }
 
     private void leaveReader() {

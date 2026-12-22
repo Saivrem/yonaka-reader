@@ -32,9 +32,17 @@ final class LibraryShelf<T extends BookCard> extends JPanel {
     }
 
     void showWorks(List<LibraryWork> works) {
+        showWorks(works, false);
+    }
+
+    void showWorks(List<LibraryWork> works, boolean resetScroll) {
         removeAll();
         cards.clear();
         this.works = works;
+        if (resetScroll) {
+            // Moving the viewport can synchronously mount cards. It must see the new order.
+            viewport.setViewPosition(new Point());
+        }
         updateCards();
     }
 
@@ -82,6 +90,34 @@ final class LibraryShelf<T extends BookCard> extends JPanel {
         return coverSize.height + BookCard.HEIGHT_BELOW_COVER + BookCardGrid.GAP;
     }
 
+    // Keep the same one-row margin for background inspection and for mounted cards.
+    private int firstIndex(Rectangle view, int columns) {
+        return Math.max(0, view.y / rowHeight() - 1) * columns;
+    }
+
+    private int endIndex(Rectangle view, int columns, int count) {
+        long lastRow = Math.ceilDiv((long) view.y + view.height, rowHeight());
+        return Math.clamp((lastRow + 1) * columns, 0, count);
+    }
+
+    List<LibraryWork> window(List<LibraryWork> ordered) {
+        Rectangle view = viewport.getViewRect();
+        if (view.width <= 0 || view.height <= 0) {
+            return List.of();
+        }
+        int columns = BookCardGrid.columns(view.width);
+        int end = endIndex(view, columns, ordered.size());
+        return ordered.subList(Math.min(firstIndex(view, columns), end), end);
+    }
+
+    List<LibraryWork> mountedWorks() {
+        return window(works);
+    }
+
+    void updateMounted(BiConsumer<T, LibraryWork> update) {
+        cards.forEach((index, card) -> update.accept(card, works.get(index)));
+    }
+
     private void updateCards() {
         Rectangle view = viewport.getViewRect();
         int columns = BookCardGrid.columns(view.width);
@@ -98,8 +134,8 @@ final class LibraryShelf<T extends BookCard> extends JPanel {
         if (view.width <= 0 || view.height <= 0) {
             return;
         }
-        int start = Math.max(0, view.y / rowHeight - 1) * columns;
-        int end = Math.min(works.size(), (Math.ceilDiv(view.y + view.height, rowHeight) + 1) * columns);
+        int start = firstIndex(view, columns);
+        int end = endIndex(view, columns, works.size());
         cards.entrySet().removeIf(entry -> {
             int index = entry.getKey();
             if (index >= start && index < end) {

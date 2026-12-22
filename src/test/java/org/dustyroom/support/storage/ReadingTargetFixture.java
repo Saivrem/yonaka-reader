@@ -1,5 +1,6 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryChapter;
@@ -43,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class ReadingTargetFixture extends BasePersistenceTest {
     private static final List<String> OPENINGS = List.of("shelf", "file", "folder");
@@ -333,11 +335,27 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     }
 
     protected final void failThumbnailWrite() throws IOException {
+        withBlockedThumbnails(this::assertRejectedEdit);
+    }
+
+    protected final void openDirectlyWithBlockedThumbnails() throws IOException {
+        BookState direct = data.getPositions().get("file");
+        withBlockedThumbnails(() -> store().saveBook(direct, BookIdentity.current(direct.getTarget()), true,
+                (id, _) -> fail("Published an unsaved preview " + id)));
+    }
+
+    protected final void assertDirectPositionWithoutPreview() {
+        BookState direct = data.getPositions().get("file");
+        assertSaved(direct);
+        assertNull(store().recentCoverId(direct.getTarget()));
+    }
+
+    private void withBlockedThumbnails(Runnable operation) throws IOException {
         Path folder = thumbnailPath(thumbnailId()).getParent();
         Path moved = Files.move(folder, directory.resolve(data.getOrphan()));
         try {
             Files.createFile(folder);
-            assertRejectedEdit();
+            operation.run();
         } finally {
             Files.delete(folder);
             Files.move(moved, folder);

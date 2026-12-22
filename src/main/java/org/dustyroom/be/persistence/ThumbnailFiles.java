@@ -1,10 +1,15 @@
 package org.dustyroom.be.persistence;
 
+import org.dustyroom.be.io.ImageDecoder;
+
 import javax.imageio.ImageIO;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
+import java.nio.channels.Channels;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -76,8 +81,9 @@ public final class ThumbnailFiles {
         if (!contains(id)) {
             return null;
         }
-        try (InputStream input = Files.newInputStream(folder.resolve(id + EXTENSION), NOFOLLOW_LINKS)) {
-            return ImageIO.read(input);
+        try (SeekableByteChannel file = Files.newByteChannel(folder.resolve(id + EXTENSION), NOFOLLOW_LINKS);
+             ImageInputStream input = ImageDecoder.openStream(Channels.newInputStream(file), file.size())) {
+            return ImageDecoder.read(input);
         } catch (IOException | RuntimeException failure) {
             LOG.log(System.Logger.Level.WARNING, "Cannot read thumbnail " + id, failure);
             return null;
@@ -85,12 +91,13 @@ public final class ThumbnailFiles {
     }
 
     static byte[] encode(BufferedImage image) throws IOException {
-        try (ByteArrayOutputStream png = new ByteArrayOutputStream()) {
-            if (!ImageIO.write(image, "png", png)) {
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        try (MemoryCacheImageOutputStream output = new MemoryCacheImageOutputStream(png)) {
+            if (!ImageIO.write(image, "png", output)) {
                 throw new IOException("No PNG writer");
             }
-            return png.toByteArray();
         }
+        return png.toByteArray();
     }
 
     /** Called under the database writer lock, before the new UUID becomes visible. */

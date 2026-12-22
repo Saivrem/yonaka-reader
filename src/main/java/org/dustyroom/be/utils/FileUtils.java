@@ -51,7 +51,11 @@ public class FileUtils {
      * Reading and validation use the same page order, independent of the ZIP central directory.
      */
     public static Stream<? extends ZipEntry> sortedImages(ZipFile archive) {
-        return archive.stream()
+        return sortedImages(archive.stream());
+    }
+
+    public static Stream<? extends ZipEntry> sortedImages(Stream<? extends ZipEntry> entries) {
+        return entries
                 .filter(FileUtils::isImageEntry)
                 .sorted(Comparator.comparing(ZipEntry::getName, NaturalOrderComparator.INSTANCE));
     }

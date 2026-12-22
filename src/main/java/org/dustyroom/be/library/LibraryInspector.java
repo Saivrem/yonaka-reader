@@ -13,7 +13,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 
@@ -25,6 +24,9 @@ public class LibraryInspector {
     public static LibrarySnapshot inspect(List<LibraryWork> works) {
         Set<String> available = new HashSet<>();
         for (LibraryWork work : works) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new CancellationException();
+            }
             if (!BookIdentity.readable(work)) {
                 continue;
             }
@@ -57,17 +59,21 @@ public class LibraryInspector {
 
     /** Resolves a candidate only after checking its stored type and all path components. */
     public static File availableFile(LibrarySource source) {
-        return isAvailable(source) ? new File(source.getPath()) : null;
+        Path path = availablePath(source);
+        return path == null ? null : path.toFile();
     }
 
     /** Check just one chapter on the worker without reopening an archive or inspecting the shelf. */
     public static boolean isAvailable(LibrarySource source) {
-        Optional<Path> local = LibraryPaths.localPath(source.getPath());
-        if (local.isEmpty()) {
-            return false;
+        return availablePath(source) != null;
+    }
+
+    static Path availablePath(LibrarySource source) {
+        Path path = LibraryPaths.localPath(source.getPath()).orElse(null);
+        if (path == null) {
+            return null;
         }
-        Path path = local.get();
         boolean correctType = source.isDirectory() ? LibraryPaths.isDirectory(path) : LibraryPaths.isRegularFile(path);
-        return correctType && Files.isReadable(path);
+        return correctType && Files.isReadable(path) ? path : null;
     }
 }

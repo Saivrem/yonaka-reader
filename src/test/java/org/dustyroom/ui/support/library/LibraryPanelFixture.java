@@ -290,6 +290,26 @@ public abstract class LibraryPanelFixture extends SwingFixture {
         assertEquals(updated.getChapters().size(), table().getRowCount());
     }
 
+    protected void selectUnavailable() {
+        choices().getFirst().setSelectedItem("ui.unavailable");
+    }
+
+    protected void checkPendingCard() {
+        Components.layout(panel);
+        assertFalse(titleButton().isEnabled());
+        assertTrue(Components.find(panel, JLabel.class)
+                .anyMatch(label -> I18n.text("ui.checking_library").equals(label.getText())));
+    }
+
+    protected void checkNoCards() {
+        checkTitles(List.of());
+    }
+
+    protected void checkOriginalCard() {
+        checkTitles(updates.getOriginalTitles());
+        assertTrue(titleButton().isEnabled());
+    }
+
     protected void hideShelf() {
         checkTitles(updates.getOriginalTitles());
         panel.setVisible(false);

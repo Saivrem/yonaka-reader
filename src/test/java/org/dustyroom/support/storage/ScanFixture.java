@@ -72,6 +72,40 @@ public abstract class ScanFixture extends LanguageFixture {
         expectScan(createLibraryTree(input), expected);
     }
 
+    private static String[] archiveEntries() {
+        return json("/storage/library/scan-archive-entries.json", String[].class);
+    }
+
+    protected final void expectArchiveStamp(String name, String digest) throws IOException {
+        Path archive = ImageTestFixtures.writeZip(directory.resolve(name), archiveEntries());
+        String expected = Files.size(archive) + ":" + Files.getLastModifiedTime(archive).toMillis() + ":" + digest;
+        List<String> stamps = new ArrayList<>();
+        LibraryScanner scanner = new LibraryScanner();
+
+        scanner.scan(directory, () -> false, event -> {
+            if (event.getAccepted() != null) {
+                stamps.add(event.getAccepted().getSources().getFirst().getStamp());
+            }
+        });
+
+        assertEquals(List.of(expected), stamps, name);
+        assertEquals(expected, scanner.rescanWork(archive).getSources().getFirst().getStamp(), name);
+        assertEquals(expected, LibraryStamp.of(archive), name);
+    }
+
+    protected final void cancelDuringArchiveScan() throws IOException {
+        String[] entries = archiveEntries();
+        ImageTestFixtures.writeZip(directory.resolve("book.cbz"), entries);
+        checks = -1;
+
+        // Count only between the start and completion events for this file, including non-page entries.
+        new LibraryScanner().scan(directory, () -> checks >= 0 && ++checks >= entries.length, event -> {
+            if (event.getTotalFiles() >= 0) {
+                checks = event.getFiles() == 0 ? 0 : -1;
+            }
+        });
+    }
+
     protected static Stream<Named<LibraryImport>> rescanWorks() {
         LibraryImport[] works = json("/storage/library/scan-works.json", LibraryImport[].class);
         return Arrays

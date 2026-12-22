@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -104,16 +105,11 @@ public class BookMarker {
     }
 
     private static Path location(Path root) {
-        if (root == null || !root.isAbsolute() || !root.equals(root.normalize())) {
+        BasicFileAttributes attributes = LibraryPaths.bookAttributes(root);
+        if (attributes == null) {
             return null;
         }
-        if (LibraryPaths.isDirectory(root)) {
-            return root.resolve(NAME);
-        }
-        if (LibraryPaths.isRegularFile(root)) {
-            return sidecar(root);
-        }
-        return null;
+        return attributes.isDirectory() ? root.resolve(NAME) : sidecar(root);
     }
 
     private static Path sidecar(Path root) {

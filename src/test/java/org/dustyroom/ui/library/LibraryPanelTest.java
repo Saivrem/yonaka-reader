@@ -7,7 +7,54 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 class LibraryPanelTest extends LibraryPanelFixture {
+    @Test
+    void anUninspectedCardBecomesReadableWhenItsCheckCompletes() {
+        Edt.run(() -> {
+            showUncheckedShelf();
+            checkPendingCard();
+            assertEquals(firstImport.getWorks(), panel.pendingChecks());
+
+            panel.applyChecks(firstImport);
+
+            checkOriginalCard();
+            assertTrue(panel.pendingChecks().isEmpty());
+        });
+    }
+
+    @Test
+    void unavailableFilterExcludesUncheckedBooksUntilTheResultArrives() {
+        Edt.run(() -> {
+            showUncheckedShelf();
+            selectUnavailable();
+            checkNoCards();
+            assertEquals(firstImport.getWorks(), panel.pendingChecks());
+
+            panel.applyChecks(firstImport);
+
+            checkNoCards();
+            assertTrue(panel.pendingChecks().isEmpty());
+        });
+    }
+
+    @Test
+    void hiddenShelfDefersCheckingTheCollection() {
+        Edt.run(() -> {
+            showUncheckedShelf();
+            hideShelf();
+
+            assertTrue(panel.inspectionTargets(firstImport.getWorks()).isEmpty());
+        });
+    }
+
+    private void showUncheckedShelf() {
+        openEmptyLibrary(ViewerTheme.LIGHT);
+        panel.showSnapshot(firstImport.getWorks(), beforeImport, beforeImport.getWorks(), beforeImport.getAvailable());
+    }
+
     @ParameterizedTest(name = "Unavailable book in {0}")
     @CsvFileSource(resources = "/ui/library-unavailable.csv")
     void disconnectingTheOnlyChapterDisablesReadingUntilRefresh(String language, String status, String refresh) {

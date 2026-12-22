@@ -22,6 +22,17 @@ class LibraryScannerTest extends ScanFixture {
     }
 
     @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/storage/library/scan-archive-stamps.csv")
+    void retainsTheStoredFingerprintForNaturallyOrderedPages(String archive, String digest) throws IOException {
+        expectArchiveStamp(archive, digest);
+    }
+
+    @Test
+    void cancellationDuringArchiveVerificationStopsBeforePublishingTheChapter() {
+        assertThrows(CancellationException.class, this::cancelDuringArchiveScan);
+    }
+
+    @ParameterizedTest(name = "{0}")
     @MethodSource("rescanWorks")
     void reimportVerifiesOnlyTheSelectedWork(LibraryImport expected) throws IOException {
         expectRescan(expected);

@@ -24,13 +24,18 @@ final class RecentBookLoader {
     private static final int HISTORY_LIMIT = 1000;
     private final ReaderStore store;
     private final Consumer<RuntimeException> coverFailure;
-    // Owned by the serial session worker. Only the current cards can keep a decoded image alive here.
+    // The serial worker keeps the current cards and at most one opening until the next refresh.
     private final Map<String, BufferedImage> covers = new HashMap<>();
+    private Map.Entry<String, BufferedImage> opening;
 
     RecentBookLoader(ReaderStore store) {
         this(store, failure -> {
             throw failure;
         });
+    }
+
+    void rememberCover(String id, BufferedImage image) {
+        opening = Map.entry(id, image);
     }
 
     List<RecentBook> load(boolean grouped) {
@@ -42,10 +47,12 @@ final class RecentBookLoader {
                 .stream()
                 .map(chapters -> inspectGroup(chapters, labels, shared))
                 .toList();
-        covers.keySet().retainAll(cards
-                .stream()
-                .map(RecentBook::getThumbnailId)
-                .toList());
+        clear();
+        for (RecentBook card : cards) {
+            if (card.getCover() != null) {
+                covers.put(card.getThumbnailId(), card.getCover());
+            }
+        }
         return cards;
     }
 
@@ -84,7 +91,8 @@ final class RecentBookLoader {
         } catch (RuntimeException failure) {
             coverFailure.accept(failure);
         }
-        return RecentBook.forRefresh(chapters, labels, shared, available, id, covers.get(id));
+        BufferedImage image = opening != null && opening.getKey().equals(id) ? opening.getValue() : covers.get(id);
+        return RecentBook.forRefresh(chapters, labels, shared, available, id, image);
     }
 
     RecentBook cover(RecentBook book) {
@@ -109,6 +117,7 @@ final class RecentBookLoader {
     }
 
     void clear() {
+        opening = null;
         covers.clear();
     }
 }

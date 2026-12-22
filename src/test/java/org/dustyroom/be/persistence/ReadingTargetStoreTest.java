@@ -92,6 +92,15 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
     }
 
     @Test
+    void aFailedThumbnailWriteKeepsTheOpeningWithoutPublishingAnUnsavedPreview() throws IOException {
+        openDirectlyWithBlockedThumbnails();
+
+        reopen();
+
+        assertDirectPositionWithoutPreview();
+    }
+
+    @Test
     void aCommittedCoverReplacesTheEmptyFileAndReportsAConnectionFailure() throws IOException, SQLException {
         emptyShelfCover();
 

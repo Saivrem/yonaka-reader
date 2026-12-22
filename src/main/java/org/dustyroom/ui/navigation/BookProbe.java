@@ -5,6 +5,7 @@ import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.CoverImage;
 import org.dustyroom.be.library.LibraryInspector;
+import org.dustyroom.be.models.book.BookFormat;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
@@ -14,13 +15,17 @@ import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.utils.FileUtils;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 /** Discovers names on the worker without opening neighboring archives or rendering pages. */
 @UtilityClass
@@ -66,17 +71,27 @@ public class BookProbe {
         }
         try {
             Path path = Path.of(target.getSourceId());
-            if (!Files.isReadable(path) || (!Files.isDirectory(path) && !Files.isRegularFile(path))) {
+            if (!Files.isReadable(path)) {
                 return false;
             }
-            if (target.getOpeningRoot() == null) {
+
+            // Only an explicit file selection may follow a link to the document.
+            String openingRoot = target.getOpeningRoot();
+            BasicFileAttributes attributes = openingRoot == null
+                    ? Files.readAttributes(path, BasicFileAttributes.class)
+                    : Files.readAttributes(path, BasicFileAttributes.class, NOFOLLOW_LINKS);
+            if (attributes.isSymbolicLink() || (!attributes.isDirectory() && !attributes.isRegularFile())) {
+                return false;
+            }
+            if (openingRoot == null) {
                 return true;
             }
-            Path root = Path.of(target.getOpeningRoot());
-            Path folder = Files.isDirectory(path) ? path : path.getParent();
-            return folder != null && path.equals(path.normalize()) && !Files.isSymbolicLink(path)
+
+            Path root = Path.of(openingRoot);
+            Path folder = attributes.isDirectory() ? path : path.getParent();
+            return folder != null && path.equals(path.normalize())
                     && (root.equals(folder) || (root.equals(folder.getParent()) && !Files.isSymbolicLink(folder)));
-        } catch (InvalidPathException | SecurityException ignored) {
+        } catch (IOException | InvalidPathException | SecurityException ignored) {
             return false;
         }
     }
@@ -144,7 +159,9 @@ public class BookProbe {
     }
 
     private static boolean isDocument(File file) {
-        return !Files.isSymbolicLink(file.toPath()) && (FileUtils.isZipFile.test(file) || FileUtils.isPdf.test(file));
+        BookFormat format = FileUtils.bookFormat(file.getName());
+        return (format == BookFormat.ARCHIVE || format == BookFormat.PDF)
+                && Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS);
     }
 
     private static IllegalStateException missing() {

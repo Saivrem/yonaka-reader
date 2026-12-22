@@ -17,6 +17,26 @@ import static org.dustyroom.be.models.state.VolumeBoundary.NEXT_VOLUME;
 import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
 
 class SeriesNavigationTest extends SeriesNavigationFixture {
+    @ParameterizedTest(name = "First opening via {0}")
+    @ValueSource(strings = {"file", "folder", "shelf"})
+    void recentPublishesTheGeneratedCoverWithoutReadingThePng(String opening) throws IOException {
+        openForPreview(opening);
+
+        saveAndRemovePreviewBeforeRefresh();
+
+        expectGeneratedPreview();
+    }
+
+    @Test
+    void aReplacementBeforeRefreshSupersedesTheGeneratedPreview() throws IOException {
+        openDirectly("first");
+        saveAndRemovePreviewBeforeRefresh();
+
+        replaceDirectPreview();
+
+        expectReplacementPreview();
+    }
+
     @Test
     void aConfirmedRemovalSurvivesImmediateExit() throws IOException {
         importSeries();
