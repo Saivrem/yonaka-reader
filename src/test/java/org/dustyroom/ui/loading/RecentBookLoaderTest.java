@@ -68,10 +68,21 @@ class RecentBookLoaderTest extends RecentFixture {
         expectSeparatePositions(cards);
     }
 
+    @Test
+    void ungroupedCardsDistinguishFileAndFolderWithoutChangingTheShelfTitle() throws IOException {
+        readArchiveInAllContexts();
+
+        List<RecentBook> cards = loader.load(false);
+
+        expectIndividualCards(cards);
+    }
+
     @ParameterizedTest(name = "Remove external card = {0}")
     @ValueSource(booleans = {true, false})
     void removingOneCardLeavesTheOtherInRecentAndKeepsShelfProgress(boolean removeExternal) throws IOException {
-        readArchiveInAllContexts();
+        prepareArchive(false);
+        expectRenamedChapter(loader.load(true));
+        openArchiveAsFileAndFolder();
 
         removeCard(loader.load(true), removeExternal);
 
@@ -79,7 +90,7 @@ class RecentBookLoaderTest extends RecentFixture {
     }
 
     @Test
-    void theSixthCardKeepsItsTitleWhenTheMatchingShelfCardIsOutsideTheLimit() throws IOException {
+    void theSixthCardKeepsBothDirectPositionsWhenTheShelfCardIsOutsideTheLimit() throws IOException {
         readArchiveInAllContexts();
         readNewerFolders();
 
@@ -91,13 +102,13 @@ class RecentBookLoaderTest extends RecentFixture {
     @ParameterizedTest(name = "Direct and shelf progress for {0}")
     @CsvFileSource(resources = "/session/recent-replacements.csv")
     void aDirectFileAndTheMatchingChapterKeepSeparateProgressAndCovers(
-            String name, boolean grouped, boolean nested, boolean split) throws IOException {
+            String name, boolean grouped, boolean nested) throws IOException {
         prepareArchive(nested);
         replaceCoverAndOpenDirectly();
 
         List<RecentBook> cards = loader.load(grouped);
 
-        expectFileAndChapter(cards, loader::cover, split);
+        expectFileAndChapter(cards, loader::cover, nested);
     }
 
     @ParameterizedTest(name = "Folder replacing archive for {0}")

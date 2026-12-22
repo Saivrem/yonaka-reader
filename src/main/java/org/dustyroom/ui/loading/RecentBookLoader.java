@@ -27,68 +27,49 @@ final class RecentBookLoader {
         RecentHistory history = store.recentBooks(grouped ? HISTORY_LIMIT : RecentGroups.MAX_CARDS);
         List<List<BookState>> groups = RecentGroups.select(history, grouped);
         Map<ReadingTarget, ChapterOwner> labels = RecentGroups.labels(history, groups, grouped);
-        Set<ReadingTarget> split = grouped ? splitFolders(groups, labels) : Set.of();
-        Set<String> direct = new HashSet<>();
-        Set<String> folders = new HashSet<>();
-        for (List<BookState> group : groups) {
-            for (BookState state : group) {
-                ReadingTarget target = state.getTarget();
-                if (target.getChapterId() == null) {
-                    direct.add(target.getSourceId());
-                    if (target.getOpeningRoot() != null) {
-                        folders.add(target.getSourceId());
-                    }
-                }
-            }
-        }
+        Set<String> shared = sharedDirectPaths(groups);
         return groups
                 .stream()
-                .map(chapters -> inspectGroup(chapters, labels, direct, folders, split))
+                .map(chapters -> inspectGroup(chapters, labels, shared))
                 .toList();
     }
 
-    /** Only visible cards need a label distinguishing two groups in the same folder. */
-    private static Set<ReadingTarget> splitFolders(List<List<BookState>> groups, Map<ReadingTarget, ChapterOwner> owners) {
-        Map<String, ReadingTarget> firstByFolder = new HashMap<>();
-        Set<ReadingTarget> split = new HashSet<>();
+    /** File and Folder readings can have the same title and the same source label. */
+    private static Set<String> sharedDirectPaths(List<List<BookState>> groups) {
+        Set<String> seen = new HashSet<>();
+        Set<String> shared = new HashSet<>();
         for (List<BookState> group : groups) {
-            BookState latest = group.getFirst();
-            ReadingTarget target = latest.getTarget();
-            String folder = RecentBook.folderOf(latest, owners.get(target));
-            ReadingTarget first = firstByFolder.putIfAbsent(folder, target);
-            if (first != null) {
-                split.add(first);
-                split.add(target);
+            for (BookState state : group) {
+                ReadingTarget target = state.getTarget();
+                if (target.getChapterId() == null && !seen.add(target.getSourceId())) {
+                    shared.add(target.getSourceId());
+                }
             }
         }
-        return split;
+        return shared;
     }
 
     private RecentBook inspectGroup(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners,
-                                    Set<String> direct, Set<String> folders, Set<ReadingTarget> split) {
+                                    Set<String> sharedPaths) {
         Map<ReadingTarget, ChapterOwner> labels = new HashMap<>();
-        boolean shared = false;
         for (BookState chapter : chapters) {
             ReadingTarget target = chapter.getTarget();
             ChapterOwner owner = owners.get(target);
             if (owner != null) {
                 labels.put(target, owner);
             }
-            if (target.getChapterId() != null) {
-                shared |= direct.contains(target.getSourceId());
-            } else if (target.getOpeningRoot() == null) {
-                shared |= folders.contains(target.getSourceId());
-            }
         }
         BookSelection latest = BookSelection.from(chapters.getFirst(), labels);
+        ReadingTarget target = latest.getTarget();
+        boolean shared = chapters.size() == 1 && target.getChapterId() == null && sharedPaths.contains(target.getSourceId());
         boolean available = BookProbe.isAvailable(latest, store);
-        return new RecentBook(chapters, labels, shared, split.contains(latest.getTarget()), available, null);
+        return new RecentBook(chapters, labels, shared, available, null);
     }
 
     RecentBook cover(RecentBook book) {
         BookSelection latest = book.getSelection();
         BufferedImage image = store.recentCover(latest.getTarget());
         boolean available = book.isAvailable() && BookProbe.isAvailable(latest, store);
-        return new RecentBook(book.getChapters(), book.getOwners(), book.isSharedPath(), book.isSplitFolder(), available, image);
+        return new RecentBook(book.getChapters(), book.getOwners(), book.isSharedPath(), available, image);
     }
 }

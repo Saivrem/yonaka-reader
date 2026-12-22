@@ -10,17 +10,16 @@
   "previousTitle": "Series",
   "heading": "Renamed",
   "detail": "Том 2/01.zip",
-  "accessibleName": "Continue Renamed, Том 2/01.zip, Page 2 / 7",
+  "accessibleName": "Continue Renamed · From library, Том 2/01.zip, Page 2 / 7",
   "continueHint": "Show recently read chapters. Continue: Library · 2/7 · Том 2/01.zip",
   "target": {"sourceId": "/shelf/Series/Том 2/01.zip", "chapterId": "chapter-2"},
   "direct": {"target": {"sourceId": "/shelf/Series/Том 2/01.zip"}, "pageId": "p4", "pageNumber": 4, "pageCount": 7, "readingMode": "COMICS"},
   "directTarget": {"sourceId": "/shelf/Series/Том 2/01.zip"},
   "directHeading": "Том 2",
-  "shelfHeading": "Renamed (Library)",
-  "removeShelf": "Clear reading history for Renamed (Library) — Том 2/01.zip",
-  "singleEntry": "Renamed — Том 2/01.zip — Page 2 / 7",
-  "originalGroup": "Series (2 chapters)",
-  "renamedGroup": "Renamed (2 chapters)",
+  "removeShelf": "Clear reading history for Renamed · From library — Том 2/01.zip",
+  "singleEntry": "Renamed · From library — Том 2/01.zip — Page 2 / 7",
+  "originalGroup": "Series · From library (2 chapters)",
+  "renamedGroup": "Renamed · From library (2 chapters)",
   "entries": ["Continue — Library · 2/7 · Том 2/01.zip", null, "Library · 2/7 · Том 2/01.zip", "Library · 3/8 · Том 1/01.zip"],
   "chapterHints": [
     "Library · 2/7 · Том 2/01.zip\n/shelf/Series/Том 2/01.zip",
@@ -44,14 +43,14 @@
     [{"sourceId": "/Books/01.pdf", "chapterId": "book"}, {"workId": "work", "workRoot": "/Books", "markerId": null, "title": "Books", "chapter": "01.pdf"}]
   ],
   "externalGroup": {
-    "en-US": "Books · External (2 chapters)",
-    "ru-RU": "Books · Внешние (глав: 2)",
-    "ja-JP": "Books · 外部（2章）"
+    "en-US": "Books · Opened directly (2 chapters)",
+    "ru-RU": "Books · Открыто напрямую (глав: 2)",
+    "ja-JP": "Books · 直接開いた本（2章）"
   },
   "libraryEntry": {
-    "en-US": "Books · Library — 01.pdf — Page 4 / 5",
-    "ru-RU": "Books · Библиотека — 01.pdf — Страница 4 / 5",
-    "ja-JP": "Books · ライブラリ — 01.pdf — 4 / 5 ページ"
+    "en-US": "Books · From library — 01.pdf — Page 4 / 5",
+    "ru-RU": "Books · Из библиотеки — 01.pdf — Страница 4 / 5",
+    "ja-JP": "Books · ライブラリから — 01.pdf — 4 / 5 ページ"
   },
   "contextEntries": {
     "en-US": ["Continue — Folder · 2/5 · 01.pdf", null, "Folder · 2/5 · 01.pdf", "File · 1/5 · 01.pdf"],
@@ -74,14 +73,21 @@
     {"target": {"sourceId": "/Books/01.pdf"}, "markerId": "22222222-2222-4222-8222-222222222222"},
     {"target": {"sourceId": "/Books/01.pdf", "chapterId": "book"}, "markerId": null}
   ],
-  "cardTitles": {
-    "en-US": ["Books · External", "Books · Library"],
-    "ru-RU": ["Books · Внешние", "Books · Библиотека"],
-    "ja-JP": ["Books · 外部", "Books · ライブラリ"]
+  "cardTitle": "Books",
+  "sourceLabels": {
+    "en-US": ["Opened directly", "From library"],
+    "ru-RU": ["Открыто напрямую", "Из библиотеки"],
+    "ja-JP": ["直接開いた本", "ライブラリから"]
   },
+  "accessibleTitles": {
+    "en-US": ["Continue Books · Opened directly, Folder · 01.pdf, Page 2 / 5", "Continue Books · From library, 01.pdf, Page 4 / 5"],
+    "ru-RU": ["Продолжить Books · Открыто напрямую, Папка · 01.pdf, Страница 2 / 5", "Продолжить Books · Из библиотеки, 01.pdf, Страница 4 / 5"],
+    "ja-JP": ["Books · 直接開いた本、フォルダー · 01.pdf、2 / 5 ページから再開", "Books · ライブラリから、01.pdf、4 / 5 ページから再開"]
+  },
+  "sharedDetails": ["File · volume.zip", "Folder · volume.zip"],
   "clearCards": [
-    "Clear reading history for Books · External — all 2 chapters",
-    "Clear reading history for Books · Library — 01.pdf"
+    "Clear reading history for Books · Opened directly — all 2 chapters",
+    "Clear reading history for Books · From library — 01.pdf"
   ],
   "cardSelections": [
     [

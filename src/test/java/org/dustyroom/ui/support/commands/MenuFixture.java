@@ -3,6 +3,7 @@ package org.dustyroom.ui.support.commands;
 import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.ThemeMode;
 import org.dustyroom.ui.components.MenuBar;
+import org.dustyroom.ui.components.ReaderIcon;
 import org.dustyroom.ui.components.ReaderIconKind;
 import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.RecentSeries;
@@ -21,7 +22,6 @@ import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.KeyStroke;
 
-import static org.dustyroom.ui.support.library.RecentSeries.checkOpening;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -157,7 +157,7 @@ public abstract class MenuFixture extends CommandFixture {
     }
 
     protected final void showSplitFolder() {
-        Edt.run(() -> bar.showRecentBooks(series.splitFolder()));
+        Edt.run(() -> bar.showRecentBooks(series.sameFolder()));
     }
 
     protected final void switchMenuLanguage(String language) {
@@ -197,6 +197,12 @@ public abstract class MenuFixture extends CommandFixture {
     private static void selectEntry(JMenuItem item, ReaderIconKind icon, String hint) {
         checkOpening(item, icon, hint);
         item.doClick(0);
+    }
+
+    private static void checkOpening(JMenuItem item, ReaderIconKind kind, String hint) {
+        String title = item.getText();
+        assertEquals(kind, assertInstanceOf(ReaderIcon.class, item.getIcon(), title).kind(), title);
+        assertEquals(hint, item.getToolTipText(), title);
     }
 
     private JMenuItem recentEntry() {

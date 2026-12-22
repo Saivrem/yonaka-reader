@@ -18,7 +18,7 @@ final class RecentBookCard extends BookCard {
 
     RecentBookCard(BookSelection selection, Consumer<BookSelection> open,
                    Consumer<List<BookSelection>> remove) {
-        super(selection.getTarget().getSourceId(), () -> open.accept(selection));
+        super(selection.getTarget().getSourceId(), () -> open.accept(selection), ReaderIcon.forOpening(selection.getTarget()));
         trash = iconButton(ReaderIconKind.TRASH, I18n.text("ui.remove_from_recent"), () -> remove.accept(current.getChapters()
                 .stream()
                 .map(current::selection)
@@ -34,7 +34,7 @@ final class RecentBookCard extends BookCard {
         RecentBook book = current;
         JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        UiText.bind(dialog, "title", window -> window.setTitle(book.getTitle()));
+        UiText.bind(dialog, "title", window -> window.setTitle(book.getTitleWithSource()));
         dialog.setContentPane(chapterList(dialog, book, open, remove));
         dialog.pack();
         dialog.setLocationRelativeTo(this);
@@ -95,7 +95,7 @@ final class RecentBookCard extends BookCard {
     void update(RecentBook book) {
         current = book;
         boolean grouped = book.getChapters().size() > 1;
-        String heading = book.getTitle();
+        String heading = book.getTitleWithSource();
         String detail = book.getDetail();
         BookState latest = book.getState();
         String progress = book.chapterProgress(latest);
@@ -106,8 +106,8 @@ final class RecentBookCard extends BookCard {
         chapters.setVisible(grouped);
         chapters.setText(I18n.text("recent.chapters", book.getChapters().size()));
         chapters.setToolTipText(I18n.text("recent.continueChapter", progress));
-        setHeading(heading, detail, book.isAvailable(), I18n.text("recent.continue", heading, detail, book.getProgress()));
-        setSource(ReaderIcon.forOpening(latest.getTarget()), RecentBook.chapterHint(progress, latest));
+        setHeading(book.getTitle(), detail, book.isAvailable(), I18n.text("recent.continue", heading, detail, book.getProgress()));
+        setSource(book.getSourceLabel(), RecentBook.chapterHint(progress, latest));
         setProgress(book.getProgress(), latest.getPageNumber(), latest.getPageCount());
         setAvailability(book.isAvailable() ? "" : I18n.text("ui.moved_missing_or_unavailable"));
         setCover(book.getCover());

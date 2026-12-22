@@ -13,9 +13,7 @@ final class RecentData {
     private String broken;
     private String progress;
     private String title;
-    private String shelfLabel;
     private String directLabel;
-    private String directHeading;
     private String replacement;
     private String firstPage;
     private String book;
@@ -23,9 +21,12 @@ final class RecentData {
     private List<String> files;
     private List<String> latest;
     private List<String> groupedLabels;
-    private List<String> splitFileLabels;
-    private List<String> splitShelfLabels;
+    private List<String> fileLabels;
+    private List<String> shelfLabels;
+    private List<String> nestedShelfLabels;
     private List<String> contextLabels;
+    private List<String> sharedFileLabels;
+    private List<String> sharedFolderLabels;
     private List<String> newerFolders;
     private List<String> visibleFolders;
     private List<String> nestedContexts;

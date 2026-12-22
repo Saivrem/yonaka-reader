@@ -4,6 +4,7 @@ import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
+import org.dustyroom.ui.components.BookCard;
 import org.dustyroom.ui.components.ReaderIcon;
 import org.dustyroom.ui.components.ReaderIconKind;
 import org.dustyroom.ui.components.RecentBooksPanel;
@@ -12,6 +13,8 @@ import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.SwingFixture;
 import org.junit.jupiter.api.BeforeEach;
 
+import java.awt.Container;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,16 +24,16 @@ import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 
 import static org.dustyroom.support.TestResources.json;
-import static org.dustyroom.ui.support.library.RecentSeries.checkOpening;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class RecentFixture extends SwingFixture {
     private final RecentData data = json("/ui/recent.json", RecentData.class);
     private final RecentSeries series = RecentSeries.load();
-    private final List<ReadingTarget> opened = new ArrayList<>();
+    private final List<BookSelection> opened = new ArrayList<>();
     private final List<List<BookSelection>> removed = new ArrayList<>();
     private RecentBooksPanel panel;
     private JButton title;
@@ -39,7 +42,7 @@ public abstract class RecentFixture extends SwingFixture {
     final void createRecentPanel() {
         Edt.run(() -> {
             panel = new RecentBooksPanel();
-            panel.setHandlers(selection -> opened.add(selection.getTarget()), removed::add);
+            panel.setHandlers(opened::add, removed::add);
         });
     }
 
@@ -72,6 +75,7 @@ public abstract class RecentFixture extends SwingFixture {
             title = titleButton();
             assertFalse(title.isEnabled());
             title.doClick(0);
+            clickSource(cards(1).getFirst(), ReaderIconKind.FILE);
             assertTrue(opened.isEmpty());
         });
     }
@@ -87,7 +91,7 @@ public abstract class RecentFixture extends SwingFixture {
             assertSame(title, titleButton());
             assertTrue(title.isEnabled());
             title.doClick(0);
-            assertEquals(data.getBookTargets(), opened);
+            assertEquals(selections(data.getBookTargets()), opened);
         });
     }
 
@@ -95,7 +99,7 @@ public abstract class RecentFixture extends SwingFixture {
         Edt.run(() -> {
             panel.showBooks(List.of());
             assertTrue(Components.find(panel, JButton.class).findAny().isEmpty());
-            assertEquals(data.getBookTargets(), opened);
+            assertEquals(selections(data.getBookTargets()), opened);
             expectRemoved(data.getBookTargets());
         });
     }
@@ -116,10 +120,30 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     private JButton titleButton(String heading) {
-        return Components.find(panel, JButton.class)
-                .filter(button -> heading.equals(button.getText()))
+        return titleButton(panel, heading);
+    }
+
+    private static JButton titleButton(Container card, String heading) {
+        JButton button = Components.find(card, JButton.class)
+                .filter(candidate -> heading.equals(candidate.getText()))
                 .findFirst()
-                .orElseThrow();
+                .orElseThrow(() -> new AssertionError(heading));
+        assertNull(button.getIcon(), heading);
+        return button;
+    }
+
+    private List<BookCard> cards(int count) {
+        List<BookCard> cards = Components.find(panel, BookCard.class).toList();
+        assertEquals(count, cards.size());
+        return cards;
+    }
+
+    private static JLabel sourceLabel(BookCard card, ReaderIconKind kind) {
+        return Components.find(card, JLabel.class)
+                .filter(JLabel::isVisible)
+                .filter(label -> label.getIcon() instanceof ReaderIcon icon && icon.kind() == kind)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing source label for " + kind));
     }
 
     protected final void showOneVolume() {
@@ -127,22 +151,52 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected final void showSplitFolder() {
-        Edt.run(() -> panel.showBooks(series.splitFolder()));
+        Edt.run(() -> panel.showBooks(series.sameFolder()));
     }
 
     protected final void checkSplitCards(String language) {
         Edt.run(() -> {
-            List<JButton> titles = Components.find(panel, JButton.class)
-                    .filter(button -> button.getIcon() instanceof ReaderIcon icon && icon.kind() != ReaderIconKind.TRASH)
-                    .toList();
-            List<String> labels = titles
-                    .stream()
-                    .map(JButton::getText)
-                    .toList();
-            assertEquals(series.getCardTitles().get(language), labels);
-            checkOpening(titles.getFirst(), ReaderIconKind.FILE, series.getExternalHints().get(language).getFirst());
-            checkOpening(titles.getLast(), ReaderIconKind.LIBRARY, series.getLibraryHint().get(language));
+            List<BookCard> cards = cards(2);
+            List<String> labels = series.getSourceLabels().get(language);
+            List<String> names = series.getAccessibleTitles().get(language);
+            checkSource(cards.getFirst(), series.getCardTitle(), names.getFirst(), ReaderIconKind.FILE,
+                    labels.getFirst(), series.getExternalHints().get(language).getFirst());
+            checkSource(cards.getLast(), series.getCardTitle(), names.getLast(), ReaderIconKind.LIBRARY,
+                    labels.getLast(), series.getLibraryHint().get(language));
         });
+    }
+
+    private static void checkSource(BookCard card, String heading, String accessible, ReaderIconKind kind,
+                                    String caption, String hint) {
+        JButton title = titleButton(card, heading);
+        assertEquals(accessible, title.getAccessibleContext().getAccessibleName());
+        assertEquals(hint, title.getToolTipText());
+        JLabel label = sourceLabel(card, kind);
+        assertEquals(caption, label.getText());
+        assertEquals(caption, label.getAccessibleContext().getAccessibleName());
+        assertEquals(hint, label.getToolTipText());
+    }
+
+    protected final void clickSourceLabels() {
+        Edt.run(() -> {
+            List<BookCard> cards = cards(2);
+            clickSource(cards.getFirst(), ReaderIconKind.FILE);
+            clickSource(cards.getLast(), ReaderIconKind.LIBRARY);
+        });
+    }
+
+    private static void clickSource(BookCard card, ReaderIconKind kind) {
+        JLabel label = sourceLabel(card, kind);
+        label.dispatchEvent(new MouseEvent(label, MouseEvent.MOUSE_CLICKED, 0, 0,
+                1, 1, 0, 0, 1, false, MouseEvent.BUTTON1));
+    }
+
+    protected final void checkResumedSelections() {
+        List<BookSelection> expected = series.getCardSelections()
+                .stream()
+                .map(List::getFirst)
+                .toList();
+        assertEquals(expected, opened);
     }
 
     protected final void removeSplitCards() {
@@ -160,24 +214,27 @@ public abstract class RecentFixture extends SwingFixture {
 
     protected final void showSameFileAndFolder() {
         Edt.run(() -> panel.showBooks(List.of(new RecentBook(List.of(data.getSingle()), Map.of(), true, true, null),
-                new RecentBook(List.of(data.getFolder()), Map.of(), false, true, null))));
+                new RecentBook(List.of(data.getFolder()), Map.of(), true, true, null))));
     }
 
     protected final void checkFileAndFolderTargets() {
         Edt.run(() -> {
             remove(data.getRemoveFile(), data.getBookTargets());
-            titleButton(data.getFileHeading()).doClick(0);
-            titleButton().doClick(0);
-            assertEquals(List.of(data.getBookTargets().getFirst(), data.getFolderTarget()), opened);
+            List<BookCard> cards = cards(2);
+            checkDetail(cards.getFirst(), series.getSharedDetails().getFirst());
+            checkDetail(cards.getLast(), series.getSharedDetails().getLast());
+            titleButton(cards.getFirst(), data.getFileHeading()).doClick(0);
+            titleButton(cards.getLast(), data.getHeading()).doClick(0);
+            assertEquals(selections(List.of(data.getBookTargets().getFirst(), data.getFolderTarget())), opened);
         });
     }
 
     protected final void checkSeparateTargets() {
         Edt.run(() -> {
             remove(series.getRemoveShelf(), List.of(series.getTarget()));
-            titleButton(series.getShelfHeading()).doClick(0);
+            titleButton(series.getHeading()).doClick(0);
             titleButton(series.getDirectHeading()).doClick(0);
-            assertEquals(List.of(series.getTarget(), series.getDirectTarget()), opened);
+            assertEquals(selections(List.of(series.getTarget(), series.getDirectTarget())), opened);
         });
     }
 
@@ -194,21 +251,29 @@ public abstract class RecentFixture extends SwingFixture {
 
     protected final void checkResumeTarget() {
         Edt.run(() -> {
-            JButton resume = titleButton(series.getHeading());
-            assertEquals(series.getAccessibleName(), resume.getAccessibleContext().getAccessibleName());
-            assertTrue(Components.find(panel, JLabel.class)
-                                .anyMatch(label -> label.isVisible() && series.getDetail().equals(label.getText())));
-            resume.doClick(0);
-            assertEquals(List.of(series.getTarget()), opened);
+            BookCard card = cards(1).getFirst();
+            checkSource(card, series.getHeading(), series.getAccessibleName(), ReaderIconKind.LIBRARY,
+                    series.getSourceLabels().get("en-US").getLast(), series.getChapterHints().getFirst());
+            checkDetail(card, series.getDetail());
+            titleButton(series.getHeading()).doClick(0);
+            assertEquals(selections(List.of(series.getTarget())), opened);
         });
     }
 
-    private void expectRemoved(List<ReadingTarget> targets) {
-        List<BookSelection> selections = targets
+    private static void checkDetail(BookCard card, String detail) {
+        assertTrue(Components.find(card, JLabel.class)
+                             .anyMatch(label -> label.isVisible() && detail.equals(label.getText())), detail);
+    }
+
+    private static List<BookSelection> selections(List<ReadingTarget> targets) {
+        return targets
                 .stream()
                 .map(target -> new BookSelection(target, null))
                 .toList();
-        assertEquals(List.of(selections), removed);
+    }
+
+    private void expectRemoved(List<ReadingTarget> targets) {
+        assertEquals(List.of(selections(targets)), removed);
     }
 
     private void remove(String label, List<ReadingTarget> expected) {

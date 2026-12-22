@@ -11,6 +11,7 @@ public abstract class BookCard extends JPanel {
     public static final int HEIGHT_BELOW_COVER = 108;
     private final JLabel cover = new JLabel();
     private final JButton title = new JButton();
+    private final JLabel source;
     private final JLabel progress = new JLabel();
     private final JLabel availability = new JLabel();
     private final JLabel subtitle = new JLabel("", SwingConstants.CENTER);
@@ -19,6 +20,10 @@ public abstract class BookCard extends JPanel {
     private BufferedImage image;
 
     protected BookCard(String path, Runnable open) {
+        this(path, open, null);
+    }
+
+    BookCard(String path, Runnable open, Icon sourceIcon) {
         super(new BorderLayout(12, 0));
         setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor")),
@@ -26,7 +31,7 @@ public abstract class BookCard extends JPanel {
         cover.setHorizontalAlignment(SwingConstants.CENTER);
         JPanel heading = new JPanel(new BorderLayout());
         heading.add(title, BorderLayout.NORTH);
-        heading.add(subtitle, BorderLayout.CENTER);
+        heading.add(subtitle, BorderLayout.SOUTH);
         add(heading, BorderLayout.NORTH);
         JPanel body = new JPanel(new BorderLayout(12, 0));
         body.add(cover, BorderLayout.WEST);
@@ -49,6 +54,16 @@ public abstract class BookCard extends JPanel {
         });
         for (JComponent surface : List.of(this, heading, body, footer, details, cover, progress, subtitle, availability, bar)) {
             surface.addMouseListener(activate);
+        }
+        if (sourceIcon == null) {
+            source = null;
+        } else {
+            source = new JLabel("", sourceIcon, SwingConstants.CENTER);
+            source.putClientProperty("html.disable", true);
+            source.putClientProperty("FlatLaf.style", "font: -1; foreground: $Recent.sourceForeground");
+            source.setBorder(BorderFactory.createEmptyBorder(0, 0, 2, 0));
+            source.addMouseListener(activate);
+            heading.add(source, BorderLayout.CENTER);
         }
         details.add(Box.createVerticalGlue());
         for (JComponent item : List.of(progress, bar, availability)) {
@@ -81,11 +96,15 @@ public abstract class BookCard extends JPanel {
         subtitle.setVisible(!detail.isBlank());
     }
 
-    protected final void setSource(Icon icon, String hint) {
-        title.setIcon(icon);
-        title.setDisabledIcon(icon);
+    final void setSource(String label, String hint) {
+        source.setText(label);
+        source.setToolTipText(hint);
         title.setToolTipText(hint);
         subtitle.setToolTipText(hint);
+    }
+
+    final int sourceHeight() {
+        return source == null ? 0 : source.getPreferredSize().height;
     }
 
     protected final void setProgress(String text, int page, int count) {
@@ -108,7 +127,7 @@ public abstract class BookCard extends JPanel {
 
     public final void setCoverSize(Dimension size) {
         cover.setPreferredSize(size);
-        setPreferredSize(new Dimension(350, size.height + HEIGHT_BELOW_COVER));
+        setPreferredSize(new Dimension(350, size.height + HEIGHT_BELOW_COVER + sourceHeight()));
         setCover(image);
     }
 

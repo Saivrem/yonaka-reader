@@ -216,8 +216,7 @@ public class MenuBar extends JMenuBar {
             unchanged = books.get(i).isAvailable() == recentBooks.get(i).isAvailable()
                     && books.get(i).getChapters().equals(recentBooks.get(i).getChapters())
                     && books.get(i).getOwners().equals(recentBooks.get(i).getOwners())
-                    && books.get(i).isSharedPath() == recentBooks.get(i).isSharedPath()
-                    && books.get(i).isSplitFolder() == recentBooks.get(i).isSplitFolder();
+                    && books.get(i).isSharedPath() == recentBooks.get(i).isSharedPath();
         }
         if (unchanged && recentMenu.getItemCount() > 0) {
             return;

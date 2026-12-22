@@ -17,7 +17,7 @@ class RecentBooksPanelTest extends RecentFixture {
         expectGroupingOff(label);
     }
 
-    @ParameterizedTest(name = "External and Library cards in {0}")
+    @ParameterizedTest(name = "Recent card sources in {0}")
     @MethodSource("org.dustyroom.ui.support.library.RecentSeries#languages")
     void changingLanguageDistinguishesTheTwoCardsForOneFolder(String language) {
         showSplitFolder();
@@ -25,6 +25,15 @@ class RecentBooksPanelTest extends RecentFixture {
         changeLanguage(language);
 
         checkSplitCards(language);
+    }
+
+    @Test
+    void clickingEachSourceLabelResumesItsOwnPosition() {
+        showSplitFolder();
+
+        clickSourceLabels();
+
+        checkResumedSelections();
     }
 
     @Test

@@ -6,18 +6,13 @@ import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
-import org.dustyroom.ui.components.ReaderIcon;
-import org.dustyroom.ui.components.ReaderIconKind;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import javax.swing.AbstractButton;
 
 import static org.dustyroom.support.TestResources.json;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 @Getter
 public final class RecentSeries {
@@ -32,7 +27,6 @@ public final class RecentSeries {
     private BookState direct;
     private ReadingTarget directTarget;
     private String directHeading;
-    private String shelfHeading;
     private String removeShelf;
     private String singleEntry;
     private String originalGroup;
@@ -50,7 +44,10 @@ public final class RecentSeries {
     private Map<String, List<String>> externalHints;
     private Map<String, String> libraryHint;
     private List<BookSelection> contextSelections;
-    private Map<String, List<String>> cardTitles;
+    private String cardTitle;
+    private Map<String, List<String>> sourceLabels;
+    private Map<String, List<String>> accessibleTitles;
+    private List<String> sharedDetails;
     private List<String> clearCards;
     private List<List<BookSelection>> cardSelections;
 
@@ -62,15 +59,9 @@ public final class RecentSeries {
         return json("/ui/recent-series.json", RecentSeries.class);
     }
 
-    public static void checkOpening(AbstractButton control, ReaderIconKind kind, String hint) {
-        String title = control.getText();
-        assertEquals(kind, assertInstanceOf(ReaderIcon.class, control.getIcon(), title).kind(), title);
-        assertEquals(hint, control.getToolTipText(), title);
-    }
-
-    public List<RecentBook> splitFolder() {
-        return List.of(new RecentBook(external, externalOwners, true, true, true, null),
-                new RecentBook(List.of(library), libraryOwners, true, true, true, null));
+    public List<RecentBook> sameFolder() {
+        return List.of(new RecentBook(external, externalOwners, false, true, null),
+                new RecentBook(List.of(library), libraryOwners, false, true, null));
     }
 
     public RecentBook original() {
@@ -84,22 +75,22 @@ public final class RecentSeries {
     }
 
     public RecentBook renamed() {
-        return card(chapters, false);
+        return card(chapters);
     }
 
     public RecentBook oneChapter() {
-        return card(List.of(chapters.getFirst()), false);
+        return card(List.of(chapters.getFirst()));
     }
 
     public List<RecentBook> samePath() {
-        return List.of(card(List.of(chapters.getFirst()), true), new RecentBook(List.of(direct), Map.of(), false, true, null));
+        return List.of(oneChapter(), new RecentBook(List.of(direct), Map.of(), false, true, null));
     }
 
-    private RecentBook card(List<BookState> states, boolean alsoDirect) {
+    private RecentBook card(List<BookState> states) {
         Map<ReadingTarget, ChapterOwner> labels = new HashMap<>();
         for (BookState state : states) {
             labels.put(state.getTarget(), owners.get(state.getTarget().getSourceId()));
         }
-        return new RecentBook(states, labels, alsoDirect, true, null);
+        return new RecentBook(states, labels, false, true, null);
     }
 }
