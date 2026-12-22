@@ -4,8 +4,10 @@ import lombok.experimental.UtilityClass;
 import org.dustyroom.be.utils.OSUtils;
 
 import javax.swing.JComponent;
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.lang.reflect.Method;
@@ -15,7 +17,7 @@ import java.util.function.DoubleConsumer;
 import java.util.logging.Logger;
 
 /**
- * Precise wheel scrolling, pointer-anchored zoom and grab-to-pan, without image I/O.
+ * Keyboard and wheel scrolling, pointer-anchored zoom and grab-to-pan, without image I/O.
  */
 @UtilityClass
 public class ReaderGestures {
@@ -34,6 +36,12 @@ public class ReaderGestures {
         image.addMouseListener(mouse);
         image.addMouseMotionListener(mouse);
         installMacMagnification(image, mouse::magnify);
+    }
+
+    public static void scrollByUnit(JScrollPane scroll, int orientation, int direction) {
+        JScrollBar bar = orientation == SwingConstants.VERTICAL
+                ? scroll.getVerticalScrollBar() : scroll.getHorizontalScrollBar();
+        bar.setValue(bar.getValue() + direction * bar.getUnitIncrement(direction));
     }
 
     private static void installMacMagnification(JComponent component, DoubleConsumer zoom) {

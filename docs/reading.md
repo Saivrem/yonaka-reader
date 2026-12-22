@@ -31,7 +31,7 @@ natural order. For example, `5/01.zip` comes before `5.5/01.zip`. Within each fo
 Reader sorts ZIP, CBZ and PDF files by name without the final extension, so
 `chapter_5.zip` comes before `chapter_5.5.zip`. The extension breaks ties.
 
-Use `Up` or `Down` to go to the previous or next volume. Reader resumes a saved position
+Use `Shift+↑` or `Shift+↓` to go to the previous or next volume. Reader resumes a saved position
 when available. **Previous Volume** starts an unread volume on its first page. Turning
 back across a page boundary instead opens its last page or spread.
 
@@ -54,6 +54,9 @@ or choose **View → Grid**. Click a thumbnail or use the arrow keys and `Enter`
 
 ### Scrolling, zoom and panning
 
+- Use `↑` and `↓` to scroll vertically, or `Shift+←` and `Shift+→` to scroll sideways.
+  Hold a key to keep moving. Scrolling stops at the edge of the page or spread, even with
+  wrapping enabled. The directions stay the same in manga and comics modes.
 - Scroll vertically with the wheel or horizontally with `Shift` + wheel. Drag a magnified page
   with the left or middle button. Scrolling at an edge keeps the current page.
 - When the whole page fits, swipe horizontally or drag with the left button to turn a page.
@@ -73,7 +76,9 @@ or choose **View → Grid**. Click a thumbnail or use the arrow keys and `Enter`
 | `Cmd/Ctrl+,` | Settings |
 | `←` or `Page Up` / `→` or `Page Down` | Previous / next page or spread |
 | `Home` / `End` | First / last page |
-| `↑` / `↓` | Previous / next volume |
+| `↑` / `↓` | Scroll up / down |
+| `Shift+←` / `Shift+→` | Scroll left / right |
+| `Shift+↑` / `Shift+↓` | Previous / next volume |
 | `G` / `Shift+G` | Go to page / open grid |
 | `T` | Toggle thumbnail sidebar |
 | `H` / `W` / `S` | Fit height / width / window |
@@ -87,7 +92,8 @@ or choose **View → Grid**. Click a thumbnail or use the arrow keys and `Enter`
 In **Settings → Shortcuts**, select an action and choose **Assign…**. Confirm to move
 a key from another action. **Clear** removes all keys for the selected action.
 **Restore defaults** resets the whole list. Save with **Apply** or **OK**.
-Text fields keep their editing keys and suspend reading shortcuts.
+Your saved shortcuts take priority over new defaults. Text fields keep their editing
+keys and suspend reading shortcuts.
 
 ## Recently read
 

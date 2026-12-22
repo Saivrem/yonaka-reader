@@ -10,7 +10,7 @@ directly, or add a series to your library and pick up from the last chapter you 
 ## Install
 
 [Download the latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
-This guide covers Yonaka Reader 0.30.1.
+This guide covers Yonaka Reader 0.31.0.
 Native packages include Java. Extract portable archives completely before launching.
 
 | Platform | Package | Installation |
@@ -31,7 +31,9 @@ Your old profile stays available to the previous version. Use **Add folder…** 
 1. Drop one folder, JPEG, PNG, GIF, PDF, ZIP or CBZ into the window, or click **Open a book** (`Cmd/Ctrl+O`).
 2. Use `←` and `→` to turn pages. Press `P` for a spread, `M` for manga or `C` for comics.
    If the cover belongs on its own, press `Shift+P`.
-3. Click the page counter to jump to a page, or press `Shift+G` to pick one from the grid.
+3. Press `W` to fit a tall page to the window width. Use `↑` and `↓` to scroll.
+   Use `Shift+←` and `Shift+→` to scroll sideways when zoomed in.
+4. Click the page counter to jump to a page, or press `Shift+G` to pick one from the grid.
 
 ## Toolbar controls
 
@@ -45,8 +47,8 @@ The bottom toolbar has three groups. Within each group, the buttons appear in th
 | <img src="docs/images/controls/page-grid.png" width="24" height="24" alt=""> Browse the page grid | <img src="docs/images/controls/next.png" width="24" height="24" alt=""> Next page or spread | <img src="docs/images/controls/zoom-out.png" width="24" height="24" alt=""> Zoom out |
 | <img src="docs/images/controls/add-bookmark.png" width="24" height="24" alt=""> Add bookmark | <img src="docs/images/controls/last.png" width="24" height="24" alt=""> Last page | <img src="docs/images/controls/zoom-in.png" width="24" height="24" alt=""> Zoom in |
 | <img src="docs/images/controls/fullscreen.png" width="24" height="24" alt=""> Toggle fullscreen |  | <img src="docs/images/controls/read-right-to-left.png" width="24" height="24" alt=""> Read right to left |
-| <img src="docs/images/controls/previous-volume.png" width="24" height="24" alt=""> Previous volume |  | <img src="docs/images/controls/read-left-to-right.png" width="24" height="24" alt=""> Read left to right |
-| <img src="docs/images/controls/next-volume.png" width="24" height="24" alt=""> Next volume |  | <img src="docs/images/controls/spread.png" width="24" height="24" alt=""> Toggle two-page spreads |
+| <img src="docs/images/controls/previous-volume.png" width="24" height="24" alt=""> Previous volume (`Shift+↑`) |  | <img src="docs/images/controls/read-left-to-right.png" width="24" height="24" alt=""> Read left to right |
+| <img src="docs/images/controls/next-volume.png" width="24" height="24" alt=""> Next volume (`Shift+↓`) |  | <img src="docs/images/controls/spread.png" width="24" height="24" alt=""> Toggle two-page spreads |
 
 Use `Cmd` on macOS and `Ctrl` on Windows and Linux.
 See [all shortcuts](docs/reading.md#keyboard-shortcuts), [zoom and gestures](docs/reading.md#scrolling-zoom-and-panning)

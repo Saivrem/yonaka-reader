@@ -8,7 +8,10 @@
   "groupRecentByFolder": true,
   "shortcuts": {
     "nextImage": "",
-    "shiftPairing": "meta pressed J"
+    "shiftPairing": "meta pressed J",
+    "nextVolume": "pressed DOWN",
+    "scrollDown": "ctrl pressed D",
+    "scrollLeft": ""
   },
   "volumeBoundary": "STOP",
   "themeMode": "DARK",

@@ -32,6 +32,7 @@ public final class KeyBindings {
                 viewer.resetComicDatabase(), viewer.toggleFullscreen(), viewer.exitFullscreen());
         List<Action> commands = List.of(viewer.openFile(), viewer.home(), viewer.library(), viewer.addBookmark(), viewer.manageBookmarks(), viewer.openPageGrid(), viewer.toggleThumbnails(),
                 viewer.nextImage(), viewer.prevImage(), viewer.firstImage(), viewer.lastImage(), viewer.nextVolume(), viewer.prevVolume(),
+                viewer.scrollUp(), viewer.scrollDown(), viewer.scrollLeft(), viewer.scrollRight(),
                 viewer.goToPage(), viewer.toggleTwoPageMode(), viewer.shiftPairing(), viewer.setMangaReadingMode(), viewer.setComicsReadingMode(),
                 viewer.fitScreen(), viewer.fitWidth(), viewer.fitHeight(), viewer.zoomIn(), viewer.zoomOut(), viewer.toggleFullscreen(),
                 viewer.exitFullscreen(), viewer.settings(), viewer.showAbout(), viewer.reportIssue(), viewer.translationGuide(),

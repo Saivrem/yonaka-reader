@@ -29,6 +29,14 @@ public interface ViewerActions {
 
     Action zoomOut();
 
+    Action scrollUp();
+
+    Action scrollDown();
+
+    Action scrollLeft();
+
+    Action scrollRight();
+
     Action nextImage();
 
     Action prevImage();

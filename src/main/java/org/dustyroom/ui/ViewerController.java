@@ -408,6 +408,14 @@ public class ViewerController implements SettingsHost, ViewerView {
         session.previousVolume();
     }
 
+    public void scrollPage(int orientation, int direction) {
+        if (!scrollPane.isShowing() || MenuSelectionManager.defaultManager().getSelectedPath().length != 0) {
+            return;
+        }
+
+        ReaderGestures.scrollByUnit(scrollPane, orientation, direction);
+    }
+
     public void fitHeight() {
         imageComponent.setFitMode(FitMode.FIT_HEIGHT);
         saveSettings();

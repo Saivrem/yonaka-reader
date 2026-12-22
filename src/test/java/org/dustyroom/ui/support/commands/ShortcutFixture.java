@@ -93,7 +93,7 @@ public abstract class ShortcutFixture extends CommandFixture {
         Edt.run(() -> bindings.apply(root, Map.of(), READING));
     }
 
-    protected void customizePairingAndDisableNextPage() {
+    protected void applyCustomShortcuts() {
         Edt.run(() -> bindings.apply(root, commands.getCustom(), READING));
     }
 
@@ -133,6 +133,11 @@ public abstract class ShortcutFixture extends CommandFixture {
         Map<String, String> expected = commands.getBindings().get(state);
         assertEquals(expected.size(), inputs.size(), state + " active shortcuts");
         expected.forEach((key, id) -> assertMapped(stroke(key), id));
+        for (String id : bindings.ids()) {
+            if (!expected.containsValue(id)) {
+                assertNull(action(id).getValue(Action.ACCELERATOR_KEY), state + " inactive shortcut for " + id);
+            }
+        }
     }
 
     private Action assertMapped(KeyStroke key, String id) {

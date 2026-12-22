@@ -30,6 +30,10 @@ public class DefaultViewerActions implements ViewerActions {
     private final Action fitScreen;
     private final Action zoomIn;
     private final Action zoomOut;
+    private final Action scrollUp;
+    private final Action scrollDown;
+    private final Action scrollLeft;
+    private final Action scrollRight;
     private final Action nextImage;
     private final Action prevImage;
     private final Action firstImage;
@@ -52,7 +56,7 @@ public class DefaultViewerActions implements ViewerActions {
     public DefaultViewerActions(ViewerController controller) {
         this.addBookmark = action("addBookmark", "bookmarks.add", "bookmarks.add", null, controller::addBookmark);
         this.manageBookmarks = action("manageBookmarks", "bookmarks.manage", "bookmarks.manage", null, controller::manageBookmarks);
-        this.openPageGrid = action("openPageGrid", "ui.grid", "ui.open_page_grid", KeyStroke.getKeyStroke(KeyEvent.VK_G, InputEvent.SHIFT_DOWN_MASK), controller::openPageGrid);
+        this.openPageGrid = action("openPageGrid", "ui.grid", "ui.open_page_grid", shiftedKey(KeyEvent.VK_G), controller::openPageGrid);
         this.toggleThumbnails = action("toggleThumbnails", "ui.thumbnails", "ui.show_or_hide_page_thumbnails",
                 key(KeyEvent.VK_T), controller::toggleThumbnails);
         this.home = action("home", "ui.home", "ui.return_to_recently_read_books",
@@ -74,6 +78,14 @@ public class DefaultViewerActions implements ViewerActions {
                 key(KeyEvent.VK_PLUS), controller::zoomIn);
         this.zoomOut = action("zoomOut", "ui.zoom_out", "ui.decrease_the_page_scale",
                 key(KeyEvent.VK_MINUS), controller::zoomOut);
+        this.scrollUp = action("scrollUp", "ui.scroll_up", "ui.scroll_up",
+                key(KeyEvent.VK_UP), () -> controller.scrollPage(SwingConstants.VERTICAL, -1));
+        this.scrollDown = action("scrollDown", "ui.scroll_down", "ui.scroll_down",
+                key(KeyEvent.VK_DOWN), () -> controller.scrollPage(SwingConstants.VERTICAL, 1));
+        this.scrollLeft = action("scrollLeft", "ui.scroll_left", "ui.scroll_left",
+                shiftedKey(KeyEvent.VK_LEFT), () -> controller.scrollPage(SwingConstants.HORIZONTAL, -1));
+        this.scrollRight = action("scrollRight", "ui.scroll_right", "ui.scroll_right",
+                shiftedKey(KeyEvent.VK_RIGHT), () -> controller.scrollPage(SwingConstants.HORIZONTAL, 1));
         this.nextImage = action("nextImage", "ui.next_page", "ui.show_the_next_page",
                 key(KeyEvent.VK_RIGHT), controller::showNextImage);
         this.prevImage = action("previousImage", "ui.previous_page", "ui.show_the_previous_page",
@@ -83,14 +95,14 @@ public class DefaultViewerActions implements ViewerActions {
         this.lastImage = action("lastImage", "ui.last_page", "ui.jump_to_the_last_page",
                 key(KeyEvent.VK_END), controller::showLastImage);
         this.nextVolume = action("nextVolume", "ui.next_volume", "ui.open_the_next_volume",
-                key(KeyEvent.VK_DOWN), controller::showNextVolume);
+                shiftedKey(KeyEvent.VK_DOWN), controller::showNextVolume);
         this.prevVolume = action("previousVolume", "ui.previous_volume", "ui.open_the_previous_volume",
-                key(KeyEvent.VK_UP), controller::showPrevVolume);
+                shiftedKey(KeyEvent.VK_UP), controller::showPrevVolume);
         this.toggleFullscreen = action("toggleFullscreen", "ui.full_screen", "ui.enter_or_leave_full_screen_mode",
                 PlatformUi.usesScreenMenuBar() ? KeyStroke.getKeyStroke(KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK)
                         : key(KeyEvent.VK_F11), controller::toggleFullscreen);
         this.shiftPairing = action("shiftPairing", "ui.shift_spread_by_one_page", "reading.shiftHint",
-                KeyStroke.getKeyStroke(KeyEvent.VK_P, InputEvent.SHIFT_DOWN_MASK), controller::shiftPairing);
+                shiftedKey(KeyEvent.VK_P), controller::shiftPairing);
         this.toggleTwoPageMode = action("toggleTwoPageMode", "ui.two_page_spread", "ui.show_compatible_pages_as_a_spread",
                 key(KeyEvent.VK_P), controller::toggleTwoPageMode);
         this.setComicsReadingMode = action("comicsReadingMode", "ui.comics_left_to_right", "ui.use_left_to_right_spread_order",
@@ -143,5 +155,9 @@ public class DefaultViewerActions implements ViewerActions {
 
     private static KeyStroke key(int keyCode) {
         return KeyStroke.getKeyStroke(keyCode, 0);
+    }
+
+    private static KeyStroke shiftedKey(int keyCode) {
+        return KeyStroke.getKeyStroke(keyCode, InputEvent.SHIFT_DOWN_MASK);
     }
 }
