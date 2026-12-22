@@ -2,6 +2,8 @@
 
 [Yonaka Reader](../README.md) · [Profile locations](storage.md#profile-locations)
 
+Open this guide from **Help → Translation guide**. Reader links to the latest copy on GitHub.
+
 Choose **Options → Settings → Appearance → Language**, then **Apply** or **OK**.
 Reader updates the interface immediately and saves the selection.
 English (`en-US`), Russian (`ru-RU`) and Japanese (`ja-JP`) are included.

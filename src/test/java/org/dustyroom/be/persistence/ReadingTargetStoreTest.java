@@ -189,15 +189,24 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
     }
 
     @Test
-    void resetDropsMetadataAndDetachesBookmarksFromDeletedChapters() throws IOException, SQLException {
-        saveAllPositions();
-        editMetadata();
-        bookmarkAllPositions();
+    void resetClearsBookmarksAndPositionsForShelfFileAndFolder() throws IOException, SQLException {
+        prepareRemoval();
 
         store().reset();
-        assertThumbnailCount(0);
+
+        assertAllTargetsCleared();
+        reopen();
+        assertAllTargetsCleared();
+    }
+
+    @Test
+    void failedResetRestoresShelfAndDirectBookmarksWithTheirPositions() throws IOException, SQLException {
+        prepareRemoval();
+        blockRemoval();
+
+        assertThrowsExactly(IllegalStateException.class, store()::reset);
         reopen();
 
-        assertResetWithBookmarks();
+        assertFailedRemoval();
     }
 }

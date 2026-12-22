@@ -499,6 +499,10 @@ public class ViewerController implements SettingsHost, ViewerView {
         DialogUtils.reportIssue(frame);
     }
 
+    public void translationGuide() {
+        DialogUtils.translationGuide(frame);
+    }
+
     public void showAboutDialog() {
         showAbout(frame);
     }
@@ -509,7 +513,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         }
         Object[] options = {I18n.text("ui.reset_and_quit"), I18n.text("ui.cancel")};
         int choice = JOptionPane.showOptionDialog(frame,
-                I18n.text("reset.confirm"),
+                I18n.text("reset.confirmAll"),
                 I18n.text("ui.reset_comic_database_label"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE,
                 null, options, options[1]);
         if (choice != 0) {

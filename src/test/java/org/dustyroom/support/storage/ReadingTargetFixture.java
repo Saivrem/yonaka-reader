@@ -461,26 +461,18 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         assertEquals(bookmarks, store().bookmarks());
     }
 
-    protected final void assertResetWithBookmarks() throws IOException, SQLException {
+    protected final void assertAllTargetsCleared() throws IOException, SQLException {
         assertThumbnailCount(0);
+        assertEquals(0, scalar("imported-rows"));
         assertPositions(List.of());
         assertRecent(List.of(), 12);
-        assertDetachedBookmarks();
+        assertEquals(List.of(), store().bookmarks());
+        assertArrayEquals(original, Files.readAllBytes(file));
     }
 
     private void assertOnlyDirectBookmarks() throws IOException {
         assertEquals(List.of(bookmarks.get(1), bookmarks.getLast()), store().bookmarks());
         assertTrue(store().bookmark(bookmarks.getFirst().getId()).isEmpty());
-        assertArrayEquals(original, Files.readAllBytes(file));
-    }
-
-    private void assertDetachedBookmarks() throws IOException {
-        Bookmark shelf = bookmarks.getFirst();
-        BookState detached = shelf.getState();
-        detached.setTarget(detached.getTarget().withChapterId(null));
-        bookmarks = List.of(new Bookmark(shelf.getId(), shelf.getName(), null, shelf.getWorkPath(),
-                shelf.getWorkTitle(), detached), bookmarks.get(1), bookmarks.getLast());
-        assertEquals(bookmarks, store().bookmarks());
         assertArrayEquals(original, Files.readAllBytes(file));
     }
 }

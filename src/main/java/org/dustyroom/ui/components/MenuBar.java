@@ -81,7 +81,7 @@ public class MenuBar extends JMenuBar {
         optionsMenu.add(readingModeMenu);
         optionsMenu.add(themeMenu(selectTheme));
 
-        addActions(helpMenu, actions.showAbout(), actions.reportIssue());
+        addActions(helpMenu, actions.showAbout(), actions.reportIssue(), actions.translationGuide());
         helpMenu.addSeparator();
         addActions(helpMenu, actions.resetComicDatabase());
 

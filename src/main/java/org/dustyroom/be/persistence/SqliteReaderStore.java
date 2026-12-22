@@ -434,6 +434,7 @@ public final class SqliteReaderStore implements ReaderStore {
             SqliteUtils.inTransaction(connection, () -> {
                 markers.collectAll();
                 try (Statement sql = connection.createStatement()) {
+                    sql.executeUpdate(BookmarkSql.DELETE_ALL);
                     sql.executeUpdate(ReaderSql.CLEAR_WORKS);
                     sql.executeUpdate(ReaderSql.CLEAR_ROOT_DIRECTORIES);
                     sql.executeUpdate(ReaderSql.CLEAR_SETTINGS);

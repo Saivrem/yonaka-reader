@@ -44,7 +44,7 @@ To keep data beside the standalone JAR, run this from the JAR’s folder.
 The launch option overrides the saved selection and disables **Change…** for that run.
 
 ```sh
-java -Dyonaka.dataDir=./reader-data -jar yonaka-reader-0.29.0.jar
+java -Dyonaka.dataDir=./reader-data -jar yonaka-reader-0.30.0.jar
 ```
 
 ## What gets deleted
@@ -66,14 +66,13 @@ Use **Chapters** to remove just one.
 ### Reset and compatibility
 
 **Help → Reset comic database…** asks for confirmation. **Cancel** is the default.
-**Reset and quit** affects only the active profile and creates no backup.
+**Reset and quit** clears the active database, including **all bookmarks**, settings,
+registered folders, the shelf, reading positions, finished marks and history. Reader
+also removes saved cover thumbnails. Your books and local translation files stay in place.
 
-- **If the profile opened normally**, reset clears settings, registered folders, the shelf,
-  covers, reading positions, finished marks and history. Bookmarks remain, with their
-  links to deleted shelf chapters removed.
-- **If Reader rejected the database at startup**, a successful recovery reset drops
-  every user table and view, **including bookmarks**. If you need that data, cancel
-  and reopen the profile with a compatible build.
+Reader creates no backup. If it rejected the database at startup, confirming a reset
+deletes all user tables and views. To recover data, cancel and open the profile with
+a compatible build.
 
 V2 uses SQLite schema 5, independent of the app version. Reader checks the version
 and required tables and columns. It can run without saving progress if the database

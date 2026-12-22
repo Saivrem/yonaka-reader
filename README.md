@@ -9,7 +9,8 @@ directly, or add a series to your library and pick up from the last chapter you 
 
 ## Install
 
-[Download Yonaka Reader 0.29.0](https://github.com/Saivrem/yonaka-reader/releases/latest).
+[Download the latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
+This guide covers Yonaka Reader 0.30.0.
 Native packages include Java. Extract portable archives completely before launching.
 
 | Platform | Package | Installation |
@@ -101,7 +102,11 @@ Your source files and direct readings stay intact. A later scan can add the book
 - [Translation guide](docs/translations.md) shows how to create and share a language in **Settings → Translations**.
 - [Build and test](docs/building.md) and [native packages](docs/packaging.md) cover development and distribution.
 
-Use **Help → Report an issue** to open the GitHub issue form.
+**Help → Report an issue** opens the GitHub issue form. **Help → Translation guide**
+opens the guide on GitHub. If the browser is unavailable, copy the address from the dialog.
+
+**Help → Reset comic database…** clears the active profile, including **all bookmarks**,
+after confirmation. [Check what gets deleted](docs/storage.md#reset-and-compatibility).
 
 ## License
 
