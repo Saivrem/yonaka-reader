@@ -93,6 +93,9 @@ final class RecentBookCard extends BookCard {
     }
 
     void update(RecentBook book) {
+        if (current != book && !book.isCoverPending()) {
+            setCover(book.getCover());
+        }
         current = book;
         boolean grouped = book.getChapters().size() > 1;
         String heading = book.getTitleWithSource();
@@ -110,6 +113,5 @@ final class RecentBookCard extends BookCard {
         setSource(book.getSourceLabel(), RecentBook.chapterHint(progress, latest));
         setProgress(book.getProgress(), latest.getPageNumber(), latest.getPageCount());
         setAvailability(book.isAvailable() ? "" : I18n.text("ui.moved_missing_or_unavailable"));
-        setCover(book.getCover());
     }
 }

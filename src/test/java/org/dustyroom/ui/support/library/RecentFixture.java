@@ -5,6 +5,7 @@ import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.components.BookCard;
+import org.dustyroom.ui.components.BookCoverIcon;
 import org.dustyroom.ui.components.ReaderIcon;
 import org.dustyroom.ui.components.ReaderIconKind;
 import org.dustyroom.ui.components.RecentBooksPanel;
@@ -19,10 +20,12 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 
+import static org.dustyroom.support.TestResources.image;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,6 +40,7 @@ public abstract class RecentFixture extends SwingFixture {
     private final List<List<BookSelection>> removed = new ArrayList<>();
     private RecentBooksPanel panel;
     private JButton title;
+    private Icon originalCover;
 
     @BeforeEach
     final void createRecentPanel() {
@@ -138,16 +142,66 @@ public abstract class RecentFixture extends SwingFixture {
         return cards;
     }
 
-    private static JLabel sourceLabel(BookCard card, ReaderIconKind kind) {
+    private static JLabel iconLabel(BookCard card, ReaderIconKind kind) {
         return Components.find(card, JLabel.class)
                 .filter(JLabel::isVisible)
                 .filter(label -> label.getIcon() instanceof ReaderIcon icon && icon.kind() == kind)
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("Missing source label for " + kind));
+                .orElseThrow(() -> new AssertionError("Missing icon for " + kind));
     }
 
     protected final void showOneVolume() {
         Edt.run(() -> panel.showBooks(List.of(series.oneChapter())));
+    }
+
+    protected final void showCoveredVolume() {
+        RecentBook book = series.oneChapter().withCover(image("/books/samples/cover.png"), true);
+        Edt.run(() -> {
+            panel.showBooks(List.of(book));
+            originalCover = coverIcon(cards(1).getFirst());
+        });
+    }
+
+    private static Icon coverIcon(BookCard card) {
+        return Components.find(card, JLabel.class)
+                .map(JLabel::getIcon)
+                .filter(BookCoverIcon.class::isInstance)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing volume cover"));
+    }
+
+    protected final void refreshVolume() {
+        Edt.run(() -> panel.showBooks(List.of(loading(series.oneChapter()))));
+    }
+
+    protected final void addDirectReadingFirst() {
+        List<RecentBook> pending = series.samePath().reversed()
+                .stream()
+                .map(RecentFixture::loading)
+                .toList();
+        Edt.run(() -> panel.showBooks(pending));
+    }
+
+    private static RecentBook loading(RecentBook book) {
+        return RecentBook.loadingCover(book.getChapters(), book.getOwners(), book.isSharedPath(), book.isAvailable());
+    }
+
+    protected final void expectOriginalCover() {
+        Edt.run(() -> assertSame(originalCover, coverIcon(cards(1).getFirst())));
+    }
+
+    protected final void expectOnlyLibraryCover() {
+        Edt.run(() -> {
+            List<BookCard> cards = cards(2);
+            iconLabel(cards.getFirst(), ReaderIconKind.FILE);
+            iconLabel(cards.getFirst(), ReaderIconKind.OPEN);
+            iconLabel(cards.getLast(), ReaderIconKind.LIBRARY);
+            coverIcon(cards.getLast());
+        });
+    }
+
+    protected final void expectCoverPlaceholder() {
+        Edt.run(() -> iconLabel(cards(1).getFirst(), ReaderIconKind.OPEN));
     }
 
     protected final void showSplitFolder() {
@@ -171,7 +225,7 @@ public abstract class RecentFixture extends SwingFixture {
         JButton title = titleButton(card, heading);
         assertEquals(accessible, title.getAccessibleContext().getAccessibleName());
         assertEquals(hint, title.getToolTipText());
-        JLabel label = sourceLabel(card, kind);
+        JLabel label = iconLabel(card, kind);
         assertEquals(caption, label.getText());
         assertEquals(caption, label.getAccessibleContext().getAccessibleName());
         assertEquals(hint, label.getToolTipText());
@@ -186,7 +240,7 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     private static void clickSource(BookCard card, ReaderIconKind kind) {
-        JLabel label = sourceLabel(card, kind);
+        JLabel label = iconLabel(card, kind);
         label.dispatchEvent(new MouseEvent(label, MouseEvent.MOUSE_CLICKED, 0, 0,
                 1, 1, 0, 0, 1, false, MouseEvent.BUTTON1));
     }

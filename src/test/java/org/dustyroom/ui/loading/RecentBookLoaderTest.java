@@ -182,10 +182,10 @@ class RecentBookLoaderTest extends RecentFixture {
     @Test
     void missingSourceRetainsProgressAndCanBecomeAvailableAgain() throws IOException {
         prepareMissingBook();
-        expectBook(latestCard(), false);
+        expectPendingBook(latestCard(), false);
 
         restoreSource();
-        expectBook(latestCard(), true);
+        expectPendingBook(latestCard(), true);
     }
 
     @Test
@@ -194,7 +194,7 @@ class RecentBookLoaderTest extends RecentFixture {
 
         RecentBook book = loader.cover(latestCard());
 
-        expectBook(book, true);
+        expectMissingCover(book);
     }
 
     private RecentBook latestCard() {

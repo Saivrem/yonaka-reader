@@ -3,6 +3,7 @@ package org.dustyroom.ui.support.session;
 import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
+import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.sources.PageSourceFactory;
 import org.junit.jupiter.api.io.TempDir;
@@ -70,6 +71,19 @@ public abstract class ProgressFixture extends SessionFixture {
 
     protected void hideMissingBook() {
         reader.removeRecentBooks(List.of(BookIdentity.capture(data.getPositions().get("missing").getTarget())));
+    }
+
+    protected void failPendingCoverLookup() {
+        store.unavailable = true;
+        finishRequests();
+    }
+
+    protected void expectCoverFailure() {
+        BookState missing = data.getPositions().get("missing");
+        RecentBook pending = RecentBook.loadingCover(List.of(missing), Map.of(), false, false);
+        RecentBook completed = new RecentBook(List.of(missing), Map.of(), false, false, null);
+        assertEquals(List.of(List.of(pending), List.of(completed)), view.recent);
+        expectSaveWarning();
     }
 
     protected void expectOnlyEmptyHistory() {

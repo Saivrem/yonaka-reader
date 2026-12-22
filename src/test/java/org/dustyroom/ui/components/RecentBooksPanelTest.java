@@ -74,6 +74,34 @@ class RecentBooksPanelTest extends RecentFixture {
     }
 
     @Test
+    void refreshingHistoryKeepsTheVisibleCoverWhileTheSameVolumeLoads() {
+        showCoveredVolume();
+
+        refreshVolume();
+
+        expectOriginalCover();
+    }
+
+    @Test
+    void aCompletedLookupWithoutAnImageClearsThePreviousCover() {
+        showCoveredVolume();
+        refreshVolume();
+
+        showOneVolume();
+
+        expectCoverPlaceholder();
+    }
+
+    @Test
+    void addingADirectReadingKeepsThePreviewOnlyOnTheMatchingLibraryCard() {
+        showCoveredVolume();
+
+        addDirectReadingFirst();
+
+        expectOnlyLibraryCover();
+    }
+
+    @Test
     void missingBooksCanBeRemovedAndCoverUpdatesKeepExistingButtons() {
         showMissingBook();
         removeMissingBook();

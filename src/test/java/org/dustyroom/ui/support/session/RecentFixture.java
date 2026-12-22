@@ -473,11 +473,20 @@ public abstract class RecentFixture extends LanguageFixture {
         return state.setTarget(target);
     }
 
-    protected void expectBook(RecentBook book, boolean available) {
+    protected void expectPendingBook(RecentBook book, boolean available) {
+        assertEquals(pendingBook(available), book);
+        assertEquals(data.getProgress(), book.getProgress());
+    }
+
+    protected void expectMissingCover(RecentBook book) {
+        assertEquals(pendingBook(true).withCover(null, true), book);
+        assertEquals(data.getProgress(), book.getProgress());
+    }
+
+    private RecentBook pendingBook(boolean available) {
         BookState expected = data.getPosition().setTarget(new ReadingTarget(source.toString(), null, null));
         String fileName = source.getFileName().toString();
         ChapterOwner direct = new ChapterOwner(null, BookMarker.read(source), fileName, fileName, null);
-        assertEquals(new RecentBook(List.of(expected), Map.of(expected.getTarget(), direct), false, available, null), book);
-        assertEquals(data.getProgress(), book.getProgress());
+        return RecentBook.loadingCover(List.of(expected), Map.of(expected.getTarget(), direct), false, available);
     }
 }

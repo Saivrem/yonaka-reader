@@ -63,13 +63,13 @@ final class RecentBookLoader {
         ReadingTarget target = latest.getTarget();
         boolean shared = chapters.size() == 1 && target.getChapterId() == null && sharedPaths.contains(target.getSourceId());
         boolean available = BookProbe.isAvailable(latest, store);
-        return new RecentBook(chapters, labels, shared, available, null);
+        return RecentBook.loadingCover(chapters, labels, shared, available);
     }
 
     RecentBook cover(RecentBook book) {
         BookSelection latest = book.getSelection();
         BufferedImage image = store.recentCover(latest.getTarget());
         boolean available = book.isAvailable() && BookProbe.isAvailable(latest, store);
-        return new RecentBook(book.getChapters(), book.getOwners(), book.isSharedPath(), available, image);
+        return book.withCover(image, available);
     }
 }

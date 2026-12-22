@@ -360,11 +360,12 @@ public final class AsyncViewerSession implements AutoCloseable {
                     if (!recentActive(request)) {
                         return;
                     }
+                    RecentBook book = books.get(position);
                     try {
-                        snapshots.set(position, loader.cover(books.get(position)));
+                        snapshots.set(position, loader.cover(book));
                     } catch (RuntimeException exception) {
                         warnPersistence();
-                        return;
+                        snapshots.set(position, book.withCover(null, book.isAvailable()));
                     }
                     postRecent(request, snapshots);
                 });

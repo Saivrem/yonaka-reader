@@ -101,6 +101,18 @@ class SessionProgressTest extends ProgressFixture {
     }
 
     @Test
+    void failedCoverLookupCompletesThePendingCardAndWarnsTheReader() {
+        prepare("single");
+        savePosition("missing");
+        reader.refreshRecentBooks();
+        runInteractive();
+
+        failPendingCoverLookup();
+
+        expectCoverFailure();
+    }
+
+    @Test
     void staleRecentResultsCannotReappearAfterHideOrReset() {
         deferCallbacks();
         prepare("single");
