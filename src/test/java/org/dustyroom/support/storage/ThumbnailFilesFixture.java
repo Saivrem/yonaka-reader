@@ -72,6 +72,10 @@ public abstract class ThumbnailFilesFixture {
         assertArrayEquals(expected, pixels(actual));
     }
 
+    protected final byte[] anotherPng() {
+        return TestResources.bytes("/books/samples/blue.png");
+    }
+
     protected final void savePng() throws IOException {
         Files.write(thumbnail, png);
     }

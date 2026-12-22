@@ -18,6 +18,9 @@ import static org.dustyroom.support.TestResources.json;
 public final class RecentSeries {
     private List<BookState> chapters;
     private Map<String, ChapterOwner> owners;
+    private String thumbnailId;
+    private String replacementThumbnailId;
+    private String directThumbnailId;
     private String previousTitle;
     private String heading;
     private String detail;

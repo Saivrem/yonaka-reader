@@ -155,9 +155,11 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected final void showCoveredVolume() {
-        RecentBook book = series.oneChapter().withCover(image("/books/samples/cover.png"), true);
+        RecentBook book = loading(series.oneChapter(), series.getThumbnailId())
+                .withCover(image("/books/samples/cover.png"), true);
         Edt.run(() -> {
             panel.showBooks(List.of(book));
+            title = titleButton(series.getHeading());
             originalCover = coverIcon(cards(1).getFirst());
         });
     }
@@ -171,20 +173,25 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected final void refreshVolume() {
-        Edt.run(() -> panel.showBooks(List.of(loading(series.oneChapter()))));
+        Edt.run(() -> panel.showBooks(List.of(loading(series.oneChapter(), series.getThumbnailId()))));
+    }
+
+    protected final void refreshWithNewThumbnail() {
+        Edt.run(() -> panel.showBooks(List.of(loading(series.oneChapter(), series.getReplacementThumbnailId()))));
     }
 
     protected final void addDirectReadingFirst() {
-        List<RecentBook> pending = series.samePath().reversed()
-                .stream()
-                .map(RecentFixture::loading)
-                .toList();
+        List<RecentBook> books = series.samePath();
+        List<RecentBook> pending = List.of(loading(books.getLast(), series.getDirectThumbnailId()),
+                loading(books.getFirst(), series.getThumbnailId()));
         Edt.run(() -> panel.showBooks(pending));
     }
 
-    private static RecentBook loading(RecentBook book) {
-        return RecentBook.forRefresh(book.getChapters(), book.getOwners(), book.isSharedPath(), book.isAvailable(),
-                book.getState().getTarget().getSourceId(), null);
+    private static RecentBook loading(RecentBook book, String thumbnailId) {
+        RecentBook pending = RecentBook.forRefresh(book.getChapters(), book.getOwners(), book.isSharedPath(), book.isAvailable(),
+                thumbnailId, null);
+        assertTrue(pending.isCoverPending(), thumbnailId);
+        return pending;
     }
 
     protected final void expectOriginalCover() {
@@ -202,7 +209,10 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected final void expectCoverPlaceholder() {
-        Edt.run(() -> iconLabel(cards(1).getFirst(), ReaderIconKind.OPEN));
+        Edt.run(() -> {
+            assertSame(title, titleButton(series.getHeading()));
+            iconLabel(cards(1).getFirst(), ReaderIconKind.OPEN);
+        });
     }
 
     protected final void showSplitFolder() {

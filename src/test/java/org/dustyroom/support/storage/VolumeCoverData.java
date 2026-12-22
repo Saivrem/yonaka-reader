@@ -10,5 +10,6 @@ final class VolumeCoverData {
     private BookState position;
     private String originalCover;
     private String replacementCover;
+    private String renamedPage;
     private String offline;
 }

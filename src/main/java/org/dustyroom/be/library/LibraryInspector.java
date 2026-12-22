@@ -11,6 +11,7 @@ import org.dustyroom.be.models.state.ReadingTarget;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -70,10 +71,14 @@ public class LibraryInspector {
 
     static Path availablePath(LibrarySource source) {
         Path path = LibraryPaths.localPath(source.getPath()).orElse(null);
-        if (path == null) {
+        return availableAttributes(path, source) == null ? null : path;
+    }
+
+    static BasicFileAttributes availableAttributes(Path path, LibrarySource source) {
+        BasicFileAttributes attributes = LibraryPaths.bookAttributes(path);
+        if (attributes == null || attributes.isDirectory() != source.isDirectory()) {
             return null;
         }
-        boolean correctType = source.isDirectory() ? LibraryPaths.isDirectory(path) : LibraryPaths.isRegularFile(path);
-        return correctType && Files.isReadable(path) ? path : null;
+        return Files.isReadable(path) ? attributes : null;
     }
 }

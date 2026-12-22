@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Locale;
+import java.util.Objects;
 
 /** Selects and scales one cover on the worker without changing the order of pages. */
 @UtilityClass
@@ -40,10 +41,31 @@ public class CoverImage {
         return path == null ? null : discover(work.getRoot(), path, first.isDirectory());
     }
 
-    /** Only artwork inside the resumed volume belongs to its Recent card. */
+    /** A new preview may only represent the contents verified for this volume. */
     public static BufferedImage forVolume(LibrarySource volume) {
-        File file = LibraryInspector.availableFile(volume);
-        return file == null ? null : fromVolume(file, true);
+        Path path = LibraryPaths.localPath(volume.getPath()).orElse(null);
+        BasicFileAttributes before = LibraryInspector.availableAttributes(path, volume);
+        String expected = volume.getStamp();
+        if (before == null || expected == null) {
+            return null;
+        }
+
+        // Only the first render needs a digest. A replacement may retain both size and timestamp.
+        String verified = LibraryStamp.of(path);
+        if (!LibraryStamp.sameContent(expected, verified)) {
+            return null;
+        }
+        BufferedImage image = fromVolume(path.toFile(), true);
+        // A different file can take the same path while a page renders.
+        BasicFileAttributes after = LibraryInspector.availableAttributes(path, volume);
+        if (image == null || after == null || !Objects.equals(before.fileKey(), after.fileKey())
+                || before.size() != after.size() || !before.lastModifiedTime().equals(after.lastModifiedTime())) {
+            return null;
+        }
+        if (volume.isDirectory() && !verified.equals(LibraryStamp.of(path))) {
+            return null;
+        }
+        return image;
     }
 
     /** Prefer artwork at the selected root, then beside the document, then inside this volume. */

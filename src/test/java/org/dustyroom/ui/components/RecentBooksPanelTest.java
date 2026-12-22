@@ -83,6 +83,15 @@ class RecentBooksPanelTest extends RecentFixture {
     }
 
     @Test
+    void aNewThumbnailIdClearsTheCoverWhileTheSameVolumeReloads() {
+        showCoveredVolume();
+
+        refreshWithNewThumbnail();
+
+        expectCoverPlaceholder();
+    }
+
+    @Test
     void aCompletedLookupWithoutAnImageClearsThePreviousCover() {
         showCoveredVolume();
         refreshVolume();

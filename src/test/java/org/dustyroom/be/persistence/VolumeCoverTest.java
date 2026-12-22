@@ -3,6 +3,7 @@ package org.dustyroom.be.persistence;
 import org.dustyroom.support.storage.VolumeCoverFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
@@ -43,6 +44,40 @@ class VolumeCoverTest extends VolumeCoverFixture {
         expectOriginalCover();
     }
 
+    @ParameterizedTest(name = "Open before Recent = {0}, same size and timestamp = {1}")
+    @CsvFileSource(resources = "/storage/targets/volume-replacements.csv")
+    void aReplacementBeforeRefreshCannotSupplyTheOriginalVolumesPreview(boolean open, boolean preserveAttributes)
+            throws IOException {
+        savePositionWithoutOpening();
+        String id = volumeCoverId();
+        replaceVolumeBeforeRefresh(preserveAttributes);
+
+        expectUnverifiedCoverRejected(id, open);
+
+        restoreVolume();
+        expectOriginalCoverSavedForOfflineUse(id);
+    }
+
+    @Test
+    void recentRepairsATruncatedVolumePreviewWithoutChangingTheCustomShelfCover() throws IOException {
+        openVolume();
+        setCustomShelfCover();
+        truncateVolumeCover();
+
+        expectOriginalCoverSavedForOfflineUse(volumeCoverId());
+        expectCustomShelfCoverUnchanged();
+    }
+
+    @Test
+    void recentRetriesTheSamePreviewAfterAnotherWriterReleasesTheDatabase() throws IOException, SQLException {
+        savePositionWithoutOpening();
+        String id = volumeCoverId();
+
+        expectNoPreviewWhileDatabaseBusy(id);
+
+        expectOriginalCoverSavedForOfflineUse(id);
+    }
+
     @Test
     void aTimestampChangeKeepsTheCachedCover() throws IOException {
         openVolume();
@@ -79,9 +114,9 @@ class VolumeCoverTest extends VolumeCoverFixture {
 
         reimportChangedVolume();
 
-        expectObsoleteCoverIgnored(originalId, removed);
+        expectPreviewUnavailable(originalId, removed);
         expectReplacementCover();
-        expectObsoleteCoverIgnored(originalId, removed);
+        expectPreviewUnavailable(originalId, removed);
     }
 
     @Test

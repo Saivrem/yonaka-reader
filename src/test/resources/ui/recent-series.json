@@ -7,6 +7,9 @@
     "/shelf/Series/Том 2/01.zip": {"workId": "work", "title": "Renamed", "chapter": "Том 2/01.zip"},
     "/shelf/Series/Том 1/01.zip": {"workId": "work", "title": "Renamed", "chapter": "Том 1/01.zip"}
   },
+  "thumbnailId": "fa448413-96ad-3f74-b6cf-a780af0de055",
+  "replacementThumbnailId": "b4f51a22-a040-3829-b2f1-af5ba10bbc22",
+  "directThumbnailId": "5ffb593f-ef08-4a05-aef4-817248d5c868",
   "previousTitle": "Series",
   "heading": "Renamed",
   "detail": "Том 2/01.zip",

@@ -93,8 +93,11 @@ final class RecentBookCard extends BookCard {
     }
 
     void update(RecentBook book) {
+        // Reimport can replace the thumbnail without changing the reading selection.
+        boolean keepCover = current != null && book.isCoverPending()
+                && book.getThumbnailId().equals(current.getThumbnailId());
         boolean changed = current == null || current.isCoverPending() || current.getCover() != book.getCover();
-        if (!book.isCoverPending() && changed) {
+        if (changed && !keepCover) {
             setCover(book.getCover());
         }
         current = book;

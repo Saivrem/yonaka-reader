@@ -59,15 +59,14 @@ final class ThumbnailStore {
             return null;
         }
         BufferedImage saved = read(id);
-        if (saved != null || target.getChapterId() == null || !files.needsGeneration(id)) {
+        if (saved != null || target.getChapterId() == null) {
             return saved;
         }
-        // Only a series volume may fill a gap. A concurrent reimport can retire its ID during rendering.
-        if (!id.equals(volumeId(target))) {
+        // Only generated volume artwork can be repaired after a decode error.
+        if (!id.equals(volumeId(target)) || !files.canRepairVolume(id)) {
             return null;
         }
-        BufferedImage generated = generateVolume(target, id, library, IGNORE_COVER);
-        return id.equals(volumeId(target)) ? generated : null;
+        return generateVolume(target, id, library, IGNORE_COVER);
     }
 
     void ensureVolume(ReadingTarget target, LibraryStore library,
@@ -88,9 +87,12 @@ final class ThumbnailStore {
 
     // A confirmed reimport can change a volume's contents without changing its chapter UUID.
     private static String volumeId(ResultSet row) throws SQLException {
-        String stamp = row.getString("stamp");
+        return volumeId(row.getString("id"), row.getString("stamp"));
+    }
+
+    private static String volumeId(String chapter, String stamp) {
         String content = stamp == null ? "" : LibraryStamp.contentKey(stamp);
-        String name = row.getString("id") + ":" + content;
+        String name = chapter + ":" + content;
         return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
@@ -98,6 +100,7 @@ final class ThumbnailStore {
                                          BiConsumer<String, BufferedImage> generatedCover) throws SQLException {
         BufferedImage image = library.librarySource(target.getChapterId())
                 .filter(source -> target.getSourceId().equals(source.getPath()))
+                .filter(source -> id.equals(volumeId(target.getChapterId(), source.getStamp())))
                 .map(CoverImage::forVolume)
                 .orElse(null);
         if (image == null) {
@@ -109,21 +112,29 @@ final class ThumbnailStore {
             TransactionOutcome outcome = SqliteUtils.commitIf(connection, () -> {
                 // A reset or reimport in another window can retire the chapter during rendering.
                 SqliteUtils.update(connection, MetadataSql.RESERVE_WRITER);
-                if (!id.equals(volumeId(target)) || !files.needsGeneration(id)) {
+                if (!id.equals(volumeId(target))) {
                     return false;
                 }
-                // A zero-byte preview must release its deterministic name before CREATE_NEW.
-                files.remove(id);
-                write(id, png);
-                return true;
+                try {
+                    return files.publishVolume(id, png);
+                } catch (IOException failure) {
+                    throw new SQLException("Cannot publish volume thumbnail " + id, failure);
+                }
             });
+            if (!id.equals(volumeId(target))) {
+                return null;
+            }
             if (outcome == TransactionOutcome.COMMITTED) {
                 generatedCover.accept(id, image);
+                return image;
             }
+            // Another Reader may have filled this gap while we were rendering.
+            return read(id);
         } catch (SQLException failure) {
             reportGenerationFailure(failure);
+            // Leave the memory cache empty so the next refresh retries the write.
+            return null;
         }
-        return image;
     }
 
     void collectVolumes(String work, List<String> removed) throws SQLException {

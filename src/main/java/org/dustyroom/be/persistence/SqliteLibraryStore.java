@@ -165,7 +165,10 @@ final class SqliteLibraryStore implements LibraryStore {
     public Optional<LibrarySource> librarySource(String chapterId) {
         try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.SELECT_SOURCE, chapterId);
              ResultSet row = sql.executeQuery()) {
-            return row.next() && readable(row) ? Optional.of(readSource(row)) : Optional.empty();
+            if (!row.next() || !readable(row)) {
+                return Optional.empty();
+            }
+            return Optional.of(readSource(row).setStamp(row.getString("stamp")));
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -378,7 +381,7 @@ final class SqliteLibraryStore implements LibraryStore {
 
     @Override
     public void removeLibrary(String id) {
-        // The outer store owns the transaction. Reset, unlike explicit removal, keeps bookmarks.
+        // The outer store owns the transaction.
         update(LibrarySql.DELETE_BOOKMARKS, id);
         update(LibrarySql.REMOVE_WORK, id);
     }
