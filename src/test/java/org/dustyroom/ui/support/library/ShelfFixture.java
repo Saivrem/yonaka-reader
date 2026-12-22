@@ -37,6 +37,15 @@ public abstract class ShelfFixture {
         checkRequests(data.getInitial());
     }
 
+    protected void checkInspectedBottomRow(List<LibraryWork> mounted) {
+        List<Integer> inspected = mounted
+                .stream()
+                .map(LibraryWork::getId)
+                .map(Integer::valueOf)
+                .toList();
+        assertEquals(data.getBottom(), inspected);
+    }
+
     protected void checkBottomRow() {
         checkRequests(data.getBottom());
         checkCancelledCovers();

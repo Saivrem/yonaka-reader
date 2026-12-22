@@ -18,13 +18,11 @@ import java.awt.Component;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
@@ -42,7 +40,11 @@ public final class LibraryController {
     @Accessors(fluent = true)
     private final LibraryPanel panel;
     private final Deque<LibraryCoverRequest> covers = new ArrayDeque<>();
+    private final Map<String, BufferedImage> images = new HashMap<>();
     private boolean coverPending;
+    private boolean reloading;
+    private boolean reloadOnShow;
+    private boolean inspectionScheduled;
     private long request;
     private final ImportButton imports = new ImportButton(this::stopImport);
     private ImportWorker importing;
@@ -60,78 +62,173 @@ public final class LibraryController {
     /** Reload the shelf and availability without starting an import on each library visit. */
     public void reload() {
         long current = ++request;
-        if (availability != null) {
-            availability.cancel(true);
-            availability = null;
-            duringRefresh.clear();
-            availableDuringRefresh.clear();
-        }
+        reloading = true;
+        reloadOnShow = false;
+        cancelInspection();
         invalidateCovers();
         panel.status("ui.checking_library");
         session.libraryTask(ReaderStore::libraryWorks, works -> {
             if (current != request) {
                 return;
             }
-            availability = new BackgroundTask<>(_ -> LibraryInspector.inspect(works), task -> {
-                if (current != request) {
-                    return;
-                }
-                availability = null;
-                try {
-                    panel.showSnapshot(task.get(), List.copyOf(duringRefresh.values()), availableDuringRefresh);
-                } catch (CancellationException ignored) {
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                } catch (ExecutionException exception) {
-                    error(I18n.text("errors.checkLibrary", exception.getCause().getMessage()));
-                } finally {
-                    duringRefresh.clear();
-                    availableDuringRefresh.clear();
-                }
+            inspect(panel.inspectionTargets(works), snapshot -> {
+                reloading = false;
+                panel.showSnapshot(works, snapshot, List.copyOf(duringRefresh.values()), availableDuringRefresh);
             });
-            availability.execute();
         }, message -> {
             if (current == request) {
+                reloading = false;
                 error(message);
             }
         });
     }
 
+    /** Non-native fullscreen temporarily hides the whole window without another Library command. */
+    void shown() {
+        if (reloadOnShow) {
+            reload();
+        } else if (!reloading) {
+            panel.render();
+            scheduleInspection();
+        }
+    }
+
+    /** A selection can change while the old viewport or the entire unavailable filter is being checked. */
+    void inspectionScopeChanged() {
+        if (availability == null) {
+            return;
+        }
+        if (reloading) {
+            if (panel.isShowing()) {
+                reload();
+                return;
+            }
+            reloadOnShow = true;
+        }
+        cancelInspection();
+        reloading = false;
+        panel.status("");
+        scheduleInspection();
+    }
+
+    private void cancelInspection() {
+        SwingWorker<LibrarySnapshot, Void> previous = availability;
+        if (previous != null) {
+            // A cancellation on the EDT can run the completion handler immediately.
+            availability = null;
+            previous.cancel(true);
+            clearRefreshUpdates();
+        }
+    }
+
+    private void clearRefreshUpdates() {
+        duringRefresh.clear();
+        availableDuringRefresh.clear();
+    }
+
+    /** Coalesce viewport changes and inspect the rows still mounted when the worker is free. */
+    void scheduleInspection() {
+        if (reloading || inspectionScheduled || availability != null) {
+            return;
+        }
+        inspectionScheduled = true;
+        SwingUtilities.invokeLater(() -> {
+            inspectionScheduled = false;
+            if (!reloading && panel.isShowing() && availability == null) {
+                List<LibraryWork> pending = panel.pendingChecks();
+                if (!pending.isEmpty()) {
+                    panel.status("ui.checking_library");
+                    inspect(pending, panel::applyChecks);
+                }
+            }
+        });
+    }
+
+    private void inspect(List<LibraryWork> works, Consumer<LibrarySnapshot> apply) {
+        long current = request;
+        availability = new BackgroundTask<>(_ -> LibraryInspector.inspect(works), task -> {
+            if (current != request || task != availability) {
+                return;
+            }
+            availability = null;
+            try {
+                LibrarySnapshot result = task.get();
+                if (!reloading) {
+                    panel.status("");
+                }
+                apply.accept(result);
+                scheduleInspection();
+            } catch (CancellationException ignored) {
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException exception) {
+                reloading = false;
+                error(I18n.text("errors.checkLibrary", exception.getCause().getMessage()));
+            } finally {
+                clearRefreshUpdates();
+            }
+        });
+        availability.execute();
+    }
+
     void invalidateCovers() {
         coverGeneration.incrementAndGet();
         covers.clear();
+        coverPending = false;
     }
 
     void cover(LibraryWork work, Consumer<BufferedImage> loaded) {
-        covers.addLast(new LibraryCoverRequest(coverGeneration.get(), work, loaded));
-        pumpCover();
+        BufferedImage image = images.get(work.getThumbnailId());
+        if (image != null) {
+            loaded.accept(image);
+        } else if (!reloading) {
+            covers.addLast(new LibraryCoverRequest(coverGeneration.get(), work.getId(), work.getThumbnailId(), loaded));
+            if (covers.size() == 1 && !coverPending) {
+                // Let a filter change or reload in the same EDT turn replace these requests first.
+                SwingUtilities.invokeLater(this::pumpCover);
+            }
+        }
+    }
+
+    void retainCovers(List<LibraryWork> mounted) {
+        Set<String> ids = new HashSet<>();
+        mounted.forEach(work -> ids.add(work.getThumbnailId()));
+        images.keySet().retainAll(ids);
     }
 
     void cancelCover(LibraryWork work) {
-        covers.removeIf(request -> request.getWork().getId().equals(work.getId()));
+        images.remove(work.getThumbnailId());
+        covers.removeIf(request -> request.getWorkId().equals(work.getId()));
     }
 
     private void pumpCover() {
         if (coverPending || covers.isEmpty()) {
             return;
         }
-        LibraryCoverRequest next = covers.removeFirst();
+        LibraryCoverRequest next = covers.getFirst();
         coverPending = true;
         session.libraryTask(store -> {
             if (next.getGeneration() != coverGeneration.get()) {
                 return null;
             }
-            return store.thumbnail(next.getWork().getThumbnailId());
-        }, image -> {
-            coverPending = false;
-            if (next.getGeneration() == coverGeneration.get()) {
-                next.getLoaded().accept(image);
+            return store.thumbnail(next.getThumbnailId());
+        }, image -> completeCover(next, image), _ -> completeCover(next, null));
+    }
+
+    private void completeCover(LibraryCoverRequest next, BufferedImage image) {
+        if (next.getGeneration() != coverGeneration.get()) {
+            return;
+        }
+        coverPending = false;
+        // Scrolling can drop a card without changing the generation of its neighbors.
+        if (covers.peekFirst() == next) {
+            covers.removeFirst();
+            if (image != null) {
+                images.put(next.getThumbnailId(), image);
             }
-            pumpCover();
-        }, _ -> {
-            coverPending = false;
-            pumpCover();
-        });
+            next.getLoaded().accept(image);
+        }
+        pumpCover();
     }
 
     void open(LibraryChapter chapter) {
@@ -141,11 +238,7 @@ public final class LibraryController {
     }
 
     void edit(LibraryWork work) {
-        LibraryEditor editor = new LibraryEditor(panel, session, work, () -> {
-            reload();
-            session.refreshBookmarks();
-            session.refreshRecentBooks();
-        });
+        LibraryEditor editor = new LibraryEditor(panel, session, work, this::refreshLibraryViews);
         editor.setVisible(true);
     }
 
@@ -256,7 +349,7 @@ public final class LibraryController {
             boolean quit = exitPrompt.confirm(parent);
             if (!quit && importing == null) {
                 // The import finished while the exit question was open.
-                refreshAfterImport();
+                refreshLibraryViews();
             }
             return quit;
         } finally {
@@ -273,18 +366,26 @@ public final class LibraryController {
         }
     }
 
+    /** Reset may suppress a pending shelf or cover reply even if the transaction rolls back. */
+    public void resetAndClose(Runnable closed, Consumer<String> failed) {
+        stopImportThen(() -> session.resetAndClose(closed, message -> {
+            refreshLibraryViews();
+            failed.accept(message);
+        }));
+    }
+
     void importFinished(boolean closing) {
         importing = null;
         updateImport();
         if (exitPrompt != null) {
             exitPrompt.finished();
         } else if (!closing) {
-            refreshAfterImport();
+            refreshLibraryViews();
         }
     }
 
-    private void refreshAfterImport() {
-        // Even a scan with no accepted chapters can change availability or flag a conflict.
+    private void refreshLibraryViews() {
+        // An import can change availability. A failed reset may have dropped replies for any view.
         reload();
         session.refreshRecentBooks();
         session.refreshBookmarks();
@@ -292,58 +393,21 @@ public final class LibraryController {
 
     void committed(List<LibraryWork> works, Set<String> accepted) {
         Set<String> available = new HashSet<>();
-        List<LibraryWork> restored = new ArrayList<>();
         for (LibraryWork work : works) {
-            boolean unseen = panel.work(work.getId()) == null;
-            boolean checkOtherChapters = false;
             for (LibraryChapter chapter : work.getChapters()) {
                 if (accepted.contains(chapter.getSource().getPath())) {
                     available.add(chapter.getId());
-                } else if (unseen) {
-                    checkOtherChapters = true;
                 }
             }
-            if (checkOtherChapters) {
-                restored.add(work);
-            }
         }
-        merge(works, available);
-        if (!restored.isEmpty()) {
-            inspectRestored(restored);
-        }
-        updateImport();
-    }
 
-    private void merge(List<LibraryWork> works, Set<String> available) {
-        if (availability != null) {
+        if (reloading && availability != null) {
             // The full snapshot may have been read before these chapters were committed.
             works.forEach(work -> duringRefresh.put(work.getId(), work));
             availableDuringRefresh.addAll(available);
         }
         panel.mergeWorks(works, available);
-    }
-
-    private void inspectRestored(List<LibraryWork> restored) {
-        long current = request;
-        BackgroundTask<LibrarySnapshot> check = new BackgroundTask<>(_ -> LibraryInspector.inspect(restored), task -> {
-            if (current != request) {
-                return;
-            }
-            try {
-                Set<String> available = task.get().getAvailable();
-                List<LibraryWork> latest = restored
-                        .stream()
-                        .map(work -> panel.work(work.getId()))
-                        .filter(Objects::nonNull)
-                        .toList();
-                merge(latest, available);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            } catch (ExecutionException failure) {
-                error(I18n.text("errors.checkLibrary", failure.getCause().getMessage()));
-            }
-        });
-        check.execute();
+        updateImport();
     }
 
     private void error(String message) {

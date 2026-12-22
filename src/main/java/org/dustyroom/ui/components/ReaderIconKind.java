@@ -5,6 +5,7 @@ public enum ReaderIconKind {
     TRASH,
     HOME,
     LIBRARY,
+    FILE,
     OPEN,
     FIRST,
     LAST,

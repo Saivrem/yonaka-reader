@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.NavigableSet;
 import java.util.TreeSet;
 
-/** Limit the number of folders while keeping every position in each visible folder. */
+/** Keep all positions of each visible card, separating shelf chapters from direct openings. */
 @UtilityClass
 class RecentGroups {
     static final int MAX_CARDS = 6;
@@ -30,9 +30,11 @@ class RecentGroups {
                     .toList();
         }
 
-        Map<String, List<BookState>> groups = new LinkedHashMap<>();
+        Map<Map.Entry<String, Boolean>, List<BookState>> groups = new LinkedHashMap<>();
         for (BookState book : history.getBooks()) {
-            String key = RecentBook.folderOf(book, history.getOwners().get(book.getTarget()));
+            ReadingTarget target = book.getTarget();
+            String folder = RecentBook.folderOf(book, history.getOwners().get(target));
+            Map.Entry<String, Boolean> key = Map.entry(folder, target.getChapterId() != null);
             if (groups.size() < MAX_CARDS || groups.containsKey(key)) {
                 groups.computeIfAbsent(key, _ -> new ArrayList<>()).add(book);
             }

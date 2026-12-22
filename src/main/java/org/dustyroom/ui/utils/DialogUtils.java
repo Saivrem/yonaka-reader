@@ -24,13 +24,20 @@ public class DialogUtils {
     }
 
     public static void reportIssue(Component parent) {
-        URI form = URI.create("https://github.com/Saivrem/yonaka-reader/issues/new");
+        openLink(parent, "ui.report_issue", "https://github.com/Saivrem/yonaka-reader/issues/new");
+    }
+
+    public static void translationGuide(Component parent) {
+        openLink(parent, "ui.translation_guide", "https://github.com/Saivrem/yonaka-reader/blob/main/docs/translations.md");
+    }
+
+    private static void openLink(Component parent, String titleKey, String url) {
         try {
-            Desktop.getDesktop().browse(form);
+            Desktop.getDesktop().browse(URI.create(url));
         } catch (IOException | UnsupportedOperationException | SecurityException failure) {
-            JTextField address = new JTextField(form.toString());
+            JTextField address = new JTextField(url);
             address.setEditable(false);
-            String title = I18n.text("ui.report_issue");
+            String title = I18n.text(titleKey);
             address.getAccessibleContext().setAccessibleName(title);
             JOptionPane.showMessageDialog(parent, address, title, JOptionPane.INFORMATION_MESSAGE);
         }

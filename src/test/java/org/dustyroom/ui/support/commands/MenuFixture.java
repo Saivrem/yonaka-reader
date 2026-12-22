@@ -3,6 +3,8 @@ package org.dustyroom.ui.support.commands;
 import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.ThemeMode;
 import org.dustyroom.ui.components.MenuBar;
+import org.dustyroom.ui.components.ReaderIcon;
+import org.dustyroom.ui.components.ReaderIconKind;
 import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.RecentSeries;
 import org.junit.jupiter.api.BeforeEach;
@@ -132,8 +134,7 @@ public abstract class MenuFixture extends CommandFixture {
         Edt.run(() -> {
             JMenuItem item = recentEntry();
             assertEquals(series.getSingleEntry(), item.getText());
-            assertEquals(series.getTarget().getSourceId(), item.getToolTipText());
-            item.doClick(0);
+            selectEntry(item, ReaderIconKind.LIBRARY, series.getChapterHints().getFirst());
             assertEquals(List.of(new BookSelection(series.getTarget(), null)), opened);
         });
     }
@@ -147,44 +148,71 @@ public abstract class MenuFixture extends CommandFixture {
     }
 
     protected final void checkRenamedSeries() {
-        Edt.run(() -> assertEquals(series.getRenamedGroup(), recentEntry().getText()));
-        checkEntries(series.getEntries(), series.getSelections());
+        Edt.run(() -> {
+            JMenu group = assertInstanceOf(JMenu.class, recentEntry());
+            assertEquals(series.getRenamedGroup(), group.getText());
+            checkEntries(group, ReaderIconKind.LIBRARY, series.getEntries(), series.getChapterHints());
+            assertEquals(series.getSelections(), opened);
+        });
     }
 
-    protected final void showSharedFolder() {
-        Edt.run(() -> bar.showRecentBooks(List.of(series.sharedFolder())));
+    protected final void showSplitFolder() {
+        Edt.run(() -> bar.showRecentBooks(series.sameFolder()));
     }
 
     protected final void switchMenuLanguage(String language) {
         Edt.run(() -> selectLanguage(language));
     }
 
-    protected final void checkSharedFolder(String language) {
-        checkEntries(series.getContextEntries().get(language), series.getContextSelections());
-    }
-
-    private void checkEntries(List<String> labels, List<BookSelection> selections) {
+    protected final void checkSplitFolder(String language) {
         Edt.run(() -> {
-            JMenu group = assertInstanceOf(JMenu.class, recentEntry());
-            List<String> entries = new ArrayList<>();
-            for (int index = 0; index < group.getItemCount(); index++) {
-                JMenuItem item = group.getItem(index);
-                if (item == null) {
-                    entries.add(null);
-                } else {
-                    entries.add(item.getText());
-                    item.doClick(0);
-                }
-            }
-            assertEquals(labels, entries);
-            assertEquals(selections, opened);
+            JMenu recent = recentMenu(2);
+            JMenu external = assertInstanceOf(JMenu.class, recent.getItem(0));
+            assertEquals(series.getExternalGroup().get(language), external.getText());
+            checkEntries(external, ReaderIconKind.FILE, series.getContextEntries().get(language),
+                    series.getExternalHints().get(language));
+
+            JMenuItem library = recent.getItem(1);
+            assertEquals(series.getLibraryEntry().get(language), library.getText());
+            selectEntry(library, ReaderIconKind.LIBRARY, series.getLibraryHint().get(language));
+            assertEquals(series.getContextSelections(), opened);
         });
     }
 
+    private void checkEntries(JMenu group, ReaderIconKind icon, List<String> labels, List<String> hints) {
+        checkOpening(group, icon, hints.getFirst());
+        List<String> entries = IntStream.range(0, group.getItemCount())
+                                        .mapToObj(group::getItem)
+                                        .map(item -> item == null ? null : item.getText())
+                                        .toList();
+        assertEquals(labels, entries, group.getText());
+
+        selectEntry(group.getItem(0), icon, hints.getFirst());
+        // The chapter list starts after Continue and its separator.
+        for (int chapter = 0; chapter < hints.size(); chapter++) {
+            selectEntry(group.getItem(chapter + 2), icon, hints.get(chapter));
+        }
+    }
+
+    private static void selectEntry(JMenuItem item, ReaderIconKind icon, String hint) {
+        checkOpening(item, icon, hint);
+        item.doClick(0);
+    }
+
+    private static void checkOpening(JMenuItem item, ReaderIconKind kind, String hint) {
+        String title = item.getText();
+        assertEquals(kind, assertInstanceOf(ReaderIcon.class, item.getIcon(), title).kind(), title);
+        assertEquals(hint, item.getToolTipText(), title);
+    }
+
     private JMenuItem recentEntry() {
+        return recentMenu(1).getItem(0);
+    }
+
+    private JMenu recentMenu(int expectedSize) {
         JMenu recent = assertInstanceOf(JMenu.class, bar.getMenu(0).getItem(1));
-        assertEquals(1, recent.getItemCount());
-        return recent.getItem(0);
+        assertEquals(expectedSize, recent.getItemCount());
+        return recent;
     }
 
     protected void chooseTheme(ThemeMode choice, boolean accept) {

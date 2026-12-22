@@ -15,6 +15,7 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.FileImageInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
@@ -39,9 +40,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
-import java.util.zip.ZipFile;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
@@ -92,12 +91,8 @@ public final class LibraryScanner {
         }
         if (LibraryPaths.isRegularFile(root)) {
             BookFormat format = FileUtils.bookFormat(name(root));
-            if ((format != BookFormat.ARCHIVE && format != BookFormat.PDF)
-                    || rejection(root, format, false, () -> false) != null) {
-                throw new IOException(root.toString());
-            }
             LibraryImport verified = source(parent, parent, root, null);
-            if (verified == null) {
+            if (!format.isDocument() || verifyFile(root, format, verified, () -> false) != null) {
                 throw new IOException(root.toString());
             }
             return verified;
@@ -224,20 +219,17 @@ public final class LibraryScanner {
                 checkCancelled(cancelled);
 
                 BookFormat format = formats.get(index);
-                String cached = format == BookFormat.ARCHIVE || format == BookFormat.PDF ? stamps.apply(file) : null;
-                String reason = mixed && format != BookFormat.UNKNOWN
-                        ? "scan.mixedFormats" : rejection(file, format, cached != null, cancelled);
-                checkCancelled(cancelled);
                 LibraryImport accepted = null;
-                if (reason == null) {
-                    if (format == BookFormat.IMAGE) {
-                        images++;
-                    } else {
-                        accepted = source(root, folder, file, cached);
-                        if (accepted == null) {
-                            reason = "scan.unreadable";
-                        }
-                    }
+                if (!mixed && format.isDocument()) {
+                    accepted = source(root, folder, file, stamps.apply(file));
+                }
+                String reason = mixed && format != BookFormat.UNKNOWN
+                        ? "scan.mixedFormats" : verifyFile(file, format, accepted, cancelled);
+                checkCancelled(cancelled);
+                if (reason != null) {
+                    accepted = null;
+                } else if (format == BookFormat.IMAGE) {
+                    images++;
                 }
                 files++;
                 progress.accept(new ScanProgress(path, done, totalFolders, files, total, accepted,
@@ -246,7 +238,8 @@ public final class LibraryScanner {
 
             checkCancelled(cancelled);
             done++;
-            LibraryImport group = images == 0 ? null : source(root, folder, folder, null);
+            String stamp = images == 0 ? null : LibraryStamp.of(folder);
+            LibraryImport group = stamp == null ? null : source(root, folder, folder, stamp);
             String reason = images > 0 && group == null ? "scan.unreadable" : null;
             progress.accept(new ScanProgress(displayPath(selected, folder), done, totalFolders, files, total,
                     group, group == null ? 0 : images, reason));
@@ -376,11 +369,7 @@ public final class LibraryScanner {
         return filename == null || filename.toString().isBlank() ? path.toString() : filename.toString();
     }
 
-    private static LibraryImport source(Path root, Path folder, Path source, String cached) {
-        String stamp = cached == null ? LibraryStamp.of(source) : cached;
-        if (stamp == null) {
-            return null;
-        }
+    private static LibraryImport source(Path root, Path folder, Path source, String stamp) {
         Path work = folder;
         String title = name(source);
         if (folder.equals(root)) {
@@ -396,41 +385,45 @@ public final class LibraryScanner {
         return new LibraryImport(work.toString(), name(work), List.of(chapter));
     }
 
-    private static String rejection(Path file, BookFormat format, boolean cached, BooleanSupplier cancelled) {
-        if (!LibraryPaths.isRegularFile(file) || !Files.isReadable(file)) {
+    /** Verify a page or document and attach the fresh stamp before publishing an accepted chapter. */
+    private static String verifyFile(Path file, BookFormat format, LibraryImport document, BooleanSupplier cancelled) {
+        BasicFileAttributes attributes = LibraryPaths.bookAttributes(file);
+        if (attributes == null || !attributes.isRegularFile() || !Files.isReadable(file)) {
             return "scan.unreadable";
         }
-        if (cached) {
-            return null;
-        }
         try {
-            return switch (format) {
-                case ARCHIVE -> checkArchive(file, cancelled);
-                case PDF -> checkPdf(file);
-                case IMAGE -> checkImage(file);
-                case UNKNOWN -> "scan.unsupported";
-            };
+            if (document == null) {
+                return format == BookFormat.IMAGE ? checkImage(file) : "scan.unsupported";
+            }
+            LibrarySource chapter = document.getSources().getFirst();
+            if (chapter.getStamp() != null) {
+                return null;
+            }
+            if (format == BookFormat.ARCHIVE) {
+                return checkArchive(file, attributes, chapter, cancelled);
+            }
+
+            String reason = checkPdf(file);
+            if (reason != null) {
+                return reason;
+            }
+            checkCancelled(cancelled);
+            chapter.setStamp(LibraryStamp.of(file));
+            return chapter.getStamp() == null ? "scan.unreadable" : null;
         } catch (InvalidPasswordException exception) {
             return "scan.password";
-        } catch (ZipException exception) {
-            return "scan.invalidArchive";
-        } catch (IOException exception) {
+        } catch (IOException | UncheckedIOException | SecurityException exception) {
             return "scan.unreadable";
         }
     }
 
-    private static String checkArchive(Path file, BooleanSupplier cancelled) throws IOException {
-        try (ZipFile zip = new ZipFile(file.toFile())) {
-            Iterator<? extends ZipEntry> entries = zip.entries().asIterator();
-            while (entries.hasNext()) {
-                checkCancelled(cancelled);
-                ZipEntry entry = entries.next();
-                if (FileUtils.isImageEntry(entry)) {
-                    return null;
-                }
-            }
-            return "scan.noPages";
-        } catch (IllegalArgumentException exception) {
+    private static String checkArchive(Path file, BasicFileAttributes attributes, LibrarySource chapter,
+                                       BooleanSupplier cancelled) throws IOException {
+        try {
+            String stamp = LibraryStamp.verifyArchive(file, attributes, () -> checkCancelled(cancelled));
+            chapter.setStamp(stamp);
+            return stamp == null ? "scan.noPages" : null;
+        } catch (ZipException | IllegalArgumentException exception) {
             return "scan.invalidArchive";
         }
     }

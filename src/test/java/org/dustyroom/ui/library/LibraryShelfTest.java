@@ -7,6 +7,15 @@ import org.junit.jupiter.api.Test;
 
 class LibraryShelfTest extends ShelfFixture {
     @Test
+    void checksOnlyMountedWorksIncludingTheAdjacentRow() {
+        Edt.run(() -> {
+            LibraryShelf<ShelfCard> shelf = openLastRow();
+
+            checkInspectedBottomRow(shelf.mountedWorks());
+        });
+    }
+
+    @Test
     void mountsVisibleCardsAndKeepsScrollPositionWhenWorksRefresh() {
         Edt.run(() -> {
             LibraryShelf<ShelfCard> shelf = openLastRow();

@@ -36,6 +36,16 @@ class BookMarkerTest extends MarkerFixture {
 
     @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void aDocumentReplacedByALinkCannotUseTheOriginalSidecar() throws IOException {
+        writeKnownMarker();
+
+        replaceDocumentWithLink();
+
+        expectSidecarIgnored();
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
     void aLinkedParentCannotRedirectMarkerWrites() throws IOException {
         rejectLinkedFolder();
     }

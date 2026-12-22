@@ -81,7 +81,7 @@ public class MenuBar extends JMenuBar {
         optionsMenu.add(readingModeMenu);
         optionsMenu.add(themeMenu(selectTheme));
 
-        addActions(helpMenu, actions.showAbout(), actions.reportIssue());
+        addActions(helpMenu, actions.showAbout(), actions.reportIssue(), actions.translationGuide());
         helpMenu.addSeparator();
         addActions(helpMenu, actions.resetComicDatabase());
 
@@ -229,27 +229,19 @@ public class MenuBar extends JMenuBar {
             recentMenu.add(empty);
         }
         for (RecentBook book : books) {
-            JMenuItem item = new JMenuItem();
-            item.putClientProperty("html.disable", true);
-            item.setToolTipText(book.getSelection().getTarget().getSourceId());
-            item.setEnabled(book.isAvailable());
-            item.addActionListener(_ -> openRecent.accept(book.getSelection()));
+            BookState latest = book.getState();
+            JMenuItem item = recentItem(book, latest);
             if (book.getChapters().size() > 1) {
                 JMenu group = new JMenu();
                 group.putClientProperty("html.disable", true);
                 group.setText(book.getEntryTitle());
-                item.setText(I18n.text("recent.menuContinue", book.chapterTitle(book.getState())));
+                group.setIcon(item.getIcon());
+                group.setToolTipText(item.getToolTipText());
+                item.setText(I18n.text("recent.menuContinue", item.getText()));
                 group.add(item);
                 group.addSeparator();
                 for (BookState chapter : book.menuChapters()) {
-                    JMenuItem entry = new JMenuItem();
-                    entry.putClientProperty("html.disable", true);
-                    String title = book.chapterTitle(chapter);
-                    entry.setText(book.isMixedOpenings() ? RecentBook.chapterProgress(title, chapter) : title);
-                    entry.setToolTipText(chapter.getTarget().getSourceId());
-                    entry.setEnabled(book.canSelect(chapter));
-                    entry.addActionListener(_ -> openRecent.accept(book.selection(chapter)));
-                    group.add(entry);
+                    group.add(recentItem(book, chapter));
                 }
                 recentMenu.add(group);
             } else {
@@ -258,5 +250,12 @@ public class MenuBar extends JMenuBar {
                 recentMenu.add(item);
             }
         }
+    }
+
+    private JMenuItem recentItem(RecentBook book, BookState chapter) {
+        JMenuItem item = new JMenuItem();
+        RecentBookCard.configureChapter(item, book, chapter);
+        item.addActionListener(_ -> openRecent.accept(book.selection(chapter)));
+        return item;
     }
 }

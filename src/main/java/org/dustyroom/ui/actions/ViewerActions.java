@@ -62,4 +62,6 @@ public interface ViewerActions {
     Action showAbout();
 
     Action reportIssue();
+
+    Action translationGuide();
 }

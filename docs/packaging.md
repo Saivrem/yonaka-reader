@@ -1,137 +1,88 @@
 # Native packages
 
-[Yonaka Reader](../README.md)
+[Download and install](../README.md#install) · [Build and test](building.md) · [Automatic releases](#automatic-releases)
+
+Build on the target OS with JDK 25. Each native package includes Java.
+Uninstalling leaves books and [profile data](storage.md) in place.
+For portable builds, extract the whole archive and keep its directory intact.
 
 ## Standalone macOS application
 
-On macOS with JDK 25 and Python 3, run:
+With Python 3 installed, run the [macOS build](../gradle/macos.gradle).
 
-```shell
+```sh
 ./gradlew clean test packageDmg
 ```
 
-The DMG is written to `build/macos/dmg/`. Open it, drag **Yonaka Reader.app**
-to **Applications**, then eject the disk image. Java is bundled inside the app;
-no system Java, installer, administrator service or background agent is needed.
-The package matches the architecture of the JDK used to build it. CI currently
-builds Apple Silicon; use an Intel JDK on an Intel Mac for an Intel package.
+Open the DMG in `build/macos/dmg/`, drag **Yonaka Reader.app** into
+**Applications** and eject the image. To uninstall, quit Reader and move the app to Trash.
+CI builds for Apple Silicon. Local builds match the JDK architecture.
 
-Finder's **Open With → Yonaka Reader** supports `.jpg`, `.jpeg`, `.png`, `.gif`,
-`.zip` and `.cbz`. Registration does not force a new default application. Opening from
-Finder works both at startup and while the reader is already running. If multiple
-files are selected, the first is opened because the reader displays one book at a time.
-Command-line paths containing spaces must be quoted.
+Finder lists Reader under **Open With** for JPG, JPEG, PNG, GIF, ZIP, CBZ and PDF.
+Your defaults stay unchanged. Reader opens the first selected file, even when already running.
 
-To uninstall, quit Yonaka Reader and move the app from Applications to Trash.
-The bundled Java is removed with it. Reading history and settings remain in
-`~/Library/Application Support/YonakaReader` for future reinstalls. To clear them
-as well, use **Help → Reset comic database…** before deleting the app. Books are
-never deleted by reset or uninstall.
-
-These development packages are ad-hoc signed, not Developer ID signed or notarized;
-Gatekeeper may block downloaded builds. Public distribution signing/notarization is
-a separate release step. `verifyMacApp` validates the generated file associations,
-checks the bundle signature, and tests SQLite using the embedded Java runtime.
-Finder integration and drag-to-Applications installation still require a manual check.
-
-The displayed application version comes from the Gradle release version. macOS
-`CFBundleVersion` is a separate build identifier with the major component offset
-by one, because jpackage requires it to be positive even for a 0.x release.
-
-Branding uses **Yonaka Reader ・ 夜中**. The existing `org.dustyroom.mangareader`
-bundle identifier and storage paths remain stable so renaming
-the app preserves reading history and preferences. The macOS icon is generated from
-`src/main/resources/org/dustyroom/ui/branding/yonaka-original.png` at standard and Retina sizes.
-The original crescent icon is preserved alongside it as `yonaka-original.png`.
+The app uses an ad hoc signature and has no Apple notarization. Gatekeeper may
+block downloaded builds. The [bundle configuration](../packaging/macos/configure_bundle.py)
+keeps `org.dustyroom.mangareader` and displays the Gradle version.
+The internal `CFBundleVersion` adds one to the major number so it stays positive.
 
 ## Windows packages
 
-Build on Windows x64 with JDK 25, PowerShell 7 and the Windows SDK (`mt.exe`).
-MSI packaging also requires **WiX Toolset 3.x**
-(`candle.exe` and `light.exe` on `PATH`; WiX 4/5 alone are not compatible with this
-JDK 25 packaging setup).
+On Windows x64, install PowerShell 7 and the Windows SDK (`mt.exe`).
+For MSI, put WiX Toolset 3.x `candle.exe` and `light.exe` on `PATH`.
 
 ```powershell
 .\gradlew.bat clean test packageMsi packageWindowsZip
 ```
 
-Outputs are under `build/desktop-packages/windows/msi/` and
-`build/desktop-packages/windows/portable/`. The MSI installs for the current user,
-adds Start Menu and desktop shortcuts, and can be removed through Windows Settings → Apps.
-A stable upgrade UUID and stable file handler IDs identify Reader across upgrades.
+Find both builds under `build/desktop-packages/windows/`.
 
-Setup lists Reader under **Open with** for ZIP, CBZ, PDF, JPG, JPEG, PNG and GIF.
-All seven boxes on the **Default apps** page start unchecked. Select individual
-formats or **Select all** to review them after installation. **Finish** opens
-Windows Settings only if you selected at least one format. Recent Windows 11
-versions can open Reader's page directly. On Windows 10, use the general
-**Default apps** page. Windows applies changes only when you confirm them.
-Silent installation leaves the current defaults in place and skips Settings.
+- **MSI** · Run the installer in `msi/` for the current user. Remove Reader in **Windows Settings → Apps**.
+  The [setup wizard](../packaging/windows/ShortcutPromptDlg.wxs) registers ZIP, CBZ,
+  PDF, JPG, JPEG, PNG and GIF under **Open with**. All boxes start unchecked.
+  Select formats or **Select all** to open Windows Settings at **Finish**.
+  Confirm any default changes there. An empty selection or silent install skips Settings.
+- **ZIP** · Extract the archive in `portable/` and run `Yonaka Reader.exe`.
+  This copy leaves file associations alone. Delete the folder to uninstall.
 
-The portable ZIP contains `Yonaka Reader.exe` and its Java runtime; extract the
-whole directory before launching. Portable builds do not register file associations.
-Both packages use a UTF-8 launcher manifest to preserve names such as `日本語.zip`
-when opening a file from Explorer on Windows 10 version 1903 or later.
-Deleting a portable directory removes the app. Both forms preserve user settings
-and reading history; use **Help → Reset comic database…** to clear them explicitly.
-
-The binaries are currently unsigned. SmartScreen may warn about an unknown publisher;
-Smart App Control or managed-device policies can block unsigned software. There is
-no Apple-style notarization step, but trusted signing remains a separate release task.
+Both launchers use UTF-8 for names such as `日本語.zip` on Windows 10 version 1903
+and later. The binaries are unsigned. Windows may warn or block the launch.
 
 ## Ubuntu packages
 
-Build on Ubuntu 22.04 or newer with JDK 25 and `fakeroot` (`sudo apt install fakeroot`).
-CI targets Ubuntu 22.04 x64 to avoid unnecessarily raising the system-library baseline.
+CI builds on Ubuntu 22.04 x64. From a desktop installation, run the
+[Linux build](../gradle/desktop-packages.gradle).
 
-```shell
+```sh
+sudo apt install fakeroot xdg-utils
 ./gradlew clean test packageDeb packageLinuxTar
-sudo apt install ./build/desktop-packages/linux/deb/*.deb
 ```
 
-The DEB installs the application with a desktop launcher, icon and file associations.
-Remove it with `sudo apt remove yonaka-reader`. Installing this local DEB does not
-require a developer signing certificate; a future APT repository would need its own
-repository signing setup. Configuration and history remain in the user's data directory.
+- **DEB** · `sudo apt install ./build/desktop-packages/linux/deb/*.deb` installs
+  the desktop launcher and file associations. Remove with `sudo apt remove yonaka-reader`.
+- **TAR.GZ** · Extract the archive in `build/desktop-packages/linux/portable/`.
+  From the directory containing the extracted folder, run `"./Yonaka Reader/bin/Yonaka Reader"`.
+  Delete the extracted folder to uninstall.
 
-For a portable copy, extract the archive from `build/desktop-packages/linux/portable/`
-and launch `Yonaka Reader/bin/Yonaka Reader`. Keep the entire extracted directory;
-Java is included, but graphical system libraries and a desktop session are still needed.
+## Package checks
 
-All package tasks appear under Gradle's **distribution** group and must run on the
-target OS. CI tests the embedded runtime before packaging, then extracts each MSI/DEB
-and repeats the SQLite smoke test with the extracted runtime. On disposable GitHub-hosted
-runners it also installs and uninstalls MSI/DEB, checks that binaries are removed and
-that sentinel user data/books remain. Windows CI opens the MSI wizard, clicks
-**Select all**, changes individual choices, checks navigation and cancels setup.
-It also checks the executable display name, uninstall registration,
-default handlers and the list of options for no selection, a subset and all formats.
-It runs the installed and portable EXEs against real ZIP books, checks the displayed
-page title and closes each window.
-The lifecycle script refuses to run on developer workstations. The handoff to
-Settings and opening files from Explorer still require manual platform checks.
+Each build checks the bundled Java runtime. CI also checks the [extracted MSI and DEB](../packaging/tools/verify_installer.py)
+and [installs and removes them](../packaging/tools/verify_uninstall.py) on disposable runners.
+Windows CI exercises the wizard, file registrations and ZIP opening in both launchers.
+Manually check Finder, Explorer and the handoff to Windows Settings.
 
 ## Automatic releases
 
-A successful push to `main` publishes the version declared in `build.gradle` as
-`vMAJOR.MINOR.PATCH`. Merging a pull request triggers this automatically. PR builds
-only verify packages; they cannot publish releases. Update the application version
-consistently before merging a new release. A merge that keeps an already published
-version still runs CI but skips publication.
+After all three platforms pass on a push to `main`, the [release job](../.github/workflows/ci.yml)
+tags the tested commit as `vMAJOR.MINOR.PATCH` using the [Gradle version](../build.gradle).
+Pull requests only run verification. Published versions are skipped.
 
-The release job waits for all three platform jobs and reuses their artifacts from
-that workflow run. It attaches the macOS ARM64 DMG, Windows x64 MSI and portable ZIP,
-Linux x64 DEB and portable TAR.GZ, runnable JAR, and `SHA256SUMS`. Native packages
-include Java; the JAR requires JDK 25. Signing status is unchanged by publication.
+The [publisher](../packaging/tools/publish_release.py) reuses the five native packages
+and runnable JAR from that run. It adds `SHA256SUMS`, requests generated release notes
+and verifies every draft asset by size and SHA-256 before publication.
 
-The tag points to the tested commit. GitHub generates release notes from the previous
-release. Binaries are uploaded to a draft and verified by size and SHA-256 before
-publication. GitHub selects Latest using its release-date/semantic-version policy.
-See [GitHub's release API](https://docs.github.com/en/rest/releases/releases).
+If an upload fails, rerun the failed job to resume the draft for the same commit.
+A conflicting draft or tag stops publication. Only the release job receives
+`contents: write`. Repository rules must allow `GITHUB_TOKEN` to create release tags.
 
-If an upload fails, rerun the failed job in Actions: it resumes the draft for the
-same commit. Existing published releases are never overwritten. A tag or draft
-belonging to another commit fails explicitly; investigate that conflict before
-retrying. The release job uses the built-in `GITHUB_TOKEN` with `contents: write`;
-no personal access token is needed. Repository rules must permit this token to
-create release tags.
+Run the release automation tests locally with `python3 -m unittest discover -s packaging/tests -v`.

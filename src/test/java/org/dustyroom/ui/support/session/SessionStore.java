@@ -7,6 +7,7 @@ import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.RecentHistory;
 import org.dustyroom.be.persistence.ReaderStore;
 
+import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,9 @@ final class SessionStore implements ReaderStore {
     boolean unavailable;
     boolean resetLocked;
     boolean closed;
+    String thumbnailId;
+    BufferedImage thumbnail;
+    int coverReads;
 
     @Override
     public RecentHistory recentBooks(int limit) {
@@ -28,6 +32,23 @@ final class SessionStore implements ReaderStore {
                 .limit(limit)
                 .toList();
         return new RecentHistory(history, Map.of());
+    }
+
+    @Override
+    public String recentCoverId(ReadingTarget target) {
+        checkAvailable();
+        return thumbnailId;
+    }
+
+    @Override
+    public BufferedImage recentCover(ReadingTarget target, String thumbnailId) {
+        coverReads++;
+        return ReaderStore.super.recentCover(target, thumbnailId);
+    }
+
+    @Override
+    public BufferedImage thumbnail(String id) {
+        return thumbnail;
     }
 
     @Override

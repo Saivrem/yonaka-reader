@@ -101,6 +101,44 @@ class SessionProgressTest extends ProgressFixture {
     }
 
     @Test
+    void aSecondRefreshPublishesTheCachedImageWithoutAnotherLookup() {
+        prepareRecentCover();
+        refreshHistory();
+
+        refreshHistory();
+
+        expectSingleCoverRead();
+    }
+
+    @Test
+    void failedCoverIdLookupStillPublishesTheReadingPosition() {
+        prepareRecentCover();
+        reader.refreshRecentBooks();
+
+        failCoverLookup();
+
+        expectHistoryWithoutCover();
+    }
+
+    @Test
+    void failedCoverLookupCompletesThePendingCardAndWarnsTheReader() {
+        startCoverLookup();
+
+        failCoverLookup();
+
+        expectCoverFailure();
+    }
+
+    @Test
+    void replacingTheCoverBeforeLookupCompletesTheCardWithoutStaleArtworkOrWarnings() {
+        startCoverLookup();
+
+        replaceCoverBeforeLookup();
+
+        expectStaleCoverDiscarded();
+    }
+
+    @Test
     void staleRecentResultsCannotReappearAfterHideOrReset() {
         deferCallbacks();
         prepare("single");

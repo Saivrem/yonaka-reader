@@ -16,7 +16,9 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Locale;
+import java.util.Objects;
 
 /** Selects and scales one cover on the worker without changing the order of pages. */
 @UtilityClass
@@ -31,8 +33,43 @@ public class CoverImage {
     }
 
     public static BufferedImage discover(LibraryWork work) {
+        if (!BookIdentity.readable(work)) {
+            return null;
+        }
         LibrarySource first = work.getChapters().getFirst().getSource();
-        return BookIdentity.readable(work) && LibraryInspector.isAvailable(first) ? discover(work.getRoot(), first.getPath()) : null;
+        Path path = LibraryInspector.availablePath(first);
+        return path == null ? null : discover(work.getRoot(), path, first.isDirectory());
+    }
+
+    /** A new preview may only represent the contents verified for this volume. */
+    public static BufferedImage forVolume(LibrarySource volume) {
+        Path path = LibraryPaths.localPath(volume.getPath()).orElse(null);
+        BasicFileAttributes before = LibraryInspector.availableAttributes(path, volume);
+        String expected = volume.getStamp();
+        if (before == null || expected == null) {
+            return null;
+        }
+
+        // Only the first render needs a digest. A replacement may retain both size and timestamp.
+        String verified = LibraryStamp.of(path);
+        if (!LibraryStamp.sameContent(expected, verified)) {
+            return null;
+        }
+        BufferedImage image = fromVolume(path.toFile(), true);
+        if (image == null) {
+            return null;
+        }
+
+        // A different file can take the same path while a page renders.
+        BasicFileAttributes after = LibraryInspector.availableAttributes(path, volume);
+        if (after == null || !Objects.equals(before.fileKey(), after.fileKey())
+                || before.size() != after.size() || !before.lastModifiedTime().equals(after.lastModifiedTime())) {
+            return null;
+        }
+        if (volume.isDirectory() && !verified.equals(LibraryStamp.of(path))) {
+            return null;
+        }
+        return image;
     }
 
     /** Prefer artwork at the selected root, then beside the document, then inside this volume. */
@@ -41,11 +78,11 @@ public class CoverImage {
         if (source == null) {
             return null;
         }
-        boolean directory = LibraryPaths.isDirectory(source);
-        if (!directory && !LibraryPaths.isRegularFile(source)) {
-            return null;
-        }
+        BasicFileAttributes attributes = LibraryPaths.bookAttributes(source);
+        return attributes == null ? null : discover(root, source, attributes.isDirectory());
+    }
 
+    private static BufferedImage discover(String root, Path source, boolean directory) {
         Path folder = directory ? source : source.getParent();
         Path parent = folder.getParent();
         if (parent != null && parent.toString().equals(root)) {

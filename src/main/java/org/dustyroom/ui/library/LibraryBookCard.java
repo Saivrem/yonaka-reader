@@ -16,7 +16,7 @@ final class LibraryBookCard extends BookCard {
     private final JButton read = new JButton();
     private LibraryChapter resume;
 
-    LibraryBookCard(LibraryWork work, Set<String> available, Runnable activate, Consumer<LibraryChapter> open,
+    LibraryBookCard(LibraryWork work, Set<String> available, boolean checking, Runnable activate, Consumer<LibraryChapter> open,
                     Runnable edit, Runnable remove) {
         super(work.getRoot(), activate);
         chapters.putClientProperty("JButton.buttonType", "borderless");
@@ -27,10 +27,10 @@ final class LibraryBookCard extends BookCard {
         actions.add(iconButton(ReaderIconKind.EDIT, I18n.text("library.edit"), edit));
         actions.add(iconButton(ReaderIconKind.TRASH, I18n.text("ui.remove_from_library"), remove));
         setFooter(chapters, actions);
-        update(work, available);
+        update(work, available, checking);
     }
 
-    void update(LibraryWork work, Set<String> available) {
+    void update(LibraryWork work, Set<String> available, boolean checking) {
         resume = work.getResumeChapter();
         boolean readable = canRead(work, available);
         setEnabled(readable || work.isBroken());
@@ -42,9 +42,9 @@ final class LibraryBookCard extends BookCard {
             description = I18n.text("library.reimportTitle", work.getTitle());
             hint = I18n.text("scan.changed");
         } else if (!readable) {
-            subtitle = I18n.text("library.unavailable");
+            subtitle = I18n.text(checking ? "ui.checking_library" : "library.unavailable");
             description = work.getTitle() + " — " + subtitle;
-            hint = I18n.text("library.unavailableHint");
+            hint = checking ? subtitle : I18n.text("library.unavailableHint");
         }
         setHeading(work.getTitle(), subtitle, isEnabled(), description);
         setDetailsEnabled(readable, hint);

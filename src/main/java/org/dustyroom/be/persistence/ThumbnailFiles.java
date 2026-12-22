@@ -1,10 +1,15 @@
 package org.dustyroom.be.persistence;
 
+import org.dustyroom.be.io.ImageDecoder;
+
 import javax.imageio.ImageIO;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
+import java.nio.channels.Channels;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -12,10 +17,14 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static java.nio.file.StandardOpenOption.CREATE_NEW;
+import static java.nio.file.StandardOpenOption.WRITE;
 
 /** Only Reader's own UUID-named PNG files in the active profile are managed here. */
 public final class ThumbnailFiles {
@@ -52,6 +61,15 @@ public final class ThumbnailFiles {
 
     /** Missing or empty artwork can be recreated. An unreadable custom cover must be left intact. */
     boolean needsGeneration(String id) {
+        return canGenerate(id, false);
+    }
+
+    /** Reject links, directories and inaccessible destinations before rendering a replacement. */
+    boolean canRepairVolume(String id) {
+        return canGenerate(id, true);
+    }
+
+    private boolean canGenerate(String id, boolean repair) {
         if (id == null) {
             return true;
         }
@@ -64,7 +82,7 @@ public final class ThumbnailFiles {
         try {
             BasicFileAttributes file = Files.readAttributes(folder.resolve(id + EXTENSION),
                     BasicFileAttributes.class, NOFOLLOW_LINKS);
-            return file.isRegularFile() && file.size() == 0;
+            return file.isRegularFile() && (repair || file.size() == 0);
         } catch (NoSuchFileException missing) {
             return true;
         } catch (IOException unavailable) {
@@ -76,8 +94,9 @@ public final class ThumbnailFiles {
         if (!contains(id)) {
             return null;
         }
-        try (InputStream input = Files.newInputStream(folder.resolve(id + EXTENSION), NOFOLLOW_LINKS)) {
-            return ImageIO.read(input);
+        try (SeekableByteChannel file = Files.newByteChannel(folder.resolve(id + EXTENSION), NOFOLLOW_LINKS);
+             ImageInputStream input = ImageDecoder.openStream(Channels.newInputStream(file), file.size())) {
+            return ImageDecoder.read(input);
         } catch (IOException | RuntimeException failure) {
             LOG.log(System.Logger.Level.WARNING, "Cannot read thumbnail " + id, failure);
             return null;
@@ -85,21 +104,47 @@ public final class ThumbnailFiles {
     }
 
     static byte[] encode(BufferedImage image) throws IOException {
-        try (ByteArrayOutputStream png = new ByteArrayOutputStream()) {
-            if (!ImageIO.write(image, "png", png)) {
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        try (MemoryCacheImageOutputStream output = new MemoryCacheImageOutputStream(png)) {
+            if (!ImageIO.write(image, "png", output)) {
                 throw new IOException("No PNG writer");
             }
-            return png.toByteArray();
         }
+        return png.toByteArray();
     }
 
     /** Called under the database writer lock, before the new UUID becomes visible. */
     void write(String id, byte[] png) throws IOException {
+        prepareDirectory();
+        Files.write(folder.resolve(id + EXTENSION), png, CREATE_NEW, NOFOLLOW_LINKS);
+    }
+
+    /**
+     * A volume ID is already visible to readers. Publish a complete image under the writer lock.
+     * A second writer must preserve a good preview that appeared during rendering.
+     */
+    boolean publishVolume(String id, byte[] png) throws IOException {
+        prepareDirectory();
+        if (!needsGeneration(id) && (!contains(id) || read(id) != null)) {
+            return false;
+        }
+
+        // Startup already sweeps unreferenced UUIDs if the process dies before the rename.
+        Path staged = Files.createFile(folder.resolve(UUID.randomUUID() + EXTENSION));
+        try {
+            Files.write(staged, png, WRITE, NOFOLLOW_LINKS);
+            Files.move(staged, folder.resolve(id + EXTENSION), ATOMIC_MOVE, REPLACE_EXISTING);
+            return true;
+        } finally {
+            Files.deleteIfExists(staged);
+        }
+    }
+
+    private void prepareDirectory() throws IOException {
         Files.createDirectories(folder);
         if (!available()) {
             throw new IOException("Unsafe thumbnail directory");
         }
-        Files.write(folder.resolve(id + EXTENSION), png, CREATE_NEW, NOFOLLOW_LINKS);
     }
 
     void remove(String id) {

@@ -60,21 +60,28 @@ public final class RecentBooksPanel extends JPanel {
                 .map(RecentBook::getSelection)
                 .toList();
         if (!targets.equals(List.copyOf(entries.keySet()))) {
+            Map<BookSelection, RecentBookCard> previous = Map.copyOf(entries);
             entries.clear();
             cards.removeAll();
             for (BookSelection target : targets) {
-                RecentBookCard card = new RecentBookCard(target,
-                        value -> open.accept(value), values -> remove.accept(values));
+                RecentBookCard card = previous.get(target);
+                if (card == null) {
+                    card = new RecentBookCard(target, value -> open.accept(value), values -> remove.accept(values));
+                }
                 entries.put(target, card);
                 cards.addCard(card);
+            }
+            if (targets.isEmpty()) {
+                remove(cards);
+                add(empty, BorderLayout.CENTER);
+            } else if (previous.isEmpty()) {
+                remove(empty);
+                add(cards, BorderLayout.CENTER);
             }
         }
         for (RecentBook book : books) {
             entries.get(book.getSelection()).update(book);
         }
-        remove(empty);
-        remove(cards);
-        add(books.isEmpty() ? empty : cards, BorderLayout.CENTER);
         revalidate();
         repaint();
     }

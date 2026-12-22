@@ -1,12 +1,14 @@
 package org.dustyroom.ui.support.session;
 
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.models.direction.Direction;
+import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibrarySource;
-import org.dustyroom.be.library.BookIdentity;
+import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.ReaderSettings;
@@ -15,12 +17,14 @@ import org.dustyroom.be.models.state.VolumeBoundary;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
+import org.dustyroom.be.persistence.ThumbnailFiles;
 import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.support.storage.BasePersistenceTest;
 import org.dustyroom.support.storage.SpreadSnapshot;
 import org.dustyroom.ui.loading.AsyncViewerSession;
 import org.dustyroom.ui.loading.BoundedImageCache;
+import org.dustyroom.ui.loading.TaskPriority;
 import org.dustyroom.ui.navigation.SpreadPlanner;
 import org.dustyroom.ui.rendering.SpreadRenderer;
 import org.junit.jupiter.api.AfterEach;
@@ -42,8 +46,10 @@ import static org.dustyroom.support.storage.MarkerFixture.replaceMarker;
 import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
+import static org.dustyroom.support.books.BookFixture.expectCover;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -59,6 +65,10 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     private Path secondVolume;
     private long bookmarkId;
     private BookSelection recent;
+    private final BookState previewPosition = data.getPreview();
+    private ChapterOwner previewOwner;
+    private String previewSample;
+    private String previewId;
     private BookState newPosition;
     private String newMarker;
     private List<String> spreadOrder;
@@ -627,6 +637,101 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
     protected final void rememberPosition() {
         reader.remember(frame());
         tasks.drain();
+    }
+
+    protected final void openForPreview(String opening) throws IOException {
+        previewSample = data.getPreviewCovers().get(opening);
+        switch (opening) {
+            case "file" -> {
+                previewPosition.setTarget(new ReadingTarget(chapter("first").toString(), null, null));
+                openDirectly("first");
+            }
+            case "folder" -> {
+                previewPosition.setTarget(new ReadingTarget(chapter("first").toString(), null, work.toString()));
+                openSeriesFolder();
+                expectChapter("first");
+            }
+            case "shelf" -> openSecondVolumeForPreview();
+            default -> throw new IllegalArgumentException(opening);
+        }
+    }
+
+    private void openSecondVolumeForPreview() throws IOException {
+        Path second = chapter("fourth");
+        Map<String, byte[]> pages = new LinkedHashMap<>();
+        data.getSecondVolumePages().forEach((page, sample) -> pages.put(page, bytes("/books/samples/" + sample)));
+        ImageTestFixtures.writeZip(second, pages);
+        String seriesCover = data.getPreviewCovers().get("series");
+        Files.write(work.resolve(data.getCover()), bytes("/books/samples/" + seriesCover));
+        importSeries();
+
+        LibraryWork series = store().libraryWorks().getFirst();
+        expectCover(store().thumbnail(series.getThumbnailId()), seriesCover);
+        previewPosition.setTarget(series.getChapters().get(1).getTarget());
+        previewOwner = new ChapterOwner(series.getId(), null, data.getWork(), data.getChapters().get("fourth"),
+                work.toString());
+        selectChapter("fourth");
+    }
+
+    protected final void saveAndRemovePreviewBeforeRefresh() throws IOException {
+        ViewerFrame first = frame();
+        assertEquals(previewPosition, first.bookState());
+        reader.remember(first);
+        assertEquals(TaskPriority.INTERACTIVE, tasks.runNext());
+        assertEquals(List.of(), view.recent);
+        ReadingTarget target = previewPosition.getTarget();
+        if (target.getChapterId() == null) {
+            Path source = chapter("first");
+            Path root = target.getOpeningRoot() == null ? source : work;
+            String marker = BookMarker.read(root);
+            assertNotNull(marker);
+            previewOwner = new ChapterOwner(null, marker, root.getFileName().toString(), source.getFileName().toString(), null);
+        }
+        previewId = store().recentCoverId(target);
+        assertNotNull(previewId);
+        Files.delete(previewFile());
+    }
+
+    private Path previewFile() {
+        return ThumbnailFiles.directory(database).resolve(previewId + ".png");
+    }
+
+    protected final void expectGeneratedPreview() throws IOException {
+        tasks.drain();
+        assertEquals(1, view.recent.size());
+        RecentBook ready = expectPreview(0, previewId, false);
+        expectCover(ready.getCover(), previewSample);
+
+        reader.refreshRecentBooks();
+        tasks.drain();
+        assertEquals(2, view.recent.size());
+        assertSame(ready.getCover(), expectPreview(1, previewId, false).getCover());
+        assertTrue(Files.notExists(previewFile()));
+    }
+
+    protected final void replaceDirectPreview() throws IOException {
+        String sample = data.getPreviewCovers().get("replacement");
+        Files.write(chapter("first").resolveSibling(data.getCover()), bytes("/books/samples/" + sample));
+        saveOpening(previewPosition);
+    }
+
+    protected final void expectReplacementPreview() throws IOException {
+        tasks.drain();
+        String replacement = store().recentCoverId(previewPosition.getTarget());
+        assertNotNull(replacement);
+        assertNotEquals(previewId, replacement);
+        assertEquals(2, view.recent.size());
+        assertNull(expectPreview(0, replacement, true).getCover());
+        expectCover(expectPreview(1, replacement, false).getCover(), data.getPreviewCovers().get("replacement"));
+    }
+
+    private RecentBook expectPreview(int index, String id, boolean pending) {
+        assertEquals(List.of(), view.errors);
+        assertEquals(List.of(), view.warnings);
+        RecentBook card = RecentFixture.expectSingleCard(view.recent.get(index), previewPosition, previewOwner, true);
+        assertEquals(id, card.getThumbnailId());
+        assertEquals(pending, card.isCoverPending());
+        return card;
     }
 
     protected final void openRecentArchive(String name) {

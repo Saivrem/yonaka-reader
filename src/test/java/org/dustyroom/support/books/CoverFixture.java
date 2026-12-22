@@ -2,6 +2,7 @@ package org.dustyroom.support.books;
 
 import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.CoverImage;
+import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
@@ -45,6 +46,13 @@ public abstract class CoverFixture extends BookFixture {
         LibrarySource source = new LibrarySource(file.toString(), file.getFileName().toString(), Files.isDirectory(file));
         LibraryChapter chapter = LibraryChapter.builder().source(source).build();
         return LibraryWork.builder().root(file.toString()).chapters(List.of(chapter)).build();
+    }
+
+    protected LibrarySource damagedVolume() throws IOException {
+        Path file = prepare("damaged-entry").toRealPath();
+        String stamp = LibraryStamp.of(file);
+        assertNotNull(stamp, "A valid archive must reach the page decoder");
+        return new LibrarySource(file.toString(), file.getFileName().toString(), false).setStamp(stamp);
     }
 
     protected LibraryWork replacedBook() throws IOException {

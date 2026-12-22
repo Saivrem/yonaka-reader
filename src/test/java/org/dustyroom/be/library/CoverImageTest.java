@@ -1,5 +1,6 @@
 package org.dustyroom.be.library;
 
+import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.support.books.CoverFixture;
 import org.junit.jupiter.api.Test;
@@ -37,10 +38,24 @@ class CoverImageTest extends CoverFixture {
     }
 
     @Test
+    void anArchiveWithAnUnreadablePageHasNoVolumePreview() throws IOException {
+        LibrarySource volume = damagedVolume();
+
+        assertNull(CoverImage.forVolume(volume));
+    }
+
+    @Test
     void firstPageCannotReadArtworkFromADifferentBookAtTheSamePath() throws IOException {
         LibraryWork original = replacedBook();
 
         assertNull(CoverImage.firstPage(original));
+    }
+
+    @Test
+    void automaticDiscoveryRejectsAReplacedBookBeforeChoosingArtwork() throws IOException {
+        LibraryWork original = replacedBook();
+
+        assertNull(CoverImage.discover(original));
     }
 
     @Test

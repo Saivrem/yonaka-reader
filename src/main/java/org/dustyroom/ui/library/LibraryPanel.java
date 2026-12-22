@@ -1,6 +1,7 @@
 package org.dustyroom.ui.library;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.ui.i18n.UiText;
@@ -10,6 +11,7 @@ import org.dustyroom.ui.listeners.MouseClickListener;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.HierarchyEvent;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -19,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 
 public final class LibraryPanel extends JPanel {
+    private static final int UNAVAILABLE = 4;
     private final JScrollPane collection = new JScrollPane();
     private final LibraryShelf<LibraryBookCard> shelf;
     private final LibraryController controller;
@@ -31,6 +34,7 @@ public final class LibraryPanel extends JPanel {
     private final JLabel workCount = new JLabel();
     private final Map<String, LibraryWork> worksById = new LinkedHashMap<>();
     private final Set<String> available = new HashSet<>();
+    private final Set<String> unchecked = new HashSet<>();
     private final JTable chapters = new JTable();
     private final JScrollPane chapterScroll = new JScrollPane(chapters);
     private final JButton openSelected = button("ui.open_selected_chapter", this::openChapter);
@@ -53,8 +57,14 @@ public final class LibraryPanel extends JPanel {
         }));
         chapterScroll.setColumnHeaderView(chapters.getTableHeader());
         addHierarchyListener(event -> {
-            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) == 0) {
+                return;
+            }
+            if (isShowing()) {
+                controller.shown();
+            } else {
                 controller.invalidateCovers();
+                controller.inspectionScopeChanged();
             }
         });
         setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
@@ -87,7 +97,10 @@ public final class LibraryPanel extends JPanel {
         add(top, BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
         search.getDocument().addDocumentListener(new DocumentChangeListener(this::showCollection));
-        filter.addActionListener(_ -> showCollection());
+        filter.addActionListener(_ -> {
+            controller.inspectionScopeChanged();
+            showCollection();
+        });
         sort.addActionListener(_ -> showCollection());
         UiText.bind(this, "content", LibraryPanel::render);
     }
@@ -121,8 +134,7 @@ public final class LibraryPanel extends JPanel {
     }
 
     public void showCollection() {
-        collection.getViewport().setViewPosition(new Point());
-        render(null);
+        render(null, true);
     }
 
     void status(String text) {
@@ -133,24 +145,106 @@ public final class LibraryPanel extends JPanel {
         }
     }
 
+    private boolean hidden() {
+        return !isVisible() || (isDisplayable() && !isShowing());
+    }
+
+    List<LibraryWork> inspectionTargets(List<LibraryWork> works) {
+        if (hidden()) {
+            return List.of();
+        }
+        if (filter.getSelectedIndex() == UNAVAILABLE || !isDisplayable()) {
+            return works;
+        }
+        if (selectedWork != null) {
+            return works
+                    .stream()
+                    .filter(work -> work.getId().equals(selectedWork.getId()))
+                    .toList();
+        }
+        return shelf.window(visibleWorks(works));
+    }
+
     void showSnapshot(LibrarySnapshot snapshot) {
         showSnapshot(snapshot, List.of(), Set.of());
     }
 
     void showSnapshot(LibrarySnapshot snapshot, List<LibraryWork> updates, Set<String> added) {
+        showSnapshot(snapshot.getWorks(), snapshot, updates, added);
+    }
+
+    void showSnapshot(List<LibraryWork> works, LibrarySnapshot inspected, List<LibraryWork> updates, Set<String> added) {
         worksById.clear();
         available.clear();
-        snapshot.getWorks().forEach(work -> worksById.put(work.getId(), work));
-        updates.forEach(work -> worksById.put(work.getId(), work));
-        available.addAll(snapshot.getAvailable());
+        works.forEach(work -> worksById.put(work.getId(), work));
+        unchecked.clear();
+        unchecked.addAll(worksById.keySet());
+        inspected.getWorks().forEach(work -> unchecked.remove(work.getId()));
+        available.addAll(inspected.getAvailable());
         available.addAll(added);
+        updates.forEach(this::mergeWork);
         UiText.text(workCount, "library.workCount", worksById.size());
         status("");
         render();
     }
 
+    List<LibraryWork> pendingChecks() {
+        if (hidden()) {
+            return List.of();
+        }
+        if (selectedWork != null) {
+            return unchecked.contains(selectedWork.getId()) ? List.of(selectedWork) : List.of();
+        }
+        Collection<LibraryWork> candidates = filter.getSelectedIndex() == UNAVAILABLE ? worksById.values() : shelf.mountedWorks();
+        return candidates
+                .stream()
+                .filter(work -> unchecked.contains(work.getId()))
+                .toList();
+    }
+
+    void applyChecks(LibrarySnapshot snapshot) {
+        for (LibraryWork work : snapshot.getWorks()) {
+            if (worksById.get(work.getId()) == work && unchecked.remove(work.getId())) {
+                for (LibraryChapter chapter : work.getChapters()) {
+                    if (snapshot.getAvailable().contains(chapter.getId())) {
+                        available.add(chapter.getId());
+                    } else {
+                        // A drive may have disappeared since an earlier import batch.
+                        available.remove(chapter.getId());
+                    }
+                }
+            }
+        }
+        if (selectedWork != null) {
+            refreshChapters(selectedWork);
+        } else if (filter.getSelectedIndex() == UNAVAILABLE) {
+            render();
+        } else {
+            shelf.updateMounted((card, work) -> card.update(work, available, unchecked.contains(work.getId())));
+        }
+    }
+
+    boolean needsInspection(String id) {
+        return !worksById.containsKey(id) || unchecked.contains(id);
+    }
+
     LibraryWork work(String id) {
         return worksById.get(id);
+    }
+
+    // A batch contains the entire book but may only confirm some of its chapters.
+    private boolean mergeWork(LibraryWork work) {
+        String id = work.getId();
+        boolean pending = needsInspection(id);
+        LibraryWork previous = worksById.put(id, work);
+        if (pending) {
+            if (LibrarySnapshot.hasMissingChapters(work, available)) {
+                unchecked.add(id);
+            } else {
+                unchecked.remove(id);
+            }
+        }
+        return pending || !work.equals(previous);
     }
 
     void mergeWorks(List<LibraryWork> works, Set<String> added) {
@@ -158,8 +252,7 @@ public final class LibraryPanel extends JPanel {
         int previousCount = worksById.size();
         Set<String> changed = new HashSet<>();
         for (LibraryWork work : works) {
-            LibraryWork previous = worksById.put(work.getId(), work);
-            if (!work.equals(previous) || availabilityChanged) {
+            if (mergeWork(work) || availabilityChanged) {
                 changed.add(work.getId());
             }
         }
@@ -170,22 +263,20 @@ public final class LibraryPanel extends JPanel {
             UiText.text(workCount, "library.workCount", worksById.size());
         }
 
-        if (!isVisible() || (isDisplayable() && !isShowing())) {
+        if (hidden()) {
             return;
+        }
+        if (!unchecked.isEmpty()) {
+            controller.scheduleInspection();
         }
         if (selectedWork != null) {
             if (changed.contains(selectedWork.getId())) {
-                LibraryWork updated = worksById.get(selectedWork.getId());
-                if (LibraryBookCard.canRead(updated, available)) {
-                    updateChapters(updated);
-                } else {
-                    render(null);
-                }
+                refreshChapters(worksById.get(selectedWork.getId()));
             }
             return;
         }
-        List<LibraryWork> visible = visibleWorks();
-        if (visible.isEmpty() && collection.getParent() == null) {
+        List<LibraryWork> visible = visibleWorks(worksById.values());
+        if (visible.isEmpty() && collection.getParent() == null && filter.getSelectedIndex() != UNAVAILABLE) {
             return;
         }
         if (collection.getParent() == null || visible.isEmpty()) {
@@ -194,7 +285,7 @@ public final class LibraryPanel extends JPanel {
         }
         shelf.mergeWorks(visible, (card, work) -> {
             if (changed.contains(work.getId())) {
-                card.update(work, available);
+                card.update(work, available, unchecked.contains(work.getId()));
             }
         });
     }
@@ -215,16 +306,21 @@ public final class LibraryPanel extends JPanel {
                 yield started && completed < work.getChapters().size();
             }
             case 3 -> !work.getChapters().isEmpty() && work.getCompleted() == work.getChapters().size();
-            case 4 -> work.isBroken() || LibrarySnapshot.hasMissingChapters(work, available);
+            case UNAVAILABLE -> work.isBroken() || (!unchecked.contains(work.getId())
+                    && LibrarySnapshot.hasMissingChapters(work, available));
             default -> true;
         };
     }
 
-    private void render() {
+    void render() {
         render(selectedWork == null ? null : worksById.get(selectedWork.getId()));
     }
 
     private void render(LibraryWork selected) {
+        render(selected, false);
+    }
+
+    private void render(LibraryWork selected, boolean resetScroll) {
         controller.invalidateCovers();
         body.removeAll();
         if (selected != null && LibraryBookCard.canRead(selected, available)) {
@@ -232,10 +328,16 @@ public final class LibraryPanel extends JPanel {
             details(selected);
         } else {
             selectedWork = null;
-            List<LibraryWork> works = visibleWorks();
-            shelf.showWorks(works);
+            boolean checkingFilter = filter.getSelectedIndex() == UNAVAILABLE && !unchecked.isEmpty();
+            if (checkingFilter) {
+                controller.scheduleInspection();
+            }
+            List<LibraryWork> works = visibleWorks(worksById.values());
+            shelf.showWorks(works, resetScroll);
+            controller.retainCovers(shelf.mountedWorks());
             if (works.isEmpty()) {
-                body.add(UiText.centeredLabel("library.noMatches"), BorderLayout.CENTER);
+                String label = checkingFilter ? "ui.checking_library" : "library.noMatches";
+                body.add(UiText.centeredLabel(label), BorderLayout.CENTER);
             } else {
                 body.add(collection, BorderLayout.CENTER);
             }
@@ -244,7 +346,7 @@ public final class LibraryPanel extends JPanel {
         body.repaint();
     }
 
-    private List<LibraryWork> visibleWorks() {
+    private List<LibraryWork> visibleWorks(Collection<LibraryWork> works) {
         Comparator<LibraryWork> order = switch (sort.getSelectedIndex()) {
             case 1 -> Comparator.comparingLong(LibraryWork::getLastRead).reversed();
             case 2 -> Comparator.comparingLong(LibraryWork::getAddedAt).reversed();
@@ -252,7 +354,7 @@ public final class LibraryPanel extends JPanel {
         };
         String query = search.getText().strip().toLowerCase(Locale.ROOT);
         int filterIndex = filter.getSelectedIndex();
-        return worksById.values()
+        return works
                 .stream()
                 .filter(work -> matches(work, query, filterIndex))
                 .sorted(order)
@@ -261,7 +363,11 @@ public final class LibraryPanel extends JPanel {
 
     private LibraryBookCard card(LibraryWork work) {
         String id = work.getId();
-        LibraryBookCard card = new LibraryBookCard(work, available, () -> activate(worksById.get(id)),
+        boolean checking = unchecked.contains(id);
+        if (checking) {
+            controller.scheduleInspection();
+        }
+        LibraryBookCard card = new LibraryBookCard(work, available, checking, () -> activate(worksById.get(id)),
                 controller::open, () -> controller.edit(worksById.get(id)), () -> controller.remove(worksById.get(id)));
         if (isShowing() && work.getThumbnailId() != null) {
             controller.cover(work, card::setCover);
@@ -274,6 +380,7 @@ public final class LibraryPanel extends JPanel {
             controller.reimport(work);
         } else {
             render(work);
+            controller.inspectionScopeChanged();
         }
     }
 
@@ -311,6 +418,14 @@ public final class LibraryPanel extends JPanel {
             }
         }));
         body.add(actionsBottom, BorderLayout.SOUTH);
+    }
+
+    private void refreshChapters(LibraryWork work) {
+        if (LibraryBookCard.canRead(work, available)) {
+            updateChapters(work);
+        } else {
+            render(null);
+        }
     }
 
     private void updateChapters(LibraryWork work) {

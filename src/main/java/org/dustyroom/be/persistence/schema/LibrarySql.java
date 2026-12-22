@@ -27,7 +27,7 @@ public class LibrarySql {
     public static final String SELECT_WORKS = WORK + " ORDER BY w.added_at DESC,w.id,c.source_path";
     public static final String SELECT_WORK = WORK + " WHERE w.id=? ORDER BY c.source_path";
     public static final String SELECT_SOURCE = """
-            SELECT c.work_id,c.source_path,c.title,c.directory,w.root,w.marker_id,w.repair_root
+            SELECT c.work_id,c.source_path,c.title,c.directory,c.stamp,w.root,w.marker_id,w.repair_root
             FROM library_chapters c JOIN library_works w ON w.id=c.work_id WHERE c.id=?
             """;
     public static final String SELECT_CHAPTERS = "SELECT " + CHAPTER_FIELDS + " FROM library_chapters c"

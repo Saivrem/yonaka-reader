@@ -23,10 +23,24 @@ public class RecentBook {
     boolean sharedPath;
     boolean mixedOpenings;
     boolean available;
+    String thumbnailId;
     BufferedImage cover;
+    boolean coverPending;
+
+    /** Publish fresh positions and availability immediately, including a known cover when possible. */
+    public static RecentBook forRefresh(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners,
+                                        boolean sharedPath, boolean available, String thumbnailId, BufferedImage cached) {
+        boolean pending = thumbnailId != null && cached == null;
+        return new RecentBook(chapters, owners, sharedPath, available, thumbnailId, cached, pending);
+    }
 
     public RecentBook(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners, boolean sharedPath,
                       boolean available, BufferedImage cover) {
+        this(chapters, owners, sharedPath, available, null, cover, false);
+    }
+
+    private RecentBook(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners, boolean sharedPath,
+                       boolean available, String thumbnailId, BufferedImage cover, boolean coverPending) {
         this.chapters = List.copyOf(chapters);
         this.owners = Map.copyOf(owners);
         this.sharedPath = sharedPath;
@@ -35,7 +49,14 @@ public class RecentBook {
                 .stream()
                 .anyMatch(chapter -> !context.equals(contextKey(chapter.getTarget())));
         this.available = available;
+        this.thumbnailId = thumbnailId;
         this.cover = cover;
+        this.coverPending = coverPending;
+    }
+
+    /** A completed lookup with no image clears any previously displayed cover. */
+    public RecentBook withCover(BufferedImage image, boolean available) {
+        return new RecentBook(chapters, owners, sharedPath, available, thumbnailId, image, false);
     }
 
     /** Group by the saved folder spelling, even on a case-insensitive filesystem or an offline drive. */
@@ -82,11 +103,15 @@ public class RecentBook {
         if (chapters.size() > 1 && (mixedOpenings || !singleWork(owner))) {
             return displayName(new File(folderOf(getState(), owner)));
         }
-        String title = baseTitle(target);
-        if (sharedPath) {
-            title += " (" + I18n.text(contextKey(target)) + ")";
-        }
-        return title;
+        return baseTitle(target);
+    }
+
+    public String getSourceLabel() {
+        return I18n.text(getState().getTarget().getChapterId() == null ? "recent.openedDirectly" : "recent.fromLibrary");
+    }
+
+    public String getTitleWithSource() {
+        return getTitle() + " · " + getSourceLabel();
     }
 
     private boolean singleWork(ChapterOwner owner) {
@@ -97,6 +122,15 @@ public class RecentBook {
 
     public String getDetail() {
         ReadingTarget target = getState().getTarget();
+        String detail = detailName(target);
+        if (mixedOpenings || sharedPath) {
+            String method = I18n.text(contextKey(target));
+            return detail.isBlank() ? method : method + " · " + detail;
+        }
+        return detail;
+    }
+
+    private String detailName(ReadingTarget target) {
         File source = new File(target.getSourceId());
         if (chapters.size() > 1 || target.getChapterId() != null || target.getOpeningRoot() != null
                 || FileUtils.isSupportedArchive(source.getName())) {
@@ -108,12 +142,15 @@ public class RecentBook {
 
     /** A single recently read chapter has no submenu in which to show its volume. */
     public String getEntryTitle() {
-        String title = getTitle();
+        String title = getTitleWithSource();
         if (chapters.size() > 1) {
             return I18n.text("recent.menuGroup", title, chapters.size());
         }
+        if (sharedPath) {
+            title += " (" + I18n.text(contextKey(getState().getTarget())) + ")";
+        }
         String chapter = chapterTitle(getState());
-        return title.equals(chapter) ? title : title + " — " + chapter;
+        return getTitle().equals(chapter) ? title : title + " — " + chapter;
     }
 
     private String baseTitle(ReadingTarget target) {
@@ -150,9 +187,6 @@ public class RecentBook {
                 name = parent.getName() + "/" + name;
             }
         }
-        if (mixedOpenings) {
-            name += " (" + I18n.text(contextKey(target)) + ")";
-        }
         return name;
     }
 
@@ -163,8 +197,13 @@ public class RecentBook {
         return target.getOpeningRoot() == null ? "ui.file" : "recent.folder";
     }
 
-    public static String chapterProgress(String title, BookState chapter) {
-        return title + " — " + chapter.getPageNumber() + "/" + chapter.getPageCount();
+    public String chapterProgress(BookState chapter) {
+        String context = I18n.text(contextKey(chapter.getTarget()));
+        return context + " · " + chapter.getPageNumber() + "/" + chapter.getPageCount() + " · " + chapterTitle(chapter);
+    }
+
+    public static String chapterHint(String progress, BookState chapter) {
+        return progress + "\n" + chapter.getTarget().getSourceId();
     }
 
     public List<BookState> menuChapters() {

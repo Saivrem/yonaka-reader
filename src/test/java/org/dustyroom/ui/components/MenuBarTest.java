@@ -46,12 +46,12 @@ class MenuBarTest extends MenuFixture {
 
     @ParameterizedTest(name = "Open Recent positions in {0}")
     @MethodSource("org.dustyroom.ui.support.library.RecentSeries#languages")
-    void changingLanguageKeepsEachOpeningOfTheSamePdfSelectable(String language) {
-        showSharedFolder();
+    void changingLanguageKeepsExternalAndLibraryPositionsOfTheSamePdfSelectable(String language) {
+        showSplitFolder();
 
         switchMenuLanguage(language);
 
-        checkSharedFolder(language);
+        checkSplitFolder(language);
     }
 
     @Test

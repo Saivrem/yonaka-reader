@@ -1,9 +1,11 @@
 package org.dustyroom.ui.components;
 
+import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.support.library.RecentFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class RecentBooksPanelTest extends RecentFixture {
     @ParameterizedTest(name = "Group by folder in {0}")
@@ -14,6 +16,34 @@ class RecentBooksPanelTest extends RecentFixture {
         changeLanguage(language);
 
         expectGroupingOff(label);
+    }
+
+    @ParameterizedTest(name = "Recent card sources in {0}")
+    @MethodSource("org.dustyroom.ui.support.library.RecentSeries#languages")
+    void changingLanguageDistinguishesTheTwoCardsForOneFolder(String language) {
+        showSplitFolder();
+
+        changeLanguage(language);
+
+        checkSplitCards(language);
+    }
+
+    @Test
+    void clickingEachSourceLabelResumesItsOwnPosition() {
+        showSplitFolder();
+
+        clickSourceLabels();
+
+        checkResumedSelections();
+    }
+
+    @Test
+    void eachTrashButtonClearsOnlyItsOwnGroupInTheSameFolder() {
+        showSplitFolder();
+
+        removeSplitCards();
+
+        checkSeparateRemovals();
     }
 
     @Test
@@ -42,6 +72,44 @@ class RecentBooksPanelTest extends RecentFixture {
         renameSeries();
 
         checkResumeTarget();
+    }
+
+    @Test
+    void refreshingHistoryKeepsTheVisibleCoverWhileTheSameVolumeLoads() {
+        showCoveredVolume();
+
+        refreshVolume();
+
+        expectOriginalCover();
+    }
+
+    @Test
+    void aNewThumbnailIdClearsTheCoverWhileTheSameVolumeReloads() {
+        showCoveredVolume();
+
+        refreshWithNewThumbnail();
+
+        expectCoverPlaceholder();
+    }
+
+    @Test
+    void aCompletedLookupWithoutAnImageClearsThePreviousCover() {
+        showCoveredVolume();
+        RecentBook pending = refreshVolume();
+        expectOriginalCover();
+
+        completeWithoutCover(pending);
+
+        expectCoverPlaceholder();
+    }
+
+    @Test
+    void addingADirectReadingKeepsThePreviewOnlyOnTheMatchingLibraryCard() {
+        showCoveredVolume();
+
+        addDirectReadingFirst();
+
+        expectOnlyLibraryCover();
     }
 
     @Test

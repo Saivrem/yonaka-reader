@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 /**
  * Synchronous API. Call on the startup or session worker thread, never on the EDT.
@@ -52,14 +53,34 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
      */
     String saveBook(BookState state, String expectedMarker, boolean opened);
 
+    /**
+     * Save the same position and pass a newly committed opening preview to the caller on this worker.
+     * The recipient must match its ID against the current history before displaying it.
+     * @return the direct marker to retain for later frames
+     */
+    default String saveBook(BookState state, String expectedMarker, boolean opened,
+                            BiConsumer<String, BufferedImage> generatedCover) {
+        return saveBook(state, expectedMarker, opened);
+    }
+
     /** The most recent visible positions and their metadata in reading order. */
     default RecentHistory recentBooks(int limit) {
         return new RecentHistory(List.of(), Map.of());
     }
 
-    /** Returns the saved cover for this reading context even when its volume is offline. */
-    default BufferedImage recentCover(ReadingTarget target) {
+    /** Identify the preview without opening an image file. A null ID means there is no preview. */
+    default String recentCoverId(ReadingTarget target) {
         return null;
+    }
+
+    /** Load the saved cover or prepare a series volume's preview on the worker if it is missing. */
+    default BufferedImage recentCover(ReadingTarget target) {
+        return recentCover(target, recentCoverId(target));
+    }
+
+    /** Load the requested preview, returning null if the reading now refers to a different one. */
+    default BufferedImage recentCover(ReadingTarget target, String thumbnailId) {
+        return thumbnailId != null && thumbnailId.equals(recentCoverId(target)) ? thumbnail(thumbnailId) : null;
     }
 
     default void removeRecent(List<BookSelection> selections) {

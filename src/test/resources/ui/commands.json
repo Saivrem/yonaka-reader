@@ -14,7 +14,7 @@
     }
   },
   "conflict": {"openFile": "shift pressed P"},
-  "typing": {"nextImage": "ctrl shift pressed LEFT", "exit": "pressed Q"},
+  "typing": {"nextImage": "ctrl shift pressed LEFT", "exit": "pressed Q", "translationGuide": "ctrl shift pressed G"},
   "custom": {"nextImage": "", "shiftPairing": "shift pressed J"},
   "bindings": {
     "defaults": {"ctrl O":"openFile", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
@@ -22,9 +22,9 @@
     "library": {"ctrl O":"openFile", "ctrl L":"library", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
     "saved": {"shift P":"openFile", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
     "restored": {"ctrl O":"openFile", "shift P":"shiftPairing", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
-    "READING": {"ctrl O":"openFile", "ctrl shift LEFT":"nextImage", "Q":"exit", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "READING": {"ctrl O":"openFile", "ctrl shift LEFT":"nextImage", "Q":"exit", "ctrl shift G":"translationGuide", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
     "EDITING": {"ctrl O":"openFile"},
-    "BROWSING": {"ctrl O":"openFile", "Q":"exit"}
+    "BROWSING": {"ctrl O":"openFile", "Q":"exit", "ctrl shift G":"translationGuide"}
   },
   "topLevel": ["File", "View", "Navigation", "Bookmarks", "Options", "Help"],
   "menus": {
@@ -50,7 +50,7 @@
       {"action": "setComicsReadingMode"}, {"action": "setMangaReadingMode"}, {"action": "toggleTwoPageMode"}
     ],
     "Theme": [{"text": "System"}, {"text": "Ayu Light"}, {"text": "Ayu Dark"}],
-    "Help": [{"action": "showAbout"}, {"action": "reportIssue"}, null, {"action": "resetComicDatabase"}]
+    "Help": [{"action": "showAbout"}, {"action": "reportIssue"}, {"action": "translationGuide"}, null, {"action": "resetComicDatabase"}]
   },
   "fullscreenItems": [null, {"action": "toggleFullscreen"}],
   "fullscreenKey": "F9",

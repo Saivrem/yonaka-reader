@@ -19,7 +19,8 @@ public final class BookCardGrid extends JPanel {
 
     public void fit(int width, int height, int visibleCards) {
         int columns = columns(width);
-        Dimension size = coverSize(width, height, visibleCards);
+        int sourceHeight = getComponentCount() == 0 ? 0 : ((BookCard) getComponent(0)).sourceHeight();
+        Dimension size = coverSize(width, height, visibleCards, sourceHeight);
         if (columns == grid.getColumns() && size.equals(coverSize)) {
             return;
         }
@@ -37,11 +38,15 @@ public final class BookCardGrid extends JPanel {
     }
 
     public static Dimension coverSize(int width, int height, int visibleCards) {
+        return coverSize(width, height, visibleCards, 0);
+    }
+
+    private static Dimension coverSize(int width, int height, int visibleCards, int sourceHeight) {
         int columns = columns(width);
         int rows = Math.ceilDiv(visibleCards, columns);
         int cardWidth = (width - (columns - 1) * GAP) / columns;
         int coverWidth = Math.clamp(cardWidth / 2, 72, 320);
-        int coverHeight = Math.clamp(height / rows - 112, 104, 384);
+        int coverHeight = Math.clamp(height / rows - 112 - sourceHeight, 104, 384);
         return new Dimension(coverWidth, coverHeight);
     }
 }

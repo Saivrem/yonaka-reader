@@ -54,20 +54,36 @@ public class LibraryPaths {
      */
     public static Path realPath(Path path) throws IOException {
         Path absolute = path.toAbsolutePath().normalize();
-        checkComponents(absolute);
+        checkedAttributes(absolute);
         Path actual = absolute.toRealPath();
         if (!actual.equals(absolute)) {
-            checkComponents(absolute);
+            checkedAttributes(absolute);
         }
         return actual;
     }
 
-    private static void checkComponents(Path absolute) throws IOException {
-        Path parent = absolute.getParent();
-        if ((parent != null && !isDirectory(parent))
-                || Files.readAttributes(absolute, BasicFileAttributes.class, NOFOLLOW_LINKS).isSymbolicLink()) {
-            throw new IOException(I18n.text("errors.select_a_real_folder_not_a_symbolic_link"));
+    /** Return the type and attributes in one pass, or null for an unsafe, missing or special file. */
+    static BasicFileAttributes bookAttributes(Path absolute) {
+        if (absolute == null || !absolute.isAbsolute() || !absolute.equals(absolute.normalize())) {
+            return null;
         }
+        try {
+            BasicFileAttributes attributes = checkedAttributes(absolute);
+            return attributes.isDirectory() || attributes.isRegularFile() ? attributes : null;
+        } catch (IOException | SecurityException unavailable) {
+            return null;
+        }
+    }
+
+    private static BasicFileAttributes checkedAttributes(Path absolute) throws IOException {
+        Path parent = absolute.getParent();
+        if (parent == null || isDirectory(parent)) {
+            BasicFileAttributes attributes = Files.readAttributes(absolute, BasicFileAttributes.class, NOFOLLOW_LINKS);
+            if (!attributes.isSymbolicLink()) {
+                return attributes;
+            }
+        }
+        throw new IOException(I18n.text("errors.select_a_real_folder_not_a_symbolic_link"));
     }
 
     static boolean isRegularFile(Path path) {

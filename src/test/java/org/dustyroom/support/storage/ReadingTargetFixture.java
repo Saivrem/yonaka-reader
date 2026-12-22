@@ -1,5 +1,6 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryChapter;
@@ -43,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class ReadingTargetFixture extends BasePersistenceTest {
     private static final List<String> OPENINGS = List.of("shelf", "file", "folder");
@@ -333,11 +335,27 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
     }
 
     protected final void failThumbnailWrite() throws IOException {
+        withBlockedThumbnails(this::assertRejectedEdit);
+    }
+
+    protected final void openDirectlyWithBlockedThumbnails() throws IOException {
+        BookState direct = data.getPositions().get("file");
+        withBlockedThumbnails(() -> store().saveBook(direct, BookIdentity.current(direct.getTarget()), true,
+                (id, _) -> fail("Published an unsaved preview " + id)));
+    }
+
+    protected final void assertDirectPositionWithoutPreview() {
+        BookState direct = data.getPositions().get("file");
+        assertSaved(direct);
+        assertNull(store().recentCoverId(direct.getTarget()));
+    }
+
+    private void withBlockedThumbnails(Runnable operation) throws IOException {
         Path folder = thumbnailPath(thumbnailId()).getParent();
         Path moved = Files.move(folder, directory.resolve(data.getOrphan()));
         try {
             Files.createFile(folder);
-            assertRejectedEdit();
+            operation.run();
         } finally {
             Files.delete(folder);
             Files.move(moved, folder);
@@ -461,26 +479,18 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         assertEquals(bookmarks, store().bookmarks());
     }
 
-    protected final void assertResetWithBookmarks() throws IOException, SQLException {
+    protected final void assertAllTargetsCleared() throws IOException, SQLException {
         assertThumbnailCount(0);
+        assertEquals(0, scalar("imported-rows"));
         assertPositions(List.of());
         assertRecent(List.of(), 12);
-        assertDetachedBookmarks();
+        assertEquals(List.of(), store().bookmarks());
+        assertArrayEquals(original, Files.readAllBytes(file));
     }
 
     private void assertOnlyDirectBookmarks() throws IOException {
         assertEquals(List.of(bookmarks.get(1), bookmarks.getLast()), store().bookmarks());
         assertTrue(store().bookmark(bookmarks.getFirst().getId()).isEmpty());
-        assertArrayEquals(original, Files.readAllBytes(file));
-    }
-
-    private void assertDetachedBookmarks() throws IOException {
-        Bookmark shelf = bookmarks.getFirst();
-        BookState detached = shelf.getState();
-        detached.setTarget(detached.getTarget().withChapterId(null));
-        bookmarks = List.of(new Bookmark(shelf.getId(), shelf.getName(), null, shelf.getWorkPath(),
-                shelf.getWorkTitle(), detached), bookmarks.get(1), bookmarks.getLast());
-        assertEquals(bookmarks, store().bookmarks());
         assertArrayEquals(original, Files.readAllBytes(file));
     }
 }

@@ -18,6 +18,9 @@ import static org.dustyroom.support.TestResources.json;
 public final class RecentSeries {
     private List<BookState> chapters;
     private Map<String, ChapterOwner> owners;
+    private String thumbnailId;
+    private String replacementThumbnailId;
+    private String directThumbnailId;
     private String previousTitle;
     private String heading;
     private String detail;
@@ -27,17 +30,29 @@ public final class RecentSeries {
     private BookState direct;
     private ReadingTarget directTarget;
     private String directHeading;
-    private String shelfHeading;
     private String removeShelf;
     private String singleEntry;
     private String originalGroup;
     private String renamedGroup;
     private List<String> entries;
+    private List<String> chapterHints;
     private List<BookSelection> selections;
-    private List<BookState> contexts;
-    private Map<ReadingTarget, ChapterOwner> contextOwners;
+    private List<BookState> external;
+    private Map<ReadingTarget, ChapterOwner> externalOwners;
+    private BookState library;
+    private Map<ReadingTarget, ChapterOwner> libraryOwners;
+    private Map<String, String> externalGroup;
+    private Map<String, String> libraryEntry;
     private Map<String, List<String>> contextEntries;
+    private Map<String, List<String>> externalHints;
+    private Map<String, String> libraryHint;
     private List<BookSelection> contextSelections;
+    private String cardTitle;
+    private Map<String, List<String>> sourceLabels;
+    private Map<String, List<String>> accessibleTitles;
+    private List<String> sharedDetails;
+    private List<String> clearCards;
+    private List<List<BookSelection>> cardSelections;
 
     public static Set<String> languages() {
         return load().getContextEntries().keySet();
@@ -47,8 +62,9 @@ public final class RecentSeries {
         return json("/ui/recent-series.json", RecentSeries.class);
     }
 
-    public RecentBook sharedFolder() {
-        return new RecentBook(contexts, contextOwners, true, true, null);
+    public List<RecentBook> sameFolder() {
+        return List.of(new RecentBook(external, externalOwners, false, true, null),
+                new RecentBook(List.of(library), libraryOwners, false, true, null));
     }
 
     public RecentBook original() {
@@ -62,22 +78,22 @@ public final class RecentSeries {
     }
 
     public RecentBook renamed() {
-        return card(chapters, false);
+        return card(chapters);
     }
 
     public RecentBook oneChapter() {
-        return card(List.of(chapters.getFirst()), false);
+        return card(List.of(chapters.getFirst()));
     }
 
     public List<RecentBook> samePath() {
-        return List.of(card(List.of(chapters.getFirst()), true), new RecentBook(List.of(direct), Map.of(), false, true, null));
+        return List.of(oneChapter(), new RecentBook(List.of(direct), Map.of(), false, true, null));
     }
 
-    private RecentBook card(List<BookState> states, boolean alsoDirect) {
+    private RecentBook card(List<BookState> states) {
         Map<ReadingTarget, ChapterOwner> labels = new HashMap<>();
         for (BookState state : states) {
             labels.put(state.getTarget(), owners.get(state.getTarget().getSourceId()));
         }
-        return new RecentBook(states, labels, alsoDirect, true, null);
+        return new RecentBook(states, labels, false, true, null);
     }
 }

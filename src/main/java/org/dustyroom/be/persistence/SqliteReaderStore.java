@@ -35,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.*;
 import java.util.*;
+import java.util.function.BiConsumer;
 
 public final class SqliteReaderStore implements ReaderStore {
     private final Path database;
@@ -206,6 +207,12 @@ public final class SqliteReaderStore implements ReaderStore {
 
     @Override
     public String saveBook(BookState state, String expectedMarker, boolean opened) {
+        return saveBook(state, expectedMarker, opened, ThumbnailStore.IGNORE_COVER);
+    }
+
+    @Override
+    public String saveBook(BookState state, String expectedMarker, boolean opened,
+                           BiConsumer<String, BufferedImage> generatedCover) {
         try {
             ReadingTarget target = state.getTarget();
             boolean direct = target.getChapterId() == null;
@@ -233,11 +240,15 @@ public final class SqliteReaderStore implements ReaderStore {
                 SqliteUtils.update(connection, ReaderSql.SHOW_RECENT, position);
             });
             // The progress transaction stands even when artwork cannot be written.
-            if (opened && direct) {
+            if (!opened) {
+                return marker;
+            }
+            if (direct) {
                 String assigned = marker == null ? markers.attach(target) : marker;
-                thumbnails.ensureDirect(target);
+                thumbnails.ensureDirect(target, generatedCover);
                 return assigned;
             }
+            thumbnails.ensureVolume(target, library, generatedCover);
             return marker;
         } catch (SQLException exception) {
             throw failure(exception);
@@ -387,9 +398,18 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public BufferedImage recentCover(ReadingTarget target) {
+    public String recentCoverId(ReadingTarget target) {
         try {
-            return thumbnail(thumbnails.find(target));
+            return thumbnails.recentCoverId(target);
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
+    public BufferedImage recentCover(ReadingTarget target, String thumbnailId) {
+        try {
+            return thumbnails.recentCover(target, thumbnailId, library);
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -434,6 +454,7 @@ public final class SqliteReaderStore implements ReaderStore {
             SqliteUtils.inTransaction(connection, () -> {
                 markers.collectAll();
                 try (Statement sql = connection.createStatement()) {
+                    sql.executeUpdate(BookmarkSql.DELETE_ALL);
                     sql.executeUpdate(ReaderSql.CLEAR_WORKS);
                     sql.executeUpdate(ReaderSql.CLEAR_ROOT_DIRECTORIES);
                     sql.executeUpdate(ReaderSql.CLEAR_SETTINGS);
@@ -518,6 +539,7 @@ public final class SqliteReaderStore implements ReaderStore {
             removeWithOwners(markers, removed -> {
                 markers.collectWork(id);
                 removed.add(thumbnails.forWork(id));
+                thumbnails.collectVolumes(id, removed);
                 library.removeLibrary(id);
             });
         } catch (SQLException exception) {
