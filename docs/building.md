@@ -1,72 +1,48 @@
 # Build and test Yonaka Reader
 
-[Yonaka Reader](../README.md)
-
-## Requirements
-
-- JDK 25
-
-The Gradle wrapper is included, and the build uses a Java 25 toolchain. A separate Gradle installation is not required.
+[Yonaka Reader](../README.md) · [Native packages](packaging.md)
 
 ## Build and test
 
-Run the full verification and build an executable fat JAR:
+Install JDK 25 and run the included Gradle wrapper from the repository root.
+On Windows, use `.\gradlew.bat` in place of `./gradlew`.
 
-```bash
+```sh
 ./gradlew clean test fatJar
 ```
 
-The resulting application is written to:
-
-```text
-build/libs/yonaka-reader-0.29.0.jar
-```
+This runs the JUnit tests and writes the executable JAR to `build/libs/`.
+Open `build/reports/tests/test/index.html` for individual results.
 
 ## Run
 
-Open the application without an initial file:
+For development, run `./gradlew run`. To use the standalone JAR, open a terminal
+in the download folder or `build/libs/` and run it with Java 25.
 
-```bash
-java -jar build/libs/yonaka-reader-0.29.0.jar
+```sh
+java -jar yonaka-reader-0.29.0.jar "/path/to/Volume 1.cbz"
 ```
 
-For development, use `./gradlew run` or the shared **Yonaka Reader** run configuration
-in IntelliJ IDEA. Both enable native access for SQLite on Java 25 and pinch zoom on macOS.
-If you run `Main` from the editor, add `--enable-native-access=ALL-UNNAMED` to the
-configuration's **VM options**. On macOS also add
-`--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED` for pinch zoom.
-The executable JAR and native packages already include the required options.
-`./gradlew launchSmoke` verifies SQLite access with unapproved native calls denied.
+Omit the path to start on Home, or pass one image, folder, PDF, ZIP or CBZ.
 
-Open an image, a directory of images, a PDF volume, or a ZIP/CBZ archive immediately:
+Gradle's `run`, the shared **Yonaka Reader** IntelliJ configuration, the JAR
+and native packages include the required JVM options. If you launch
+[`org.dustyroom.Main`](../src/main/java/org/dustyroom/Main.java) directly in your IDE,
+add these **VM options**.
 
-```bash
-java -jar build/libs/yonaka-reader-0.29.0.jar /path/to/page.jpg
-java -jar build/libs/yonaka-reader-0.29.0.jar /path/to/chapter
-java -jar build/libs/yonaka-reader-0.29.0.jar /path/to/volume.zip
-java -jar build/libs/yonaka-reader-0.29.0.jar /path/to/volume.pdf
-```
-
-## Project structure
-
-- `src/main/java/org/dustyroom/be` — file discovery, ordering, models, and page sources
-- `src/main/java/org/dustyroom/ui` — Swing window, actions, components, navigation, and rendering
-- `src/test/java` — automated tests
-
-The main entry point is `org.dustyroom.Main`.
+- All platforms · `--enable-native-access=ALL-UNNAMED` for SQLite
+- macOS · `--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED` for pinch zoom
 
 ## Continuous integration
 
-GitHub Actions runs tests, builds the runnable JAR and checks packaged SQLite on
-Linux, macOS and Windows using Java 25. CI runs on pushes to `main` and when a
-pull request targeting `main` is opened, reopened or updated. Each platform runs
-its tests once and builds its native packages in the same job. Test reports,
-native packages and one runnable JAR are available as artifacts for 14 days.
-The packaged SQLite check can also be run locally:
+[GitHub Actions](../.github/workflows/ci.yml) tests and packages pull requests to
+`main` and pushes to `main` on macOS, Windows and Linux. Reports, native packages
+and one executable JAR are available for 14 days.
 
-```shell
-./gradlew clean test fatJar packagedStoreSmoke
-```
+| Local check | What it verifies |
+| --- | --- |
+| `./gradlew packagedStoreSmoke` | Checks [SQLite persistence, translations and PDF image decoders](../src/test/java/org/dustyroom/persistence/PackagedStoreSmoke.java) in the packaged JAR. |
+| `./gradlew launchSmoke` | Runs the packaged check, then repeats it with Gradle's Java launch settings and unapproved native calls denied. |
 
-These checks cover headless behavior; native menus, drag-and-drop and display
-scaling still need manual desktop verification on each platform.
+CI runs `packagedStoreSmoke`. Both checks run headless. Verify native menus,
+drag-and-drop and display scaling on each desktop.
