@@ -1,5 +1,6 @@
 {
   "thumbnailId": "c7eddacc-52fe-4f4e-aafd-e77cf424ec4a",
+  "replacementThumbnailId": "3649470d-7582-423f-afcb-df33da788752",
   "books": {
     "pair": ["one", "two"],
     "trilogy": ["one", "two", "three"],

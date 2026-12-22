@@ -18,30 +18,25 @@ class VolumeCoverTest extends VolumeCoverFixture {
     void openingCachesOnlyThatVolumeBeforeTheFirstRecentRequest() throws IOException {
         openVolume();
 
-        restartOffline();
-
-        expectOriginalCover();
+        expectOriginalCoverOffline();
     }
 
-    @ParameterizedTest(name = "{0} PNG")
-    @ValueSource(strings = {"empty", "missing"})
-    void reopeningTheVolumeRestoresItsCoverBeforeGoingOffline(String condition) throws IOException {
+    @ParameterizedTest(name = "Volume PNG deleted = {0}")
+    @ValueSource(booleans = {false, true})
+    void reopeningTheVolumeRestoresItsCoverBeforeGoingOffline(boolean missing) throws IOException {
         openVolume();
-        loseVolumeCover(condition);
+        loseVolumeCover(missing);
 
         openVolume();
-        restartOffline();
 
-        expectOriginalCover();
+        expectOriginalCoverOffline();
     }
 
     @Test
     void recentBackfillsAnOlderPositionWithoutACachedCover() throws IOException {
         savePositionWithoutOpening();
 
-        expectOriginalCover();
-        restartOffline();
-        expectOriginalCover();
+        expectOriginalCoverSavedForOfflineUse(volumeCoverId());
     }
 
     @ParameterizedTest(name = "Open before Recent = {0}, same size and timestamp = {1}")
@@ -65,7 +60,6 @@ class VolumeCoverTest extends VolumeCoverFixture {
         truncateVolumeCover();
 
         expectOriginalCoverSavedForOfflineUse(volumeCoverId());
-        expectCustomShelfCoverUnchanged();
     }
 
     @Test
@@ -84,10 +78,9 @@ class VolumeCoverTest extends VolumeCoverFixture {
         String originalId = volumeCoverId();
 
         rescanAfterTimestampChange();
-        assertEquals(originalId, volumeCoverId());
-        restartOffline();
 
-        expectOriginalCover();
+        assertEquals(originalId, volumeCoverId());
+        expectOriginalCoverOffline();
     }
 
     @Test
@@ -96,21 +89,16 @@ class VolumeCoverTest extends VolumeCoverFixture {
         String originalId = volumeCoverId();
 
         reimportChangedVolume();
+
         assertNotEquals(originalId, volumeCoverId());
         expectReplacementCover();
-        restartOffline();
-
-        expectReplacementCover();
+        expectReplacementOffline(originalId);
     }
 
     @ParameterizedTest(name = "Old PNG removed before reimport = {0}")
     @ValueSource(booleans = {false, true})
     void aDelayedRequestCannotLoadOrRecreateAnObsoletePreview(boolean removed) throws IOException {
-        openVolume();
-        String originalId = volumeCoverId();
-        if (removed) {
-            loseVolumeCover("missing");
-        }
+        String originalId = prepareOldPreview(removed);
 
         reimportChangedVolume();
 
@@ -134,9 +122,8 @@ class VolumeCoverTest extends VolumeCoverFixture {
         blockRemoval();
 
         assertThrowsExactly(IllegalStateException.class, this::removeSeries);
-        restartOffline();
 
-        expectOriginalCover();
+        expectOriginalCoverOffline();
     }
 
     @Test

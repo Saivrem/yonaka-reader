@@ -5,7 +5,6 @@ import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.CoverImage;
 import org.dustyroom.be.library.LibraryInspector;
-import org.dustyroom.be.models.book.BookFormat;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
@@ -159,8 +158,7 @@ public class BookProbe {
     }
 
     private static boolean isDocument(File file) {
-        BookFormat format = FileUtils.bookFormat(file.getName());
-        return (format == BookFormat.ARCHIVE || format == BookFormat.PDF)
+        return FileUtils.bookFormat(file.getName()).isDocument()
                 && Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS);
     }
 

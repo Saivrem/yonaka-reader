@@ -24,4 +24,5 @@ final class SessionData {
     private List<String> volumes;
     private List<String> pages;
     private String thumbnailId;
+    private String replacementThumbnailId;
 }

@@ -18,6 +18,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static org.dustyroom.support.TestResources.bytes;
@@ -38,8 +41,8 @@ public abstract class VolumeCoverFixture extends BasePersistenceTest {
     private Path root;
     private Path volume;
     private String workId;
-    private String customCoverId;
-    private byte[] customCover;
+    private String shelfCoverId;
+    private byte[] shelfCover;
 
     @BeforeEach
     protected final void importSeries() throws IOException {
@@ -52,6 +55,7 @@ public abstract class VolumeCoverFixture extends BasePersistenceTest {
         LibraryWork work = store().libraryWorks().getFirst();
         assertEquals(2, work.getChapters().size());
         workId = work.getId();
+        rememberShelfCover(work.getThumbnailId());
         position.setTarget(ShelfFixture.shelfChapter(store(), volume.toString()).getTarget());
         assertThumbnailCount(1);
     }
@@ -75,13 +79,22 @@ public abstract class VolumeCoverFixture extends BasePersistenceTest {
         return ThumbnailFiles.directory(database).resolve(id + ".png");
     }
 
-    protected final void loseVolumeCover(String condition) throws IOException {
+    protected final void loseVolumeCover(boolean missing) throws IOException {
         Path cover = thumbnail(volumeCoverId());
-        switch (condition) {
-            case "empty" -> Files.write(cover, new byte[0]);
-            case "missing" -> Files.delete(cover);
-            default -> throw new IllegalArgumentException(condition);
+        if (missing) {
+            Files.delete(cover);
+        } else {
+            Files.write(cover, new byte[0]);
         }
+    }
+
+    protected final String prepareOldPreview(boolean removed) throws IOException {
+        openVolume();
+        String id = volumeCoverId();
+        if (removed) {
+            Files.delete(thumbnail(id));
+        }
+        return id;
     }
 
     protected final void truncateVolumeCover() throws IOException {
@@ -119,14 +132,14 @@ public abstract class VolumeCoverFixture extends BasePersistenceTest {
 
     protected final void setCustomShelfCover() throws IOException {
         store().updateLibrary(workId, data.getSeries(), "", image("/books/samples/" + data.getReplacementCover()));
-        customCoverId = store().libraryWorks().getFirst().getThumbnailId();
-        customCover = Files.readAllBytes(thumbnail(customCoverId));
-        expectCover(store().thumbnail(customCoverId), data.getReplacementCover());
+        rememberShelfCover(store().libraryWorks().getFirst().getThumbnailId());
+        expectCover(store().thumbnail(shelfCoverId), data.getReplacementCover());
     }
 
-    protected final void expectCustomShelfCoverUnchanged() throws IOException {
-        assertEquals(customCoverId, store().libraryWorks().getFirst().getThumbnailId());
-        assertArrayEquals(customCover, Files.readAllBytes(thumbnail(customCoverId)));
+    private void rememberShelfCover(String id) throws IOException {
+        assertNotNull(id);
+        shelfCoverId = id;
+        shelfCover = Files.readAllBytes(thumbnail(id));
     }
 
     protected final void expectNoPreviewWhileDatabaseBusy(String id) throws SQLException, IOException {
@@ -157,23 +170,37 @@ public abstract class VolumeCoverFixture extends BasePersistenceTest {
         assertEquals(position.getTarget(), ShelfFixture.shelfChapter(store(), volume.toString()).getTarget());
     }
 
-    protected final void restartOffline() throws IOException {
+    private void restartOffline() throws IOException {
+        String id = volumeCoverId();
+        Set<Path> expected = Set.of(thumbnail(shelfCoverId), thumbnail(id));
+
         closeStore();
         Files.move(root, directory.resolve(data.getOffline()));
         reopen();
-        assertThumbnailCount(2);
+
+        try (Stream<Path> files = Files.list(ThumbnailFiles.directory(database))) {
+            assertEquals(expected, files.collect(Collectors.toSet()));
+        }
+        assertEquals(id, volumeCoverId());
+        assertEquals(shelfCoverId, store().libraryWorks().getFirst().getThumbnailId());
+        assertArrayEquals(shelfCover, Files.readAllBytes(thumbnail(shelfCoverId)));
     }
 
-    protected final void expectOriginalCover() throws IOException {
+    protected final void expectOriginalCoverOffline() throws IOException {
+        restartOffline();
         expectCover(store().recentCover(position.getTarget()), data.getOriginalCover());
     }
 
     protected final void expectOriginalCoverSavedForOfflineUse(String id) throws IOException {
         expectCover(store().recentCover(position.getTarget(), id), data.getOriginalCover());
-
-        restartOffline();
         assertEquals(id, volumeCoverId());
-        expectOriginalCover();
+        expectOriginalCoverOffline();
+    }
+
+    protected final void expectReplacementOffline(String originalId) throws IOException {
+        restartOffline();
+        expectPreviewUnavailable(originalId, true);
+        expectReplacementCover();
     }
 
     protected final void expectReplacementCover() throws IOException {

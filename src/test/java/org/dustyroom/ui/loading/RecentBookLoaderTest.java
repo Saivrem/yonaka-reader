@@ -2,6 +2,7 @@ package org.dustyroom.ui.loading;
 
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.support.session.RecentFixture;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -18,7 +19,7 @@ class RecentBookLoaderTest extends RecentFixture {
 
     @BeforeEach
     void prepareLoader() {
-        loader = new RecentBookLoader(store);
+        loader = new RecentBookLoader(store, Assertions::fail);
     }
 
     @Test
@@ -180,10 +181,11 @@ class RecentBookLoaderTest extends RecentFixture {
         prepareIllustratedSeries();
         readFirstVolume();
         List<RecentBook> loaded = loadIndividualCovers();
+        expectBothVolumesCached(loaded, loader.load(false));
 
-        loader.load(true);
+        expectGroupedVolume(loaded, loader.load(true));
 
-        expectOnlyLatestCoverInMemory(loaded, loader.load(false));
+        expectOnlyLatestCoverInMemory(loaded, loader.load(false), loader::cover);
     }
 
     private List<RecentBook> loadIndividualCovers() {

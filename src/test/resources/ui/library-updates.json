@@ -17,6 +17,8 @@
   "expectedSelection": "06",
   "expectedScrollY": 99,
   "available": "Available",
+  "unavailable": "Unavailable",
+  "checking": "Checking library…",
   "query": "gRiD",
   "filter": "ui.unread",
   "sort": "ui.date_added",

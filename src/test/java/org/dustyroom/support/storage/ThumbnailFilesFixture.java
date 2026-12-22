@@ -1,6 +1,7 @@
 package org.dustyroom.support.storage;
 
 import org.dustyroom.be.persistence.ThumbnailFiles;
+import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.support.TestResources;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ public abstract class ThumbnailFilesFixture {
     private final boolean useCache = ImageIO.getUseCache();
     private final File cacheDirectory = ImageIO.getCacheDirectory();
     private final byte[] png = TestResources.bytes(SAMPLE);
+    protected final byte[] replacement = TestResources.bytes("/books/samples/blue.png");
     protected final BufferedImage original = TestResources.image(SAMPLE);
     private final int[] expected = pixels(original);
     protected final String id = UUID.randomUUID().toString();
@@ -37,7 +39,7 @@ public abstract class ThumbnailFilesFixture {
 
     @BeforeEach
     final void prepareFolder(@TempDir Path directory) throws IOException {
-        database = directory.resolve("reader-v2.sqlite3");
+        database = directory.resolve(ProfileManager.DATABASE_NAME);
         thumbnail = Files.createDirectory(ThumbnailFiles.directory(database)).resolve(id + ".png");
     }
 
@@ -70,10 +72,6 @@ public abstract class ThumbnailFilesFixture {
         assertEquals(original.getWidth(), actual.getWidth());
         assertEquals(original.getHeight(), actual.getHeight());
         assertArrayEquals(expected, pixels(actual));
-    }
-
-    protected final byte[] anotherPng() {
-        return TestResources.bytes("/books/samples/blue.png");
     }
 
     protected final void savePng() throws IOException {

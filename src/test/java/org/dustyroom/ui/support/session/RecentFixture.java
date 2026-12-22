@@ -12,6 +12,7 @@ import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.persistence.SqliteReaderStore;
+import org.dustyroom.be.persistence.ThumbnailFiles;
 import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.books.ImageTestFixtures;
@@ -39,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -105,6 +107,17 @@ public abstract class RecentFixture extends LanguageFixture {
         assertEquals(labels, List.of(card.getTitle(), card.getSourceLabel(), card.getDetail(), card.getEntryTitle()));
     }
 
+    static RecentBook expectSingleCard(List<RecentBook> cards, BookState position, ChapterOwner owner, boolean available) {
+        assertEquals(1, cards.size());
+        RecentBook card = cards.getFirst();
+        assertEquals(List.of(position), card.getChapters());
+        assertEquals(owner == null ? Map.of() : Map.of(position.getTarget(), owner), card.getOwners());
+        assertFalse(card.isSharedPath());
+        assertFalse(card.isMixedOpenings());
+        assertEquals(available, card.isAvailable());
+        return card;
+    }
+
     protected final void prepareSeries() throws IOException {
         prepareArchive(true);
     }
@@ -152,7 +165,7 @@ public abstract class RecentFixture extends LanguageFixture {
 
     private List<Path> volumeCovers() throws IOException {
         String shelfImage = store.libraryWorks().getFirst().getThumbnailId() + ".png";
-        try (Stream<Path> files = Files.list(directory.resolve("thumbs"))) {
+        try (Stream<Path> files = Files.list(ThumbnailFiles.directory(store.databasePath()))) {
             return files
                     .filter(path -> !path.getFileName().toString().equals(shelfImage))
                     .toList();
@@ -212,6 +225,10 @@ public abstract class RecentFixture extends LanguageFixture {
 
     protected final void expectReusedCovers(List<RecentBook> loaded, List<RecentBook> refreshed) {
         assertEquals(data.getContextCovers().size(), loaded.size());
+        expectAllReused(loaded, refreshed);
+    }
+
+    private static void expectAllReused(List<RecentBook> loaded, List<RecentBook> refreshed) {
         assertEquals(loaded, refreshed);
         for (int index = 0; index < loaded.size(); index++) {
             expectReusedCover(loaded.get(index), refreshed.get(index));
@@ -246,12 +263,34 @@ public abstract class RecentFixture extends LanguageFixture {
         expectCover(loadCover.apply(edited).getCover(), data.getReplacement());
     }
 
-    protected final void expectOnlyLatestCoverInMemory(List<RecentBook> loaded, List<RecentBook> refreshed) {
+    protected final void expectBothVolumesCached(List<RecentBook> loaded, List<RecentBook> refreshed) throws IOException {
+        assertEquals(2, loaded.size());
+        assertEquals(List.of(data.getPosition()), loaded.getFirst().getChapters());
+        expectCover(loaded.getFirst().getCover(), data.getFirstVolumeCover());
+        expectSeriesCover(loaded.getLast());
+        expectAllReused(loaded, refreshed);
+    }
+
+    protected final void expectGroupedVolume(List<RecentBook> loaded, List<RecentBook> grouped) {
+        assertEquals(1, grouped.size());
+        assertEquals(List.of(data.getPosition(), data.getChapter()), grouped.getFirst().getChapters());
+        expectReusedCover(loaded.getFirst(), grouped.getFirst());
+    }
+
+    protected final void expectOnlyLatestCoverInMemory(List<RecentBook> loaded, List<RecentBook> refreshed,
+                                                      UnaryOperator<RecentBook> loadCover) throws IOException {
         assertEquals(2, refreshed.size());
         expectReusedCover(loaded.getFirst(), refreshed.getFirst());
-        assertEquals(loaded.getLast().getThumbnailId(), refreshed.getLast().getThumbnailId());
-        assertTrue(refreshed.getLast().isCoverPending());
-        assertNull(refreshed.getLast().getCover());
+        RecentBook hidden = refreshed.getLast();
+        expectSeries(List.of(hidden));
+        assertEquals(loaded.getLast().getThumbnailId(), hidden.getThumbnailId());
+        assertTrue(hidden.isCoverPending());
+        assertNull(hidden.getCover());
+
+        RecentBook restored = loadCover.apply(hidden);
+        assertNotSame(loaded.getLast().getCover(), restored.getCover());
+        assertEquals(hidden.getThumbnailId(), restored.getThumbnailId());
+        expectSeriesCover(restored);
     }
 
     private void expectShelfCover(String expected) throws IOException {
@@ -459,6 +498,7 @@ public abstract class RecentFixture extends LanguageFixture {
     protected final void expectOfflineCover(RecentBook book, boolean cached) throws IOException {
         expectSeries(List.of(book));
         assertFalse(book.isAvailable());
+        assertFalse(book.isCoverPending());
         if (cached) {
             expectCover(book.getCover(), data.getFirstPage());
         } else {
@@ -486,6 +526,7 @@ public abstract class RecentFixture extends LanguageFixture {
     }
 
     protected final void expectSeriesCover(RecentBook book) throws IOException {
+        assertFalse(book.isCoverPending());
         expectCover(book.getCover(), data.getFirstPage());
         expectSeries(List.of(book));
     }

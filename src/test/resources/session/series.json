@@ -23,6 +23,15 @@
     "wide": "/motion/grid.png",
     "portrait": "/books/samples/blue.png"
   },
+  "previewCovers": {
+    "file": "blue.png",
+    "folder": "blue.png",
+    "shelf": "second.png",
+    "series": "cover.png",
+    "replacement": "cover.png"
+  },
+  "secondVolumePages": {"1.png": "second.png", "2.png": "blue.png"},
+  "preview": {"pageId": "1.png", "pageNumber": 1, "pageCount": 2, "readingMode": "MANGA"},
   "saved": {
     "target": {"sourceId": "Том 3/ch05.cbz"},
     "pageId": "2.png",

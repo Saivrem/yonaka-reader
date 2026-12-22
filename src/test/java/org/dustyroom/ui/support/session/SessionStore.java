@@ -43,7 +43,11 @@ final class SessionStore implements ReaderStore {
     @Override
     public BufferedImage recentCover(ReadingTarget target, String thumbnailId) {
         coverReads++;
-        checkAvailable();
+        return ReaderStore.super.recentCover(target, thumbnailId);
+    }
+
+    @Override
+    public BufferedImage thumbnail(String id) {
         return thumbnail;
     }
 

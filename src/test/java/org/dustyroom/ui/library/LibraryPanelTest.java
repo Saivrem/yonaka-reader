@@ -1,15 +1,11 @@
 package org.dustyroom.ui.library;
 
 import org.dustyroom.be.models.state.ViewerTheme;
-import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.LibraryPanelFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LibraryPanelTest extends LibraryPanelFixture {
     @Test
@@ -24,101 +20,104 @@ class LibraryPanelTest extends LibraryPanelFixture {
     @ParameterizedTest(name = "Partial import while {0}")
     @ValueSource(strings = {"hidden", "filtered"})
     void partialImportDefersOtherChaptersUntilTheSeriesAppears(String visibility) {
-        Edt.run(() -> {
-            prepareSplitImport(visibility);
-            commitFirstBatch(controller::committed);
-            assertTrue(panel.pendingChecks().isEmpty());
+        withLibrary(ViewerTheme.LIGHT, () -> {
+            openPartialSeries(visibility);
 
-            revealSeries();
-
-            expectPendingSeries(panel.pendingChecks());
-            openChapters();
-            expectPendingSeries(panel.pendingChecks());
             panel.applyChecks(checkedSeries());
+
             expectAllChaptersAvailable();
-            assertTrue(panel.pendingChecks().isEmpty());
+            expectNoChecks(panel.pendingChecks());
         });
     }
 
     @Test
     void disconnectingASplitSeriesInvalidatesEarlierBatchResults() {
-        Edt.run(() -> {
-            prepareSplitImport("hidden");
-            commitFirstBatch(controller::committed);
-            revealSeries();
-            openChapters();
+        withLibrary(ViewerTheme.LIGHT, () -> {
+            openPartialSeries("hidden");
 
             panel.applyChecks(disconnectedSeries());
 
             expectDisconnectedSeries();
-            assertTrue(panel.pendingChecks().isEmpty());
+            expectNoChecks(panel.pendingChecks());
         });
     }
 
     @Test
     void theLastImportBatchCompletesTheBookWithoutAnotherInspection() {
-        Edt.run(() -> {
-            prepareSplitImport("hidden");
-            commitFirstBatch(controller::committed);
+        withLibrary(ViewerTheme.LIGHT, () -> {
+            importFirstBatch("hidden");
 
             commitLastBatch(controller::committed);
 
             revealSeries();
-            assertTrue(panel.pendingChecks().isEmpty());
+            expectNoChecks(panel.pendingChecks());
             openChapters();
             expectAllChaptersAvailable();
         });
     }
 
+    private void importFirstBatch(String visibility) {
+        prepareSplitImport(visibility);
+        commitFirstBatch(controller::committed);
+        expectNoChecks(panel.pendingChecks());
+    }
+
+    private void openPartialSeries(String visibility) {
+        importFirstBatch(visibility);
+        revealSeries();
+        expectPendingSeries(panel.pendingChecks());
+        openChapters();
+        expectFirstBatchAvailable();
+        expectPendingSeries(panel.pendingChecks());
+    }
+
     @Test
     void anUninspectedCardBecomesReadableWhenItsCheckCompletes() {
-        Edt.run(() -> {
+        withLibrary(ViewerTheme.LIGHT, () -> {
             showUncheckedShelf();
             checkPendingCard();
-            assertEquals(firstImport.getWorks(), panel.pendingChecks());
+            expectPendingBook(panel.pendingChecks());
 
             panel.applyChecks(firstImport);
 
             checkOriginalCard();
-            assertTrue(panel.pendingChecks().isEmpty());
+            expectNoChecks(panel.pendingChecks());
         });
     }
 
     @Test
     void unavailableFilterExcludesUncheckedBooksUntilTheResultArrives() {
-        Edt.run(() -> {
+        withLibrary(ViewerTheme.LIGHT, () -> {
             showUncheckedShelf();
             selectUnavailable();
             checkNoCards();
-            assertEquals(firstImport.getWorks(), panel.pendingChecks());
+            expectPendingBook(panel.pendingChecks());
 
             panel.applyChecks(firstImport);
 
             checkNoCards();
-            assertTrue(panel.pendingChecks().isEmpty());
+            expectNoChecks(panel.pendingChecks());
         });
     }
 
     @Test
     void hiddenShelfDefersCheckingTheCollection() {
-        Edt.run(() -> {
+        withLibrary(ViewerTheme.LIGHT, () -> {
             showUncheckedShelf();
             hideShelf();
 
-            assertTrue(panel.inspectionTargets(firstImport.getWorks()).isEmpty());
+            expectNoChecks(panel.inspectionTargets(firstImport.getWorks()));
         });
     }
 
     private void showUncheckedShelf() {
-        openEmptyLibrary(ViewerTheme.LIGHT);
         panel.showSnapshot(firstImport.getWorks(), beforeImport, beforeImport.getWorks(), beforeImport.getAvailable());
     }
 
     @ParameterizedTest(name = "Unavailable book in {0}")
     @CsvFileSource(resources = "/ui/library-unavailable.csv")
     void disconnectingTheOnlyChapterDisablesReadingUntilRefresh(String language, String status, String refresh) {
-        Edt.run(() -> {
-            openEmptyLibrary(ViewerTheme.DARK);
+        withLibrary(ViewerTheme.DARK, () -> {
             panel.showSnapshot(firstImport);
             openChapters();
 
@@ -135,8 +134,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
     @ParameterizedTest(name = "Changed book in {0}")
     @CsvFileSource(resources = "/ui/library-reimport.csv")
     void changedStructureRequiresReimportEvenWhenTheFileExists(String language, String status, String action) {
-        Edt.run(() -> {
-            openEmptyLibrary(ViewerTheme.LIGHT);
+        withLibrary(ViewerTheme.LIGHT, () -> {
             panel.showSnapshot(interrupted);
             selectLanguage(language);
 
@@ -146,8 +144,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
 
     @Test
     void partialAvailabilityAllowsOpeningOnlyTheAccessibleChapter() {
-        Edt.run(() -> {
-            openEmptyLibrary(ViewerTheme.LIGHT);
+        withLibrary(ViewerTheme.LIGHT, () -> {
             importBatch(panel::mergeWorks);
 
             openChapters();
@@ -160,8 +157,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
     @ParameterizedTest(name = "Search for {0}")
     @CsvFileSource(resources = "/ui/library-search.csv")
     void searchesTitlesPathsAndDescriptions(String query, String expected) {
-        Edt.run(() -> {
-            openEmptyLibrary(ViewerTheme.LIGHT);
+        withLibrary(ViewerTheme.LIGHT, () -> {
             importBatch(panel::mergeWorks);
             searchAndCheckTitles(query, expected);
         });
@@ -170,8 +166,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
     @ParameterizedTest(name = "Library controls in {0}")
     @CsvFileSource(resources = "/ui/library-actions.csv")
     void translatesSearchAndAdjacentEditAndRemoveButtons(String language, String search, String edit, String remove) {
-        Edt.run(() -> {
-            openEmptyLibrary(ViewerTheme.DARK);
+        withLibrary(ViewerTheme.DARK, () -> {
             panel.showSnapshot(firstImport);
             selectLanguage(language);
             checkLibraryActions(search, edit, remove);
@@ -181,8 +176,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
     @ParameterizedTest(name = "clear search after switching from {0} to {1}")
     @CsvFileSource(resources = "/ui/library-themes.csv")
     void clearingSearchRestoresFilteredBooksAfterThemeAndLanguageChanges(ViewerTheme initial, ViewerTheme selected) {
-        Edt.run(() -> {
-            openEmptyLibrary(initial);
+        withLibrary(initial, () -> {
             importBatch(panel::mergeWorks);
             searchUnreadBooks();
             switchTheme(selected);
@@ -193,7 +187,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
 
     @Test
     void earlierChapterKeepsSelectionScrollOffsetAndKnownAvailability() {
-        Edt.run(() -> {
+        withLibrary(ViewerTheme.LIGHT, () -> {
             openSelectedChapterList();
             insertEarlierChapter(panel::mergeWorks);
             checkChapterPositionAndAvailability();
@@ -202,7 +196,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
 
     @Test
     void lateRefreshKeepsTheChapterSelectedInANewlyImportedSeries() {
-        Edt.run(() -> {
+        withLibrary(ViewerTheme.LIGHT, () -> {
             openSelectedChapterList();
             panel.showSnapshot(beforeImport, committedSeries.getWorks(), committedSeries.getAvailable());
             checkChapterPositionAndAvailability();
@@ -210,15 +204,13 @@ class LibraryPanelTest extends LibraryPanelFixture {
     }
 
     private void openSelectedChapterList() {
-        openEmptyLibrary(ViewerTheme.LIGHT);
         panel.showSnapshot(existingSeries);
         selectChapterAndScroll();
     }
 
     @Test
     void importKeepsTheCurrentSearchFilterSortAndCover() {
-        Edt.run(() -> {
-            openEmptyLibrary(ViewerTheme.LIGHT);
+        withLibrary(ViewerTheme.LIGHT, () -> {
             panel.showSnapshot(firstImport);
             narrowAndSortShelf();
             importBatch(panel::mergeWorks);
@@ -228,8 +220,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
 
     @Test
     void returningFromReadingShowsTheBooksImportedWhileTheShelfWasHidden() {
-        Edt.run(() -> {
-            openEmptyLibrary(ViewerTheme.LIGHT);
+        withLibrary(ViewerTheme.LIGHT, () -> {
             panel.showSnapshot(firstImport);
             hideShelf();
             importBatch(panel::mergeWorks);
@@ -240,8 +231,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
     @ParameterizedTest(name = "first import after switching from {0} to {1}")
     @CsvFileSource(resources = "/ui/library-themes.csv")
     void firstImportUsesTheThemeSelectedWhileTheLibraryWasEmpty(ViewerTheme initial, ViewerTheme selected) {
-        Edt.run(() -> {
-            openEmptyLibrary(initial);
+        withLibrary(initial, () -> {
             switchTheme(selected);
             panel.showSnapshot(firstImport);
             checkShelfBackground();
@@ -251,8 +241,7 @@ class LibraryPanelTest extends LibraryPanelFixture {
     @ParameterizedTest(name = "return from chapters after switching from {0} to {1}")
     @CsvFileSource(resources = "/ui/library-themes.csv")
     void returningFromChaptersUsesTheThemeSelectedInDetails(ViewerTheme initial, ViewerTheme selected) {
-        Edt.run(() -> {
-            openEmptyLibrary(initial);
+        withLibrary(initial, () -> {
             panel.showSnapshot(firstImport);
             openChapters();
             switchTheme(selected);

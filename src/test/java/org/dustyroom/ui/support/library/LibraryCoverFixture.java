@@ -4,12 +4,8 @@ import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.be.persistence.ThumbnailFiles;
-import org.dustyroom.ui.library.LibraryController;
-import org.dustyroom.ui.loading.AsyncViewerSession;
+import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.ui.support.Edt;
-import org.dustyroom.ui.support.SwingFixture;
-import org.dustyroom.ui.support.session.SessionView;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,24 +14,23 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.dustyroom.support.books.BookFixture.expectCover;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
-public abstract class LibraryCoverFixture extends SwingFixture {
+public abstract class LibraryCoverFixture extends LibraryPanelSession {
     private final ShelfData data = json("/ui/shelf.json", ShelfData.class);
-    private final byte[] cover = bytes("/books/samples/cover.png");
+    private final LibraryPanelData samples = LibraryPanelData.load();
     protected final LibraryWork work = book(data.getLastThumbnail());
     protected final LibraryWork replacement = book(data.getReplacement());
-    protected LibraryController controller;
-    private AsyncViewerSession session;
+    private BiConsumer<LibraryWork, Consumer<BufferedImage>> request;
+    private BufferedImage initial;
     private Path thumbs;
 
     private LibraryWork book(String thumbnail) {
@@ -45,18 +40,20 @@ public abstract class LibraryCoverFixture extends SwingFixture {
 
     @BeforeEach
     final void prepare(@TempDir Path profile) throws IOException {
-        Path database = profile.resolve("reader-v2.sqlite3");
-        session = new AsyncViewerSession(new SessionView(), new SqliteReaderStore(database));
-        controller = Edt.call(() -> new LibraryController(session, _ -> fail("Unexpected open")));
+        Path database = profile.resolve(ProfileManager.DATABASE_NAME);
+        openSession(new SqliteReaderStore(database));
         thumbs = Files.createDirectories(ThumbnailFiles.directory(database));
-        save(work);
+        save(work, samples.getOriginalCover());
     }
 
-    protected final void save(LibraryWork book) throws IOException {
-        Files.write(thumbnail(book), cover);
+    private void save(LibraryWork book, String sample) throws IOException {
+        Files.write(thumbnail(book), bytes("/books/samples/" + sample));
     }
 
-    protected final void removeImage() throws IOException {
+    protected final void loadInitial(BiConsumer<LibraryWork, Consumer<BufferedImage>> request) throws IOException {
+        this.request = request;
+        initial = load(work);
+        expectCover(initial, samples.getOriginalCover());
         Files.delete(thumbnail(work));
     }
 
@@ -64,26 +61,23 @@ public abstract class LibraryCoverFixture extends SwingFixture {
         return thumbs.resolve(book.getThumbnailId() + ".png");
     }
 
-    protected final BufferedImage load(LibraryWork book, BiConsumer<LibraryWork, Consumer<BufferedImage>> request)
-            throws Exception {
+    private BufferedImage load(LibraryWork book) {
         CompletableFuture<BufferedImage> result = new CompletableFuture<>();
         Edt.run(() -> request.accept(book, result::complete));
-        return result.get(5, TimeUnit.SECONDS);
+        return result.orTimeout(5, TimeUnit.SECONDS).join();
     }
 
-    protected final BufferedImage loadInitial(BiConsumer<LibraryWork, Consumer<BufferedImage>> request) throws Exception {
-        BufferedImage image = load(work, request);
-        assertNotNull(image);
-        removeImage();
-        return image;
+    protected final void expectReusedCover() {
+        assertSame(initial, load(work));
     }
 
-    @AfterEach
-    final void closeSession() throws InterruptedException {
-        if (session != null) {
-            CountDownLatch closed = new CountDownLatch(1);
-            session.close(closed::countDown);
-            assertTrue(closed.await(5, TimeUnit.SECONDS));
-        }
+    protected final void expectReleasedCover() {
+        assertNull(load(work));
+    }
+
+    protected final void expectReplacementAfterRetry() throws IOException {
+        assertNull(load(replacement));
+        save(replacement, samples.getReplacementCover());
+        expectCover(load(replacement), samples.getReplacementCover());
     }
 }

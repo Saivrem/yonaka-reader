@@ -122,13 +122,20 @@ class SessionProgressTest extends ProgressFixture {
 
     @Test
     void failedCoverLookupCompletesThePendingCardAndWarnsTheReader() {
-        prepareRecentCover();
-        reader.refreshRecentBooks();
-        runInteractive();
+        startCoverLookup();
 
         failCoverLookup();
 
         expectCoverFailure();
+    }
+
+    @Test
+    void replacingTheCoverBeforeLookupCompletesTheCardWithoutStaleArtworkOrWarnings() {
+        startCoverLookup();
+
+        replaceCoverBeforeLookup();
+
+        expectStaleCoverDiscarded();
     }
 
     @Test

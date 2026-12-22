@@ -1,0 +1,12 @@
+{
+  "originalCover": "blue.png",
+  "replacementCover": "second.png",
+  "position": {
+    "pageId": "02.png", "pageNumber": 2, "pageCount": 2, "readingMode": "MANGA"
+  },
+  "bookmark": {
+    "id": 1, "name": "Opening scene", "workTitle": "Grid",
+    "state": {"pageId": "01.png", "pageNumber": 1, "pageCount": 2, "readingMode": "COMICS"}
+  },
+  "resetError": "Reset failed. The reader database could not be cleared. Your books were not touched. Check that storage is available and try again."
+}

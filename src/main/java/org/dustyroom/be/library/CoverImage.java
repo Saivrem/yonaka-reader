@@ -56,9 +56,13 @@ public class CoverImage {
             return null;
         }
         BufferedImage image = fromVolume(path.toFile(), true);
+        if (image == null) {
+            return null;
+        }
+
         // A different file can take the same path while a page renders.
         BasicFileAttributes after = LibraryInspector.availableAttributes(path, volume);
-        if (image == null || after == null || !Objects.equals(before.fileKey(), after.fileKey())
+        if (after == null || !Objects.equals(before.fileKey(), after.fileKey())
                 || before.size() != after.size() || !before.lastModifiedTime().equals(after.lastModifiedTime())) {
             return null;
         }

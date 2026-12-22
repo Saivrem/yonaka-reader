@@ -6,11 +6,13 @@ import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 @Getter
 final class LibraryUpdateData {
@@ -24,6 +26,8 @@ final class LibraryUpdateData {
     private String expectedSelection;
     private int expectedScrollY;
     private String available;
+    private String unavailable;
+    private String checking;
     private String query;
     private String filter;
     private String sort;
@@ -38,8 +42,15 @@ final class LibraryUpdateData {
         return series(initialChapters, Set.copyOf(initialChapters));
     }
 
-    LibrarySnapshot partialBatch() {
-        return series(splitVolumes, Set.copyOf(splitVolumes.subList(0, splitVolumes.size() - 1)));
+    LibraryWork splitSeries() {
+        LibraryWork original = batch.getWorks().getFirst();
+        Path root = Path.of(original.getRoot());
+        List<LibraryChapter> chapters = splitVolumes
+                .stream()
+                .map(name -> new LibrarySource(root.resolve(name).toString(), name, false))
+                .map(source -> LibraryChapter.builder().id(UUID.randomUUID().toString()).source(source).build())
+                .toList();
+        return new LibraryWork(original.getId(), original.getTitle(), original.getRoot(), original.getAddedAt(), chapters);
     }
 
     LibrarySnapshot withEarlierChapter() {

@@ -2,46 +2,40 @@ package org.dustyroom.ui.library;
 
 import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.library.LibraryCoverFixture;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-
 class LibraryCoverTest extends LibraryCoverFixture {
-    @Test
-    void rebuildingTheSameWindowReusesTheDecodedImage() throws Exception {
-        BufferedImage initial = loadInitial(controller::cover);
+    @BeforeEach
+    void cacheInitialCover() throws IOException {
+        loadInitial(controller::cover);
+    }
 
+    @Test
+    void rebuildingTheSameWindowReusesTheDecodedImage() {
         Edt.run(() -> {
             controller.invalidateCovers();
             controller.retainCovers(List.of(work));
         });
 
-        assertSame(initial, load(work, controller::cover));
+        expectReusedCover();
     }
 
     @Test
-    void scrollingPastTheLastRetainedRowReleasesTheImage() throws Exception {
-        loadInitial(controller::cover);
-
+    void scrollingPastTheLastRetainedRowReleasesTheImage() {
         Edt.run(() -> controller.cancelCover(work));
 
-        assertNull(load(work, controller::cover));
+        expectReleasedCover();
     }
 
     @Test
-    void replacingTheIdReleasesTheOldCoverAndRetriesMissingImages() throws Exception {
-        loadInitial(controller::cover);
-
+    void replacingTheIdReleasesTheOldCoverAndRetriesMissingImages() throws IOException {
         Edt.run(() -> controller.retainCovers(List.of(replacement)));
 
-        assertNull(load(replacement, controller::cover));
-        assertNull(load(work, controller::cover));
-        save(replacement);
-        assertNotNull(load(replacement, controller::cover));
+        expectReleasedCover();
+        expectReplacementAfterRetry();
     }
 }

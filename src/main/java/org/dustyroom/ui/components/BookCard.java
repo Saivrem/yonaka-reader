@@ -77,10 +77,14 @@ public abstract class BookCard extends JPanel {
     protected static JButton iconButton(ReaderIconKind kind, String label, Runnable action) {
         JButton button = new JButton(new ReaderIcon(kind, 16));
         button.putClientProperty("JButton.buttonType", "toolBarButton");
-        button.setToolTipText(label);
-        button.getAccessibleContext().setAccessibleName(label);
+        labelIcon(button, label);
         button.addActionListener(_ -> action.run());
         return button;
+    }
+
+    protected static void labelIcon(JButton button, String label) {
+        button.setToolTipText(label);
+        button.getAccessibleContext().setAccessibleName(label);
     }
 
     protected final void setFooter(JComponent leading, JComponent trailing) {

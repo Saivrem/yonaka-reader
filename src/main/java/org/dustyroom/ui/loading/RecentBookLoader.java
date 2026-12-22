@@ -28,12 +28,6 @@ final class RecentBookLoader {
     private final Map<String, BufferedImage> covers = new HashMap<>();
     private Map.Entry<String, BufferedImage> opening;
 
-    RecentBookLoader(ReaderStore store) {
-        this(store, failure -> {
-            throw failure;
-        });
-    }
-
     void rememberCover(String id, BufferedImage image) {
         opening = Map.entry(id, image);
     }

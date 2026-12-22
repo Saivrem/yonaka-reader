@@ -92,8 +92,7 @@ public final class LibraryScanner {
         if (LibraryPaths.isRegularFile(root)) {
             BookFormat format = FileUtils.bookFormat(name(root));
             LibraryImport verified = source(parent, parent, root, null);
-            if ((format != BookFormat.ARCHIVE && format != BookFormat.PDF)
-                    || verifyFile(root, format, verified, () -> false) != null) {
+            if (!format.isDocument() || verifyFile(root, format, verified, () -> false) != null) {
                 throw new IOException(root.toString());
             }
             return verified;
@@ -221,7 +220,7 @@ public final class LibraryScanner {
 
                 BookFormat format = formats.get(index);
                 LibraryImport accepted = null;
-                if (!mixed && (format == BookFormat.ARCHIVE || format == BookFormat.PDF)) {
+                if (!mixed && format.isDocument()) {
                     accepted = source(root, folder, file, stamps.apply(file));
                 }
                 String reason = mixed && format != BookFormat.UNKNOWN

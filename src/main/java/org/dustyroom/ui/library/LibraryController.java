@@ -64,12 +64,7 @@ public final class LibraryController {
         long current = ++request;
         reloading = true;
         reloadOnShow = false;
-        if (availability != null) {
-            availability.cancel(true);
-            availability = null;
-            duringRefresh.clear();
-            availableDuringRefresh.clear();
-        }
+        cancelInspection();
         invalidateCovers();
         panel.status("ui.checking_library");
         session.libraryTask(ReaderStore::libraryWorks, works -> {
@@ -110,14 +105,25 @@ public final class LibraryController {
             }
             reloadOnShow = true;
         }
-        SwingWorker<LibrarySnapshot, Void> previous = availability;
-        availability = null;
-        previous.cancel(true);
-        duringRefresh.clear();
-        availableDuringRefresh.clear();
+        cancelInspection();
         reloading = false;
         panel.status("");
         scheduleInspection();
+    }
+
+    private void cancelInspection() {
+        SwingWorker<LibrarySnapshot, Void> previous = availability;
+        if (previous != null) {
+            // A cancellation on the EDT can run the completion handler immediately.
+            availability = null;
+            previous.cancel(true);
+            clearRefreshUpdates();
+        }
+    }
+
+    private void clearRefreshUpdates() {
+        duringRefresh.clear();
+        availableDuringRefresh.clear();
     }
 
     /** Coalesce viewport changes and inspect the rows still mounted when the worker is free. */
@@ -159,8 +165,7 @@ public final class LibraryController {
                 reloading = false;
                 error(I18n.text("errors.checkLibrary", exception.getCause().getMessage()));
             } finally {
-                duringRefresh.clear();
-                availableDuringRefresh.clear();
+                clearRefreshUpdates();
             }
         });
         availability.execute();
@@ -233,11 +238,7 @@ public final class LibraryController {
     }
 
     void edit(LibraryWork work) {
-        LibraryEditor editor = new LibraryEditor(panel, session, work, () -> {
-            reload();
-            session.refreshBookmarks();
-            session.refreshRecentBooks();
-        });
+        LibraryEditor editor = new LibraryEditor(panel, session, work, this::refreshLibraryViews);
         editor.setVisible(true);
     }
 

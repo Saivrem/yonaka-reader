@@ -254,14 +254,7 @@ public class MenuBar extends JMenuBar {
 
     private JMenuItem recentItem(RecentBook book, BookState chapter) {
         JMenuItem item = new JMenuItem();
-        item.putClientProperty("html.disable", true);
-        ReaderIcon icon = ReaderIcon.forOpening(chapter.getTarget());
-        item.setIcon(icon);
-        item.setDisabledIcon(icon);
-        String progress = book.chapterProgress(chapter);
-        item.setText(progress);
-        item.setToolTipText(RecentBook.chapterHint(progress, chapter));
-        item.setEnabled(book.canSelect(chapter));
+        RecentBookCard.configureChapter(item, book, chapter);
         item.addActionListener(_ -> openRecent.accept(book.selection(chapter)));
         return item;
     }

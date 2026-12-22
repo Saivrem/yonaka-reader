@@ -1,6 +1,7 @@
 package org.dustyroom.be.persistence;
 
 import org.dustyroom.support.storage.ThumbnailFilesFixture;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -13,6 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 class ThumbnailFilesTest extends ThumbnailFilesFixture {
+    private ThumbnailFiles files;
+
+    @BeforeEach
+    void openThumbnails() {
+        files = new ThumbnailFiles(database);
+    }
+
     @Test
     void encodesAPngWithoutUsingTheImageIoDiskCache() throws IOException {
         disconnectCacheDirectory();
@@ -25,22 +33,20 @@ class ThumbnailFilesTest extends ThumbnailFilesFixture {
         savePng();
         disconnectCacheDirectory();
 
-        expectPixels(new ThumbnailFiles(database).read(id));
+        expectPixels(files.read(id));
     }
 
     @Test
     void aTruncatedPngIsUnavailableAndLeftIntact() throws IOException {
         saveTruncatedPng();
 
-        assertNull(new ThumbnailFiles(database).read(id));
+        assertNull(files.read(id));
         expectTruncatedPngUnchanged();
     }
 
     @Test
     void aNewWriteCannotReplaceAnExistingFileWithTheSameId() throws IOException {
         saveTruncatedPng();
-        ThumbnailFiles files = new ThumbnailFiles(database);
-        byte[] replacement = anotherPng();
 
         assertThrowsExactly(FileAlreadyExistsException.class, () -> files.write(id, replacement));
 
@@ -50,9 +56,8 @@ class ThumbnailFilesTest extends ThumbnailFilesFixture {
     @Test
     void aSecondWriterKeepsTheValidVolumePreviewPublishedWhileRendering() throws IOException {
         savePng();
-        ThumbnailFiles files = new ThumbnailFiles(database);
 
-        assertFalse(files.publishVolume(id, anotherPng()));
+        assertFalse(files.publishVolume(id, replacement));
 
         expectPixels(files.read(id));
     }
@@ -62,7 +67,6 @@ class ThumbnailFilesTest extends ThumbnailFilesFixture {
     void ignoresASymlinkToAValidPng() throws IOException {
         linkToPng();
 
-        ThumbnailFiles files = new ThumbnailFiles(database);
         assertNull(files.read(id));
         assertFalse(files.canRepairVolume(id));
     }

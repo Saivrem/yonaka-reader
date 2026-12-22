@@ -80,7 +80,7 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
 
     /** Load the requested preview, returning null if the reading now refers to a different one. */
     default BufferedImage recentCover(ReadingTarget target, String thumbnailId) {
-        return thumbnailId == null ? null : thumbnail(thumbnailId);
+        return thumbnailId != null && thumbnailId.equals(recentCoverId(target)) ? thumbnail(thumbnailId) : null;
     }
 
     default void removeRecent(List<BookSelection> selections) {

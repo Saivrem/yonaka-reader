@@ -85,7 +85,7 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected void removeMissingBook() {
-        Edt.run(() -> remove(data.getRemoveBook(), data.getBookTargets()));
+        Edt.run(() -> remove(cards(1).getFirst(), data.getRemoveBook(), data.getBookTargets()));
     }
 
     protected void replaceCoverAndOpenSameButton() {
@@ -116,7 +116,7 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected void removeAllChapters() {
-        Edt.run(() -> remove(data.getRemoveGroup(), data.getGroupTargets()));
+        Edt.run(() -> remove(cards(1).getFirst(), data.getRemoveGroup(), data.getGroupTargets()));
     }
 
     private JButton titleButton() {
@@ -137,7 +137,9 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     private List<BookCard> cards(int count) {
-        List<BookCard> cards = Components.find(panel, BookCard.class).toList();
+        List<BookCard> cards = Components
+                .find(panel, BookCard.class)
+                .toList();
         assertEquals(count, cards.size());
         return cards;
     }
@@ -172,8 +174,17 @@ public abstract class RecentFixture extends SwingFixture {
                 .orElseThrow(() -> new AssertionError("Missing volume cover"));
     }
 
-    protected final void refreshVolume() {
-        Edt.run(() -> panel.showBooks(List.of(loading(series.oneChapter(), series.getThumbnailId()))));
+    protected final RecentBook refreshVolume() {
+        RecentBook pending = loading(series.oneChapter(), series.getThumbnailId());
+        Edt.run(() -> panel.showBooks(List.of(pending)));
+        return pending;
+    }
+
+    protected final void completeWithoutCover(RecentBook pending) {
+        RecentBook completed = pending.withCover(null, true);
+        assertEquals(series.getThumbnailId(), completed.getThumbnailId());
+        assertFalse(completed.isCoverPending());
+        Edt.run(() -> panel.showBooks(List.of(completed)));
     }
 
     protected final void refreshWithNewThumbnail() {
@@ -265,7 +276,13 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     protected final void removeSplitCards() {
-        Edt.run(() -> series.getClearCards().forEach(this::clickTrash));
+        Edt.run(() -> {
+            List<String> labels = series.getClearCards();
+            List<BookCard> cards = cards(labels.size());
+            for (int index = 0; index < labels.size(); index++) {
+                clickTrash(cards.get(index), labels.get(index));
+            }
+        });
     }
 
     protected final void checkSeparateRemovals() {
@@ -284,8 +301,8 @@ public abstract class RecentFixture extends SwingFixture {
 
     protected final void checkFileAndFolderTargets() {
         Edt.run(() -> {
-            remove(data.getRemoveFile(), data.getBookTargets());
             List<BookCard> cards = cards(2);
+            remove(cards.getFirst(), data.getRemoveFile(), data.getBookTargets());
             checkDetail(cards.getFirst(), series.getSharedDetails().getFirst());
             checkDetail(cards.getLast(), series.getSharedDetails().getLast());
             titleButton(cards.getFirst(), data.getFileHeading()).doClick(0);
@@ -296,7 +313,7 @@ public abstract class RecentFixture extends SwingFixture {
 
     protected final void checkSeparateTargets() {
         Edt.run(() -> {
-            remove(series.getRemoveShelf(), List.of(series.getTarget()));
+            remove(cards(2).getFirst(), series.getRemoveShelf(), List.of(series.getTarget()));
             titleButton(series.getHeading()).doClick(0);
             titleButton(series.getDirectHeading()).doClick(0);
             assertEquals(selections(List.of(series.getTarget(), series.getDirectTarget())), opened);
@@ -341,17 +358,21 @@ public abstract class RecentFixture extends SwingFixture {
         assertEquals(List.of(selections(targets)), removed);
     }
 
-    private void remove(String label, List<ReadingTarget> expected) {
-        clickTrash(label);
+    private void remove(BookCard card, String label, List<ReadingTarget> expected) {
+        clickTrash(card, label);
         expectRemoved(expected);
         assertTrue(opened.isEmpty(), opened::toString);
     }
 
-    private void clickTrash(String label) {
-        JButton trash = Components.find(panel, JButton.class)
-                .filter(button -> label.equals(button.getToolTipText()))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError(label));
+    private static void clickTrash(BookCard card, String label) {
+        List<JButton> buttons = Components
+                .find(card, JButton.class)
+                .filter(JButton::isVisible)
+                .filter(button -> button.getIcon() instanceof ReaderIcon icon && icon.kind() == ReaderIconKind.TRASH)
+                .toList();
+        assertEquals(1, buttons.size(), label);
+        JButton trash = buttons.getFirst();
+        assertEquals(label, trash.getToolTipText());
         assertEquals(label, trash.getAccessibleContext().getAccessibleName());
         trash.doClick(0);
     }

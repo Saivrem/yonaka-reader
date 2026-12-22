@@ -1,5 +1,6 @@
 package org.dustyroom.ui.components;
 
+import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.ui.support.library.RecentFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -94,9 +95,10 @@ class RecentBooksPanelTest extends RecentFixture {
     @Test
     void aCompletedLookupWithoutAnImageClearsThePreviousCover() {
         showCoveredVolume();
-        refreshVolume();
+        RecentBook pending = refreshVolume();
+        expectOriginalCover();
 
-        showOneVolume();
+        completeWithoutCover(pending);
 
         expectCoverPlaceholder();
     }
