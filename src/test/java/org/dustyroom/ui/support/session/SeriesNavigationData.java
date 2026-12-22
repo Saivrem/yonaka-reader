@@ -12,6 +12,7 @@ final class SeriesNavigationData {
     private String work;
     private String cover;
     private List<String> flat;
+    private List<String> chapterOrder;
     private String unlisted;
     private String supplement;
     private String emptyVolume;

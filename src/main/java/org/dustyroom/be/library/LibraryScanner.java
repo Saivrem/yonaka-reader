@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -46,7 +47,8 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 /** Scans the selected directory, its titles and one level of volumes below each title. */
 public final class LibraryScanner {
-    private static final Comparator<Path> BY_NAME = Comparator.comparing(LibraryScanner::name, NaturalOrderComparator.INSTANCE);
+    private static final Comparator<Path> BY_NAME =
+            Comparator.comparing(path -> path.getFileName().toString(), NaturalOrderComparator.INSTANCE);
 
     /**
      * Lists files without opening books, then reports each source as soon as it passes verification.
@@ -196,29 +198,28 @@ public final class LibraryScanner {
             Path folder = entry.getKey();
             Path root = groupingRoot(roots, folder);
             List<Path> contents = entry.getValue();
-            contents.sort(BY_NAME);
 
             // Decide before publishing the first chapter, keeping each file's format for verification.
-            List<BookFormat> formats = new ArrayList<>(contents.size());
+            Map<Path, BookFormat> formats = HashMap.newHashMap(contents.size());
             Set<BookFormat> supported = EnumSet.noneOf(BookFormat.class);
             for (Path file : contents) {
                 checkCancelled(cancelled);
                 BookFormat format = FileUtils.bookFormat(name(file));
-                formats.add(format);
+                formats.put(file, format);
                 supported.add(format);
             }
             supported.remove(BookFormat.UNKNOWN);
             boolean mixed = supported.size() > 1;
+            contents.sort(FileUtils.chapterOrder(LibraryScanner::name, file -> formats.get(file).isDocument()));
 
             int images = 0;
-            for (int index = 0; index < contents.size(); index++) {
+            for (Path file : contents) {
                 checkCancelled(cancelled);
-                Path file = contents.get(index);
                 String path = displayPath(selected, file);
                 progress.accept(new ScanProgress(path, done, totalFolders, files, total, null, 0, null));
                 checkCancelled(cancelled);
 
-                BookFormat format = formats.get(index);
+                BookFormat format = formats.get(file);
                 LibraryImport accepted = null;
                 if (!mixed && format.isDocument()) {
                     accepted = source(root, folder, file, stamps.apply(file));

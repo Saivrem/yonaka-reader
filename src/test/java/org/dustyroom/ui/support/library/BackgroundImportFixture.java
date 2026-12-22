@@ -152,6 +152,33 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         importFolder(root);
     }
 
+    protected final void addFractionalChapters() throws IOException {
+        removeEmptyArchive();
+        for (String name : data.getExtraChapters()) {
+            Path chapter = series.resolve(name);
+            Files.createDirectories(chapter.getParent());
+            ImageTestFixtures.writeZip(chapter, data.getPage(), data.getNewPage());
+        }
+    }
+
+    protected final void saveFractionalChapterPosition() {
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            saveChapterPosition(store, data.getFractionalPosition());
+        }
+    }
+
+    private void saveChapterPosition(SqliteReaderStore store, BookState progress) {
+        String path = series.resolve(progress.getTarget().getSourceId()).toString();
+        saveOpening(store, progress.setTarget(shelfChapter(store, path).getTarget()));
+    }
+
+    protected final void checkChapterOrderAndPosition() {
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            LibraryWork work = checkStored(store, data.getChapterOrder(), false);
+            assertEquals(data.getFractionalPosition(), store.book(work.getResumeChapter().getTarget()).orElseThrow());
+        }
+    }
+
     protected final void prepareReadVolumes() throws IOException {
         try (SqliteReaderStore store = new SqliteReaderStore(database)) {
             // Save the latest chapter last, keeping the same order even for equal timestamps.
@@ -294,9 +321,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
             LibraryWork work = bookAt(store.libraryWorks(), series.toString());
             store.updateLibrary(work.getId(), data.getRenamed(), data.getDescription(), null);
             store.finishChapter(work.getChapters().getFirst().getId(), true);
-            BookState progress = data.getProgress();
-            String path = series.resolve(progress.getTarget().getSourceId()).toString();
-            saveOpening(store, progress.setTarget(shelfChapter(store, path).getTarget()));
+            saveChapterPosition(store, data.getProgress());
         }
     }
 
@@ -924,23 +949,29 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     }
 
     private void checkStored(List<String> chapters, boolean broken) {
-        try (SqliteReaderStore check = new SqliteReaderStore(database)) {
-            List<LibraryWork> works = check.libraryWorks();
-            assertEquals(1, works.size());
-            LibraryWork work = works.getFirst();
-            assertEquals(broken, work.isBroken());
-            assertEquals(data.getSeries(), work.getTitle());
-            assertEquals(series.toString(), work.getRoot());
-            List<LibrarySource> expected = chapters
-                    .stream()
-                    .map(name -> new LibrarySource(series.resolve(name).toString(), name, false))
-                    .toList();
-            List<LibrarySource> actual = work.getChapters()
-                    .stream()
-                    .map(LibraryChapter::getSource)
-                    .toList();
-            assertEquals(expected, actual);
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            checkStored(store, chapters, broken);
         }
+    }
+
+    private LibraryWork checkStored(SqliteReaderStore store, List<String> chapters, boolean broken) {
+        List<LibraryWork> works = store.libraryWorks();
+        assertEquals(1, works.size());
+        LibraryWork work = works.getFirst();
+        assertEquals(broken, work.isBroken());
+        assertEquals(data.getSeries(), work.getTitle());
+        assertEquals(series.toString(), work.getRoot());
+
+        List<LibrarySource> expected = chapters
+                .stream()
+                .map(name -> new LibrarySource(series.resolve(name).toString(), name, false))
+                .toList();
+        List<LibrarySource> actual = work.getChapters()
+                .stream()
+                .map(LibraryChapter::getSource)
+                .toList();
+        assertEquals(expected, actual, () -> "Stored chapter order " + chapterNames(work));
+        return work;
     }
 
     @AfterEach

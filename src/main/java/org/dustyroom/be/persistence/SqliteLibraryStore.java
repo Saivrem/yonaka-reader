@@ -15,6 +15,7 @@ import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.persistence.schema.LibrarySql;
+import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.utils.NaturalOrderComparator;
 import org.dustyroom.be.utils.SqliteUtils;
 
@@ -48,8 +49,11 @@ final class SqliteLibraryStore implements LibraryStore {
     private static final Pattern FOREIGN_ROOT = File.separatorChar == '\\'
             ? Pattern.compile("/(?!/)")
             : Pattern.compile("[A-Za-z]:/|//[^/]+/[^/]+(?:/|$)");
+    private static final Comparator<LibraryChapter> BY_TITLE =
+            FileUtils.chapterOrder(chapter -> chapter.getSource().getTitle(), chapter -> !chapter.getSource().isDirectory());
     private static final Comparator<LibraryChapter> CHAPTER_ORDER =
-            Comparator.comparing(chapter -> chapter.getSource().getTitle(), NaturalOrderComparator.INSTANCE);
+            Comparator.comparing(SqliteLibraryStore::volumeFolder, NaturalOrderComparator.INSTANCE)
+                    .thenComparing(BY_TITLE);
     private final Connection connection;
     private final Path database;
     private final BiFunction<String, SQLException, IllegalStateException> databaseError;
@@ -258,6 +262,11 @@ final class SqliteLibraryStore implements LibraryStore {
         }
         chapters.sort(CHAPTER_ORDER);
         return List.copyOf(chapters);
+    }
+
+    private static String volumeFolder(LibraryChapter chapter) {
+        LibrarySource source = chapter.getSource();
+        return source.isDirectory() ? source.getPath() : folderForWork(source.getPath());
     }
 
     private static LibraryChapter readChapter(ResultSet row) throws SQLException {

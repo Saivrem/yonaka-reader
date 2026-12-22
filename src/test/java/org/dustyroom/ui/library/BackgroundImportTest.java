@@ -21,6 +21,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BackgroundImportTest extends BackgroundImportFixture {
     @Test
+    void fractionalChaptersKeepTheirOrderAndPositionAcrossRefreshAndRestart() throws IOException, InterruptedException {
+        addFractionalChapters();
+        importFolder();
+        saveFractionalChapterPosition();
+        checkChapterOrderAndPosition();
+
+        refresh();
+        checkReport("fractionalChapters");
+        checkChapterOrderAndPosition();
+
+        restartLibrary();
+        checkChapterOrderAndPosition();
+    }
+
+    @Test
     void importKeepsDirectFileHistorySeparateOnHome() throws IOException {
         prepareReadVolumes();
         showHomeWithSeparateVolumes();

@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -103,8 +104,18 @@ public class FileUtils {
                 .noneMatch(path::contains);
     }
 
-    public static List<File> getSortedFilesFromParent(File file, Predicate<File> predicate) {
-        return file == null ? List.of() : getSortedFiles(file.getParentFile(), predicate);
+    /**
+     * Compare chapter titles without the document extension so 5.zip precedes 5.5.zip.
+     * Keep directory names intact and break ties such as 5.cbz and 5.zip by full title.
+     */
+    public static <T> Comparator<T> chapterOrder(Function<T, String> title, Predicate<T> document) {
+        Function<T, String> sortTitle = chapter -> {
+            String name = title.apply(chapter);
+            int dot = name.lastIndexOf('.');
+            return dot > 0 && document.test(chapter) ? name.substring(0, dot) : name;
+        };
+        return Comparator.comparing(sortTitle, NaturalOrderComparator.INSTANCE)
+                .thenComparing(title, NaturalOrderComparator.INSTANCE);
     }
 
     /**
@@ -130,13 +141,13 @@ public class FileUtils {
         return -1;
     }
 
-    public static List<File> getSortedFiles(File file, Predicate<File> predicate) {
-        File[] children = file == null ? null : file.listFiles();
-        if (children == null) {
-            return List.of();
-        }
+    public static Stream<File> children(File folder) {
+        File[] files = folder == null ? null : folder.listFiles();
+        return files == null ? Stream.empty() : Arrays.stream(files);
+    }
 
-        return Arrays.stream(children)
+    public static List<File> getSortedFiles(File file, Predicate<File> predicate) {
+        return children(file)
                 .filter(predicate)
                 .sorted(Comparator.comparing(File::getName, NaturalOrderComparator.INSTANCE))
                 .toList();

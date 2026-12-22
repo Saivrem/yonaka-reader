@@ -447,8 +447,58 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         expectPage(work, spread);
     }
 
-    protected final void importSeries() throws IOException {
-        importScanned(store(), new LibraryScanner().rescanWork(work));
+    protected final LibraryImport importSeries() throws IOException {
+        LibraryImport series = new LibraryScanner().rescanWork(work);
+        importScanned(store(), series);
+        return series;
+    }
+
+    protected final void openNumberedSeries(String opening) throws IOException {
+        openVolumes(opening, "archives", data.getChapterOrder());
+    }
+
+    protected final void openVolumeFolders(String opening, String format, String first, String second) throws IOException {
+        openVolumes(opening, format, List.of(first, second));
+        firstVolume = work.resolve(first);
+        secondVolume = work.resolve(second);
+    }
+
+    private void openVolumes(String opening, String format, List<String> chapters) throws IOException {
+        work = directory.toRealPath().resolve(data.getWork());
+        for (String name : chapters.reversed()) {
+            writeChapter(format, name);
+        }
+        Path first = work.resolve(chapters.getFirst());
+        switch (opening) {
+            case "file" -> reader.open(first.toFile());
+            case "folder" -> openSeriesFolder();
+            case "shelf" -> {
+                List<Path> expected = chapters
+                        .stream()
+                        .map(work::resolve)
+                        .toList();
+                List<Path> scanned = importSeries().getSources()
+                        .stream()
+                        .map(LibrarySource::getPath)
+                        .map(Path::of)
+                        .toList();
+                assertEquals(expected, scanned, "Scanned volumes");
+                reader.open(store().libraryWorks().getFirst().getResumeChapter().getTarget());
+            }
+            default -> throw new IllegalArgumentException(opening);
+        }
+        expectPage(first, "first");
+    }
+
+    protected final void followChapterOrder(Direction direction) {
+        List<String> chapters = data.getChapterOrder();
+        if (direction == Direction.PREV) {
+            chapters = chapters.reversed();
+        }
+        for (String name : chapters.subList(1, chapters.size())) {
+            switchChapter(direction, false);
+            expectPage(work.resolve(name), "first");
+        }
     }
 
     protected final void confirmSeriesExpansion() throws IOException {

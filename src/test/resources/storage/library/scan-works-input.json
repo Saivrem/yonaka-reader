@@ -4,6 +4,9 @@
   "archives": {
     "Novel/01.zip": "p.png",
     "Novel/Part2/02.cbz": "p.png",
+    "Novel/Part2/05.5.cbz": "p.png",
+    "Novel/Part2/05.zip": "p.png",
+    "Novel/Part2/05.CBZ": "p.png",
     "Novel/Part2/bonus/ignored.zip": "p.png",
     "Incomplete/read.zip": "p.png",
     "no-pages.zip": "notes.txt"
@@ -16,5 +19,5 @@
     "Empty/notes.txt": "extra notes"
   },
   "images": ["Novel/Part10/page.png"],
-  "pdfs": ["standalone.pdf"]
+  "pdfs": ["standalone.pdf", "Issues/14.5.pdf", "Issues/14.PDF"]
 }

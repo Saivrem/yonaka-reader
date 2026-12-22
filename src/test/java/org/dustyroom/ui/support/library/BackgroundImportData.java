@@ -17,6 +17,9 @@ final class BackgroundImportData {
     private String newPage;
     private List<String> zeroPages;
     private List<String> archives;
+    private List<String> extraChapters;
+    private List<String> chapterOrder;
+    private BookState fractionalPosition;
     private String empty;
     private String additional;
     private String secondRoot;
