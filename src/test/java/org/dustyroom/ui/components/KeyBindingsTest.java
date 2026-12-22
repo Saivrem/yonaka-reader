@@ -40,7 +40,7 @@ class KeyBindingsTest extends ShortcutFixture {
         bindCommands();
         useDefaults();
         checkDefaultShortcuts();
-        customizePairingAndDisableNextPage();
+        applyCustomShortcuts();
         checkCustomizedShortcuts();
         useDefaults();
         checkDefaultShortcuts();

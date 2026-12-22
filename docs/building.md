@@ -20,7 +20,7 @@ For development, run `./gradlew run`. To use the standalone JAR, open a terminal
 in the download folder or `build/libs/` and run it with Java 25.
 
 ```sh
-java -jar yonaka-reader-0.30.1.jar "/path/to/Volume 1.cbz"
+java -jar yonaka-reader-0.31.0.jar "/path/to/Volume 1.cbz"
 ```
 
 Omit the path to start on Home, or pass one image, folder, PDF, ZIP or CBZ.

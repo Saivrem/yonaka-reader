@@ -1,5 +1,9 @@
 {
-  "shortcuts": {"openFile": "ctrl pressed O", "nextImage": "RIGHT"},
+  "shortcuts": {
+    "openFile": "ctrl pressed O", "nextImage": "RIGHT",
+    "prevVolume": "shift pressed UP", "nextVolume": "shift pressed DOWN",
+    "scrollUp": "UP", "scrollDown": "DOWN", "scrollLeft": "shift pressed LEFT", "scrollRight": "shift pressed RIGHT"
+  },
   "labels": {"openFile": "Test Action", "toggleFullscreen": "Fullscreen"},
   "library": {"library": "ctrl pressed L"},
   "libraryCommand": {
@@ -13,16 +17,43 @@
       "ja-JP": "ライブラリを開く"
     }
   },
-  "conflict": {"openFile": "shift pressed P"},
-  "typing": {"nextImage": "ctrl shift pressed LEFT", "exit": "pressed Q", "translationGuide": "ctrl shift pressed G"},
-  "custom": {"nextImage": "", "shiftPairing": "shift pressed J"},
+  "conflict": {"openFile": "shift pressed P", "nextVolume": "pressed DOWN", "toggleThumbnails": "shift pressed LEFT"},
+  "typing": {
+    "nextImage": "ctrl shift pressed LEFT", "exit": "pressed Q", "translationGuide": "ctrl shift pressed G",
+    "scrollDown": "ctrl pressed D"
+  },
+  "custom": {"nextImage": "", "shiftPairing": "shift pressed J", "scrollDown": "ctrl pressed D", "scrollLeft": ""},
   "bindings": {
-    "defaults": {"ctrl O":"openFile", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
-    "custom": {"ctrl O":"openFile", "shift J":"shiftPairing", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
-    "library": {"ctrl O":"openFile", "ctrl L":"library", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
-    "saved": {"shift P":"openFile", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
-    "restored": {"ctrl O":"openFile", "shift P":"shiftPairing", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
-    "READING": {"ctrl O":"openFile", "ctrl shift LEFT":"nextImage", "Q":"exit", "ctrl shift G":"translationGuide", "PAGE_UP":"prevImage", "EQUALS":"zoomIn"},
+    "defaults": {
+      "ctrl O":"openFile", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn",
+      "shift UP":"prevVolume", "shift DOWN":"nextVolume",
+      "UP":"scrollUp", "DOWN":"scrollDown", "shift LEFT":"scrollLeft", "shift RIGHT":"scrollRight"
+    },
+    "custom": {
+      "ctrl O":"openFile", "shift J":"shiftPairing", "PAGE_UP":"prevImage", "EQUALS":"zoomIn",
+      "shift UP":"prevVolume", "shift DOWN":"nextVolume",
+      "UP":"scrollUp", "ctrl D":"scrollDown", "shift RIGHT":"scrollRight"
+    },
+    "library": {
+      "ctrl O":"openFile", "ctrl L":"library", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn",
+      "shift UP":"prevVolume", "shift DOWN":"nextVolume",
+      "UP":"scrollUp", "DOWN":"scrollDown", "shift LEFT":"scrollLeft", "shift RIGHT":"scrollRight"
+    },
+    "saved": {
+      "shift P":"openFile", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn",
+      "shift UP":"prevVolume", "DOWN":"nextVolume",
+      "UP":"scrollUp", "shift LEFT":"toggleThumbnails", "shift RIGHT":"scrollRight"
+    },
+    "restored": {
+      "ctrl O":"openFile", "shift P":"shiftPairing", "RIGHT":"nextImage", "PAGE_DOWN":"nextImage", "PAGE_UP":"prevImage", "EQUALS":"zoomIn",
+      "shift UP":"prevVolume", "shift DOWN":"nextVolume",
+      "UP":"scrollUp", "DOWN":"scrollDown", "shift LEFT":"scrollLeft", "shift RIGHT":"scrollRight"
+    },
+    "READING": {
+      "ctrl O":"openFile", "ctrl shift LEFT":"nextImage", "Q":"exit", "ctrl shift G":"translationGuide", "PAGE_UP":"prevImage", "EQUALS":"zoomIn",
+      "shift UP":"prevVolume", "shift DOWN":"nextVolume",
+      "UP":"scrollUp", "ctrl D":"scrollDown", "shift LEFT":"scrollLeft", "shift RIGHT":"scrollRight"
+    },
     "EDITING": {"ctrl O":"openFile"},
     "BROWSING": {"ctrl O":"openFile", "Q":"exit", "ctrl shift G":"translationGuide"}
   },

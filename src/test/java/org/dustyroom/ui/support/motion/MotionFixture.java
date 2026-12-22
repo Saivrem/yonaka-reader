@@ -27,6 +27,7 @@ import java.util.function.DoubleConsumer;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
+import javax.swing.SwingConstants;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -78,6 +79,24 @@ public abstract class MotionFixture {
 
     protected static Set<String> wheelZooms() {
         return gestures().getZoom().keySet();
+    }
+
+    protected void scrollWithKeyboard(boolean horizontal, int direction, int presses) {
+        int orientation = horizontal ? SwingConstants.HORIZONTAL : SwingConstants.VERTICAL;
+        Edt.run(() -> {
+            for (int press = 0; press < presses; press++) {
+                ReaderGestures.scrollByUnit(scroll, orientation, direction);
+            }
+        });
+    }
+
+    protected void checkKeyboardPosition(int expectedX, int expectedY) {
+        Edt.run(() -> {
+            assertEquals(new Point(expectedX, expectedY), scroll.getViewport().getViewPosition());
+            assertEquals(1.0, image.getScale());
+            assertEquals(FitMode.ORIGINAL, image.getFitMode());
+            assertEquals(1, saved.getCount(), "Scrolling must not save zoom settings");
+        });
     }
 
     protected void zoomWithWheel(String scenario) {

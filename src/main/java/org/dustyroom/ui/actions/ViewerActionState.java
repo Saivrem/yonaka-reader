@@ -18,6 +18,7 @@ public class ViewerActionState {
         boolean loaded = frame != null;
         for (Action action : List.of(actions.addBookmark(), actions.openPageGrid(), actions.nextImage(), actions.prevImage(), actions.firstImage(),
                 actions.lastImage(), actions.nextVolume(), actions.prevVolume(), actions.goToPage(),
+                actions.scrollUp(), actions.scrollDown(), actions.scrollLeft(), actions.scrollRight(),
                 actions.fitHeight(), actions.fitWidth(), actions.fitScreen(), actions.zoomIn(), actions.zoomOut(),
                 actions.toggleTwoPageMode(), actions.setMangaReadingMode(), actions.setComicsReadingMode())) {
             action.setEnabled(loaded);
