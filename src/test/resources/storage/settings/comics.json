@@ -12,5 +12,6 @@
   "defaultReadingMode": "COMICS",
   "defaultTwoPageMode": true,
   "defaultFitMode": "FIT_SCREEN",
+  "coverKeywords": {"values": ["cover", "logo", "folder", "обложка"]},
   "libraryDirectory": ""
 }

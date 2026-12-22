@@ -30,6 +30,8 @@
   "orphan": "2055f35b-62de-4358-818a-089a5c1565f9",
   "unmanaged": "keep.png",
   "cover": "/books/samples/cover.png",
+  "artworkName": "FRONT.png",
+  "artworkProfile": "preferences",
   "fileTitle": "Moon",
   "bookmarkNames": {"shelf": "Shelf page", "file": "Opening spread", "folder": "Closing page"}
 }

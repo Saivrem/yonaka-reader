@@ -46,6 +46,17 @@ class ReadingTargetStoreTest extends ReadingTargetFixture {
         verifyGeneratedCovers();
     }
 
+    @Test
+    void savedKeywordsApplyToNewPreviewsWithoutReplacingACachedShelfCover() throws IOException, SQLException {
+        addArtworkAndSaveKeywords();
+        reopen();
+
+        repeatImport();
+        saveAllPositions();
+
+        verifyNewPreviews();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"file", "folder"})
     void changedMarkerStartsFreshAtTheSamePath(String opening) throws IOException, SQLException {

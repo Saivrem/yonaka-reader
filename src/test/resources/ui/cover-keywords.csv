@@ -1,0 +1,22 @@
+Add a trimmed word at the end,logo,0,"  poster   ",+,"logo
+poster",1
+Enter adds a word to the empty list,"",-1,表紙,,表紙,0
+An existing word keeps its spelling and position,"Logo
+cover",1,"  LOGO  ",+,"Logo
+cover",1
+Ignore whitespace in an empty list,"",-1,"   ",+,"",-1
+Move a word to the top,"logo
+cover",1,,↑,"cover
+logo",0
+Move a word to the bottom,"logo
+cover",0,,↓,"cover
+logo",1
+Remove the middle word and select its successor,"cover
+poster
+logo",1,,−,"cover
+logo",1
+Remove the final word to disable search,cover,0,,−,"",-1
+Restore defaults from a custom list,表紙,0,pending,Restore defaults,"cover
+logo
+folder
+обложка",0

@@ -3,6 +3,7 @@ package org.dustyroom.be.persistence;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.ArrayUtils;
 import org.dustyroom.be.library.CoverImage;
+import org.dustyroom.be.library.CoverKeywords;
 import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.library.LibraryStore;
 import org.dustyroom.be.models.library.LibraryWork;
@@ -24,7 +25,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 import static org.sqlite.SQLiteErrorCode.SQLITE_BUSY;
 import static org.sqlite.SQLiteErrorCode.SQLITE_LOCKED;
@@ -98,10 +99,11 @@ final class ThumbnailStore {
 
     private BufferedImage generateVolume(ReadingTarget target, String id, LibraryStore library,
                                          BiConsumer<String, BufferedImage> generatedCover) throws SQLException {
+        CoverKeywords keywords = SqliteReaderStore.coverKeywords(connection);
         BufferedImage image = library.librarySource(target.getChapterId())
                 .filter(source -> target.getSourceId().equals(source.getPath()))
                 .filter(source -> id.equals(volumeId(target.getChapterId(), source.getStamp())))
-                .map(CoverImage::forVolume)
+                .map(source -> CoverImage.forVolume(source, keywords))
                 .orElse(null);
         if (image == null) {
             return null;
@@ -158,23 +160,23 @@ final class ThumbnailStore {
     }
 
     void ensure(LibraryWork work) throws SQLException {
-        String id = generate(work.getThumbnailId(), () -> CoverImage.discover(work), IGNORE_COVER,
+        String id = generate(work.getThumbnailId(), keywords -> CoverImage.discover(work, keywords), IGNORE_COVER,
                 MetadataSql.SET_WORK_COVER, work.getId());
         work.setThumbnailId(id);
     }
 
     void ensureDirect(ReadingTarget target, BiConsumer<String, BufferedImage> generatedCover) throws SQLException {
-        generate(directCover(target), () -> CoverImage.discover(target.getOpeningRoot(), target.getSourceId()),
+        generate(directCover(target), keywords -> CoverImage.discover(target.getOpeningRoot(), target.getSourceId(), keywords),
                 generatedCover, MetadataSql.SET_FILE_COVER, target.getSourceId(), target.getOpeningRoot());
     }
 
-    private String generate(String previous, Supplier<BufferedImage> discover,
+    private String generate(String previous, Function<CoverKeywords, BufferedImage> discover,
                             BiConsumer<String, BufferedImage> generatedCover, String query, Object... keys)
             throws SQLException {
         if (!files.needsGeneration(previous)) {
             return previous;
         }
-        BufferedImage image = discover.get();
+        BufferedImage image = discover.apply(SqliteReaderStore.coverKeywords(connection));
         if (image == null) {
             return previous;
         }

@@ -1,0 +1,17 @@
+{
+  "source": "series/vol1/01.zip",
+  "images": {
+    "series/ОБЛОЖКА.png": "second.png",
+    "series/vol1/00 logo.png": "second.png",
+    "series/vol1/LOGO.png": "blue.png",
+    "series/vol1/title.cover.high.png": "cover.png",
+    "series/vol1/poster.png": "broken.txt",
+    "series/vol1/poster_low.png": "second.png"
+  },
+  "archives": {
+    "series/vol1/01.zip": {
+      "01.png": "blue.png",
+      "cover.png": "cover.png"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+Nested archive starts in the series root,ranked-cover,series,series
+Image volume starts in the series root,image-covers,series,series
+Standalone page folder starts in the folder itself,image-covers,,series/vol1
+Standalone ZIP starts in its parent,ranked-cover,,series/vol1
+Standalone CBZ starts in its parent,named-cover,,""
+Standalone PDF starts in its parent,pdf-artwork,,""
+Missing book folder leaves the chooser at its default,image-covers,missing,
+Folder replaced with a file leaves the chooser at its default,image-covers,series/Book COVER.png,

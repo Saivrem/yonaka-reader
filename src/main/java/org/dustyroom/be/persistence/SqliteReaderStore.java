@@ -2,6 +2,7 @@ package org.dustyroom.be.persistence;
 
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.BookIdentity;
+import org.dustyroom.be.library.CoverKeywords;
 import org.dustyroom.be.utils.SqliteUtils;
 import org.dustyroom.be.utils.TransactionFailure;
 import org.apache.commons.lang3.EnumUtils;
@@ -128,6 +129,13 @@ public final class SqliteReaderStore implements ReaderStore {
             throw failure(exception);
         }
         return SettingsCodec.decode(values);
+    }
+
+    static CoverKeywords coverKeywords(Connection connection) throws SQLException {
+        try (PreparedStatement sql = SqliteUtils.prepare(connection, ReaderSql.SELECT_SETTING, SettingsCodec.COVER_KEYWORDS);
+             ResultSet row = sql.executeQuery()) {
+            return SettingsCodec.decodeCoverKeywords(row.next() ? row.getString(1) : null);
+        }
     }
 
     @Override

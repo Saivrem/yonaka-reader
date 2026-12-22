@@ -47,6 +47,7 @@ import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.books.BookFixture.expectCover;
+import static org.dustyroom.support.books.CoverFixture.prepareArtwork;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -543,11 +544,23 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         openPair(data.getFlat());
     }
 
-    protected final void openImageSeriesWithEmptyMiddleVolume() throws IOException {
+    protected final void openImageSeriesWithArtwork(String image, String variant, String keyword) throws IOException {
+        List<String> volumes = writeImageVolumes();
+        reader.configureDefaults(prepareArtwork(work, image, variant, keyword));
+        openSeriesFolder();
+        expectPage(work.resolve(volumes.getFirst()), "first");
+    }
+
+    private List<String> writeImageVolumes() throws IOException {
         List<String> volumes = data.getMixed().get("images");
         for (String volume : volumes) {
             writeChapter("images", volume);
         }
+        return volumes;
+    }
+
+    protected final void openImageSeriesWithEmptyMiddleVolume() throws IOException {
+        List<String> volumes = writeImageVolumes();
         Path middle = work.resolve(data.getEmptyVolume());
         writeChapter("images", data.getEmptyVolume());
         importSeries();

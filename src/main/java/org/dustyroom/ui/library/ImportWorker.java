@@ -71,7 +71,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     @Override
     protected Void doInBackground() throws IOException {
         try {
-            LibraryScanner scanner = new LibraryScanner();
+            LibraryScanner scanner = new LibraryScanner(onStore(store -> store.settings().getCoverKeywords()));
             if (report.isRefresh()) {
                 LibraryRefresh refresh = onStore(ReaderStore::libraryRefresh);
                 ownership = new LibraryOwnership(refresh.getChapters());

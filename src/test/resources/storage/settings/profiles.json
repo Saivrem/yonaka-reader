@@ -48,12 +48,18 @@
     "expected": "defaults"
   },
   {
+    "name": "empty keyword list disables named artwork",
+    "values": {"cover_keywords": ""},
+    "expected": "no-artwork"
+  },
+  {
     "name": "manual volume wrapping with page transitions off",
     "values": {
       "default_reading_mode": "COMICS",
       "default_two_page": "true",
       "default_fit_mode": "FIT_HEIGHT",
       "library_directory": "日本語 books",
+      "cover_keywords": "  Постер \r\n\nfront\nпостер\n\tカバー\n FRONT  ",
       "wrap_volumes": "true"
     },
     "expected": "preferences"

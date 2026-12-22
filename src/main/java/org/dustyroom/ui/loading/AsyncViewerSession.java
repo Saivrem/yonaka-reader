@@ -132,7 +132,8 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     public void open(File file) {
         beginOpen((generation, request) -> {
-            ReadingTarget target = BookProbe.select(file, root -> savedPosition(() -> store.lastVolume(root)));
+            ReadingTarget target = BookProbe.select(file, defaults.getCoverKeywords(),
+                    root -> savedPosition(() -> store.lastVolume(root)));
             openOnWorker(target, generation, request, false, null);
         });
     }
@@ -771,7 +772,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     private void changeVolume(Direction direction, boolean continuing, long generation, long request) {
-        BookMap book = BookProbe.inspect(activeBook, source, store);
+        BookMap book = BookProbe.inspect(activeBook, source, store, defaults.getCoverKeywords());
         ReadingTarget adjacent = navigator.adjacentVolume(book, direction, defaults.isWrapVolumes());
         if (!isActive(generation)) {
             return;

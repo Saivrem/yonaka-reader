@@ -1,0 +1,12 @@
+Partial match in a dotted name,,Chapter.CoVer.01.png,true
+Case-insensitive Cyrillic,,ОБЛОЖКА.jpg,true
+Folder artwork,,folder.PNG,true
+Backslash path,,pages\logo_low.png,true
+Parent directory is ignored,,cover/page.png,false
+Backslash parent is ignored,,logo\page.png,false
+Ignore the extension,png,01.png,false
+Ignore documents,,logo.zip,false
+Ignore metadata,,__MACOSX/cover.png,false
+Literal characters,a.b,a-b.png,false
+Custom keyword replaces defaults,poster,cover.png,false
+Empty list disables matching,"",cover.png,false

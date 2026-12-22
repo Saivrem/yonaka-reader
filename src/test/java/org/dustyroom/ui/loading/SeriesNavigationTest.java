@@ -269,6 +269,14 @@ class SeriesNavigationTest extends SeriesNavigationFixture {
         expectChapter("fourth");
     }
 
+    @ParameterizedTest(name = "Artwork above image volumes: {0} and {1}")
+    @CsvFileSource(resources = "/books/series-artwork.csv")
+    void openingAndNavigatingSkipArtworkAboveImageVolumes(String image, String variant, String keyword) throws IOException {
+        openImageSeriesWithArtwork(image, variant, keyword);
+
+        expectBookBoundary(reader::previousVolume, "bookStart");
+    }
+
     @Test
     void reopeningTheSelectedDirectoryResumesItsVolumeIndependentlyOfTheShelf() throws IOException {
         importSeries();

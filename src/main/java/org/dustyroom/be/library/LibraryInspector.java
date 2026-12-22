@@ -64,6 +64,25 @@ public class LibraryInspector {
         return path == null ? null : path.toFile();
     }
 
+    /** Start at the book root or a standalone document's parent. Null leaves the chooser at its default. */
+    public static File coverDirectory(LibraryWork work) {
+        Path directory = LibraryPaths.localPath(work.getRoot()).orElse(null);
+        if (directory == null) {
+            return null;
+        }
+
+        LibrarySource source = work.getChapters().getFirst().getSource();
+        if (!source.isDirectory() && work.getRoot().equals(source.getPath())) {
+            directory = directory.getParent();
+        }
+
+        BasicFileAttributes attributes = LibraryPaths.bookAttributes(directory);
+        if (attributes == null || !attributes.isDirectory() || !Files.isReadable(directory)) {
+            return null;
+        }
+        return directory.toFile();
+    }
+
     /** Check just one chapter on the worker without reopening an archive or inspecting the shelf. */
     public static boolean isAvailable(LibrarySource source) {
         return availablePath(source) != null;

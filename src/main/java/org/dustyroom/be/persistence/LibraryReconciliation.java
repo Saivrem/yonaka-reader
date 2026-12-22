@@ -208,7 +208,8 @@ final class LibraryReconciliation {
         if (!Objects.equals(marker, BookMarker.read(root)) || (!root.equals(original) && !confirmedAbsent(original))) {
             throw new IOException("Location changed");
         }
-        LibraryImport verified = new LibraryScanner().rescanWork(root);
+        LibraryScanner scanner = new LibraryScanner(SqliteReaderStore.coverKeywords(connection));
+        LibraryImport verified = scanner.rescanWork(root);
         new LibraryRebuild(connection, id, original, Path.of(verified.getRoot()), root.toString()).rebuild(verified, marker);
     }
 }

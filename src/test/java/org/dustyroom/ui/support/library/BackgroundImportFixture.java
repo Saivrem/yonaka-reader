@@ -55,6 +55,7 @@ import java.util.stream.IntStream;
 import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.TestResources.text;
+import static org.dustyroom.support.books.CoverFixture.prepareArtwork;
 import static org.dustyroom.support.storage.LibraryRefreshFixture.registeredFolders;
 import static org.dustyroom.support.storage.MarkerFixture.replaceMarker;
 import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
@@ -863,6 +864,22 @@ public abstract class BackgroundImportFixture extends SwingFixture {
 
     protected final void addLooseImage() throws IOException {
         ImageTestFixtures.writeImage(series, data.getPage());
+    }
+
+    protected final void addSeriesArtwork(String image, String variant, String keyword) throws IOException {
+        try (SqliteReaderStore store = new SqliteReaderStore(database)) {
+            store.saveSettings(prepareArtwork(series, image, variant, keyword));
+        }
+    }
+
+    protected final void checkNewChapterAfterRefresh() throws IOException {
+        addNestedArchive();
+        refresh();
+        checkReport("newChapter");
+        checkPendingSeries();
+        removeEmptyArchive();
+        confirmSeriesReimport();
+        checkExpandedSeries();
     }
 
     protected final void addNestedArchive() throws IOException {

@@ -3,6 +3,7 @@ package org.dustyroom.ui.library;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.io.ThumbnailRenderer;
 import org.dustyroom.be.library.CoverImage;
+import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.utils.Constants;
 import org.dustyroom.ui.components.BookCoverIcon;
@@ -107,14 +108,24 @@ final class LibraryEditor extends JDialog {
     }
 
     private void chooseCover() {
-        JFileChooser chooser = new JFileChooser();
+        enableActions(false);
+        session.libraryTask(_ -> LibraryInspector.coverDirectory(work), this::showCoverChooser, this::error);
+    }
+
+    private void showCoverChooser(File directory) {
+        if (!isDisplayable()) {
+            return;
+        }
+        JFileChooser chooser = new JFileChooser(directory);
         chooser.setDialogTitle(I18n.text("library.chooseCover"));
         chooser.setAcceptAllFileFilterUsed(false);
         chooser.setFileFilter(new FileNameExtensionFilter(I18n.text("library.images"),
                 Constants.IMAGE_FORMATS.toArray(String[]::new)));
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && isDisplayable()) {
             File selected = chooser.getSelectedFile();
             replaceCover(() -> CoverImage.fromFile(selected));
+        } else {
+            enableActions(true);
         }
     }
 

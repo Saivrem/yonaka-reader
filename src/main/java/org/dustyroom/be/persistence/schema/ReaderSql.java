@@ -6,6 +6,7 @@ import lombok.experimental.UtilityClass;
 public class ReaderSql {
     public static final String ENABLE_WAL = "PRAGMA journal_mode=WAL";
     public static final String SELECT_SETTINGS = "SELECT key,value FROM settings";
+    public static final String SELECT_SETTING = "SELECT value FROM settings WHERE key=?";
     public static final String CLEAR_SHORTCUTS = "DELETE FROM settings WHERE key GLOB 'shortcut.*'";
     public static final String SAVE_SETTING = "INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value";
 

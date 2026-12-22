@@ -19,9 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 class CoverImageTest extends CoverFixture {
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/books/covers.csv")
-    void picksArtworkWithinTheSelectedScope(String scenario, String example, String root, String expected)
+    void picksArtworkWithinTheSelectedScope(String scenario, String example, String root, String words, String expected)
             throws IOException {
-        expectDiscovered(example, root, expected);
+        expectDiscovered(example, root, words, expected);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -38,10 +38,24 @@ class CoverImageTest extends CoverFixture {
     }
 
     @Test
-    void anArchiveWithAnUnreadablePageHasNoVolumePreview() throws IOException {
-        LibrarySource volume = damagedVolume();
+    void explicitFirstPageStopsIfThatPageIsUnreadable() throws IOException {
+        LibraryWork work = work("damaged-cover");
 
-        assertNull(CoverImage.forVolume(volume));
+        assertNull(CoverImage.firstPage(work));
+    }
+
+    @Test
+    void anArchiveWithAnUnreadablePageHasNoVolumePreview() throws IOException {
+        LibrarySource volume = volume("damaged-entry");
+
+        assertNull(CoverImage.forVolume(volume, CoverKeywords.DEFAULTS));
+    }
+
+    @Test
+    void volumePreviewIgnoresArtworkOutsideTheArchive() throws IOException {
+        LibrarySource volume = volume("archive-artwork");
+
+        expectCover(CoverImage.forVolume(volume, CoverKeywords.DEFAULTS), "cover.png");
     }
 
     @Test
@@ -55,7 +69,7 @@ class CoverImageTest extends CoverFixture {
     void automaticDiscoveryRejectsAReplacedBookBeforeChoosingArtwork() throws IOException {
         LibraryWork original = replacedBook();
 
-        assertNull(CoverImage.discover(original));
+        assertNull(CoverImage.discover(original, CoverKeywords.DEFAULTS));
     }
 
     @Test
@@ -63,7 +77,7 @@ class CoverImageTest extends CoverFixture {
     void ignoresAnExternalCoverBehindASymbolicLink() throws IOException {
         String archive = archiveWithLinkedCover();
 
-        expectCover(CoverImage.discover(null, archive), "cover.png");
+        expectCover(CoverImage.discover(null, archive, CoverKeywords.DEFAULTS), "cover.png");
     }
 
     @ParameterizedTest(name = "{0}")

@@ -2,7 +2,7 @@
   "root": "shelf",
   "page": "scanner only checks the archive index",
   "archives": {"Novel/01.cbz": "01.png"},
-  "files": {},
+  "files": {"Novel/manga.yaml": "title: Novel", "Series/cover.json": "{}"},
   "pdfs": [],
   "images": ["Novel/Front COVER.png", "Only/cover.png", "Series/cover.png", "Series/01/page.png"]
 }

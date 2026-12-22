@@ -368,11 +368,18 @@ public final class LibraryPanel extends JPanel {
             controller.scheduleInspection();
         }
         LibraryBookCard card = new LibraryBookCard(work, available, checking, () -> activate(worksById.get(id)),
-                controller::open, () -> controller.edit(worksById.get(id)), () -> controller.remove(worksById.get(id)));
+                controller::open, () -> edit(id), () -> controller.remove(worksById.get(id)));
         if (isShowing() && work.getThumbnailId() != null) {
             controller.cover(work, card::setCover);
         }
         return card;
+    }
+
+    void edit(String id) {
+        LibraryWork work = worksById.get(id);
+        if (work != null && isShowing()) {
+            controller.edit(work);
+        }
     }
 
     private void activate(LibraryWork work) {
@@ -388,7 +395,7 @@ public final class LibraryPanel extends JPanel {
         JPanel heading = new JPanel(new GridLayout(0, 1, 4, 4));
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(button("ui.library_label", () -> render(null)));
-        actions.add(button("library.edit", () -> controller.edit(selectedWork)));
+        actions.add(button("library.edit", () -> edit(work.getId())));
         actions.add(button("ui.remove_from_library", () -> controller.remove(selectedWork)));
         heading.add(actions);
         JLabel title = new JLabel();

@@ -22,7 +22,8 @@ The way you open a book determines which volumes you can reach and where it appe
 Reader resumes the last volume you read through that folder if it’s still available.
 Otherwise it opens the first volume it finds, checking loose pages, root documents
 and subfolders in that order. The starting volume determines which formats you can
-visit. Opening an image explicitly goes to that page.
+visit. [Cover artwork](#cover-search-keywords) beside chapters is skipped. Opening
+an image explicitly goes to that page.
 
 ## Switching volumes
 
@@ -133,9 +134,25 @@ Adding an overlapping folder later keeps existing chapters with their books.
 | `Title/Vol 1/04.zip`, `Title/Vol 2/05.cbz` | One book named **Title** with two chapters. Select **Title** itself to make each volume a book. |
 
 Reader scans the selected folder and two levels below it, skipping symbolic links.
-Keep one kind of content in each folder. ZIP and CBZ can mix. Keep PDFs and loose image
-pages separate. A `cover.jpg` beside documents or above volume folders is fine.
-Reader skips mixed files, reports the reason and continues into eligible subfolders.
+Keep PDFs, archives and loose pages in separate folders. ZIP and CBZ can mix.
+Reader reports mixed formats, skips the affected files and continues into eligible
+subfolders. Unsupported file types such as JSON and YAML are left out of counts and reports.
+
+### Cover search keywords
+
+In **Settings → Library**, type a keyword and press **+** or Enter. Select a word
+and use **−** to remove it or **↑** and **↓** to change its priority. **Restore defaults**
+brings back `cover`, `logo`, `folder` and `обложка` in that order. Clear the list to
+turn off filename matching. **Apply** or **OK** saves the list for future opens and
+scans. Existing covers stay in place. Saving the list does not start a scan.
+
+For example, if `Series` contains `logo.png`, `logo_low.png`, `01.zip` and `02.zip`,
+opening the folder starts at `01.zip` or resumes the last chapter. Import its parent
+to get one book with two chapters and `logo.png` as the cover.
+
+Reader treats loose images beside documents or above volume folders as artwork
+only when **all** their names match. A folder of images alone keeps every page,
+including the cover. [How Reader picks a cover](storage.md#cover-thumbnails).
 
 ### Track an import
 
@@ -144,8 +161,8 @@ reasons. Reports remain available until you quit. **Stop import** keeps saved ba
 If you quit during a scan, choose **Stop and quit** to finish the current write and exit,
 or **Cancel** to let the scan continue.
 
-**Settings → Library → Scan / refresh…** also starts an import. **Apply** alone saves
-the folder preference. Only one scan runs at a time.
+**Settings → Library → Scan / refresh…** starts an import using the saved keywords.
+Only one scan runs at a time.
 
 ### Find and edit books
 
@@ -154,6 +171,11 @@ Click a cover or title to see chapters. **Continue reading** resumes the last ch
 Use **Toggle finished** to mark one complete. Reaching the last page leaves the mark unchanged.
 
 **Edit book** lets you change the title, description and [cover](storage.md#cover-thumbnails).
+From the shelf or the chapter list, **Choose image…** starts in the book’s root folder
+or the folder containing a standalone PDF, ZIP or CBZ. If the folder is unavailable,
+the picker opens in its usual location. Browse anywhere, preview your choice or
+select **Use first page**. Only **Save** replaces the cover.
+
 **Remove from library** deletes the book’s shelf data, including bookmarks. It leaves
 your files and direct readings intact. A later scan can add the book back as unread.
 

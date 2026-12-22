@@ -10,7 +10,7 @@ directly, or add a series to your library and pick up from the last chapter you 
 ## Install
 
 [Download the latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
-This guide covers Yonaka Reader 0.31.0.
+This guide covers Yonaka Reader 0.32.0.
 Native packages include Java. Extract portable archives completely before launching.
 
 | Platform | Package | Installation |
@@ -85,7 +85,10 @@ Move it with the book so Reader can recognize the new location.
 </p>
 
 Click a cover for the chapter list or **Continue reading** to resume.
+Reader looks for cover artwork automatically. If your books use names like `poster.jpg`,
+add `poster` under [**Settings → Library → Cover search keywords**](docs/reading.md#cover-search-keywords).
 Use <img src="docs/images/controls/edit.png" width="22" height="22" alt="pencil"> **Edit book** to change the title, description or cover without changing your files.
+**Choose image…** starts in the book’s folder.
 
 <p align="center">
   <img src="docs/images/library-editor.png" width="529" alt="Edit book with the title, description and cover for After the Rain">

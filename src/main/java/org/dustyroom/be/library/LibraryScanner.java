@@ -1,5 +1,7 @@
 package org.dustyroom.be.library;
 
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
@@ -46,9 +48,16 @@ import java.util.zip.ZipException;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 /** Scans the selected directory, its titles and one level of volumes below each title. */
+@RequiredArgsConstructor
 public final class LibraryScanner {
     private static final Comparator<Path> BY_NAME =
             Comparator.comparing(path -> path.getFileName().toString(), NaturalOrderComparator.INSTANCE);
+    @NonNull
+    private final CoverKeywords coverKeywords;
+
+    public LibraryScanner() {
+        this(CoverKeywords.DEFAULTS);
+    }
 
     /**
      * Lists files without opening books, then reports each source as soon as it passes verification.
@@ -107,7 +116,7 @@ public final class LibraryScanner {
         Consumer<ScanProgress> collect = event -> {
             if (event.getAccepted() != null) {
                 chapters.addAll(event.getAccepted().getSources());
-            } else if (event.getRejection() != null && !"scan.unsupported".equals(event.getRejection())) {
+            } else if (event.getRejection() != null) {
                 failed.add(event.getPath());
             }
         };
@@ -177,9 +186,9 @@ public final class LibraryScanner {
         }
     }
 
-    private static void verify(Path selected, Set<Path> roots, Map<Path, List<Path>> folders,
-                               List<String> unreadable, Function<Path, String> stamps,
-                               BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
+    private void verify(Path selected, Set<Path> roots, Map<Path, List<Path>> folders,
+                        List<String> unreadable, Function<Path, String> stamps,
+                        BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
         excludeArtwork(folders, cancelled);
         int total = folders.values()
                 .stream()
@@ -208,7 +217,6 @@ public final class LibraryScanner {
                 formats.put(file, format);
                 supported.add(format);
             }
-            supported.remove(BookFormat.UNKNOWN);
             boolean mixed = supported.size() > 1;
             contents.sort(FileUtils.chapterOrder(LibraryScanner::name, file -> formats.get(file).isDocument()));
 
@@ -224,8 +232,7 @@ public final class LibraryScanner {
                 if (!mixed && format.isDocument()) {
                     accepted = source(root, folder, file, stamps.apply(file));
                 }
-                String reason = mixed && format != BookFormat.UNKNOWN
-                        ? "scan.mixedFormats" : verifyFile(file, format, accepted, cancelled);
+                String reason = mixed ? "scan.mixedFormats" : verifyFile(file, format, accepted, cancelled);
                 checkCancelled(cancelled);
                 if (reason != null) {
                     accepted = null;
@@ -250,7 +257,7 @@ public final class LibraryScanner {
 
     // A cover beside documents or above volume folders is artwork, not an image chapter.
     // When ordinary pages are present the cover remains a page and mixed-format checks still apply.
-    private static void excludeArtwork(Map<Path, List<Path>> folders, BooleanSupplier cancelled) {
+    private void excludeArtwork(Map<Path, List<Path>> folders, BooleanSupplier cancelled) {
         Set<Path> volumes = new HashSet<>();
         Set<Path> pages = new HashSet<>();
         for (Map.Entry<Path, List<Path>> entry : folders.entrySet()) {
@@ -258,14 +265,10 @@ public final class LibraryScanner {
             for (Path file : entry.getValue()) {
                 checkCancelled(cancelled);
                 String name = name(file);
-                BookFormat format = FileUtils.bookFormat(name);
-                if (format == BookFormat.UNKNOWN) {
-                    continue;
-                }
                 volumes.add(folder.getParent());
-                if (format != BookFormat.IMAGE) {
+                if (FileUtils.bookFormat(name).isDocument()) {
                     volumes.add(folder);
-                } else if (!CoverImage.isCover(name)) {
+                } else if (!coverKeywords.matches(name)) {
                     pages.add(folder);
                     break;
                 }
@@ -275,7 +278,7 @@ public final class LibraryScanner {
         for (Path folder : volumes) {
             List<Path> files = folders.get(folder);
             if (files != null) {
-                files.removeIf(file -> CoverImage.isCover(name(file)));
+                files.removeIf(file -> coverKeywords.matches(name(file)));
             }
         }
     }
@@ -316,12 +319,16 @@ public final class LibraryScanner {
                 try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
                     for (Path entry : entries) {
                         checkCancelled(cancelled);
-                        if (ignored(name(entry))) {
+                        String entryName = name(entry);
+                        if (ignored(entryName)) {
                             continue;
                         }
 
                         BasicFileAttributes attributes = attributes(entry);
                         if (attributes == null || attributes.isRegularFile()) {
+                            if (FileUtils.bookFormat(entryName) == BookFormat.UNKNOWN) {
+                                continue;
+                            }
                             files.add(entry);
                             found++;
                             progress.accept(new ScanProgress(path, folders.size(), -1, found, -1, null, 0, null));
@@ -394,7 +401,7 @@ public final class LibraryScanner {
         }
         try {
             if (document == null) {
-                return format == BookFormat.IMAGE ? checkImage(file) : "scan.unsupported";
+                return checkImage(file);
             }
             LibrarySource chapter = document.getSources().getFirst();
             if (chapter.getStamp() != null) {

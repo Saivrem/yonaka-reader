@@ -2,12 +2,16 @@ package org.dustyroom.support.books;
 
 import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.CoverImage;
+import org.dustyroom.be.library.CoverKeywords;
+import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.state.ReaderSettings;
 
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,10 +25,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public abstract class CoverFixture extends BookFixture {
-    protected void expectDiscovered(String example, String root, String expected) throws IOException {
+    protected void expectCoverDirectory(String example, String root, String expected) throws IOException {
+        LibraryWork work = work(example);
+        Path base = directory.toRealPath();
+        if (root != null) {
+            work.setRoot(base.resolve(root).toString());
+        }
+        File folder = expected == null ? null : base.resolve(expected).toFile();
+        assertEquals(folder, LibraryInspector.coverDirectory(work), example);
+    }
+
+    protected void expectDiscovered(String example, String root, String words, String expected) throws IOException {
         Path source = prepare(example).toRealPath();
         String selected = root == null ? null : directory.resolve(root).toRealPath().toString();
-        expectCover(CoverImage.discover(selected, source.toString()), expected);
+        CoverKeywords keywords = words == null ? CoverKeywords.DEFAULTS : CoverKeywords.fromText(words);
+        expectCover(CoverImage.discover(selected, source.toString(), keywords), expected);
         if (Files.isRegularFile(source)) {
             deleteFile(source);
         }
@@ -33,7 +48,7 @@ public abstract class CoverFixture extends BookFixture {
     protected void expectSameScale(String sample, int width, int height) throws IOException {
         Path image = Files.write(directory.resolve("cover.png"), bytes(sample)).toRealPath();
         BufferedImage chosen = CoverImage.fromFile(image.toFile());
-        BufferedImage discovered = CoverImage.discover(null, image.getParent().toString());
+        BufferedImage discovered = CoverImage.discover(null, image.getParent().toString(), CoverKeywords.DEFAULTS);
 
         assertNotNull(discovered);
         assertEquals(List.of(width, height), List.of(chosen.getWidth(), chosen.getHeight()));
@@ -48,8 +63,8 @@ public abstract class CoverFixture extends BookFixture {
         return LibraryWork.builder().root(file.toString()).chapters(List.of(chapter)).build();
     }
 
-    protected LibrarySource damagedVolume() throws IOException {
-        Path file = prepare("damaged-entry").toRealPath();
+    protected LibrarySource volume(String example) throws IOException {
+        Path file = prepare(example).toRealPath();
         String stamp = LibraryStamp.of(file);
         assertNotNull(stamp, "A valid archive must reach the page decoder");
         return new LibrarySource(file.toString(), file.getFileName().toString(), false).setStamp(stamp);
@@ -68,5 +83,15 @@ public abstract class CoverFixture extends BookFixture {
         Path other = Files.write(directory.resolve("other.png"), sample("blue.png"));
         Files.createSymbolicLink(directory.resolve("cover.png"), other);
         return archive.toString();
+    }
+
+    public static ReaderSettings prepareArtwork(Path folder, String image, String variant, String keyword) throws IOException {
+        ImageTestFixtures.writeImage(folder, image);
+        ImageTestFixtures.writeImage(folder, variant);
+        ReaderSettings settings = ReaderSettings.defaults();
+        if (keyword == null) {
+            return settings;
+        }
+        return settings.toBuilder().coverKeywords(CoverKeywords.fromText(keyword)).build();
     }
 }
