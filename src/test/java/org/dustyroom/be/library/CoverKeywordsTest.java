@@ -9,7 +9,7 @@ class CoverKeywordsTest {
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/books/cover-keywords.csv")
     void keepsFirstSpellingAndOrder(String scenario, String input, String expected) {
-        assertEquals(expected, CoverKeywords.fromText(input).asText());
+        assertEquals(expected.replace("\r\n", "\n"), CoverKeywords.fromText(input).asText());
     }
 
     @ParameterizedTest(name = "{0}")
