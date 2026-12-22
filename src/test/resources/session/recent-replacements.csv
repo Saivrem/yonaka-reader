@@ -1,4 +1,4 @@
-# Scenario, grouping enabled, nested volume, file and shelf chapter share a card
+# Scenario, grouping enabled, nested volume, show split folder titles
 flat archive with grouping enabled,true,false,true
 flat archive with grouping disabled,false,false,false
 volume archive with grouping enabled,true,true,false

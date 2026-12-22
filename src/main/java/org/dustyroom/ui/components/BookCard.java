@@ -81,6 +81,13 @@ public abstract class BookCard extends JPanel {
         subtitle.setVisible(!detail.isBlank());
     }
 
+    protected final void setSource(Icon icon, String hint) {
+        title.setIcon(icon);
+        title.setDisabledIcon(icon);
+        title.setToolTipText(hint);
+        subtitle.setToolTipText(hint);
+    }
+
     protected final void setProgress(String text, int page, int count) {
         progress.setText(text);
         bar.setValue((int) (100L * page / Math.max(1, count)));

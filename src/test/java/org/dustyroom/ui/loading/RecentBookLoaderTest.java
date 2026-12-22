@@ -8,6 +8,7 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.util.List;
@@ -39,7 +40,7 @@ class RecentBookLoaderTest extends RecentFixture {
     }
 
     @Test
-    void aSharedCardIdentifiesSameNamedFilesByVolumeAndOpeningMethod() throws IOException {
+    void separateFolderAndShelfCardsIdentifySameNamedFilesByVolume() throws IOException {
         readSeriesFromShelfAndFolder();
 
         List<RecentBook> cards = loader.load(true);
@@ -59,7 +60,7 @@ class RecentBookLoaderTest extends RecentFixture {
     }
 
     @Test
-    void eachOpeningOfOneArchiveResumesItsOwnPositionFromTheSameCard() throws IOException {
+    void eachOpeningOfOneArchiveResumesItsOwnPositionAcrossTwoCards() throws IOException {
         readArchiveInAllContexts();
 
         List<RecentBook> cards = loader.load(true);
@@ -67,16 +68,36 @@ class RecentBookLoaderTest extends RecentFixture {
         expectSeparatePositions(cards);
     }
 
+    @ParameterizedTest(name = "Remove external card = {0}")
+    @ValueSource(booleans = {true, false})
+    void removingOneCardLeavesTheOtherInRecentAndKeepsShelfProgress(boolean removeExternal) throws IOException {
+        readArchiveInAllContexts();
+
+        removeCard(loader.load(true), removeExternal);
+
+        expectRemainingCard(loader.load(true), removeExternal);
+    }
+
+    @Test
+    void theSixthCardKeepsItsTitleWhenTheMatchingShelfCardIsOutsideTheLimit() throws IOException {
+        readArchiveInAllContexts();
+        readNewerFolders();
+
+        List<RecentBook> cards = loader.load(true);
+
+        expectLastCardWithoutShelf(cards);
+    }
+
     @ParameterizedTest(name = "Direct and shelf progress for {0}")
     @CsvFileSource(resources = "/session/recent-replacements.csv")
     void aDirectFileAndTheMatchingChapterKeepSeparateProgressAndCovers(
-            String name, boolean grouped, boolean nested, boolean together) throws IOException {
+            String name, boolean grouped, boolean nested, boolean split) throws IOException {
         prepareArchive(nested);
         replaceCoverAndOpenDirectly();
 
         List<RecentBook> cards = loader.load(grouped);
 
-        expectFileAndChapter(cards, loader::cover, together);
+        expectFileAndChapter(cards, loader::cover, split);
     }
 
     @ParameterizedTest(name = "Folder replacing archive for {0}")

@@ -272,6 +272,7 @@
     "ui.error": "Ошибка",
     "reading.progress": "Страница %1$d / %2$d",
     "recent.folder": "Папка",
+    "recent.external": "Внешние",
     "recent.clearBook": "Очистить историю чтения «%1$s»",
     "recent.allChapters": "всех %1$d глав",
     "recent.chapters": "Главы (%1$d) ▾",

@@ -4,10 +4,12 @@ import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.view.RecentBook;
-import org.dustyroom.ui.support.SwingFixture;
+import org.dustyroom.ui.components.ReaderIcon;
+import org.dustyroom.ui.components.ReaderIconKind;
 import org.dustyroom.ui.components.RecentBooksPanel;
 import org.dustyroom.ui.support.Components;
 import org.dustyroom.ui.support.Edt;
+import org.dustyroom.ui.support.SwingFixture;
 import org.junit.jupiter.api.BeforeEach;
 
 import java.awt.image.BufferedImage;
@@ -19,6 +21,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 
 import static org.dustyroom.support.TestResources.json;
+import static org.dustyroom.ui.support.library.RecentSeries.checkOpening;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -123,6 +126,34 @@ public abstract class RecentFixture extends SwingFixture {
         Edt.run(() -> panel.showBooks(List.of(series.oneChapter())));
     }
 
+    protected final void showSplitFolder() {
+        Edt.run(() -> panel.showBooks(series.splitFolder()));
+    }
+
+    protected final void checkSplitCards(String language) {
+        Edt.run(() -> {
+            List<JButton> titles = Components.find(panel, JButton.class)
+                    .filter(button -> button.getIcon() instanceof ReaderIcon icon && icon.kind() != ReaderIconKind.TRASH)
+                    .toList();
+            List<String> labels = titles
+                    .stream()
+                    .map(JButton::getText)
+                    .toList();
+            assertEquals(series.getCardTitles().get(language), labels);
+            checkOpening(titles.getFirst(), ReaderIconKind.FILE, series.getExternalHints().get(language).getFirst());
+            checkOpening(titles.getLast(), ReaderIconKind.LIBRARY, series.getLibraryHint().get(language));
+        });
+    }
+
+    protected final void removeSplitCards() {
+        Edt.run(() -> series.getClearCards().forEach(this::clickTrash));
+    }
+
+    protected final void checkSeparateRemovals() {
+        assertEquals(series.getCardSelections(), removed);
+        assertTrue(opened.isEmpty(), opened::toString);
+    }
+
     protected final void showSameFileAndChapter() {
         Edt.run(() -> panel.showBooks(series.samePath()));
     }
@@ -181,13 +212,17 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     private void remove(String label, List<ReadingTarget> expected) {
+        clickTrash(label);
+        expectRemoved(expected);
+        assertTrue(opened.isEmpty(), opened::toString);
+    }
+
+    private void clickTrash(String label) {
         JButton trash = Components.find(panel, JButton.class)
                 .filter(button -> label.equals(button.getToolTipText()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError(label));
         assertEquals(label, trash.getAccessibleContext().getAccessibleName());
         trash.doClick(0);
-        expectRemoved(expected);
-        assertTrue(opened.isEmpty(), opened::toString);
     }
 }

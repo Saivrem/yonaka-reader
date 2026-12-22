@@ -1,6 +1,7 @@
 package org.dustyroom.ui.components;
 
 import lombok.Builder;
+import org.dustyroom.be.models.state.ReadingTarget;
 
 import javax.swing.*;
 import java.awt.*;
@@ -16,6 +17,10 @@ public record ReaderIcon(ReaderIconKind kind, int size) implements Icon {
 
     public ReaderIcon(ReaderIconKind kind) {
         this(kind, 20);
+    }
+
+    static ReaderIcon forOpening(ReadingTarget target) {
+        return new ReaderIcon(target.getChapterId() == null ? ReaderIconKind.FILE : ReaderIconKind.LIBRARY, 16);
     }
 
     private static void line(Graphics2D g, double... points) {
@@ -101,6 +106,12 @@ public record ReaderIcon(ReaderIconKind kind, int size) implements Icon {
                     line(g, 17, 5, 20, 4, 23, 19, 20, 20, 17, 5);
                     line(g, 3, 8, 8, 8);
                     line(g, 10, 16, 15, 16);
+                }
+                case FILE -> {
+                    line(g, 5, 3, 14, 3, 19, 8, 19, 21, 5, 21, 5, 3);
+                    line(g, 14, 3, 14, 8, 19, 8);
+                    line(g, 9, 12, 15, 12);
+                    line(g, 9, 16, 13, 16);
                 }
                 case OPEN -> {
                     line(g, 3, 8, 3, 5, 9, 5, 12, 8, 21, 8, 21, 19, 3, 19, 3, 8);

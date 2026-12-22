@@ -62,10 +62,12 @@ to delete one or all.
 
 ## Pick up where you left off
 
-**Home** and **File → Open Recent** group books by folder by default. Click a card to resume
-its latest entry or choose **Chapters** on a group to resume one entry. The same PDF can
-have [three independent positions](docs/reading.md#recently-read) when opened as a file,
-through a folder and from Library.
+**Home** and **File → Open Recent** keep Library readings (books icon) separate from
+files and folders opened directly (page icon). With **Group by folder** on, the same folder
+can have two cards. Each resumes its own latest entry.
+
+Choose **Chapters** to see the opening method and page before each title. Hover for
+the full name and path. One PDF can have [three independent positions](docs/reading.md#recently-read).
 
 ## Library
 

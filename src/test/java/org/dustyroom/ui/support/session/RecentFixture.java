@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
@@ -37,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class RecentFixture extends LanguageFixture {
     @TempDir
@@ -91,8 +93,11 @@ public abstract class RecentFixture extends LanguageFixture {
     }
 
     protected final void expectNestedVolumes(List<RecentBook> cards) {
-        assertEquals(1, cards.size());
+        assertEquals(2, cards.size());
+        assertTrue(cards.getFirst().isSplitFolder());
+        assertTrue(cards.getLast().isSplitFolder());
         expectChapterTitles(data.getNestedContexts(), cards.getFirst());
+        expectChapterTitles(List.of(data.getRead()), cards.getLast());
     }
 
     private static void expectLabels(List<String> labels, RecentBook card) {
@@ -179,29 +184,72 @@ public abstract class RecentFixture extends LanguageFixture {
     protected final void readArchiveInAllContexts() throws IOException {
         prepareArchive(false);
         replaceCoverAndOpenDirectly();
-        store.saveBook(position(source.getParent().toString()), null, true);
+        String folder = source.getParent().toString();
+        store.saveBook(position(folder), null, true);
+
+        ReadingTarget file = new ReadingTarget(source.toString(), null, null);
+        data.getPosition().setTarget(file);
+        data.getFolder().setTarget(file.withOpeningRoot(folder));
     }
 
     protected final void expectSeparatePositions(List<RecentBook> cards) {
-        assertEquals(1, cards.size());
-        RecentBook card = cards.getFirst();
-        expectLabels(data.getContextLabels(), card);
-        expectChapterTitles(data.getContexts(), card);
+        assertEquals(2, cards.size());
+        RecentBook external = cards.getFirst();
+        RecentBook library = cards.getLast();
+        expectLabels(data.getContextLabels(), external);
+        expectLabels(data.getSplitShelfLabels(), library);
+        assertEquals(List.of(data.getFolder(), data.getPosition()), external.getChapters());
+        assertEquals(List.of(data.getChapter()), library.getChapters());
 
-        ReadingTarget file = new ReadingTarget(source.toString(), null, null);
-        BookState folder = data.getFolder().setTarget(file.withOpeningRoot(source.getParent().toString()));
-        List<BookState> expected = List.of(folder, data.getPosition().setTarget(file), data.getChapter());
-        assertEquals(expected, card.getChapters());
-        List<BookSelection> selections = selections(card);
-        assertEquals(List.of(new BookSelection(folder.getTarget(), BookMarker.read(source.getParent())),
-                new BookSelection(file, BookMarker.read(source)),
+        List<BookSelection> selections = new ArrayList<>(selections(external));
+        selections.add(library.getSelection());
+        assertEquals(List.of(new BookSelection(data.getFolder().getTarget(), BookMarker.read(source.getParent())),
+                new BookSelection(data.getPosition().getTarget(), BookMarker.read(source)),
                 new BookSelection(data.getChapter().getTarget(), null)), selections);
 
         List<BookState> resumed = selections
                 .stream()
                 .map(selection -> BookProbe.resumeRecent(selection, store))
                 .toList();
-        assertEquals(expected, resumed);
+        assertEquals(List.of(data.getFolder(), data.getPosition(), data.getChapter()), resumed);
+    }
+
+    protected final void removeCard(List<RecentBook> cards, boolean external) {
+        assertEquals(2, cards.size());
+        store.removeRecent(selections(external ? cards.getFirst() : cards.getLast()));
+    }
+
+    protected final void expectRemainingCard(List<RecentBook> cards, boolean removedExternal) {
+        assertEquals(1, cards.size());
+        RecentBook card = cards.getFirst();
+        assertFalse(card.isSplitFolder());
+        assertEquals(removedExternal ? data.getTitle() : data.getDirectHeading(), card.getTitle());
+        List<BookState> direct = List.of(data.getFolder(), data.getPosition());
+        assertEquals(removedExternal ? List.of(data.getChapter()) : direct, card.getChapters());
+        assertEquals(Optional.of(data.getChapter()), store.book(data.getChapter().getTarget()));
+        for (BookState state : direct) {
+            Optional<BookState> expected = removedExternal ? Optional.empty() : Optional.of(state);
+            assertEquals(expected, store.book(state.getTarget()), state.getTarget().toString());
+        }
+    }
+
+    protected final void readNewerFolders() throws IOException {
+        Path root = directory.toRealPath();
+        for (String folder : data.getNewerFolders()) {
+            source = Files.createDirectories(root.resolve(folder)).resolve(data.getFiles().getFirst());
+            ImageTestFixtures.writeZip(source, data.getPages().toArray(String[]::new));
+            store.saveBook(position(null), null, true);
+        }
+    }
+
+    protected final void expectLastCardWithoutShelf(List<RecentBook> cards) {
+        List<String> titles = cards
+                .stream()
+                .map(RecentBook::getTitle)
+                .toList();
+        assertEquals(data.getVisibleFolders(), titles);
+        assertFalse(cards.getLast().isSplitFolder());
+        assertEquals(List.of(data.getFolder(), data.getPosition()), cards.getLast().getChapters());
     }
 
     private static List<BookSelection> selections(RecentBook card) {
@@ -224,24 +272,24 @@ public abstract class RecentFixture extends LanguageFixture {
     }
 
     protected final void expectFileAndChapter(List<RecentBook> cards, UnaryOperator<RecentBook> loadCover,
-                                             boolean together) throws IOException {
-        assertEquals(together ? 1 : 2, cards.size());
+                                             boolean split) throws IOException {
+        assertEquals(2, cards.size());
         BookState direct = data.getPosition().setTarget(new ReadingTarget(source.toString(), null, null));
         RecentBook file = loadCover.apply(cards.getFirst());
-        expectCover(file.getCover(), data.getFirstPage());
-        if (together) {
-            expectLabels(data.getSharedLabels(), file);
-            assertEquals(List.of(direct, data.getChapter()), file.getChapters());
-            expectCover(store.recentCover(data.getChapter().getTarget()), data.getReplacement());
-            return;
-        }
-
         RecentBook chapter = loadCover.apply(cards.getLast());
+        assertEquals(split, file.isSplitFolder());
+        assertEquals(split, chapter.isSplitFolder());
         assertEquals(List.of(direct), file.getChapters());
         assertEquals(List.of(data.getChapter()), chapter.getChapters());
-        assertEquals(data.getDirectHeading(), file.getTitle());
-        assertEquals(data.getShelfLabel(), chapter.getTitle());
+        expectCover(file.getCover(), data.getFirstPage());
         expectCover(chapter.getCover(), data.getReplacement());
+        if (split) {
+            expectLabels(data.getSplitFileLabels(), file);
+            expectLabels(data.getSplitShelfLabels(), chapter);
+        } else {
+            assertEquals(data.getDirectHeading(), file.getTitle());
+            assertEquals(data.getShelfLabel(), chapter.getTitle());
+        }
     }
 
     protected final void replaceArchiveWithImageFolder() throws IOException {

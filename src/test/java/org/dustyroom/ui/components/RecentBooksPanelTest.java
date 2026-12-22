@@ -4,6 +4,7 @@ import org.dustyroom.ui.support.library.RecentFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class RecentBooksPanelTest extends RecentFixture {
     @ParameterizedTest(name = "Group by folder in {0}")
@@ -14,6 +15,25 @@ class RecentBooksPanelTest extends RecentFixture {
         changeLanguage(language);
 
         expectGroupingOff(label);
+    }
+
+    @ParameterizedTest(name = "External and Library cards in {0}")
+    @MethodSource("org.dustyroom.ui.support.library.RecentSeries#languages")
+    void changingLanguageDistinguishesTheTwoCardsForOneFolder(String language) {
+        showSplitFolder();
+
+        changeLanguage(language);
+
+        checkSplitCards(language);
+    }
+
+    @Test
+    void eachTrashButtonClearsOnlyItsOwnGroupInTheSameFolder() {
+        showSplitFolder();
+
+        removeSplitCards();
+
+        checkSeparateRemovals();
     }
 
     @Test

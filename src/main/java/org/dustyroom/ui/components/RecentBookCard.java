@@ -31,39 +31,59 @@ final class RecentBookCard extends BookCard {
     }
 
     private void showChapters(Consumer<BookSelection> open, Consumer<List<BookSelection>> remove) {
-        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), current.getTitle(),
-                Dialog.ModalityType.APPLICATION_MODAL);
+        RecentBook book = current;
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        UiText.bind(dialog, "title", window -> window.setTitle(book.getTitle()));
+        dialog.setContentPane(chapterList(dialog, book, open, remove));
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    private static JScrollPane chapterList(JDialog dialog, RecentBook book, Consumer<BookSelection> open,
+                                           Consumer<List<BookSelection>> remove) {
         JPanel rows = new JPanel(new GridLayout(0, 1, 0, 4));
-        for (BookState chapter : current.getChapters()) {
-            String name = current.chapterTitle(chapter);
-            JButton entry = new JButton();
+        for (BookState chapter : book.getChapters()) {
+            ReaderIcon icon = ReaderIcon.forOpening(chapter.getTarget());
+            JButton entry = new JButton(icon);
+            entry.setDisabledIcon(icon);
             entry.putClientProperty("html.disable", true);
-            entry.setText(RecentBook.chapterProgress(name, chapter));
-            entry.setToolTipText(chapter.getTarget().getSourceId());
+            UiText.bind(entry, "chapter", button -> {
+                String progress = book.chapterProgress(chapter);
+                button.setText(progress);
+                button.setToolTipText(RecentBook.chapterHint(progress, chapter));
+            });
             entry.setHorizontalAlignment(SwingConstants.LEADING);
-            entry.setEnabled(current.canSelect(chapter));
-            BookSelection selection = current.selection(chapter);
+            entry.setEnabled(book.canSelect(chapter));
+            BookSelection selection = book.selection(chapter);
             entry.addActionListener(_ -> {
                 dialog.dispose();
                 open.accept(selection);
             });
             JPanel row = new JPanel(new BorderLayout());
             row.add(entry, BorderLayout.CENTER);
-            row.add(iconButton(ReaderIconKind.TRASH, I18n.text("recent.clearBook", name), () -> {
+            JButton clear = iconButton(ReaderIconKind.TRASH, null, () -> {
                 dialog.dispose();
                 remove.accept(List.of(selection));
-            }), BorderLayout.EAST);
+            });
+            UiText.bind(clear, "remove", button -> {
+                String label = I18n.text("recent.clearBook", book.chapterProgress(chapter));
+                button.setToolTipText(label);
+                button.getAccessibleContext().setAccessibleName(label);
+            });
+            row.add(clear, BorderLayout.EAST);
             rows.add(row);
         }
         JPanel content = new JPanel(new BorderLayout());
         content.add(rows, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(content);
-        scroll.setPreferredSize(new Dimension(440, Math.min(400, rows.getPreferredSize().height + 12)));
-        dialog.setContentPane(scroll);
-        dialog.pack();
-        dialog.setLocationRelativeTo(this);
-        dialog.setVisible(true);
+        int height = rows.getPreferredSize().height;
+        // Let the viewport set the row width so long names clip before the trash button.
+        content.setPreferredSize(new Dimension(0, height));
+        JScrollPane scroll = new JScrollPane(content, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setPreferredSize(new Dimension(440, Math.min(400, height + 12)));
+        return scroll;
     }
 
     private void refreshLanguage() {
@@ -77,16 +97,18 @@ final class RecentBookCard extends BookCard {
         boolean grouped = book.getChapters().size() > 1;
         String heading = book.getTitle();
         String detail = book.getDetail();
-        String chapter = book.chapterTitle(book.getState());
+        BookState latest = book.getState();
+        String progress = book.chapterProgress(latest);
         String scope = grouped ? heading + " — " + I18n.text("recent.allChapters", book.getChapters().size()) : book.getEntryTitle();
         String label = I18n.text("recent.clearBook", scope);
         trash.setToolTipText(label);
         trash.getAccessibleContext().setAccessibleName(label);
         chapters.setVisible(grouped);
         chapters.setText(I18n.text("recent.chapters", book.getChapters().size()));
-        chapters.setToolTipText(I18n.text("recent.continueChapter", chapter));
+        chapters.setToolTipText(I18n.text("recent.continueChapter", progress));
         setHeading(heading, detail, book.isAvailable(), I18n.text("recent.continue", heading, detail, book.getProgress()));
-        setProgress(book.getProgress(), book.getState().getPageNumber(), book.getState().getPageCount());
+        setSource(ReaderIcon.forOpening(latest.getTarget()), RecentBook.chapterHint(progress, latest));
+        setProgress(book.getProgress(), latest.getPageNumber(), latest.getPageCount());
         setAvailability(book.isAvailable() ? "" : I18n.text("ui.moved_missing_or_unavailable"));
         setCover(book.getCover());
     }

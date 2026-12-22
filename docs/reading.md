@@ -86,18 +86,24 @@ Text fields keep their editing keys and suspend reading shortcuts.
 ## Recently read
 
 Switching to Home or Library saves your place and closes the book.
-**Home** and **File → Open Recent** show up to six groups. With **Group by folder** on,
-Reader groups up to 1,000 recent positions by full folder path. For example, two PDFs in
-`Development` share a card. A third in `Development/java` gets its own. Turn grouping off
-to see the six most recent individual entries.
+**Home** and **File → Open Recent** show up to six cards in reading order, newest first.
+With **Group by folder** on, Reader groups the last 1,000 positions by full folder path
+and keeps Library entries separate. If you read one PDF three ways, you get two cards.
 
-Click a card to resume its latest entry. For a group, **Chapters** lets you pick or remove
-one entry. **Open Recent** lists up to 20 positions per group. **File**, **Folder** and
-**Library** keep separate pages, reading directions and spread settings, even for the same PDF.
+| Card | Icon | Saved positions |
+| --- | --- | --- |
+| Development · External | Page | Opened as a **File** or through its **Folder** |
+| Development · Library | Books | Opened from **Library** |
+
+Each position keeps its own page, reading direction and spread settings. Click a card
+to resume its latest entry. Choose **Chapters** to open or remove one position.
+The opening method and page appear first. Hover for the full name and path.
 If library chapters share a name, the book title and, when needed, a short ID distinguish them.
 
-The trash button on a card removes **the whole group**. Direct readings lose their saved
-positions. Shelf progress and all bookmarks survive. [What gets deleted](storage.md#what-gets-deleted).
+**Open Recent** lists up to 20 positions per group. Turn grouping off to see the six
+most recent individual entries. The trash button on a card removes **only that card’s
+entries**. Clearing External deletes its positions and leaves Library progress and
+bookmarks intact. [What gets deleted](storage.md#what-gets-deleted).
 
 ## Library
 

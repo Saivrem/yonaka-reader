@@ -11,7 +11,7 @@
   "heading": "Renamed",
   "detail": "Том 2/01.zip",
   "accessibleName": "Continue Renamed, Том 2/01.zip, Page 2 / 7",
-  "continueHint": "Show recently read chapters. Continue: Том 2/01.zip",
+  "continueHint": "Show recently read chapters. Continue: Library · 2/7 · Том 2/01.zip",
   "target": {"sourceId": "/shelf/Series/Том 2/01.zip", "chapterId": "chapter-2"},
   "direct": {"target": {"sourceId": "/shelf/Series/Том 2/01.zip"}, "pageId": "p4", "pageNumber": 4, "pageCount": 7, "readingMode": "COMICS"},
   "directTarget": {"sourceId": "/shelf/Series/Том 2/01.zip"},
@@ -21,31 +21,75 @@
   "singleEntry": "Renamed — Том 2/01.zip — Page 2 / 7",
   "originalGroup": "Series (2 chapters)",
   "renamedGroup": "Renamed (2 chapters)",
-  "entries": ["Continue — Том 2/01.zip", null, "Том 2/01.zip", "Том 1/01.zip"],
+  "entries": ["Continue — Library · 2/7 · Том 2/01.zip", null, "Library · 2/7 · Том 2/01.zip", "Library · 3/8 · Том 1/01.zip"],
+  "chapterHints": [
+    "Library · 2/7 · Том 2/01.zip\n/shelf/Series/Том 2/01.zip",
+    "Library · 3/8 · Том 1/01.zip\n/shelf/Series/Том 1/01.zip"
+  ],
   "selections": [
     {"target": {"sourceId": "/shelf/Series/Том 2/01.zip", "chapterId": "chapter-2"}, "markerId": null},
     {"target": {"sourceId": "/shelf/Series/Том 2/01.zip", "chapterId": "chapter-2"}, "markerId": null},
     {"target": {"sourceId": "/shelf/Series/Том 1/01.zip", "chapterId": "chapter-1"}, "markerId": null}
   ],
-  "contexts": [
+  "external": [
     {"target": {"sourceId": "/Books/01.pdf", "openingRoot": "/Books"}, "pageId": "2", "pageNumber": 2, "pageCount": 5, "readingMode": "COMICS"},
-    {"target": {"sourceId": "/Books/01.pdf"}, "pageId": "1", "pageNumber": 1, "pageCount": 5, "readingMode": "COMICS"},
-    {"target": {"sourceId": "/Books/01.pdf", "chapterId": "book"}, "pageId": "4", "pageNumber": 4, "pageCount": 5, "readingMode": "MANGA"}
+    {"target": {"sourceId": "/Books/01.pdf"}, "pageId": "1", "pageNumber": 1, "pageCount": 5, "readingMode": "COMICS"}
   ],
-  "contextOwners": [
+  "externalOwners": [
     [{"sourceId": "/Books/01.pdf", "openingRoot": "/Books"}, {"markerId": "11111111-1111-4111-8111-111111111111", "title": "Books", "chapter": "01.pdf"}],
-    [{"sourceId": "/Books/01.pdf"}, {"markerId": "22222222-2222-4222-8222-222222222222", "title": "01.pdf", "chapter": "01.pdf"}],
+    [{"sourceId": "/Books/01.pdf"}, {"markerId": "22222222-2222-4222-8222-222222222222", "title": "01.pdf", "chapter": "01.pdf"}]
+  ],
+  "library": {"target": {"sourceId": "/Books/01.pdf", "chapterId": "book"}, "pageId": "4", "pageNumber": 4, "pageCount": 5, "readingMode": "MANGA"},
+  "libraryOwners": [
     [{"sourceId": "/Books/01.pdf", "chapterId": "book"}, {"workId": "work", "workRoot": "/Books", "markerId": null, "title": "Books", "chapter": "01.pdf"}]
   ],
+  "externalGroup": {
+    "en-US": "Books · External (2 chapters)",
+    "ru-RU": "Books · Внешние (глав: 2)",
+    "ja-JP": "Books · 外部（2章）"
+  },
+  "libraryEntry": {
+    "en-US": "Books · Library — 01.pdf — Page 4 / 5",
+    "ru-RU": "Books · Библиотека — 01.pdf — Страница 4 / 5",
+    "ja-JP": "Books · ライブラリ — 01.pdf — 4 / 5 ページ"
+  },
   "contextEntries": {
-    "en-US": ["Continue — 01.pdf (Folder)", null, "01.pdf (Folder) — 2/5", "01.pdf (File) — 1/5", "01.pdf (Library) — 4/5"],
-    "ru-RU": ["Продолжить — 01.pdf (Папка)", null, "01.pdf (Папка) — 2/5", "01.pdf (Файл) — 1/5", "01.pdf (Библиотека) — 4/5"],
-    "ja-JP": ["続きを読む — 01.pdf (フォルダー)", null, "01.pdf (フォルダー) — 2/5", "01.pdf (ファイル) — 1/5", "01.pdf (ライブラリ) — 4/5"]
+    "en-US": ["Continue — Folder · 2/5 · 01.pdf", null, "Folder · 2/5 · 01.pdf", "File · 1/5 · 01.pdf"],
+    "ru-RU": ["Продолжить — Папка · 2/5 · 01.pdf", null, "Папка · 2/5 · 01.pdf", "Файл · 1/5 · 01.pdf"],
+    "ja-JP": ["続きを読む — フォルダー · 2/5 · 01.pdf", null, "フォルダー · 2/5 · 01.pdf", "ファイル · 1/5 · 01.pdf"]
+  },
+  "externalHints": {
+    "en-US": ["Folder · 2/5 · 01.pdf\n/Books/01.pdf", "File · 1/5 · 01.pdf\n/Books/01.pdf"],
+    "ru-RU": ["Папка · 2/5 · 01.pdf\n/Books/01.pdf", "Файл · 1/5 · 01.pdf\n/Books/01.pdf"],
+    "ja-JP": ["フォルダー · 2/5 · 01.pdf\n/Books/01.pdf", "ファイル · 1/5 · 01.pdf\n/Books/01.pdf"]
+  },
+  "libraryHint": {
+    "en-US": "Library · 4/5 · 01.pdf\n/Books/01.pdf",
+    "ru-RU": "Библиотека · 4/5 · 01.pdf\n/Books/01.pdf",
+    "ja-JP": "ライブラリ · 4/5 · 01.pdf\n/Books/01.pdf"
   },
   "contextSelections": [
     {"target": {"sourceId": "/Books/01.pdf", "openingRoot": "/Books"}, "markerId": "11111111-1111-4111-8111-111111111111"},
     {"target": {"sourceId": "/Books/01.pdf", "openingRoot": "/Books"}, "markerId": "11111111-1111-4111-8111-111111111111"},
     {"target": {"sourceId": "/Books/01.pdf"}, "markerId": "22222222-2222-4222-8222-222222222222"},
     {"target": {"sourceId": "/Books/01.pdf", "chapterId": "book"}, "markerId": null}
+  ],
+  "cardTitles": {
+    "en-US": ["Books · External", "Books · Library"],
+    "ru-RU": ["Books · Внешние", "Books · Библиотека"],
+    "ja-JP": ["Books · 外部", "Books · ライブラリ"]
+  },
+  "clearCards": [
+    "Clear reading history for Books · External — all 2 chapters",
+    "Clear reading history for Books · Library — 01.pdf"
+  ],
+  "cardSelections": [
+    [
+      {"target": {"sourceId": "/Books/01.pdf", "openingRoot": "/Books"}, "markerId": "11111111-1111-4111-8111-111111111111"},
+      {"target": {"sourceId": "/Books/01.pdf"}, "markerId": "22222222-2222-4222-8222-222222222222"}
+    ],
+    [
+      {"target": {"sourceId": "/Books/01.pdf", "chapterId": "book"}, "markerId": null}
+    ]
   ]
 }

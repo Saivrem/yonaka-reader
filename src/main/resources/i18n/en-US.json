@@ -272,6 +272,7 @@
     "ui.error": "Error",
     "reading.progress": "Page %1$d / %2$d",
     "recent.folder": "Folder",
+    "recent.external": "External",
     "recent.clearBook": "Clear reading history for %1$s",
     "recent.allChapters": "all %1$d chapters",
     "recent.chapters": "Chapters (%1$d) ▾",

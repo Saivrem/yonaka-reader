@@ -21,15 +21,22 @@ public class RecentBook {
     List<BookState> chapters;
     Map<ReadingTarget, ChapterOwner> owners;
     boolean sharedPath;
+    boolean splitFolder;
     boolean mixedOpenings;
     boolean available;
     BufferedImage cover;
 
     public RecentBook(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners, boolean sharedPath,
                       boolean available, BufferedImage cover) {
+        this(chapters, owners, sharedPath, false, available, cover);
+    }
+
+    public RecentBook(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners, boolean sharedPath,
+                      boolean splitFolder, boolean available, BufferedImage cover) {
         this.chapters = List.copyOf(chapters);
         this.owners = Map.copyOf(owners);
         this.sharedPath = sharedPath;
+        this.splitFolder = splitFolder;
         String context = contextKey(getState().getTarget());
         this.mixedOpenings = this.chapters
                 .stream()
@@ -79,6 +86,11 @@ public class RecentBook {
     public String getTitle() {
         ReadingTarget target = getState().getTarget();
         ChapterOwner owner = owners.get(target);
+        if (splitFolder) {
+            String folder = displayName(new File(folderOf(getState(), owner)));
+            String section = target.getChapterId() == null ? "recent.external" : "ui.library";
+            return folder + " · " + I18n.text(section);
+        }
         if (chapters.size() > 1 && (mixedOpenings || !singleWork(owner))) {
             return displayName(new File(folderOf(getState(), owner)));
         }
@@ -97,8 +109,11 @@ public class RecentBook {
 
     public String getDetail() {
         ReadingTarget target = getState().getTarget();
+        if (mixedOpenings) {
+            return chapterTitle(getState()) + " (" + I18n.text(contextKey(target)) + ")";
+        }
         File source = new File(target.getSourceId());
-        if (chapters.size() > 1 || target.getChapterId() != null || target.getOpeningRoot() != null
+        if (splitFolder || chapters.size() > 1 || target.getChapterId() != null || target.getOpeningRoot() != null
                 || FileUtils.isSupportedArchive(source.getName())) {
             return chapterTitle(getState());
         }
@@ -150,9 +165,6 @@ public class RecentBook {
                 name = parent.getName() + "/" + name;
             }
         }
-        if (mixedOpenings) {
-            name += " (" + I18n.text(contextKey(target)) + ")";
-        }
         return name;
     }
 
@@ -163,8 +175,13 @@ public class RecentBook {
         return target.getOpeningRoot() == null ? "ui.file" : "recent.folder";
     }
 
-    public static String chapterProgress(String title, BookState chapter) {
-        return title + " — " + chapter.getPageNumber() + "/" + chapter.getPageCount();
+    public String chapterProgress(BookState chapter) {
+        String context = I18n.text(contextKey(chapter.getTarget()));
+        return context + " · " + chapter.getPageNumber() + "/" + chapter.getPageCount() + " · " + chapterTitle(chapter);
+    }
+
+    public static String chapterHint(String progress, BookState chapter) {
+        return progress + "\n" + chapter.getTarget().getSourceId();
     }
 
     public List<BookState> menuChapters() {

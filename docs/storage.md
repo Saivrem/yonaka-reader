@@ -60,8 +60,8 @@ on where you take the action.
 | Confirm **Reimport** | Keeps title, description and cover. If even one saved page or bookmark is missing, clears all shelf progress, finished marks, history and bookmarks for that book. [Review the warning](reading.md#refresh-and-reimport). |
 | **Bookmarks → Manage bookmarks… → Delete all…** | Deletes every bookmark in the active profile after confirmation. |
 
-The trash button on a [grouped Recent card](reading.md#recently-read) applies to every entry on it.
-Use **Chapters** to remove just one.
+The trash button on a [grouped Recent card](reading.md#recently-read) applies to every entry
+on that card. The other card for the same folder stays intact. Use **Chapters** to remove just one entry.
 
 ### Reset and compatibility
 

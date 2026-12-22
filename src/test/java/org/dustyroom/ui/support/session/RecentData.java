@@ -23,9 +23,11 @@ final class RecentData {
     private List<String> files;
     private List<String> latest;
     private List<String> groupedLabels;
-    private List<String> sharedLabels;
+    private List<String> splitFileLabels;
+    private List<String> splitShelfLabels;
     private List<String> contextLabels;
-    private List<String> contexts;
+    private List<String> newerFolders;
+    private List<String> visibleFolders;
     private List<String> nestedContexts;
     private String replacementTitle;
     private List<String> reusedPathLabels;

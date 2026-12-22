@@ -32,24 +32,40 @@
     "expected": [["Books/images.pdf", "Books/images.pdf/2.pdf"], ["Books/1.pdf"]]
   },
   {
-    "name": "A direct file, an explicitly selected folder and a shelf chapter share their common root",
+    "name": "An explicit folder and a direct file share a card apart from a shelf chapter at the same root",
     "grouped": true,
     "history": ["Books/A/vol1/01.pdf", "Books/A/02.pdf", "Books/A/vol2/01.pdf", "Books/A/vol1/03.pdf"],
     "roots": {"Books/A/vol1/01.pdf": "Books/A"},
     "owners": {
       "Books/A/vol2/01.pdf": {"workId": "A", "workRoot": "Books/A", "title": "Renamed", "chapter": "vol2/01.pdf"}
     },
-    "expected": [["Books/A/vol1/01.pdf", "Books/A/02.pdf", "Books/A/vol2/01.pdf"], ["Books/A/vol1/03.pdf"]]
+    "expected": [["Books/A/vol1/01.pdf", "Books/A/02.pdf"], ["Books/A/vol2/01.pdf"], ["Books/A/vol1/03.pdf"]]
   },
   {
-    "name": "Single documents imported as separate works share their parent with direct files",
+    "name": "Separate shelf works with one parent share their own card alongside direct files",
     "grouped": true,
     "history": ["Books/1.pdf", "Books/2.pdf", "Books/3.pdf", "Other/1.pdf"],
     "owners": {
       "Books/1.pdf": {"workId": "A", "workRoot": "Books/1.pdf", "title": "First", "chapter": "1.pdf"},
       "Books/2.pdf": {"workId": "B", "workRoot": "Books/2.pdf", "title": "Second", "chapter": "2.pdf"}
     },
-    "expected": [["Books/1.pdf", "Books/2.pdf", "Books/3.pdf"], ["Other/1.pdf"]]
+    "expected": [["Books/1.pdf", "Books/2.pdf"], ["Books/3.pdf"], ["Other/1.pdf"]]
+  },
+  {
+    "name": "The fifth and sixth cards can share a folder and both retain older entries",
+    "grouped": true,
+    "history": [
+      "A/1.pdf", "B/1.pdf", "C/1.pdf", "D/1.pdf", "E/1.pdf", "E/2.pdf",
+      "F/1.pdf", "E/3.pdf", "E/4.pdf"
+    ],
+    "owners": {
+      "E/1.pdf": {"workId": "E", "workRoot": "E", "title": "Series", "chapter": "1.pdf"},
+      "E/4.pdf": {"workId": "E", "workRoot": "E", "title": "Series", "chapter": "4.pdf"}
+    },
+    "expected": [
+      ["A/1.pdf"], ["B/1.pdf"], ["C/1.pdf"], ["D/1.pdf"],
+      ["E/1.pdf", "E/4.pdf"], ["E/2.pdf", "E/3.pdf"]
+    ]
   },
   {
     "name": "A selected root keeps its volumes separate from files opened directly in a subfolder",
