@@ -21,6 +21,8 @@ import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.books.BookFixture.expectCover;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 public abstract class VolumeCoverFixture extends BasePersistenceTest {
     private final VolumeCoverData data = json("/storage/targets/volume-cover.json", VolumeCoverData.class);
@@ -52,6 +54,12 @@ public abstract class VolumeCoverFixture extends BasePersistenceTest {
     protected final void openVolume() throws IOException {
         saveOpening(position);
         assertThumbnailCount(2);
+    }
+
+    protected final String volumeCoverId() {
+        String id = store().recentCoverId(position.getTarget());
+        assertNotNull(id);
+        return id;
     }
 
     protected final void loseVolumeCover(String condition) throws IOException {
@@ -102,6 +110,11 @@ public abstract class VolumeCoverFixture extends BasePersistenceTest {
 
     protected final void expectReplacementCover() throws IOException {
         expectCover(store().recentCover(position.getTarget()), data.getReplacementCover());
+    }
+
+    protected final void expectObsoleteCoverIgnored(String id, boolean removed) {
+        assertNull(store().recentCover(position.getTarget(), id));
+        assertEquals(removed, Files.notExists(ThumbnailFiles.directory(database).resolve(id + ".png")));
     }
 
     protected final void blockRemoval() throws SQLException {

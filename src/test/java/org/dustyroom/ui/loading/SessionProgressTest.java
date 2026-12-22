@@ -101,13 +101,32 @@ class SessionProgressTest extends ProgressFixture {
     }
 
     @Test
+    void aSecondRefreshPublishesTheCachedImageWithoutAnotherLookup() {
+        prepareRecentCover();
+        refreshHistory();
+
+        refreshHistory();
+
+        expectSingleCoverRead();
+    }
+
+    @Test
+    void failedCoverIdLookupStillPublishesTheReadingPosition() {
+        prepareRecentCover();
+        reader.refreshRecentBooks();
+
+        failCoverLookup();
+
+        expectHistoryWithoutCover();
+    }
+
+    @Test
     void failedCoverLookupCompletesThePendingCardAndWarnsTheReader() {
-        prepare("single");
-        savePosition("missing");
+        prepareRecentCover();
         reader.refreshRecentBooks();
         runInteractive();
 
-        failPendingCoverLookup();
+        failCoverLookup();
 
         expectCoverFailure();
     }

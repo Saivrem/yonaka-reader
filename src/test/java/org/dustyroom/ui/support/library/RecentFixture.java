@@ -183,7 +183,8 @@ public abstract class RecentFixture extends SwingFixture {
     }
 
     private static RecentBook loading(RecentBook book) {
-        return RecentBook.loadingCover(book.getChapters(), book.getOwners(), book.isSharedPath(), book.isAvailable());
+        return RecentBook.forRefresh(book.getChapters(), book.getOwners(), book.isSharedPath(), book.isAvailable(),
+                book.getState().getTarget().getSourceId(), null);
     }
 
     protected final void expectOriginalCover() {

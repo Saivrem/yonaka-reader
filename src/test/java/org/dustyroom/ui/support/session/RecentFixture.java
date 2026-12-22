@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class RecentFixture extends LanguageFixture {
@@ -207,6 +208,50 @@ public abstract class RecentFixture extends LanguageFixture {
             expectCover(loadCover.apply(cards.get(index)).getCover(), covers.get(index));
         }
         expectShelfCover(data.getSeriesCover());
+    }
+
+    protected final void expectReusedCovers(List<RecentBook> loaded, List<RecentBook> refreshed) {
+        assertEquals(data.getContextCovers().size(), loaded.size());
+        assertEquals(loaded, refreshed);
+        for (int index = 0; index < loaded.size(); index++) {
+            expectReusedCover(loaded.get(index), refreshed.get(index));
+        }
+    }
+
+    private static void expectReusedCover(RecentBook previous, RecentBook refreshed) {
+        assertEquals(previous.getSelection(), refreshed.getSelection());
+        assertNotNull(previous.getThumbnailId());
+        assertEquals(previous.getThumbnailId(), refreshed.getThumbnailId());
+        assertNotNull(previous.getCover());
+        assertSame(previous.getCover(), refreshed.getCover(), refreshed.getDetail());
+        assertFalse(refreshed.isCoverPending());
+    }
+
+    protected final void expectReusedOfflineCover(RecentBook online, RecentBook offline) {
+        assertTrue(online.isAvailable());
+        assertFalse(offline.isAvailable());
+        expectReusedCover(online, offline);
+    }
+
+    protected final void expectSingleCoverChange(List<RecentBook> loaded, List<RecentBook> refreshed,
+                                                 UnaryOperator<RecentBook> loadCover) throws IOException {
+        assertEquals(3, refreshed.size());
+        expectReusedCover(loaded.getFirst(), refreshed.getFirst());
+        expectReusedCover(loaded.get(1), refreshed.get(1));
+        RecentBook edited = refreshed.getLast();
+        assertEquals(loaded.getLast().getSelection(), edited.getSelection());
+        assertNotEquals(loaded.getLast().getThumbnailId(), edited.getThumbnailId());
+        assertTrue(edited.isCoverPending());
+        assertNull(edited.getCover());
+        expectCover(loadCover.apply(edited).getCover(), data.getReplacement());
+    }
+
+    protected final void expectOnlyLatestCoverInMemory(List<RecentBook> loaded, List<RecentBook> refreshed) {
+        assertEquals(2, refreshed.size());
+        expectReusedCover(loaded.getFirst(), refreshed.getFirst());
+        assertEquals(loaded.getLast().getThumbnailId(), refreshed.getLast().getThumbnailId());
+        assertTrue(refreshed.getLast().isCoverPending());
+        assertNull(refreshed.getLast().getCover());
     }
 
     private void expectShelfCover(String expected) throws IOException {
@@ -473,20 +518,11 @@ public abstract class RecentFixture extends LanguageFixture {
         return state.setTarget(target);
     }
 
-    protected void expectPendingBook(RecentBook book, boolean available) {
-        assertEquals(pendingBook(available), book);
-        assertEquals(data.getProgress(), book.getProgress());
-    }
-
-    protected void expectMissingCover(RecentBook book) {
-        assertEquals(pendingBook(true).withCover(null, true), book);
-        assertEquals(data.getProgress(), book.getProgress());
-    }
-
-    private RecentBook pendingBook(boolean available) {
+    protected void expectBookWithoutArtwork(RecentBook book, boolean available) {
         BookState expected = data.getPosition().setTarget(new ReadingTarget(source.toString(), null, null));
         String fileName = source.getFileName().toString();
         ChapterOwner direct = new ChapterOwner(null, BookMarker.read(source), fileName, fileName, null);
-        return RecentBook.loadingCover(List.of(expected), Map.of(expected.getTarget(), direct), false, available);
+        assertEquals(new RecentBook(List.of(expected), Map.of(expected.getTarget(), direct), false, available, null), book);
+        assertEquals(data.getProgress(), book.getProgress());
     }
 }

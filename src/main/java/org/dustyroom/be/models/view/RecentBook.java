@@ -23,22 +23,24 @@ public class RecentBook {
     boolean sharedPath;
     boolean mixedOpenings;
     boolean available;
+    String thumbnailId;
     BufferedImage cover;
     boolean coverPending;
 
-    /** The new positions are ready, but the worker has not checked the cover yet. */
-    public static RecentBook loadingCover(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners,
-                                          boolean sharedPath, boolean available) {
-        return new RecentBook(chapters, owners, sharedPath, available, null, true);
+    /** Publish fresh positions and availability immediately, including a known cover when possible. */
+    public static RecentBook forRefresh(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners,
+                                        boolean sharedPath, boolean available, String thumbnailId, BufferedImage cached) {
+        boolean pending = thumbnailId != null && cached == null;
+        return new RecentBook(chapters, owners, sharedPath, available, thumbnailId, cached, pending);
     }
 
     public RecentBook(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners, boolean sharedPath,
                       boolean available, BufferedImage cover) {
-        this(chapters, owners, sharedPath, available, cover, false);
+        this(chapters, owners, sharedPath, available, null, cover, false);
     }
 
     private RecentBook(List<BookState> chapters, Map<ReadingTarget, ChapterOwner> owners, boolean sharedPath,
-                       boolean available, BufferedImage cover, boolean coverPending) {
+                       boolean available, String thumbnailId, BufferedImage cover, boolean coverPending) {
         this.chapters = List.copyOf(chapters);
         this.owners = Map.copyOf(owners);
         this.sharedPath = sharedPath;
@@ -47,13 +49,14 @@ public class RecentBook {
                 .stream()
                 .anyMatch(chapter -> !context.equals(contextKey(chapter.getTarget())));
         this.available = available;
+        this.thumbnailId = thumbnailId;
         this.cover = cover;
         this.coverPending = coverPending;
     }
 
     /** A completed lookup with no image clears any previously displayed cover. */
     public RecentBook withCover(BufferedImage image, boolean available) {
-        return new RecentBook(chapters, owners, sharedPath, available, image);
+        return new RecentBook(chapters, owners, sharedPath, available, thumbnailId, image, false);
     }
 
     /** Group by the saved folder spelling, even on a case-insensitive filesystem or an offline drive. */

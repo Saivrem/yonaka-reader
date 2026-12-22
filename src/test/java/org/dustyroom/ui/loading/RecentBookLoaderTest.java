@@ -143,6 +143,56 @@ class RecentBookLoaderTest extends RecentFixture {
         expectContextCovers(cards, loader::cover);
     }
 
+    @Test
+    void refreshingTheSameFileFolderAndVolumeReusesAllThreeImages() throws IOException {
+        prepareIllustratedSeries();
+        readIllustratedVolumeDirectly();
+        List<RecentBook> loaded = loadIndividualCovers();
+
+        List<RecentBook> refreshed = loader.load(false);
+
+        expectReusedCovers(loaded, refreshed);
+    }
+
+    @Test
+    void disconnectingTheVolumeUpdatesAvailabilityWhileKeepingThePreview() throws IOException {
+        prepareSeries();
+        RecentBook online = loader.cover(latestCard());
+
+        disconnectVolume();
+
+        expectReusedOfflineCover(online, latestCard());
+    }
+
+    @Test
+    void replacingOneShelfCoverKeepsBothDirectPreviews() throws IOException {
+        prepareArchive(false);
+        readIllustratedVolumeDirectly();
+        List<RecentBook> loaded = loadIndividualCovers();
+
+        replaceCover();
+
+        expectSingleCoverChange(loaded, loader.load(false), loader::cover);
+    }
+
+    @Test
+    void aHiddenVolumeDoesNotStayInTheMemoryCache() throws IOException {
+        prepareIllustratedSeries();
+        readFirstVolume();
+        List<RecentBook> loaded = loadIndividualCovers();
+
+        loader.load(true);
+
+        expectOnlyLatestCoverInMemory(loaded, loader.load(false));
+    }
+
+    private List<RecentBook> loadIndividualCovers() {
+        return loader.load(false)
+                .stream()
+                .map(loader::cover)
+                .toList();
+    }
+
     @ParameterizedTest(name = "Volume cover cached before redirection = {0}")
     @ValueSource(booleans = {true, false})
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
@@ -182,10 +232,10 @@ class RecentBookLoaderTest extends RecentFixture {
     @Test
     void missingSourceRetainsProgressAndCanBecomeAvailableAgain() throws IOException {
         prepareMissingBook();
-        expectPendingBook(latestCard(), false);
+        expectBookWithoutArtwork(latestCard(), false);
 
         restoreSource();
-        expectPendingBook(latestCard(), true);
+        expectBookWithoutArtwork(latestCard(), true);
     }
 
     @Test
@@ -194,7 +244,7 @@ class RecentBookLoaderTest extends RecentFixture {
 
         RecentBook book = loader.cover(latestCard());
 
-        expectMissingCover(book);
+        expectBookWithoutArtwork(book, true);
     }
 
     private RecentBook latestCard() {

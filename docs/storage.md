@@ -120,6 +120,8 @@ It uses the first page of a PDF. For a ZIP, CBZ or image folder, it looks for a 
 inside that volume, then falls back to its first page.
 
 Reader stores previews in `thumbs/<uuid>.png` at up to 640 × 768 pixels for offline use.
+Home reuses visible previews in memory. If you replace a PNG under the same name
+outside Reader, restart the app to see the change.
 Keep the original artwork if you may need it again. Reader can regenerate a default
 cover from the book, but a missing custom preview cannot be recovered from SQLite.
 At startup Reader removes unreferenced UUID-named PNGs from `thumbs/`.

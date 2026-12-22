@@ -391,9 +391,18 @@ public final class SqliteReaderStore implements ReaderStore {
     }
 
     @Override
-    public BufferedImage recentCover(ReadingTarget target) {
+    public String recentCoverId(ReadingTarget target) {
         try {
-            return thumbnails.recentCover(target, library);
+            return thumbnails.recentCoverId(target);
+        } catch (SQLException exception) {
+            throw failure(exception);
+        }
+    }
+
+    @Override
+    public BufferedImage recentCover(ReadingTarget target, String thumbnailId) {
+        try {
+            return thumbnails.recentCover(target, thumbnailId, library);
         } catch (SQLException exception) {
             throw failure(exception);
         }

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 
+import static org.dustyroom.support.TestResources.image;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -73,16 +74,48 @@ public abstract class ProgressFixture extends SessionFixture {
         reader.removeRecentBooks(List.of(BookIdentity.capture(data.getPositions().get("missing").getTarget())));
     }
 
-    protected void failPendingCoverLookup() {
+    protected void prepareRecentCover() {
+        prepare("single");
+        savePosition("missing");
+        store.thumbnailId = data.getThumbnailId();
+        store.thumbnail = image("/books/samples/cover.png");
+    }
+
+    protected void refreshHistory() {
+        reader.refreshRecentBooks();
+        finishRequests();
+    }
+
+    protected void expectSingleCoverRead() {
+        RecentBook pending = pendingCard();
+        RecentBook ready = pending.withCover(store.thumbnail, false);
+        assertEquals(List.of(List.of(pending), List.of(ready), List.of(ready)), view.recent);
+        assertEquals(1, store.coverReads);
+        assertEquals(List.of(), view.warnings);
+    }
+
+    protected void failCoverLookup() {
         store.unavailable = true;
         finishRequests();
     }
 
+    private RecentBook pendingCard() {
+        return RecentBook.forRefresh(List.of(data.getPositions().get("missing")), Map.of(), false, false,
+                data.getThumbnailId(), null);
+    }
+
+    protected void expectHistoryWithoutCover() {
+        RecentBook book = new RecentBook(List.of(data.getPositions().get("missing")), Map.of(), false, false, null);
+        assertEquals(List.of(List.of(book)), view.recent);
+        assertEquals(0, store.coverReads);
+        expectSaveWarning();
+    }
+
     protected void expectCoverFailure() {
-        BookState missing = data.getPositions().get("missing");
-        RecentBook pending = RecentBook.loadingCover(List.of(missing), Map.of(), false, false);
-        RecentBook completed = new RecentBook(List.of(missing), Map.of(), false, false, null);
+        RecentBook pending = pendingCard();
+        RecentBook completed = pending.withCover(null, false);
         assertEquals(List.of(List.of(pending), List.of(completed)), view.recent);
+        assertEquals(1, store.coverReads);
         expectSaveWarning();
     }
 

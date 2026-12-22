@@ -42,22 +42,29 @@ final class ThumbnailStore {
         return find(MetadataSql.WORK_COVER, id);
     }
 
-    BufferedImage recentCover(ReadingTarget target, LibraryStore library) throws SQLException {
+    String recentCoverId(ReadingTarget target) throws SQLException {
         if (target.getChapterId() == null) {
-            return read(directCover(target));
+            return directCover(target);
         }
 
         String id = volumeId(target);
-        if (id == null) {
-            return read(find(MetadataSql.CHAPTER_COVER, target.getChapterId(), target.getSourceId()));
-        }
+        return id != null ? id : find(MetadataSql.CHAPTER_COVER, target.getChapterId(), target.getSourceId());
+    }
 
-        // Existing profiles and retained positions after reimport may not have this preview yet.
+    BufferedImage recentCover(ReadingTarget target, String id, LibraryStore library) throws SQLException {
+        if (id == null || !id.equals(recentCoverId(target))) {
+            return null;
+        }
         BufferedImage saved = read(id);
-        if (saved != null || !files.needsGeneration(id)) {
+        if (saved != null || target.getChapterId() == null || !files.needsGeneration(id)) {
             return saved;
         }
-        return generateVolume(target, id, library);
+        // Only a series volume may fill a gap. A concurrent reimport can retire its ID during rendering.
+        if (!id.equals(volumeId(target))) {
+            return null;
+        }
+        BufferedImage generated = generateVolume(target, id, library);
+        return id.equals(volumeId(target)) ? generated : null;
     }
 
     void ensureVolume(ReadingTarget target, LibraryStore library) throws SQLException {

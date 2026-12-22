@@ -56,6 +56,7 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     private final ViewerView view;
     private final ReaderStore store;
+    private final RecentBookLoader recentBooks;
     private final Function<File, PageSource> sourceFactory;
     private final ViewerTaskExecutor tasks;
     private final Executor uiExecutor;
@@ -120,6 +121,7 @@ public final class AsyncViewerSession implements AutoCloseable {
                               SpreadPlanner spreadPlanner, SpreadRenderer spreadRenderer, ReaderStore store) {
         this.view = view;
         this.store = store;
+        recentBooks = new RecentBookLoader(store, _ -> warnPersistence());
         this.sourceFactory = sourceFactory;
         this.tasks = tasks;
         this.uiExecutor = uiExecutor;
@@ -343,10 +345,9 @@ public final class AsyncViewerSession implements AutoCloseable {
             if (!recentActive(request)) {
                 return;
             }
-            RecentBookLoader loader = new RecentBookLoader(store);
             List<RecentBook> books;
             try {
-                books = loader.load(groupRecentByFolder);
+                books = recentBooks.load(groupRecentByFolder);
             } catch (RuntimeException exception) {
                 warnPersistence();
                 return;
@@ -355,18 +356,16 @@ public final class AsyncViewerSession implements AutoCloseable {
             postRecent(request, snapshots);
             // One cover per low-priority task: page navigation can run between covers.
             for (int index = 0; index < books.size(); index++) {
+                RecentBook book = books.get(index);
+                if (!book.isCoverPending()) {
+                    continue;
+                }
                 int position = index;
                 tasks.execute(TaskPriority.THUMBNAIL, () -> {
                     if (!recentActive(request)) {
                         return;
                     }
-                    RecentBook book = books.get(position);
-                    try {
-                        snapshots.set(position, loader.cover(book));
-                    } catch (RuntimeException exception) {
-                        warnPersistence();
-                        snapshots.set(position, book.withCover(null, book.isAvailable()));
-                    }
+                    snapshots.set(position, recentBooks.cover(book));
                     postRecent(request, snapshots);
                 });
             }
@@ -643,6 +642,7 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     private void closeOnWorker() {
         thumbnailWorkers.close();
+        recentBooks.clear();
         try {
             unloadOnWorker();
         } finally {

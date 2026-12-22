@@ -57,9 +57,19 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
         return new RecentHistory(List.of(), Map.of());
     }
 
+    /** Identify the preview without opening an image file. A null ID means there is no preview. */
+    default String recentCoverId(ReadingTarget target) {
+        return null;
+    }
+
     /** Load the saved cover or prepare a series volume's preview on the worker if it is missing. */
     default BufferedImage recentCover(ReadingTarget target) {
-        return null;
+        return recentCover(target, recentCoverId(target));
+    }
+
+    /** Load the requested preview, returning null if the reading now refers to a different one. */
+    default BufferedImage recentCover(ReadingTarget target, String thumbnailId) {
+        return thumbnailId == null ? null : thumbnail(thumbnailId);
     }
 
     default void removeRecent(List<BookSelection> selections) {

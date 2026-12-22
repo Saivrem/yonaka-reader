@@ -20,6 +20,9 @@ final class SessionStore implements ReaderStore {
     boolean unavailable;
     boolean resetLocked;
     boolean closed;
+    String thumbnailId;
+    BufferedImage thumbnail;
+    int coverReads;
 
     @Override
     public RecentHistory recentBooks(int limit) {
@@ -32,9 +35,16 @@ final class SessionStore implements ReaderStore {
     }
 
     @Override
-    public BufferedImage recentCover(ReadingTarget target) {
+    public String recentCoverId(ReadingTarget target) {
         checkAvailable();
-        return null;
+        return thumbnailId;
+    }
+
+    @Override
+    public BufferedImage recentCover(ReadingTarget target, String thumbnailId) {
+        coverReads++;
+        checkAvailable();
+        return thumbnail;
     }
 
     @Override

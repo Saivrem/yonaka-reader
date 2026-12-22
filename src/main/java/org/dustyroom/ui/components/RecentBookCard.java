@@ -93,7 +93,8 @@ final class RecentBookCard extends BookCard {
     }
 
     void update(RecentBook book) {
-        if (current != book && !book.isCoverPending()) {
+        boolean changed = current == null || current.isCoverPending() || current.getCover() != book.getCover();
+        if (!book.isCoverPending() && changed) {
             setCover(book.getCover());
         }
         current = book;
