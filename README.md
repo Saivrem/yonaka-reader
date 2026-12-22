@@ -62,8 +62,9 @@ to delete one or all.
 ## Pick up where you left off
 
 **Home** and **File → Open Recent** group books by folder by default. Click a card to resume
-its latest entry. If you opened the same PDF as a file, through a folder and from Library,
-choose **Chapters** to return to one of [three independent positions](docs/reading.md#recently-read).
+its latest entry or choose **Chapters** on a group to resume one entry. The same PDF can
+have [three independent positions](docs/reading.md#recently-read) when opened as a file,
+through a folder and from Library.
 
 ## Library
 

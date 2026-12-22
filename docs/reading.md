@@ -101,7 +101,8 @@ positions. Shelf progress and all bookmarks survive. [What gets deleted](storage
 
 ## Library
 
-Choose **File → Library**, then **Add folder…**. Which folder you select determines the shelf layout.
+Choose **File → Library**, then **Add folder…**. The first import determines the shelf layout.
+Adding an overlapping folder later keeps existing chapters with their books.
 
 | Contents under the selected folder | Result |
 | --- | --- |
@@ -147,7 +148,8 @@ If no folders are registered, Reader uses the parents of books still on the shel
 | **Reimport required** | Review added, changed or missing chapters. Even one new chapter requires confirmation. |
 | **Add copy** | Give a duplicate its own identity and independent progress, or cancel to leave both copies alone. |
 
-**Before confirming Reimport**, check for missing pages. Reader keeps your title, description
+**Before confirming Reimport**, check the files on disk. The warning does not list missing
+pages. Reader keeps your title, description
 and cover. If every saved position and bookmark still resolves, Reader preserves progress.
 If even one fails to match, confirming clears **all shelf progress, finished marks, history
 and bookmarks for that book**. Cancelling or an incomplete scan preserves the original data.
