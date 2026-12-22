@@ -19,6 +19,8 @@ final class ReadingTargetData {
     private String orphan;
     private String unmanaged;
     private String cover;
+    private String artworkName;
+    private String artworkProfile;
     private String fileTitle;
     private Map<String, String> bookmarkNames;
 }

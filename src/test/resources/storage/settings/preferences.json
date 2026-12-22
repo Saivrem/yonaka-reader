@@ -13,5 +13,6 @@
   "defaultReadingMode": "COMICS",
   "defaultTwoPageMode": true,
   "defaultFitMode": "FIT_HEIGHT",
+  "coverKeywords": {"values": ["Постер", "front", "カバー"]},
   "libraryDirectory": "日本語 books"
 }

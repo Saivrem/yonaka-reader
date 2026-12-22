@@ -13,5 +13,6 @@
   "defaultReadingMode": "MANGA",
   "defaultTwoPageMode": false,
   "defaultFitMode": "ORIGINAL",
+  "coverKeywords": {"values": ["cover", "logo", "folder", "обложка"]},
   "libraryDirectory": ""
 }

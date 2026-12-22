@@ -3,7 +3,7 @@ package org.dustyroom.ui.navigation;
 import lombok.experimental.UtilityClass;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.BookIdentity;
-import org.dustyroom.be.library.CoverImage;
+import org.dustyroom.be.library.CoverKeywords;
 import org.dustyroom.be.library.LibraryInspector;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.state.BookState;
@@ -33,13 +33,14 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 public class BookProbe {
     private static final Comparator<File> DOCUMENT_ORDER = FileUtils.chapterOrder(File::getName, _ -> true);
 
-    public static ReadingTarget select(File selection, Function<String, Optional<String>> lastVolume) {
+    public static ReadingTarget select(File selection, CoverKeywords coverKeywords,
+                                       Function<String, Optional<String>> lastVolume) {
         if (!selection.isDirectory()) {
             return new ReadingTarget(selection.getPath(), null, null);
         }
 
         File root = FileUtils.normalize(selection);
-        List<File> volumes = volumesIn(root);
+        List<File> volumes = volumesIn(root, coverKeywords);
         if (volumes.isEmpty()) {
             throw new IllegalStateException(I18n.text("errors.no_supported_images_found"));
         }
@@ -100,7 +101,8 @@ public class BookProbe {
     }
 
     /** Refresh the order on a volume change so an import or a reconnected disk is immediately visible. */
-    public static BookMap inspect(BookSelection selection, PageSource source, ReaderStore store) {
+    public static BookMap inspect(BookSelection selection, PageSource source, ReaderStore store,
+                                  CoverKeywords coverKeywords) {
         if (!BookIdentity.matches(selection, store::book)) {
             throw missing();
         }
@@ -113,7 +115,7 @@ public class BookProbe {
 
         List<File> volumes;
         if (target.getOpeningRoot() != null) {
-            volumes = volumesIn(new File(target.getOpeningRoot()));
+            volumes = volumesIn(new File(target.getOpeningRoot()), coverKeywords);
         } else if (!current.exists()) {
             throw missing();
         } else if (current.isDirectory()) {
@@ -129,7 +131,7 @@ public class BookProbe {
         return BookMap.local(current, volumes, target.getOpeningRoot(), source.getVolumeFilter());
     }
 
-    private static List<File> volumesIn(File root) {
+    private static List<File> volumesIn(File root, CoverKeywords coverKeywords) {
         List<File> volumes = new ArrayList<>();
         List<File> children = visibleChildren(root);
         List<File> folders = children
@@ -138,15 +140,16 @@ public class BookProbe {
                 .sorted(Comparator.comparing(File::getName, NaturalOrderComparator.INSTANCE))
                 .toList();
         for (File child : folders) {
-            addVolumes(child, visibleChildren(child), volumes, false);
+            addVolumes(child, visibleChildren(child), volumes, false, coverKeywords);
         }
         List<File> ordered = new ArrayList<>();
-        addVolumes(root, children, ordered, !volumes.isEmpty());
+        addVolumes(root, children, ordered, !volumes.isEmpty(), coverKeywords);
         ordered.addAll(volumes);
         return ordered;
     }
 
-    private static void addVolumes(File folder, List<File> children, List<File> volumes, boolean hasChildVolumes) {
+    private static void addVolumes(File folder, List<File> children, List<File> volumes, boolean hasChildVolumes,
+                                   CoverKeywords coverKeywords) {
         List<File> documents = children
                 .stream()
                 .filter(BookProbe::isDocument)
@@ -156,7 +159,7 @@ public class BookProbe {
         boolean hasPages = children
                 .stream()
                 .filter(FileUtils.isImage)
-                .anyMatch(file -> standalone || !CoverImage.isCover(file.getName()));
+                .anyMatch(file -> standalone || !coverKeywords.matches(file.getName()));
         if (hasPages) {
             volumes.add(folder);
         }

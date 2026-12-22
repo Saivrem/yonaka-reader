@@ -1,2 +1,3 @@
 nested database,nested/reader-v2.sqlite3,nested
 reading preferences,reader-v2.sqlite3,preferences
+empty cover keyword list,reader-v2.sqlite3,no-artwork

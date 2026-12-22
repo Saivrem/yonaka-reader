@@ -6,7 +6,9 @@
       "02 cover directory/page.png": "blue.png",
       "__MACOSX/frontCover.png": "blue.png",
       "pages/._cover.png": "blue.png",
-      "pages/Front CoVeR10.png": "blue.png",
+      "art/Front CoVeR10.png": "blue.png",
+      "art/01 Logo.png": "blue.png",
+      "pages/LOGO.png": "cover.png",
       "pages/Front CoVeR2.png": "second.png",
       "pages/Front CoVeR1.png": "broken.txt"
     }

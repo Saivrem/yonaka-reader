@@ -33,6 +33,7 @@ public final class SettingsDialog extends JDialog {
     private final JCheckBox wrapVolumes = UiText.checkbox("ui.wrap_volumes");
     private final JCheckBox thumbnails = UiText.checkbox("ui.show_thumbnails");
     private final JTextField library = new JTextField();
+    private final CoverKeywordPanel coverKeywords = new CoverKeywordPanel();
     private final JButton apply = UiText.button("ui.apply");
     private final JButton ok = UiText.button("ui.ok");
     private final JButton cancel = UiText.button("ui.cancel");
@@ -137,8 +138,9 @@ public final class SettingsDialog extends JDialog {
 
     private JPanel library() {
         SettingsForm panel = new SettingsForm();
-        panel.row(UiText.label("ui.library_folder"));
-        panel.row(library);
+        JLabel label = UiText.label("ui.library_folder");
+        label.setLabelFor(library);
+        panel.row(label);
         JButton browse = UiText.button("ui.browse");
         browse.addActionListener(_ -> {
             Path selected = chooseDirectory(I18n.text("ui.library_folder"));
@@ -146,7 +148,11 @@ public final class SettingsDialog extends JDialog {
                 library.setText(selected.toString());
             }
         });
-        panel.row(browse);
+        JPanel folder = new JPanel(new BorderLayout(8, 0));
+        folder.add(library, BorderLayout.CENTER);
+        folder.add(browse, BorderLayout.LINE_END);
+        panel.row(folder);
+        panel.row(coverKeywords);
         scan.addActionListener(_ -> {
             if (library.getText().isBlank()) {
                 error(I18n.text("ui.choose_a_library_folder_first"));
@@ -237,6 +243,7 @@ public final class SettingsDialog extends JDialog {
         wrapVolumes.setSelected(settings.isWrapVolumes());
         thumbnails.setSelected(settings.isThumbnailsVisible());
         library.setText(settings.getLibraryDirectory());
+        coverKeywords.setCoverKeywords(settings.getCoverKeywords());
     }
 
     private void save(boolean close) {
@@ -263,7 +270,10 @@ public final class SettingsDialog extends JDialog {
                     case 3 -> FitMode.ORIGINAL;
                     default -> FitMode.FIT_SCREEN;
                 })
-                .thumbnailsVisible(thumbnails.isSelected()).libraryDirectory(library.getText().strip()).build();
+                .thumbnailsVisible(thumbnails.isSelected())
+                .libraryDirectory(library.getText().strip())
+                .coverKeywords(coverKeywords.getCoverKeywords())
+                .build();
         setBusy(true);
         host.applySettings(selected, () -> {
             setBusy(false);

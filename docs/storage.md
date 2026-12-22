@@ -44,7 +44,7 @@ To keep data beside the standalone JAR, run this from the JAR’s folder.
 The launch option overrides the saved selection and disables **Change…** for that run.
 
 ```sh
-java -Dyonaka.dataDir=./reader-data -jar yonaka-reader-0.31.0.jar
+java -Dyonaka.dataDir=./reader-data -jar yonaka-reader-0.32.0.jar
 ```
 
 ## What gets deleted
@@ -111,9 +111,14 @@ of the same name and size can also go unnoticed.
 
 ## Cover thumbnails
 
-For shelf covers and direct openings, Reader looks for `cover` anywhere in an image
-filename, ignoring case. It checks around the book and inside the volume, then falls
-back to the first page. Import creates one shelf cover per series using its first volume.
+Reader checks the selected book folder, then the folder beside the document, then
+the volume itself. A series uses its first volume for the shelf cover. In each
+location, Reader looks for [keywords](reading.md#cover-search-keywords) anywhere in
+the image name, ignoring case, parent folders and the extension. Earlier keywords
+win. For the same keyword, an exact match comes first, then natural filename order
+(`logo.png`, `logo2.png`, `logo10.png`). Reader skips unreadable candidates and
+falls back to the first page.
+
 **Edit book → Choose image…** accepts JPEG, PNG or GIF. **Use first page** ignores named artwork.
 
 When you open a volume in a library series, Reader saves a separate preview for Home.

@@ -2,6 +2,7 @@ package org.dustyroom.be.models.state;
 
 import lombok.*;
 import lombok.experimental.Accessors;
+import org.dustyroom.be.library.CoverKeywords;
 import org.dustyroom.be.models.direction.ReadingMode;
 
 import java.util.Map;
@@ -29,13 +30,14 @@ public final class ReaderSettings {
     private boolean defaultTwoPageMode;
     private FitMode defaultFitMode;
     private String libraryDirectory;
+    private final CoverKeywords coverKeywords;
 
     @Builder(toBuilder = true)
     public ReaderSettings(ViewerTheme theme, FitMode fitMode, double zoom, String lastDirectory,
                           boolean thumbnailsVisible, boolean groupRecentByFolder, ThemeMode themeMode,
                           ReadingMode defaultReadingMode, boolean defaultTwoPageMode, FitMode defaultFitMode,
                           String libraryDirectory, VolumeBoundary volumeBoundary, boolean wrapVolumes,
-                          Map<String, String> shortcuts, String language) {
+                          Map<String, String> shortcuts, String language, CoverKeywords coverKeywords) {
         this.language = language == null ? "en-US" : language;
         this.shortcuts = shortcuts == null ? Map.of() : Map.copyOf(shortcuts);
         this.volumeBoundary = volumeBoundary == null ? VolumeBoundary.STOP : volumeBoundary;
@@ -56,12 +58,13 @@ public final class ReaderSettings {
         this.defaultTwoPageMode = defaultTwoPageMode;
         this.defaultFitMode = defaultFitMode == null ? FitMode.FIT_SCREEN : defaultFitMode;
         this.libraryDirectory = libraryDirectory == null ? "" : libraryDirectory;
+        this.coverKeywords = coverKeywords == null ? CoverKeywords.DEFAULTS : coverKeywords;
     }
 
     public ReaderSettings(ViewerTheme theme, FitMode fitMode, double zoom, String lastDirectory,
                           boolean thumbnailsVisible, boolean groupRecentByFolder) {
         this(theme, fitMode, zoom, lastDirectory, thumbnailsVisible, groupRecentByFolder,
-                null, ReadingMode.MANGA, false, fitMode, "", null, false, Map.of(), "en-US");
+                null, ReadingMode.MANGA, false, fitMode, "", null, false, Map.of(), "en-US", CoverKeywords.DEFAULTS);
     }
 
     public ReaderSettings(ViewerTheme theme, FitMode fitMode, double zoom, String lastDirectory, boolean thumbnailsVisible) {

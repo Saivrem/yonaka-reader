@@ -43,6 +43,7 @@ public final class LibraryController {
     private final Map<String, BufferedImage> images = new HashMap<>();
     private boolean coverPending;
     private boolean reloading;
+    private String pendingEdit;
     private boolean reloadOnShow;
     private boolean inspectionScheduled;
     private long request;
@@ -74,11 +75,13 @@ public final class LibraryController {
             inspect(panel.inspectionTargets(works), snapshot -> {
                 reloading = false;
                 panel.showSnapshot(works, snapshot, List.copyOf(duringRefresh.values()), availableDuringRefresh);
+                if (pendingEdit != null) {
+                    SwingUtilities.invokeLater(this::resumeEdit);
+                }
             });
         }, message -> {
             if (current == request) {
-                reloading = false;
-                error(message);
+                inspectionFailed(message);
             }
         });
     }
@@ -95,6 +98,7 @@ public final class LibraryController {
 
     /** A selection can change while the old viewport or the entire unavailable filter is being checked. */
     void inspectionScopeChanged() {
+        pendingEdit = null;
         if (availability == null) {
             return;
         }
@@ -162,13 +166,21 @@ public final class LibraryController {
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
             } catch (ExecutionException exception) {
-                reloading = false;
-                error(I18n.text("errors.checkLibrary", exception.getCause().getMessage()));
+                inspectionFailed(I18n.text("errors.checkLibrary", exception.getCause().getMessage()));
             } finally {
                 clearRefreshUpdates();
             }
         });
         availability.execute();
+    }
+
+    private void inspectionFailed(String message) {
+        if (reloading) {
+            reloadOnShow = true;
+            reloading = false;
+        }
+        pendingEdit = null;
+        error(message);
     }
 
     void invalidateCovers() {
@@ -238,8 +250,25 @@ public final class LibraryController {
     }
 
     void edit(LibraryWork work) {
+        // Saving a cover retires the previous PNG before the new shelf snapshot reaches the EDT.
+        if (reloading || reloadOnShow) {
+            pendingEdit = work.getId();
+            if (reloadOnShow) {
+                reload();
+            }
+            return;
+        }
+        pendingEdit = null;
         LibraryEditor editor = new LibraryEditor(panel, session, work, this::refreshLibraryViews);
         editor.setVisible(true);
+    }
+
+    private void resumeEdit() {
+        String id = pendingEdit;
+        pendingEdit = null;
+        if (id != null) {
+            panel.edit(id);
+        }
     }
 
     void remove(LibraryWork work) {

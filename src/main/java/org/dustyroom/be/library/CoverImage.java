@@ -17,32 +17,27 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.Locale;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 
 /** Selects and scales one cover on the worker without changing the order of pages. */
 @UtilityClass
 public class CoverImage {
-    /** Match the file name only, including for nested entries in ZIP and CBZ files. */
-    public static boolean isCover(String name) {
-        return fileName(name).toLowerCase(Locale.ROOT).contains("cover") && FileUtils.isSupportedImage(name);
-    }
+    private static final CoverKeywords FIRST_PAGE = new CoverKeywords(List.of());
 
-    private static String fileName(String entry) {
-        return entry.substring(Math.max(entry.lastIndexOf('/'), entry.lastIndexOf('\\')) + 1);
-    }
-
-    public static BufferedImage discover(LibraryWork work) {
+    public static BufferedImage discover(LibraryWork work, CoverKeywords keywords) {
         if (!BookIdentity.readable(work)) {
             return null;
         }
         LibrarySource first = work.getChapters().getFirst().getSource();
         Path path = LibraryInspector.availablePath(first);
-        return path == null ? null : discover(work.getRoot(), path, first.isDirectory());
+        return path == null ? null : discover(work.getRoot(), path, first.isDirectory(), keywords);
     }
 
     /** A new preview may only represent the contents verified for this volume. */
-    public static BufferedImage forVolume(LibrarySource volume) {
+    public static BufferedImage forVolume(LibrarySource volume, CoverKeywords keywords) {
         Path path = LibraryPaths.localPath(volume.getPath()).orElse(null);
         BasicFileAttributes before = LibraryInspector.availableAttributes(path, volume);
         String expected = volume.getStamp();
@@ -55,7 +50,7 @@ public class CoverImage {
         if (!LibraryStamp.sameContent(expected, verified)) {
             return null;
         }
-        BufferedImage image = fromVolume(path.toFile(), true);
+        BufferedImage image = fromVolume(path.toFile(), keywords);
         if (image == null) {
             return null;
         }
@@ -73,31 +68,31 @@ public class CoverImage {
     }
 
     /** Prefer artwork at the selected root, then beside the document, then inside this volume. */
-    public static BufferedImage discover(String root, String sourcePath) {
+    public static BufferedImage discover(String root, String sourcePath, CoverKeywords keywords) {
         Path source = LibraryPaths.localPath(sourcePath).orElse(null);
         if (source == null) {
             return null;
         }
         BasicFileAttributes attributes = LibraryPaths.bookAttributes(source);
-        return attributes == null ? null : discover(root, source, attributes.isDirectory());
+        return attributes == null ? null : discover(root, source, attributes.isDirectory(), keywords);
     }
 
-    private static BufferedImage discover(String root, Path source, boolean directory) {
+    private static BufferedImage discover(String root, Path source, boolean directory, CoverKeywords keywords) {
         Path folder = directory ? source : source.getParent();
         Path parent = folder.getParent();
         if (parent != null && parent.toString().equals(root)) {
-            BufferedImage artwork = besideDocument(parent);
+            BufferedImage artwork = besideDocument(parent, keywords);
             if (artwork != null) {
                 return artwork;
             }
         }
         if (!directory) {
-            BufferedImage artwork = besideDocument(folder);
+            BufferedImage artwork = besideDocument(folder, keywords);
             if (artwork != null) {
                 return artwork;
             }
         }
-        return fromVolume(source.toFile(), true);
+        return fromVolume(source.toFile(), keywords);
     }
 
     /** The editor's explicit first-page command ignores all named artwork. */
@@ -106,7 +101,7 @@ public class CoverImage {
             return null;
         }
         File file = LibraryInspector.availableFile(work.getChapters().getFirst().getSource());
-        return file == null ? null : fromVolume(file, false);
+        return file == null ? null : fromVolume(file, FIRST_PAGE);
     }
 
     /** @throws IllegalArgumentException if the chosen image is unsupported or cannot be decoded */
@@ -125,8 +120,15 @@ public class CoverImage {
         }
     }
 
-    private static BufferedImage besideDocument(Path folder) {
-        for (File file : FileUtils.getSortedFiles(folder.toFile(), candidate -> isCover(candidate.getName()))) {
+    private static BufferedImage besideDocument(Path folder, CoverKeywords keywords) {
+        if (keywords.getValues().isEmpty()) {
+            return null;
+        }
+        List<File> candidates = FileUtils.children(folder.toFile())
+                .filter(file -> keywords.matches(file.getName()))
+                .sorted(Comparator.comparing(File::getName, keywords.order()))
+                .toList();
+        for (File file : candidates) {
             try {
                 return fromFile(file);
             } catch (IllegalArgumentException ignored) {
@@ -136,22 +138,27 @@ public class CoverImage {
         return null;
     }
 
-    private static BufferedImage fromVolume(File file, boolean preferCover) {
+    private static BufferedImage fromVolume(File file, CoverKeywords keywords) {
         try (PageSource source = PageSourceFactory.create(file)) {
-            if (!preferCover) {
+            if (keywords.getValues().isEmpty()) {
                 return render(source, source.getPages().getFirst());
             }
 
+            List<PageRef> candidates = new ArrayList<>();
             PageRef first = null;
             for (PageRef page : source.getPages()) {
-                String name = page.getMetadata().getName();
-                if (isCover(name)) {
-                    BufferedImage image = render(source, page);
-                    if (image != null) {
-                        return image;
-                    }
+                if (keywords.matches(page.getMetadata().getName())) {
+                    candidates.add(page);
                 } else if (first == null) {
                     first = page;
+                }
+            }
+
+            candidates.sort(Comparator.comparing(page -> page.getMetadata().getName(), keywords.order()));
+            for (PageRef page : candidates) {
+                BufferedImage image = render(source, page);
+                if (image != null) {
+                    return image;
                 }
             }
             return first == null ? null : render(source, first);

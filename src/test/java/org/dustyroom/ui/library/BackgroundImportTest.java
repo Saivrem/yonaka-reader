@@ -79,6 +79,17 @@ class BackgroundImportTest extends BackgroundImportFixture {
         checkInitialSeries();
     }
 
+    @ParameterizedTest(name = "Artwork beside archives: {0} and {1}")
+    @CsvFileSource(resources = "/books/series-artwork.csv")
+    void importRefreshAndReimportExcludeRecognizedArtwork(String image, String variant, String keyword) throws IOException {
+        addSeriesArtwork(image, variant, keyword);
+        importFolder();
+        checkReport("initial");
+        checkInitialSeries();
+
+        checkNewChapterAfterRefresh();
+    }
+
     @Test
     void emptyRefreshShowsProgressOnlyOnManualRequest() {
         runAndAwait(this::startQuietly);
@@ -388,15 +399,8 @@ class BackgroundImportTest extends BackgroundImportFixture {
         importFolder();
         checkReport("known");
         checkOriginalFolder();
-        addNestedArchive();
 
-        refresh();
-
-        checkReport("newChapter");
-        checkPendingSeries();
-        removeEmptyArchive();
-        confirmSeriesReimport();
-        checkExpandedSeries();
+        checkNewChapterAfterRefresh();
     }
 
     @Test

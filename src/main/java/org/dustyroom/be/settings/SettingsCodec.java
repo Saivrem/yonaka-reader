@@ -2,6 +2,7 @@ package org.dustyroom.be.settings;
 
 import org.apache.commons.lang3.EnumUtils;
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.library.CoverKeywords;
 import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
@@ -15,6 +16,12 @@ import java.util.Objects;
 
 @UtilityClass
 public class SettingsCodec {
+    public static final String COVER_KEYWORDS = "cover_keywords";
+
+    public static CoverKeywords decodeCoverKeywords(String text) {
+        return text == null ? CoverKeywords.DEFAULTS : CoverKeywords.fromText(text);
+    }
+
     public static ReaderSettings decode(Map<String, String> values) {
         ReaderSettings defaults = ReaderSettings.defaults();
         ViewerTheme theme = EnumUtils.getEnum(ViewerTheme.class, values.get("theme"));
@@ -48,7 +55,8 @@ public class SettingsCodec {
                 EnumUtils.getEnum(FitMode.class, values.get("default_fit_mode"), fit),
                 values.getOrDefault("library_directory", ""),
                 EnumUtils.getEnum(VolumeBoundary.class, values.get("volume_boundary"), defaults.getVolumeBoundary()),
-                "true".equals(values.get("wrap_volumes")), shortcuts, values.getOrDefault("language", "en-US"));
+                "true".equals(values.get("wrap_volumes")), shortcuts, values.getOrDefault("language", "en-US"),
+                decodeCoverKeywords(values.get(COVER_KEYWORDS)));
     }
 
     public static Map<String, String> encode(ReaderSettings settings) {
@@ -66,6 +74,7 @@ public class SettingsCodec {
                 Map.entry("default_reading_mode", settings.getDefaultReadingMode().name()),
                 Map.entry("default_two_page", Boolean.toString(settings.isDefaultTwoPageMode())),
                 Map.entry("default_fit_mode", settings.getDefaultFitMode().name()),
+                Map.entry(COVER_KEYWORDS, settings.getCoverKeywords().asText()),
                 Map.entry("library_directory", settings.getLibraryDirectory())));
         settings.getShortcuts().forEach((key, value) -> values.put("shortcut." + key, value));
         return values;

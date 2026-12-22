@@ -197,6 +197,20 @@ public abstract class ReadingTargetFixture extends BasePersistenceTest {
         assertThumbnailCount(OPENINGS.size());
     }
 
+    protected final void addArtworkAndSaveKeywords() throws IOException {
+        Files.write(file.resolveSibling(data.getArtworkName()), bytes(data.getCover()));
+        store().saveSettings(settings(data.getArtworkProfile()));
+    }
+
+    protected final void verifyNewPreviews() throws IOException {
+        assertInitialCover();
+        String artwork = Path.of(data.getCover()).getFileName().toString();
+        for (String opening : List.of("file", "folder")) {
+            expectCover(store().recentCover(data.getPositions().get(opening).getTarget()), artwork);
+        }
+        expectCover(store().recentCover(data.getPositions().get("shelf").getTarget()), data.getFirstPage());
+    }
+
     protected final void replaceDirectBook(String opening) throws IOException {
         replaced = data.getPositions().get(opening);
         saveOpening(replaced);
