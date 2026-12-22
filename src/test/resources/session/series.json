@@ -3,6 +3,10 @@
   "work": "Series",
   "cover": "Series CoVer.png",
   "flat": ["00.zip", "02.cbz"],
+  "chapterOrder": [
+    "chapter_4.zip", "chapter_5.zip", "chapter_5.5.zip", "chapter_5.6.zip",
+    "chapter_6.zip", "chapter_14.zip", "chapter_14.5.zip"
+  ],
   "unlisted": "01.zip",
   "supplement": "Том 2/insert.pdf",
   "emptyVolume": "Alpha2",

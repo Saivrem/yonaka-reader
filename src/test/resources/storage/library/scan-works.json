@@ -4,7 +4,17 @@
     "sources": [
       {"path": "Novel/01.zip", "title": "01.zip", "directory": false},
       {"path": "Novel/Part2/02.cbz", "title": "Part2/02.cbz", "directory": false},
+      {"path": "Novel/Part2/05.CBZ", "title": "Part2/05.CBZ", "directory": false},
+      {"path": "Novel/Part2/05.zip", "title": "Part2/05.zip", "directory": false},
+      {"path": "Novel/Part2/05.5.cbz", "title": "Part2/05.5.cbz", "directory": false},
       {"path": "Novel/Part10", "title": "Part10", "directory": true}
+    ]
+  },
+  {
+    "root": "Issues", "title": "Issues",
+    "sources": [
+      {"path": "Issues/14.PDF", "title": "14.PDF", "directory": false},
+      {"path": "Issues/14.5.pdf", "title": "14.5.pdf", "directory": false}
     ]
   },
   {

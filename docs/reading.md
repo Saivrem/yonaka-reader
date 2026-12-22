@@ -26,6 +26,10 @@ visit. Opening an image explicitly goes to that page.
 
 ## Switching volumes
 
+Reader sorts ZIP, CBZ and PDF chapters by name without the final extension.
+For example, `chapter_5.zip` comes before `chapter_5.5.zip` and `chapter_6.zip`.
+If the names match, the extension breaks the tie.
+
 Use `Up` or `Down` to go to the previous or next volume. Reader resumes a saved position
 when available. **Previous Volume** starts an unread volume on its first page. Turning
 back across a page boundary instead opens its last page or spread.

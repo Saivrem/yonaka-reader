@@ -17,6 +17,17 @@ import static org.dustyroom.be.models.state.VolumeBoundary.NEXT_VOLUME;
 import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
 
 class SeriesNavigationTest extends SeriesNavigationFixture {
+    @ParameterizedTest(name = "Chapter order via {0}")
+    @ValueSource(strings = {"file", "folder", "shelf"})
+    void navigatesWholeAndFractionalChaptersInBothDirections(String opening) throws IOException {
+        openNumberedSeries(opening);
+
+        expectBookBoundary(reader::previousVolume, "bookStart");
+        followChapterOrder(Direction.NEXT);
+        expectBookBoundary(reader::nextVolume, "bookLimits");
+        followChapterOrder(Direction.PREV);
+    }
+
     @ParameterizedTest(name = "First opening via {0}")
     @ValueSource(strings = {"file", "folder", "shelf"})
     void recentShowsTheOpeningPreviewEvenWhenItsPngDisappearsBeforeRefresh(String opening) throws IOException {

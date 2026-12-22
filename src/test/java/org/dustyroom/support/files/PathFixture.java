@@ -8,9 +8,11 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class PathFixture {
     private final Locations locations = TestResources.json("/files/locations.json", Locations.class);
@@ -28,6 +30,17 @@ public abstract class PathFixture {
             return Files.createDirectory(path).toFile();
         }
         return Files.createFile(path).toFile();
+    }
+
+    protected void expectChapterOrder(String first, boolean firstFolder, String second, boolean secondFolder)
+            throws IOException {
+        File before = entry(first, firstFolder);
+        File after = entry(second, secondFolder);
+
+        Comparator<File> order = FileUtils.chapterOrder(File::getName, File::isFile);
+
+        assertTrue(order.compare(before, after) < 0, first + " before " + second);
+        assertTrue(order.compare(after, before) > 0, second + " after " + first);
     }
 
     protected File notesFolder() throws IOException {

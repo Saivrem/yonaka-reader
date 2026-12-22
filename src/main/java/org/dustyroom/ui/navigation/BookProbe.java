@@ -12,6 +12,7 @@ import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.sources.PageSource;
 import org.dustyroom.be.utils.FileUtils;
+import org.dustyroom.be.utils.NaturalOrderComparator;
 
 import java.io.File;
 import java.io.IOException;
@@ -20,6 +21,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -29,6 +31,8 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 /** Discovers names on the worker without opening neighboring archives or rendering pages. */
 @UtilityClass
 public class BookProbe {
+    private static final Comparator<File> DOCUMENT_ORDER = FileUtils.chapterOrder(File::getName, _ -> true);
+
     public static ReadingTarget select(File selection, Function<String, Optional<String>> lastVolume) {
         if (!selection.isDirectory()) {
             return new ReadingTarget(selection.getPath(), null, null);
@@ -117,18 +121,24 @@ public class BookProbe {
             volumes = List.of(current);
         } else {
             // An explicitly selected link anchors the order in its own folder. Skip other links.
-            volumes = FileUtils.getSortedFilesFromParent(current, file -> current.equals(file) || isDocument(file));
+            volumes = FileUtils.children(current.getParentFile())
+                    .filter(file -> current.equals(file) || isDocument(file))
+                    .sorted(DOCUMENT_ORDER)
+                    .toList();
         }
         return BookMap.local(current, volumes, target.getOpeningRoot(), source.getVolumeFilter());
     }
 
     private static List<File> volumesIn(File root) {
         List<File> volumes = new ArrayList<>();
-        List<File> children = FileUtils.getSortedFiles(root, BookProbe::visible);
-        for (File child : children) {
-            if (child.isDirectory()) {
-                addVolumes(child, FileUtils.getSortedFiles(child, BookProbe::visible), volumes, false);
-            }
+        List<File> children = visibleChildren(root);
+        List<File> folders = children
+                .stream()
+                .filter(File::isDirectory)
+                .sorted(Comparator.comparing(File::getName, NaturalOrderComparator.INSTANCE))
+                .toList();
+        for (File child : folders) {
+            addVolumes(child, visibleChildren(child), volumes, false);
         }
         List<File> ordered = new ArrayList<>();
         addVolumes(root, children, ordered, !volumes.isEmpty());
@@ -140,6 +150,7 @@ public class BookProbe {
         List<File> documents = children
                 .stream()
                 .filter(BookProbe::isDocument)
+                .sorted(DOCUMENT_ORDER)
                 .toList();
         boolean standalone = !hasChildVolumes && documents.isEmpty();
         boolean hasPages = children
@@ -150,6 +161,12 @@ public class BookProbe {
             volumes.add(folder);
         }
         volumes.addAll(documents);
+    }
+
+    private static List<File> visibleChildren(File folder) {
+        return FileUtils.children(folder)
+                .filter(BookProbe::visible)
+                .toList();
     }
 
     private static boolean visible(File file) {

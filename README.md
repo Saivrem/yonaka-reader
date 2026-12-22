@@ -10,7 +10,7 @@ directly, or add a series to your library and pick up from the last chapter you 
 ## Install
 
 [Download the latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
-This guide covers Yonaka Reader 0.30.0.
+This guide covers Yonaka Reader 0.30.1.
 Native packages include Java. Extract portable archives completely before launching.
 
 | Platform | Package | Installation |

@@ -451,6 +451,35 @@ public abstract class SeriesNavigationFixture extends BasePersistenceTest {
         importScanned(store(), new LibraryScanner().rescanWork(work));
     }
 
+    protected final void openNumberedSeries(String opening) throws IOException {
+        work = directory.toRealPath().resolve(data.getWork());
+        for (String name : data.getChapterOrder().reversed()) {
+            writeChapter("archives", name);
+        }
+        Path first = work.resolve(data.getChapterOrder().getFirst());
+        switch (opening) {
+            case "file" -> reader.open(first.toFile());
+            case "folder" -> openSeriesFolder();
+            case "shelf" -> {
+                importSeries();
+                reader.open(shelfChapter(store(), first.toString()).getTarget());
+            }
+            default -> throw new IllegalArgumentException(opening);
+        }
+        expectPage(first, "first");
+    }
+
+    protected final void followChapterOrder(Direction direction) {
+        List<String> chapters = data.getChapterOrder();
+        if (direction == Direction.PREV) {
+            chapters = chapters.reversed();
+        }
+        for (String name : chapters.subList(1, chapters.size())) {
+            switchChapter(direction, false);
+            expectPage(work.resolve(name), "first");
+        }
+    }
+
     protected final void confirmSeriesExpansion() throws IOException {
         LibraryImport expanded = new LibraryScanner().rescanWork(work);
         assertEquals(LibraryMatch.BROKEN, store().matchLibrary(expanded));

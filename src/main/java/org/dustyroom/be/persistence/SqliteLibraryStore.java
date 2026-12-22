@@ -15,7 +15,7 @@ import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.persistence.schema.LibrarySql;
-import org.dustyroom.be.utils.NaturalOrderComparator;
+import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.utils.SqliteUtils;
 
 import java.io.File;
@@ -49,7 +49,7 @@ final class SqliteLibraryStore implements LibraryStore {
             ? Pattern.compile("/(?!/)")
             : Pattern.compile("[A-Za-z]:/|//[^/]+/[^/]+(?:/|$)");
     private static final Comparator<LibraryChapter> CHAPTER_ORDER =
-            Comparator.comparing(chapter -> chapter.getSource().getTitle(), NaturalOrderComparator.INSTANCE);
+            FileUtils.chapterOrder(chapter -> chapter.getSource().getTitle(), chapter -> !chapter.getSource().isDirectory());
     private final Connection connection;
     private final Path database;
     private final BiFunction<String, SQLException, IllegalStateException> databaseError;

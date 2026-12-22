@@ -10,12 +10,20 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FileUtilsTest extends PathFixture {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/files/chapter-order.csv")
+    void comparesChapterNames(String example, String first, boolean firstFolder, String second, boolean secondFolder)
+            throws IOException {
+        expectChapterOrder(first, firstFolder, second, secondFolder);
+    }
+
     @ParameterizedTest(name = "{0} → {1}")
     @CsvFileSource(resources = "/files/extensions.csv")
     void classifiesOnlyEligibleFinalExtensions(String name, BookFormat expected) {
@@ -39,8 +47,8 @@ class FileUtilsTest extends PathFixture {
     }
 
     @Test
-    void missingParentHasNoSiblings() {
-        assertTrue(FileUtils.getSortedFilesFromParent(null, FileUtils.isImage).isEmpty());
+    void missingFolderHasNoChildren() {
+        assertEquals(List.of(), FileUtils.children(null).toList());
     }
 
     @Test
