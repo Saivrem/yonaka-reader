@@ -6,11 +6,70 @@ import org.dustyroom.ui.support.library.LibraryPanelFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LibraryPanelTest extends LibraryPanelFixture {
+    @Test
+    void restoringTheWindowResumesTheInterruptedUnavailableFilter() {
+        interruptFilterCheck(this::showUncheckedShelf);
+
+        restoreWindow();
+
+        expectUnavailableResult(() -> panel.pendingChecks().isEmpty());
+    }
+
+    @ParameterizedTest(name = "Partial import while {0}")
+    @ValueSource(strings = {"hidden", "filtered"})
+    void partialImportDefersOtherChaptersUntilTheSeriesAppears(String visibility) {
+        Edt.run(() -> {
+            prepareSplitImport(visibility);
+            commitFirstBatch(controller::committed);
+            assertTrue(panel.pendingChecks().isEmpty());
+
+            revealSeries();
+
+            expectPendingSeries(panel.pendingChecks());
+            openChapters();
+            expectPendingSeries(panel.pendingChecks());
+            panel.applyChecks(checkedSeries());
+            expectAllChaptersAvailable();
+            assertTrue(panel.pendingChecks().isEmpty());
+        });
+    }
+
+    @Test
+    void disconnectingASplitSeriesInvalidatesEarlierBatchResults() {
+        Edt.run(() -> {
+            prepareSplitImport("hidden");
+            commitFirstBatch(controller::committed);
+            revealSeries();
+            openChapters();
+
+            panel.applyChecks(disconnectedSeries());
+
+            expectDisconnectedSeries();
+            assertTrue(panel.pendingChecks().isEmpty());
+        });
+    }
+
+    @Test
+    void theLastImportBatchCompletesTheBookWithoutAnotherInspection() {
+        Edt.run(() -> {
+            prepareSplitImport("hidden");
+            commitFirstBatch(controller::committed);
+
+            commitLastBatch(controller::committed);
+
+            revealSeries();
+            assertTrue(panel.pendingChecks().isEmpty());
+            openChapters();
+            expectAllChaptersAvailable();
+        });
+    }
+
     @Test
     void anUninspectedCardBecomesReadableWhenItsCheckCompletes() {
         Edt.run(() -> {

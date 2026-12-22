@@ -11,6 +11,7 @@ import org.dustyroom.ui.library.LibraryController;
 import org.dustyroom.ui.library.LibraryPanel;
 import org.dustyroom.ui.loading.AsyncViewerSession;
 import org.dustyroom.ui.support.Components;
+import org.dustyroom.ui.support.Edt;
 import org.dustyroom.ui.support.SwingFixture;
 import org.dustyroom.ui.support.session.SessionView;
 import org.dustyroom.ui.utils.UiUtils;
@@ -20,14 +21,17 @@ import java.awt.Point;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -36,6 +40,7 @@ import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
+import static org.awaitility.Awaitility.await;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -53,11 +58,15 @@ public abstract class LibraryPanelFixture extends SwingFixture {
     private final ShelfData shelf = json("/ui/shelf.json", ShelfData.class);
     private final AsyncViewerSession session = new AsyncViewerSession(new SessionView());
     protected LibraryPanel panel;
+    protected LibraryController controller;
+    private JPanel window;
+    private LibrarySnapshot partial;
     private JButton original;
 
     protected void openEmptyLibrary(ViewerTheme theme) {
         assertTrue(UiUtils.installTheme(theme));
-        panel = new LibraryController(session, file -> fail("Unexpected open " + file)).panel();
+        controller = new LibraryController(session, file -> fail("Unexpected open " + file));
+        panel = controller.panel();
         panel.setSize(shelf.getViewport());
         panel.showCollection();
     }
@@ -294,6 +303,96 @@ public abstract class LibraryPanelFixture extends SwingFixture {
         choices().getFirst().setSelectedItem("ui.unavailable");
     }
 
+    protected void interruptFilterCheck(Runnable prepare) {
+        Edt.call(() -> {
+            prepare.run();
+            JScrollPane collection = Components.find(panel, JScrollPane.class).findFirst().orElseThrow();
+            collection.getViewport().setExtentSize(shelf.getViewport());
+            selectUnavailable();
+            window = new JPanel();
+            window.add(panel);
+            window.addNotify();
+            // Run after scheduleInspection, ahead of the worker's EDT reply.
+            return CompletableFuture.runAsync(() -> {
+                assertTrue(panel.isShowing());
+                assertEquals(2, Components.find(panel, JLabel.class)
+                        .filter(label -> I18n.text("ui.checking_library").equals(label.getText()))
+                        .count(), "Checking status and empty filter");
+                window.setVisible(false);
+                window.removeNotify();
+            }, SwingUtilities::invokeLater);
+        }).join();
+    }
+
+    protected void restoreWindow() {
+        Edt.run(() -> {
+            window.addNotify();
+            window.setVisible(true);
+            assertTrue(panel.isShowing());
+        });
+    }
+
+    protected void expectUnavailableResult(BooleanSupplier checked) {
+        await("unavailable filter").until(() -> Edt.call(checked::getAsBoolean));
+        Edt.run(() -> {
+            assertEquals(1, Components.find(panel, BookCard.class).count());
+            assertFalse(titleButton().isEnabled());
+        });
+    }
+
+    protected void prepareSplitImport(String visibility) {
+        openEmptyLibrary(ViewerTheme.LIGHT);
+        partial = updates.partialBatch();
+        switch (visibility) {
+            case "hidden" -> panel.setVisible(false);
+            case "filtered" -> search().setText(updates.getSplitVolumes().getLast());
+            default -> throw new IllegalArgumentException(visibility);
+        }
+    }
+
+    protected void commitFirstBatch(BiConsumer<List<LibraryWork>, Set<String>> commit) {
+        commit.accept(partial.getWorks(), partial.getAvailable());
+    }
+
+    protected void commitLastBatch(BiConsumer<List<LibraryWork>, Set<String>> commit) {
+        commit.accept(partial.getWorks(), Set.of(updates.getSplitVolumes().getLast()));
+    }
+
+    protected void revealSeries() {
+        panel.setVisible(true);
+        search().setText("");
+        panel.showCollection();
+        checkTitles(updates.getOriginalTitles());
+    }
+
+    protected void expectPendingSeries(List<LibraryWork> pending) {
+        assertEquals(partial.getWorks(), pending);
+    }
+
+    protected LibrarySnapshot checkedSeries() {
+        return new LibrarySnapshot(partial.getWorks(), Set.copyOf(updates.getSplitVolumes()));
+    }
+
+    protected LibrarySnapshot disconnectedSeries() {
+        return new LibrarySnapshot(partial.getWorks(), Set.of());
+    }
+
+    protected void expectDisconnectedSeries() {
+        BookCard card = inactiveCard(partial.getWorks().getFirst(), I18n.text("library.unavailable"));
+        assertFalse(card.isEnabled());
+        assertFalse(titleButton().isEnabled());
+    }
+
+    protected void expectAllChaptersAvailable() {
+        JTable table = table();
+        assertEquals(updates.getSplitVolumes().size(), table.getRowCount());
+        for (int row = 0; row < table.getRowCount(); row++) {
+            assertEquals(updates.getSplitVolumes().get(row), table.getValueAt(row, 0));
+            assertEquals(updates.getAvailable(), table.getValueAt(row, 2));
+        }
+        checkUnavailableHint(false);
+    }
+
     protected void checkPendingCard() {
         Components.layout(panel);
         assertFalse(titleButton().isEnabled());
@@ -360,6 +459,9 @@ public abstract class LibraryPanelFixture extends SwingFixture {
 
     @AfterEach
     final void closeSession() throws InterruptedException {
+        if (window != null) {
+            Edt.run(window::removeNotify);
+        }
         CountDownLatch closed = new CountDownLatch(1);
         session.close(closed::countDown);
         assertTrue(closed.await(5, TimeUnit.SECONDS), "Library session did not close");

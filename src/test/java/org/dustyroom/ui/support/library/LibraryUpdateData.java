@@ -15,6 +15,7 @@ import java.util.Set;
 @Getter
 final class LibraryUpdateData {
     private List<String> initialChapters;
+    private List<String> splitVolumes;
     private LibrarySnapshot beforeImport;
     private String earlier;
     private int selectedRow;
@@ -35,6 +36,10 @@ final class LibraryUpdateData {
 
     LibrarySnapshot series() {
         return series(initialChapters, Set.copyOf(initialChapters));
+    }
+
+    LibrarySnapshot partialBatch() {
+        return series(splitVolumes, Set.copyOf(splitVolumes.subList(0, splitVolumes.size() - 1)));
     }
 
     LibrarySnapshot withEarlierChapter() {

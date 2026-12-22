@@ -1,5 +1,14 @@
 {
   "initialChapters": ["02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"],
+  "splitVolumes": [
+    "01.cbz", "02.cbz", "03.cbz", "04.cbz", "05.cbz", "06.cbz", "07.cbz", "08.cbz", "09.cbz", "10.cbz",
+    "11.cbz", "12.cbz", "13.cbz", "14.cbz", "15.cbz", "16.cbz", "17.cbz", "18.cbz", "19.cbz", "20.cbz",
+    "21.cbz", "22.cbz", "23.cbz", "24.cbz", "25.cbz", "26.cbz", "27.cbz", "28.cbz", "29.cbz", "30.cbz",
+    "31.cbz", "32.cbz", "33.cbz", "34.cbz", "35.cbz", "36.cbz", "37.cbz", "38.cbz", "39.cbz", "40.cbz",
+    "41.cbz", "42.cbz", "43.cbz", "44.cbz", "45.cbz", "46.cbz", "47.cbz", "48.cbz", "49.cbz", "50.cbz",
+    "51.cbz", "52.cbz", "53.cbz", "54.cbz", "55.cbz", "56.cbz", "57.cbz", "58.cbz", "59.cbz", "60.cbz",
+    "61.cbz", "62.cbz", "63.cbz", "64.cbz", "65.cbz"
+  ],
   "beforeImport": {"works": [], "available": []},
   "earlier": "01",
   "selectedRow": 4,

@@ -522,11 +522,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         resetting = true;
         frame.setEnabled(false);
         frame.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        libraryController.stopImportThen(this::resetAndClose);
-    }
-
-    private void resetAndClose() {
-        session.resetAndClose(() -> {
+        libraryController.resetAndClose(() -> {
             themeMonitor.close();
             System.exit(0);
         }, message -> {
