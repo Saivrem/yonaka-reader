@@ -34,15 +34,10 @@ public final class BluePage {
     }
 
     public static void assertBlue(BufferedImage image) {
-        BluePage expected = TestResources.json("/books/blue.json", BluePage.class);
-        expected.check(image, expected.width, expected.height);
+        TestResources.json("/books/blue.json", BluePage.class).check(image);
     }
 
-    static void assertBlue(BufferedImage image, int width, int height) {
-        TestResources.json("/books/blue.json", BluePage.class).check(image, width, height);
-    }
-
-    private void check(BufferedImage image, int width, int height) {
+    private void check(BufferedImage image) {
         assertEquals(width, image.getWidth());
         assertEquals(height, image.getHeight());
         for (int row = 0; row < height; row++) {

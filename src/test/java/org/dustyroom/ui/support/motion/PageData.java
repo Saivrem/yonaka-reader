@@ -11,7 +11,6 @@ import java.util.Map;
 @Getter
 final class PageData {
     private Dimension viewport;
-    private Dimension refinedSize;
     private Map<String, Dimension> pages;
     private List<MotionStep> resizes;
     private List<MotionStep> swipes;

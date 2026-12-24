@@ -36,11 +36,6 @@ public interface ViewerView {
         showLoading();
     }
 
-    /** Display provisional pages without replacing the last successfully opened book. */
-    default void showPreview(ViewerFrame frame, List<PageRef> pages) {
-        showFrame(frame);
-    }
-
     void showFrame(ViewerFrame frame);
 
     void showError(String message);

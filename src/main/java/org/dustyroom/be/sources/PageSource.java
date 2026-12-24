@@ -40,28 +40,11 @@ public interface PageSource extends AutoCloseable {
 
     /** Allow a long decode to stop at safe checkpoints without interrupting file I/O. */
     default Supplier<Picture> detachedLoad(PageRef page, BooleanSupplier cancelled) {
-        return detachedLoad(page, Integer.MAX_VALUE, Integer.MAX_VALUE, cancelled);
-    }
-
-    default Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight) {
-        return detachedLoad(page, maxWidth, maxHeight, () -> false);
-    }
-
-    /**
-     * Capture a read for a target size. A decoder can retain extra samples for final filtering
-     * and stop at safe checkpoints when the request expires.
-     */
-    default Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight, BooleanSupplier cancelled) {
         return detachedLoad(page);
     }
 
-    /**
-     * Captures an independent, reduced rendering for display while the full page is loading.
-     * Returns null when a source cannot render at a lower resolution. Use {@link #shape(PageRef)}
-     * for layout so replacing the preview does not move the page.
-     */
-    default Supplier<Picture> detachedPreview(PageRef page, BooleanSupplier cancelled) {
-        return null;
+    default Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight) {
+        return detachedLoad(page);
     }
 
     /**

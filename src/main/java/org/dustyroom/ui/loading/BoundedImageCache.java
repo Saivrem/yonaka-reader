@@ -6,7 +6,6 @@ import java.awt.image.BufferedImage;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 
 public final class BoundedImageCache {
     private final int maxEntries;
@@ -41,24 +40,6 @@ public final class BoundedImageCache {
         }
         estimatedBytes = saturatedAdd(estimatedBytes, weight);
         evictIfNeeded();
-    }
-
-    synchronized void retain(Set<PageKey> window) {
-        Iterator<Map.Entry<PageKey, CacheEntry>> iterator = entries.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<PageKey, CacheEntry> entry = iterator.next();
-            if (!window.contains(entry.getKey())) {
-                estimatedBytes -= entry.getValue().weight();
-                iterator.remove();
-            }
-        }
-    }
-
-    /** Speculation cannot displace a page in the visible window. */
-    synchronized void prefetch(PageKey key, BufferedImage image) {
-        if (entries.size() < maxEntries && estimatedSize(image) <= maxBytes - estimatedBytes) {
-            put(key, image);
-        }
     }
 
     public synchronized boolean contains(PageKey key) {

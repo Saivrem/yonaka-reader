@@ -3,19 +3,18 @@ package org.dustyroom.ui.support.session;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.ui.loading.BoundedImageCache;
 
+import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class PreviewFixture extends SessionFixture {
-    private final AtomicBoolean wanted = new AtomicBoolean(true);
     private final BlockingQueue<Optional<BufferedImage>> previews = new LinkedBlockingQueue<>();
 
     protected void limitCacheToOnePage() {
@@ -25,22 +24,7 @@ public abstract class PreviewFixture extends SessionFixture {
     protected void requestThumbnail(int page) {
         int index = page - 1;
         PageRef target = source.getPages().get(index);
-        requestThumbnail(index, target);
-    }
-
-    final void requestThumbnail(int index, PageRef target) {
-        reader.thumbnail(index, target, wanted::get, image -> previews.add(Optional.ofNullable(image)));
-    }
-
-    protected void abandonThumbnail() {
-        wanted.set(false);
-        releaseDecode();
-    }
-
-    protected void expectCancelledDuringRead() throws InterruptedException {
-        expectThumbnail(false);
-        assertEquals(1, source.cancelledThumbnails.get());
-        expectNoErrors();
+        reader.thumbnail(index, target, () -> true, image -> previews.add(Optional.ofNullable(image)));
     }
 
     protected void blockThumbnail(int page) throws InterruptedException {
@@ -62,7 +46,21 @@ public abstract class PreviewFixture extends SessionFixture {
         assertEquals(present, nextThumbnail().isPresent(), "Thumbnail delivered");
     }
 
-    final Optional<BufferedImage> nextThumbnail() throws InterruptedException {
+    protected void checkSpreadThumbnails() throws InterruptedException {
+        finishRequests();
+        for (int number = 1; number <= 2; number++) {
+            expectCached(number, false);
+            requestThumbnail(number);
+            runWorker();
+            BufferedImage image = nextThumbnail().orElseThrow();
+            Dimension expected = data.getPageSizes().get(source.key(number).pageId());
+            assertEquals(expected, new Dimension(image.getWidth(), image.getHeight()), "Thumbnail " + number);
+        }
+        expectDecodes("animatedOnce");
+        expectNoErrors();
+    }
+
+    private Optional<BufferedImage> nextThumbnail() throws InterruptedException {
         Optional<BufferedImage> result = previews.poll(5, TimeUnit.SECONDS);
         assertNotNull(result, "Timed out awaiting a thumbnail");
         return result;

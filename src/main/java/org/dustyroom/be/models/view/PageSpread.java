@@ -2,7 +2,6 @@ package org.dustyroom.be.models.view;
 
 import lombok.NonNull;
 import lombok.Value;
-import org.dustyroom.be.models.book.PageShape;
 
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -18,8 +17,8 @@ public class PageSpread {
     int height;
     boolean rightToLeft;
 
-    public static PageSpread single(BufferedImage image, PageShape size) {
-        return new PageSpread(image, null, size.getWidth(), size.getWidth(), size.getHeight(), false);
+    public static PageSpread single(BufferedImage image) {
+        return new PageSpread(image, null, image.getWidth(), image.getWidth(), image.getHeight(), false);
     }
 
     /** Returns independent rectangles in source order for matching animation clips. */

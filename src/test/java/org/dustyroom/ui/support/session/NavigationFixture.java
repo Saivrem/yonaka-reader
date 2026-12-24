@@ -1,7 +1,6 @@
 package org.dustyroom.ui.support.session;
 
 import org.dustyroom.be.models.animation.AnimatedPage;
-import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.VolumeBoundary;
@@ -35,15 +34,6 @@ public abstract class NavigationFixture extends SessionFixture {
     protected static Stream<Named<DirectBook>> directBooks() {
         return Arrays.stream(json("/session/direct-books.json", DirectBook[].class))
                      .map(book -> Named.of(book.getName(), book));
-    }
-
-    protected void openPairs(String book, ReadingMode mode) {
-        prepare(book);
-        ReaderSettings settings = ReaderSettings.defaults()
-                                                .setDefaultReadingMode(mode)
-                                                .setDefaultTwoPageMode(true);
-        reader.configureDefaults(settings);
-        openBook();
     }
 
     protected void openFirstVolume() throws IOException {

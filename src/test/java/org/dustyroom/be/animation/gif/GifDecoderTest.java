@@ -8,11 +8,6 @@ import java.io.IOException;
 
 class GifDecoderTest extends GifFixture {
     @Test
-    void interruptedPlaybackDoesNotReturnAPartialFrame() throws IOException {
-        expectInterruptedPlayback(clip("retain.gif"));
-    }
-
-    @Test
     void compositesOffsetsDisposalTimingAndFiniteLoopCount() throws IOException {
         expectFrames("disposal", clip("disposal.gif"));
     }

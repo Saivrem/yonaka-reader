@@ -9,15 +9,6 @@ Choose **File → Open…** or drop one item into the window. Reader sorts pages
 copy of a password-protected PDF. Animated GIFs play on the page, including in spreads
 and archives. Covers and thumbnails stay still. Reader does not rotate pages.
 
-On a slow PDF page, Reader may first show a smaller image. You can zoom and
-scroll while the page sharpens. Reader keeps your view when the full image
-arrives and saves your reading position only after the page loads successfully.
-With the sidebar open, visible thumbnails can appear as soon as the smaller
-image is on screen. Reader reuses that image for the current page.
-
-Reader keeps the current page or spread and prepares its neighbors in the
-background when space allows. This also works for image folders and archives.
-
 The way you open a book determines which volumes you can reach and where it appears on Home.
 
 | Open | Pages and volumes you can reach | Folder used in Recent |

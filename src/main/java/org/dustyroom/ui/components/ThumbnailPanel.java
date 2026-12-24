@@ -1,14 +1,11 @@
 package org.dustyroom.ui.components;
 
-import org.dustyroom.ui.i18n.UiText;
-import org.dustyroom.be.i18n.I18n;
 import lombok.Getter;
 import lombok.Setter;
-
+import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.book.PageRef;
-import org.dustyroom.be.io.ThumbnailRenderer;
-import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.ui.actions.RunnableAction;
+import org.dustyroom.ui.i18n.UiText;
 import org.dustyroom.ui.listeners.ComponentResizeListener;
 import org.dustyroom.ui.listeners.ComponentShownListener;
 import org.dustyroom.ui.listeners.MouseClickListener;
@@ -16,12 +13,9 @@ import org.dustyroom.ui.listeners.MouseClickListener;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.KeyEvent;
-import java.awt.image.BufferedImage;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -50,8 +44,6 @@ public final class ThumbnailPanel extends JPanel {
     private boolean opening;
     private boolean expanded;
     private List<PageRef> pages = List.of();
-    private boolean preview;
-    private final Set<Integer> previewRequests = new HashSet<>();
     private boolean updating;
     private boolean followSelection;
     private int windowStart, windowEnd = -1;
@@ -209,42 +201,12 @@ public final class ThumbnailPanel extends JPanel {
         }
     }
 
-    public void showPages(List<PageRef> newPages) {
-        if (opening || pages != newPages) {
-            showSpread(newPages, 0, 0, false);
-        }
-    }
-
-    /** Retry only cells whose provisional source was smaller than the normal thumbnail. */
-    public void refineSpread(ViewerFrame preview, ViewerFrame full) {
-        for (int index : previewRequests) {
-            BufferedImage low = preview.pageImage(index + 1);
-            BufferedImage high = full.pageImage(index + 1);
-            if (low.getWidth() >= ThumbnailRenderer.PREVIEW_WIDTH || low.getHeight() >= ThumbnailRenderer.PREVIEW_HEIGHT
-                    || (low.getWidth() >= high.getWidth() && low.getHeight() >= high.getHeight())) {
-                continue;
-            }
-            cache.remove(index);
-            pending.forEach((wanted, page) -> {
-                if (page == index) {
-                    wanted.set(false);
-                }
-            });
-        }
-    }
-
-    public void showSpread(int firstPage, int lastPage) {
-        showSpread(pages, firstPage, lastPage, false);
-    }
-
-    /** Publish one-based page bounds together with the list. Preview requests cover only visible cells. */
-    public void showSpread(List<PageRef> newPages, int firstPage, int lastPage, boolean preview) {
+    /** Set the current spread before the first thumbnail request, including on a resumed page. */
+    public void showSpread(List<PageRef> newPages, int firstPage, int lastPage) {
         boolean replace = pages != newPages;
         updating = true;
         try {
             setOpening(false);
-            previewRequests.clear();
-            this.preview = preview;
             if (replace) {
                 setGridMode(false);
                 cancelPendingRequests();
@@ -295,27 +257,19 @@ public final class ThumbnailPanel extends JPanel {
         if (start < 0 || end < start) {
             return;
         }
-        int margin = preview ? 0 : PREFETCH_MARGIN;
-        // A provisional turn narrows new work, but keeps already decoded neighbors for the full frame.
-        cache.keySet().removeIf(index -> index < start - PREFETCH_MARGIN || index > end + PREFETCH_MARGIN);
-        windowStart = Math.max(0, start - margin);
-        windowEnd = Math.min(pages.size() - 1, end + margin);
+        windowStart = Math.max(0, start - PREFETCH_MARGIN);
+        windowEnd = Math.min(pages.size() - 1, end + PREFETCH_MARGIN);
+        cache.keySet().removeIf(index -> index < windowStart || index > windowEnd);
         pending.forEach((wanted, index) -> {
             if (index < windowStart || index > windowEnd) {
                 wanted.set(false);
             }
         });
-        // The displayed preview is already decoded. Don't queue it behind reads of the cells above it.
-        if (preview) {
-            for (int index = Math.max(start, first); index <= Math.min(end, last) && pending.size() < MAX_PENDING; index++) {
-                request(index);
-            }
-        }
-        // Other visible pages first, then alternate forward/backward by distance from the viewport.
+        // Visible pages first, then alternate forward/backward by distance from the viewport.
         for (int index = start; index <= end && pending.size() < MAX_PENDING; index++) {
             request(index);
         }
-        for (int distance = 1; distance <= margin && pending.size() < MAX_PENDING; distance++) {
+        for (int distance = 1; distance <= PREFETCH_MARGIN && pending.size() < MAX_PENDING; distance++) {
             if (end + distance <= windowEnd) {
                 request(end + distance);
             }
@@ -337,9 +291,6 @@ public final class ThumbnailPanel extends JPanel {
         }
         AtomicBoolean wanted = new AtomicBoolean(true);
         pending.put(wanted, index);
-        if (preview && index >= first && index <= last) {
-            previewRequests.add(index);
-        }
         loader.load(index, pages.get(index), wanted::get, image -> {
             if (pending.remove(wanted) == null) {
                 return;

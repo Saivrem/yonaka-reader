@@ -13,7 +13,6 @@ final class PdfCase {
     private int previewWidth;
     private int previewHeight;
     private List<Integer> previewSize;
-    private List<Integer> readingPreviewSize;
     private int pageWidth;
     private int pageHeight;
     private int rotation;

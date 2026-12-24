@@ -17,31 +17,11 @@ class ThumbnailPanelTest extends ThumbnailFixture {
         });
     }
 
-    @ParameterizedTest(name = "Smaller thumbnail already delivered = {0}")
-    @ValueSource(booleans = {true, false})
-    void refiningASpreadOnlyReplacesItsUndersizedThumbnail(boolean delivered) {
-        inSidebar(() -> {
-            startVisibleRequests();
-            refineMixedResolutionSpread(delivered);
-            checkRefinedThumbnails();
-        });
-    }
-
     @Test
     void openingAMiddleSpreadStartsWithItsVisiblePages() {
         inSidebar(() -> {
-            openMiddleSpread(false);
+            openMiddleSpread();
             checkMiddleWindow();
-        });
-    }
-
-    @Test
-    void previewRequestsOnlyVisibleCellsAndFullFrameReusesThemBeforePrefetching() {
-        inSidebar(() -> {
-            openMiddleSpread(true);
-            checkVisiblePreview();
-            promoteMiddleSpread();
-            checkMarginAfterPreview();
         });
     }
 
@@ -62,16 +42,6 @@ class ThumbnailPanelTest extends ThumbnailFixture {
             checkFirstTwoRequests();
             collapseAndCheckCancellation();
             switchBookWhileHidden();
-        });
-    }
-
-    @Test
-    void aPreviewKeepsDecodedNeighborsUntilTheFullPageReturns() {
-        inSidebar(() -> {
-            openBook();
-            checkTopWindow();
-
-            revisitTopWithPreview();
         });
     }
 

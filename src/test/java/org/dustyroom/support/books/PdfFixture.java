@@ -69,6 +69,17 @@ public abstract class PdfFixture extends BookFixture {
         }
     }
 
+    protected Supplier<Picture> cancelledScan() {
+        return reader.detachedLoad(reader.getPages().getFirst(), () -> true);
+    }
+
+    protected void expectCooperativeCancellation(PageSourceException failure) {
+        expectFileError(failure);
+        assertInstanceOf(CancellationException.class, failure.getCause());
+        assertFalse(Thread.currentThread().isInterrupted());
+        expectScanPixels();
+    }
+
     protected void expectPageColors() {
         checkPageColor(reader.load(reader.getPages().getLast()), data.getSecondPageColor());
         checkPageColor(reader.load(reader.getPages().getFirst()), data.getFirstPageColor());
@@ -79,39 +90,9 @@ public abstract class PdfFixture extends BookFixture {
     }
 
     protected void expectDetachedPreview() {
-        expectSecondPage(data.getPreviewSize());
-    }
-
-    protected void readCancelledScan() {
-        reader.detachedLoad(reader.getPages().getFirst(), () -> true).get();
-    }
-
-    protected void readCancelledThumbnail() {
-        reader.detachedLoad(reader.getPages().getFirst(), data.getPreviewWidth(), data.getPreviewHeight(), () -> true).get();
-    }
-
-    protected void expectCooperativeCancellation(PageSourceException failure) {
-        assertInstanceOf(CancellationException.class, failure.getCause());
-        assertFalse(Thread.currentThread().isInterrupted());
-        expectScanPixels();
-    }
-
-    protected void detachReadingPreview() {
-        preview = reader.detachedPreview(reader.getPages().getLast(), () -> false);
-    }
-
-    protected void expectReadingPreview() {
-        expectSecondPage(data.getReadingPreviewSize());
-    }
-
-    protected void expectReadingPreviewSize(int width, int height) {
-        checkSize(List.of(width, height), preview.get().getImage());
-    }
-
-    private void expectSecondPage(List<Integer> size) {
         Picture picture = preview.get();
         expectPage("pdfSecond", picture);
-        checkSize(size, picture.getImage());
+        checkSize(data.getPreviewSize(), picture.getImage());
         checkPageColor(picture, data.getSecondPageColor());
     }
 
@@ -165,15 +146,11 @@ public abstract class PdfFixture extends BookFixture {
     }
 
     protected Path rotatedPage() throws IOException {
-        return singlePage(data.getPageWidth(), data.getPageHeight(), data.getRotation());
-    }
-
-    protected Path singlePage(float width, float height, int rotation) throws IOException {
         Path path = directory.resolve("oversize.pdf");
         try (PDDocument doc = new PDDocument()) {
-            PDPage page = new PDPage(new PDRectangle(width, height));
-            page.setRotation(rotation);
-            doc.addPage(page);
+            PDPage rotated = new PDPage(new PDRectangle(data.getPageWidth(), data.getPageHeight()));
+            rotated.setRotation(data.getRotation());
+            doc.addPage(rotated);
             doc.save(path.toFile());
         }
         return path;

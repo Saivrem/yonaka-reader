@@ -10,7 +10,6 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 import java.io.IOException;
 
 import static org.dustyroom.support.books.BluePage.assertBlue;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PageSourceFactoryTest extends BookFixture {
@@ -66,14 +65,6 @@ class PageSourceFactoryTest extends BookFixture {
         openBook(example);
 
         expectFileError(assertThrows(PageSourceException.class, this::loadInitialPage));
-    }
-
-    @ParameterizedTest(name = "No extra pass for {0}")
-    @CsvFileSource(resources = "/books/damaged-pages.csv")
-    void skipsReadingPreviewForRasterSourcesWithoutDecodingThem(String example) throws IOException {
-        openBook(example);
-
-        assertNull(reader.detachedPreview(reader.getPages().getFirst(), () -> false));
     }
 
     @ParameterizedTest(name = "Detached read of {0}")

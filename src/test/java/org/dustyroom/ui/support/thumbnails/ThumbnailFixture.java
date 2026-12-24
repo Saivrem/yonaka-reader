@@ -1,8 +1,6 @@
 package org.dustyroom.ui.support.thumbnails;
 
 import org.dustyroom.be.models.book.PageRef;
-import org.dustyroom.be.models.view.PageSpread;
-import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.ui.components.ReaderWorkspace;
 import org.dustyroom.ui.components.ThumbnailPanel;
 import org.dustyroom.ui.support.Components;
@@ -10,7 +8,6 @@ import org.dustyroom.ui.support.Edt;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -39,8 +36,7 @@ public abstract class ThumbnailFixture {
     private final List<ThumbnailRequest> pending = new ArrayList<>();
     private final List<Integer> requested = new ArrayList<>();
     private final List<Integer> opened = new ArrayList<>();
-    private final BufferedImage preview = image(data.getSmallPreview());
-    private final BufferedImage full = image(data.getSmallPage());
+    private final BufferedImage preview = new BufferedImage(2, 4, BufferedImage.TYPE_INT_ARGB);
     private List<PageRef> pages = List.of();
     private ThumbnailPanel panel;
     private JList<?> list;
@@ -48,10 +44,6 @@ public abstract class ThumbnailFixture {
     private JPanel reader;
     private JPanel controls;
     private boolean returned;
-
-    private static BufferedImage image(Dimension size) {
-        return new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_ARGB);
-    }
 
     protected void inSidebar(Runnable steps) {
         Edt.run(() -> {
@@ -102,56 +94,33 @@ public abstract class ThumbnailFixture {
         }
     }
 
-    private void showPages(String source) {
+    private void showBook(String source, int firstPage, int lastPage) {
         pages = data.pages(source);
-        panel.showPages(pages);
-    }
-
-    protected void openBook() {
-        showPages("book");
-        panel.showSpread(1, 1);
+        panel.showSpread(pages, firstPage, lastPage);
         Components.layout(workspace == null ? panel : workspace);
     }
 
+    protected void openBook() {
+        showBook("book", 1, 1);
+    }
+
     protected void checkFirstTwoRequests() {
-        showPages("book");
-        panel.showSpread(1, 2);
-        assertEquals(data.getInitial(), requested);
+        startVisibleRequests();
         deliver(pending.remove(1));
         assertEquals(data.getAfterSecond(), requested);
     }
 
-    protected void openMiddleSpread(boolean previewOnly) {
-        pages = data.pages("book");
+    protected void openMiddleSpread() {
         int page = data.getMiddlePage();
-        panel.showSpread(pages, page, page + 1, previewOnly);
-        Components.layout(panel);
+        showBook("book", page, page + 1);
         assertEquals(page - 1, list.getSelectedIndex());
         Rectangle pair = list.getCellBounds(page - 1, page);
         Rectangle visible = list.getVisibleRect();
         assertTrue(pair.y >= visible.y && pair.getMaxY() <= visible.getMaxY(), "Both pages must be visible");
     }
 
-    protected void checkVisiblePreview() {
-        completeWindow();
-        int page = data.getMiddlePage();
-        assertEquals(List.of(page - 1, page), requested.subList(0, 2), "Reuse both preview images first");
-        assertEquals(indices(list.getFirstVisibleIndex(), list.getLastVisibleIndex()), requested
-                .stream()
-                .sorted()
-                .toList(), "Only visible pages, once each");
-        requested.clear();
-    }
-
-    protected void promoteMiddleSpread() {
-        int page = data.getMiddlePage();
-        panel.showSpread(pages, page, page + 1, false);
-    }
-
     protected void startVisibleRequests() {
-        pages = data.pages("book");
-        panel.showSpread(pages, 1, 2, true);
-        Components.layout(panel);
+        showBook("book", 1, 2);
         assertEquals(data.getInitial(), requested);
     }
 
@@ -168,8 +137,7 @@ public abstract class ThumbnailFixture {
 
     protected void finishReplacement(boolean succeeded) {
         if (succeeded) {
-            pages = data.pages("another");
-            panel.showSpread(pages, 1, 2, true);
+            showBook("another", 1, 2);
         } else {
             panel.setOpening(false);
         }
@@ -177,46 +145,9 @@ public abstract class ThumbnailFixture {
         completeWindow();
     }
 
-    protected void refineMixedResolutionSpread(boolean delivered) {
-        ThumbnailRequest first = pending.getFirst();
-        ThumbnailRequest second = pending.getLast();
-        if (delivered) {
-            deliver(pending.removeFirst());
-            assertEquals(preview.getWidth(), renderedCell(list, 0).getIcon().getIconWidth());
-        }
-        panel.refineSpread(mangaSpread(preview, data.getLargePreview()), mangaSpread(full, data.getLargePage()));
-        panel.showSpread(pages, 1, 2, false);
-
-        assertTrue(second.getWanted().getAsBoolean(), "The left page already has enough pixels");
-        if (!delivered) {
-            assertFalse(first.getWanted().getAsBoolean(), "Cancel the provisional right page");
-            pending.removeFirst().getReply().accept(preview);
-        }
-    }
-
-    private ViewerFrame mangaSpread(BufferedImage right, Dimension left) {
-        Dimension size = data.getLargePage();
-        return ViewerFrame.builder()
-                          .spread(new PageSpread(image(left), right, size.width, size.width + full.getWidth(), size.height, true))
-                          .firstPage(1)
-                          .lastPage(2)
-                          .build();
-    }
-
-    protected void checkRefinedThumbnails() {
-        completeWindow(full);
-        List<Integer> expected = new ArrayList<>(indices(0, list.getLastVisibleIndex() + data.getMargin()));
-        expected.addFirst(0);
-        assertEquals(expected, requested.stream()
-                                        .sorted()
-                                        .toList(), "Only the right page needs a second request");
-        assertEquals(full.getWidth(), renderedCell(list, 0).getIcon().getIconWidth());
-    }
-
     protected void invalidateVisibleRequests(boolean replaceBook) {
         if (replaceBook) {
-            pages = data.pages("another");
-            panel.showSpread(pages, 1, 2, true);
+            showBook("another", 1, 2);
         } else {
             list.ensureIndexIsVisible(data.getMiddlePage() - 1);
             list.ensureIndexIsVisible(0);
@@ -242,7 +173,7 @@ public abstract class ThumbnailFixture {
         int first = list.getFirstVisibleIndex();
         int last = list.getLastVisibleIndex();
         List<Integer> expected = new ArrayList<>(data.getInitial());
-        expected.addAll(indices(first, last));
+        expected.addAll(indices(first, last + data.getMargin()));
         assertEquals(expected, requested, "Each visible index should be requested once after cancellation");
         for (int index = first; index <= last; index++) {
             assertEquals(preview.getWidth(), renderedCell(list, index).getIcon().getIconWidth(), "Thumbnail " + index);
@@ -264,7 +195,7 @@ public abstract class ThumbnailFixture {
     }
 
     protected void switchBookWhileHidden() {
-        showPages("another");
+        showBook("another", 1, 1);
         assertEquals(data.getAfterSecond(), requested);
     }
 
@@ -278,13 +209,6 @@ public abstract class ThumbnailFixture {
         assertTrue(pending.isEmpty(), "Collapsed panel requested a new thumbnail");
     }
 
-    protected void revisitTopWithPreview() {
-        panel.showSpread(pages, 1, 1, true);
-        panel.showSpread(pages, 1, 1, false);
-        completeWindow();
-        assertTrue(requested.isEmpty(), "A preview should not evict the decoded margins");
-    }
-
     protected void checkTopWindow() {
         completeWindow();
         assertEquals(indices(0, list.getLastVisibleIndex() + data.getMargin()), requested);
@@ -292,7 +216,7 @@ public abstract class ThumbnailFixture {
     }
 
     protected void moveToMiddleAndCheckVisibleFirst() {
-        panel.showSpread(data.getMiddlePage(), data.getMiddlePage() + 1);
+        panel.showSpread(pages, data.getMiddlePage(), data.getMiddlePage() + 1);
         checkMiddleWindow();
     }
 
@@ -301,17 +225,6 @@ public abstract class ThumbnailFixture {
         int last = list.getLastVisibleIndex();
         completeWindow();
         List<Integer> expected = new ArrayList<>(indices(first, last));
-        checkMargin(expected);
-    }
-
-    protected void checkMarginAfterPreview() {
-        completeWindow();
-        checkMargin(new ArrayList<>());
-    }
-
-    private void checkMargin(List<Integer> expected) {
-        int first = list.getFirstVisibleIndex();
-        int last = list.getLastVisibleIndex();
         for (int offset : data.getPrefetch()) {
             expected.add(offset > 0 ? last + offset : first + offset);
         }
@@ -320,7 +233,7 @@ public abstract class ThumbnailFixture {
     }
 
     protected void returnToStart() {
-        panel.showSpread(1, 1);
+        panel.showSpread(pages, 1, 1);
     }
 
     private static List<Integer> indices(int first, int last) {
@@ -330,23 +243,15 @@ public abstract class ThumbnailFixture {
     }
 
     private void deliver(ThumbnailRequest request) {
-        deliver(request, preview);
-    }
-
-    private void deliver(ThumbnailRequest request, BufferedImage image) {
         assertTrue(request.getWanted().getAsBoolean(), "Premature cancellation for page " + request.getIndex());
-        request.getReply().accept(image);
+        request.getReply().accept(preview);
     }
 
     private void completeWindow() {
-        completeWindow(preview);
-    }
-
-    private void completeWindow(BufferedImage image) {
         int limit = data.getPageCount();
         while (!pending.isEmpty()) {
             assertTrue(limit-- > 0, "Loading must stop at the cache window boundary");
-            deliver(pending.removeFirst(), image);
+            deliver(pending.removeFirst());
         }
     }
 
@@ -389,7 +294,7 @@ public abstract class ThumbnailFixture {
     }
 
     protected void closeFullscreenGrid() {
-        panel.showSpread(data.getFullscreenPage(), data.getFullscreenPage() + 1);
+        panel.showSpread(pages, data.getFullscreenPage(), data.getFullscreenPage() + 1);
         expandGrid();
         panel.setGridMode(false);
         assertFalse(panel.isGridMode());
@@ -422,7 +327,7 @@ public abstract class ThumbnailFixture {
 
     protected void switchBookFromGrid() {
         panel.setGridMode(true);
-        showPages("another");
+        showBook("another", 1, 1);
         assertFalse(panel.isGridMode(), "Changing books must restore the reading workspace");
     }
 

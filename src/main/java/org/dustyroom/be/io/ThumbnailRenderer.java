@@ -4,8 +4,6 @@ import lombok.experimental.UtilityClass;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.util.concurrent.CancellationException;
-import java.util.function.BooleanSupplier;
 
 @UtilityClass
 public class ThumbnailRenderer {
@@ -22,39 +20,22 @@ public class ThumbnailRenderer {
     public static final int COVER_HEIGHT = 768;
 
     public static BufferedImage render(BufferedImage image) {
-        return render(image, () -> false);
-    }
-
-    /** Stop between reduction passes when the page leaves the thumbnail window. */
-    public static BufferedImage render(BufferedImage image, BooleanSupplier cancelled) {
-        return render(image, PREVIEW_WIDTH, PREVIEW_HEIGHT, cancelled);
-    }
-
-    /** Prepare an already decoded sidebar image for a display at 100% scale. */
-    public static BufferedImage renderLogical(BufferedImage thumbnail) {
-        return render(thumbnail, LOGICAL_WIDTH, LOGICAL_HEIGHT, () -> false);
+        return render(image, PREVIEW_WIDTH, PREVIEW_HEIGHT);
     }
 
     public static BufferedImage renderCover(BufferedImage image) {
-        return render(image, COVER_WIDTH, COVER_HEIGHT, () -> false);
+        return render(image, COVER_WIDTH, COVER_HEIGHT);
     }
 
-    static Dimension fit(int width, int height, int maxWidth, int maxHeight) {
-        double scale = Math.min(1.0, Math.min((double) maxWidth / width, (double) maxHeight / height));
-        return new Dimension(Math.max(1, (int) Math.round(width * scale)), Math.max(1, (int) Math.round(height * scale)));
-    }
-
-    private static BufferedImage render(BufferedImage image, int maxWidth, int maxHeight, BooleanSupplier cancelled) {
-        Dimension target = fit(image.getWidth(), image.getHeight(), maxWidth, maxHeight);
-        int width = target.width;
-        int height = target.height;
+    private static BufferedImage render(BufferedImage image, int maxWidth, int maxHeight) {
+        double scale = Math.min(1.0, Math.min((double) maxWidth / image.getWidth(),
+                (double) maxHeight / image.getHeight()));
+        int width = Math.max(1, (int) Math.round(image.getWidth() * scale));
+        int height = Math.max(1, (int) Math.round(image.getHeight() * scale));
         BufferedImage current = image;
         // Large single-step reductions discard thin ink lines and alias screentones.
         // Each intermediate reduction is at most 2:1, averaging detail before the final resample.
         do {
-            if (cancelled.getAsBoolean()) {
-                throw new CancellationException();
-            }
             int nextWidth = Math.max(width, current.getWidth() / 2);
             int nextHeight = Math.max(height, current.getHeight() / 2);
             BufferedImage next = new BufferedImage(nextWidth, nextHeight, BufferedImage.TYPE_INT_ARGB_PRE);

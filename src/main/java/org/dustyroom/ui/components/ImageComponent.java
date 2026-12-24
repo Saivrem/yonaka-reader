@@ -3,7 +3,6 @@ package org.dustyroom.ui.components;
 import lombok.Getter;
 import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.animation.AnimationFrame;
-import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.view.PageSpread;
 import org.dustyroom.ui.loading.BufferedAnimation;
@@ -126,23 +125,7 @@ public class ImageComponent extends JComponent {
     }
 
     public void setImageAndCenter(BufferedImage img, JScrollPane scrollPane) {
-        setSpreadAndCenter(img == null ? null : PageSpread.single(img, PageShape.from(img)), scrollPane);
-    }
-
-    public ViewportState captureView(JScrollPane scrollPane) {
-        Point position = scrollPane.getViewport().getViewPosition();
-        return new ViewportState(fitMode, pageFit, scale, position.x, position.y, animations);
-    }
-
-    public void restoreView(ViewportState state, PageSpread spread, JScrollPane scrollPane) {
-        fitMode = state.getFitMode();
-        pageFit = state.getPageFit();
-        scale = state.getScale();
-        setSpreadAndCenter(spread, scrollPane);
-        if (spread != null) {
-            setViewportPosition(scrollPane.getViewport(), state.getX(), state.getY());
-            setAnimations(state.getAnimations());
-        }
+        setSpreadAndCenter(img == null ? null : PageSpread.single(img), scrollPane);
     }
 
     public void setSpreadAndCenter(PageSpread spread, JScrollPane scrollPane) {
@@ -170,17 +153,6 @@ public class ImageComponent extends JComponent {
         Dimension preferred = getPreferredSize();
         setSize(Math.max(preferred.width, viewport.getWidth()),
                 Math.max(preferred.height, viewport.getHeight()));
-    }
-
-    /** Swap preview pixels without interrupting an active zoom or scrolling to the top. */
-    public void refineSpread(PageSpread replacement) {
-        boolean resized = spread.getWidth() != replacement.getWidth() || spread.getHeight() != replacement.getHeight();
-        spread = replacement;
-        if (resized) {
-            refreshView();
-        } else {
-            repaint();
-        }
     }
 
     public void setFitMode(FitMode mode) {

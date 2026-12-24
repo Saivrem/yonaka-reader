@@ -1,28 +1,19 @@
 package org.dustyroom.support.books;
 
-import org.dustyroom.be.io.ImageDecoder;
-import org.dustyroom.be.io.ThumbnailRenderer;
 import org.dustyroom.be.models.view.PageSpread;
 import org.dustyroom.ui.support.paint.PaintFixture;
 
-import javax.imageio.ImageIO;
-import javax.imageio.stream.ImageInputStream;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.books.ImageTestFixtures.checkRegion;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class RenderFixture {
@@ -46,38 +37,14 @@ public abstract class RenderFixture {
     }
 
     protected BufferedImage screentone() {
-        return screentone(2);
-    }
-
-    private BufferedImage screentone(int period) {
         Dimension size = data.getPages().get("screentone");
         BufferedImage image = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
-                int shade = (x + y) % period * 255 / (period - 1);
-                image.setRGB(x, y, shade * 0x010101);
+                image.setRGB(x, y, (x + y) % 2 == 0 ? 0 : 0xffffff);
             }
         }
         return image;
-    }
-
-    protected void stopAfterFirstReduction() {
-        Dimension size = data.getPages().get("screentone");
-        AtomicBoolean stale = new AtomicBoolean();
-        ThumbnailRenderer.render(blank(size.width, size.height), () -> stale.getAndSet(true));
-    }
-
-    protected BufferedImage decodeScreentone(String format, int period) throws IOException {
-        ByteArrayOutputStream encoded = new ByteArrayOutputStream();
-        assertTrue(ImageIO.write(screentone(period), format, encoded));
-        try (ImageInputStream input = ImageDecoder.openStream(new ByteArrayInputStream(encoded.toByteArray()), encoded.size())) {
-            return ImageDecoder.read(input, encoded.size(), ThumbnailRenderer.PREVIEW_WIDTH, ThumbnailRenderer.PREVIEW_HEIGHT, () -> false);
-        }
-    }
-
-    protected void expectSampledScreentone(BufferedImage sampled) {
-        assertEquals(data.getPreview(), size(sampled));
-        expectGray(ThumbnailRenderer.render(sampled));
     }
 
     protected void checkSpread(String name, BufferedImage spread, List<Rectangle> bounds) {

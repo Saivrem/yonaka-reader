@@ -72,10 +72,7 @@ public class ViewerController implements SettingsHost, ViewerView {
     private ReaderSurface readerSurface;
     private ViewerActions actions;
     private ViewerFrame displayedFrame;
-    private ViewerFrame completedFrame;
-    private List<PageRef> completedPages = List.of();
-    private ViewportState beforePreview;
-    private FitMode initialFit;
+    private List<PageRef> displayedPages = List.of();
     private ThumbnailPanel thumbnailPanel;
     private LibraryController libraryController;
     private List<Bookmark> bookmarks = List.of();
@@ -201,20 +198,13 @@ public class ViewerController implements SettingsHost, ViewerView {
     private void leaveReader() {
         session.unload();
         displayedFrame = null;
-        completedFrame = null;
-        initialFit = null;
+        displayedPages = List.of();
         if (fullscreen) {
             exitFullscreen();
         }
-        completedPages = List.of();
-        thumbnailPanel.showPages(completedPages);
+        thumbnailPanel.showSpread(displayedPages, 0, 0);
         thumbnailPanel.setVisible(false);
-        if (beforePreview == null) {
-            imageComponent.setSpreadAndCenter(null, scrollPane);
-        } else {
-            imageComponent.restoreView(beforePreview, null, scrollPane);
-            beforePreview = null;
-        }
+        imageComponent.setSpreadAndCenter(null, scrollPane);
         navigationPanel.updateState(null);
         refreshControls();
         frame.setCursor(Cursor.getDefaultCursor());
@@ -300,7 +290,7 @@ public class ViewerController implements SettingsHost, ViewerView {
     }
 
     public void addBookmark() {
-        if (displayedFrame == null || displayedFrame.isPreview()) {
+        if (displayedFrame == null) {
             return;
         }
         ViewerFrame selected = displayedFrame;
@@ -627,10 +617,8 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public ReaderSettings currentSettings() {
-        FitMode fit = beforePreview == null ? imageComponent.getFitMode() : beforePreview.getFitMode();
-        double scale = beforePreview == null ? imageComponent.getScale() : beforePreview.getScale();
-        double zoom = fit == FitMode.ORIGINAL ? scale : 1.0;
-        return preferences.toBuilder().theme(UiUtils.currentTheme()).fitMode(fit).zoom(zoom)
+        double zoom = imageComponent.getFitMode() == FitMode.ORIGINAL ? imageComponent.getScale() : 1.0;
+        return preferences.toBuilder().theme(UiUtils.currentTheme()).fitMode(imageComponent.getFitMode()).zoom(zoom)
                 .lastDirectory(lastDirectory).thumbnailsVisible(thumbnailsVisible).groupRecentByFolder(groupRecentByFolder).build();
     }
 
@@ -748,83 +736,28 @@ public class ViewerController implements SettingsHost, ViewerView {
                 && thumbnailPanel.isVisible() && !thumbnailPanel.isOpening());
     }
 
-    private void showReadingSurface(List<PageRef> pages) {
-        thumbnailPanel.showSpread(pages, displayedFrame.getFirstPage(), displayedFrame.getLastPage(),
-                displayedFrame.isPreview());
-        thumbnailPanel.setExpanded(thumbnailsVisible);
-        thumbnailPanel.setVisible(true);
-        readerSurface.showReading();
-        frame.setTitle(displayedFrame.getTitle());
-        frame.validate();
-    }
-
-    @Override
-    public void showPreview(ViewerFrame preview, List<PageRef> pages) {
-        applyFrame(preview, pages);
-    }
-
     @Override
     public void showFrame(ViewerFrame viewerFrame) {
-        applyFrame(viewerFrame, completedPages);
-    }
-
-    private void applyFrame(ViewerFrame viewerFrame, List<PageRef> pages) {
         frame.setCursor(Cursor.getDefaultCursor());
-        boolean refining = viewerFrame.isRefinementOf(displayedFrame);
-        if (viewerFrame.isPreview() && beforePreview == null) {
-            beforePreview = imageComponent.captureView(scrollPane);
-        }
-        if (initialFit != null && !refining) {
-            imageComponent.restoreView(initialFit, 1.0);
-        } else if (!refining && displayedFrame != null && (displayedFrame.isPreview()
-                || !displayedFrame.getPageKey().equals(viewerFrame.getPageKey()))) {
+        if (displayedFrame != null && !displayedFrame.getPageKey().equals(viewerFrame.getPageKey())) {
             imageComponent.restorePageFit();
         }
-        initialFit = null;
-        if (refining) {
-            thumbnailPanel.refineSpread(displayedFrame, viewerFrame);
-        }
         displayedFrame = viewerFrame;
-        if (!viewerFrame.isPreview()) {
-            completedFrame = viewerFrame;
-            beforePreview = null;
-        }
-        showReadingSurface(pages);
-        if (refining) {
-            imageComponent.refineSpread(viewerFrame.getSpread());
-        } else {
-            imageComponent.setSpreadAndCenter(viewerFrame.getSpread(), scrollPane);
-        }
-        navigationPanel.updateState(viewerFrame);
-        refreshControls();
-        if (viewerFrame.isPreview()) {
-            return;
-        }
-
+        thumbnailPanel.setExpanded(thumbnailsVisible);
+        thumbnailPanel.setVisible(true);
+        thumbnailPanel.showSpread(displayedPages, viewerFrame.getFirstPage(), viewerFrame.getLastPage());
+        readerSurface.showReading();
         String openedDirectory = normalizedPath(viewerFrame.getDirectory());
         if (!openedDirectory.equals(lastDirectory)) {
             lastDirectory = openedDirectory;
             saveSettings();
         }
+        frame.setTitle(viewerFrame.getTitle());
+        frame.validate();
+        imageComponent.setSpreadAndCenter(viewerFrame.getSpread(), scrollPane);
         session.remember(viewerFrame);
-    }
-
-    private void discardPreview() {
-        if (beforePreview == null) {
-            return;
-        }
-        displayedFrame = completedFrame;
-        if (completedFrame == null) {
-            thumbnailPanel.showPages(List.of());
-            thumbnailPanel.setVisible(false);
-            readerSurface.showWelcome();
-            frame.setTitle(I18n.text("brand.name"));
-            imageComponent.restoreView(beforePreview, null, scrollPane);
-        } else {
-            showReadingSurface(completedPages);
-            imageComponent.restoreView(beforePreview, completedFrame.getSpread(), scrollPane);
-        }
-        beforePreview = null;
+        navigationPanel.updateState(viewerFrame);
+        refreshControls();
     }
 
     @Override
@@ -836,11 +769,13 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public void useDefaultScale(FitMode mode) {
-        initialFit = mode;
+        imageComponent.restoreView(mode, 1.0);
     }
 
     @Override
     public void showBoundaryHint(String message) {
+        // A boundary command may supersede the callback for a failed turn or opening.
+        finishLoading();
         readerSurface.showBoundaryHint(message);
     }
 
@@ -880,7 +815,7 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public void showPages(List<PageRef> pages) {
-        completedPages = pages;
+        displayedPages = pages;
     }
 
     @Override
@@ -890,7 +825,11 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public void showError(String message) {
-        discardPreview();
+        finishLoading();
+        DialogUtils.showError(frame, message);
+    }
+
+    private void finishLoading() {
         if (thumbnailPanel != null) {
             thumbnailPanel.setOpening(false);
         }
@@ -903,7 +842,6 @@ public class ViewerController implements SettingsHost, ViewerView {
         if (readerSurface != null) {
             readerSurface.setLoading(false);
         }
-        DialogUtils.showError(frame, message);
     }
 
 }

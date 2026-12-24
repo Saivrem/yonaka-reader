@@ -178,6 +178,7 @@ class SessionNavigationTest extends NavigationFixture {
         readFirstVolume("first", "second");
 
         advanceToDamagedVolume(automatic, 1);
+        reader.previous();
 
         checkFailedSwitch("first", "second", error);
     }

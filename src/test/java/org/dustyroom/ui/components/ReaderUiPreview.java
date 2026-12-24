@@ -136,11 +136,10 @@ public final class ReaderUiPreview {
                         return new PageRef(new PageKey("preview", name), new PictureMetadata(name, "preview", new File(".")));
                     })
                     .toList();
-            thumbnails.showPages(pages);
+            thumbnails.showSpread(pages, 24, 25);
         }
         layout(root);
         if (loaded) {
-            thumbnails.showSpread(24, 25);
             image.setSpreadAndCenter(frame.getSpread(), scroll);
             layout(root);
         }

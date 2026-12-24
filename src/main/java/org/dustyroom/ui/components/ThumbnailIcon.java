@@ -5,7 +5,6 @@ import org.dustyroom.be.io.ThumbnailRenderer;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 
 /**
@@ -13,7 +12,6 @@ import java.awt.image.BufferedImage;
  */
 public final class ThumbnailIcon implements Icon {
     private final BufferedImage image;
-    private BufferedImage logicalImage;
     @Getter
     private final int iconWidth;
     @Getter
@@ -32,22 +30,9 @@ public final class ThumbnailIcon implements Icon {
         Graphics2D copy = (Graphics2D) graphics.create();
         try {
             copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            copy.drawImage(imageFor(copy), x, y, iconWidth, iconHeight, null);
+            copy.drawImage(image, x, y, iconWidth, iconHeight, null);
         } finally {
             copy.dispose();
         }
-    }
-
-    private BufferedImage imageFor(Graphics2D graphics) {
-        // At 3:1 a single bicubic draw can skip entire strokes. Cache only the small 1x painting.
-        AffineTransform transform = graphics.getTransform();
-        if (transform.getScaleX() != 1 || transform.getScaleY() != 1
-                || (image.getWidth() <= 2 * iconWidth && image.getHeight() <= 2 * iconHeight)) {
-            return image;
-        }
-        if (logicalImage == null) {
-            logicalImage = ThumbnailRenderer.renderLogical(image);
-        }
-        return logicalImage;
     }
 }

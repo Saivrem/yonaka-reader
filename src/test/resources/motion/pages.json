@@ -1,6 +1,5 @@
 {
   "viewport": {"width": 600, "height": 400},
-  "refinedSize": {"width": 2800, "height": 2000},
   "pages": {
     "miniature": {"width": 4, "height": 8},
     "doubleSize": {"width": 8, "height": 16},

@@ -3,13 +3,12 @@ package org.dustyroom.be.sources;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.support.books.PdfFixture;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.function.Supplier;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 class PdfSourceTest extends PdfFixture {
     @Test
@@ -30,17 +29,9 @@ class PdfSourceTest extends PdfFixture {
     @Test
     void stoppingADetachedRenderLeavesTheOriginalDocumentReadable() throws IOException {
         open(scannedPage());
+        Supplier<Picture> scan = cancelledScan();
 
-        PageSourceException failure = assertThrows(PageSourceException.class, this::readCancelledScan);
-
-        expectCooperativeCancellation(failure);
-    }
-
-    @Test
-    void stoppingAThumbnailRenderLeavesTheOriginalDocumentReadable() throws IOException {
-        open(scannedPage());
-
-        PageSourceException failure = assertThrows(PageSourceException.class, this::readCancelledThumbnail);
+        PageSourceException failure = assertThrowsExactly(PageSourceException.class, scan::get);
 
         expectCooperativeCancellation(failure);
     }
@@ -64,28 +55,6 @@ class PdfSourceTest extends PdfFixture {
     }
 
     @Test
-    void readingPreviewUsesTheSelectedPageAfterClose() throws IOException {
-        openBook("pdf");
-        detachReadingPreview();
-
-        reader.close();
-
-        expectReadingPreview();
-        deleteSource();
-    }
-
-    @ParameterizedTest(name = "{0} × {1} rotated {2}°")
-    @CsvFileSource(resources = "/books/reading-preview.csv")
-    void readingPreviewUsesTheRotatedAndCappedPageSize(float width, float height, int rotation,
-                                                      int previewWidth, int previewHeight) throws IOException {
-        open(singlePage(width, height, rotation));
-
-        detachReadingPreview();
-
-        expectReadingPreviewSize(previewWidth, previewHeight);
-    }
-
-    @Test
     void boundsRotatedPageAndRendersItsCoverAtTargetSize() throws IOException {
         Path path = rotatedPage();
         open(path);
@@ -99,7 +68,7 @@ class PdfSourceTest extends PdfFixture {
     void reportsThePasswordProtectedFile() throws IOException {
         Path locked = lockedBook();
 
-        expectPasswordFailure(assertThrows(PageSourceException.class, () -> open(locked)));
+        expectPasswordFailure(assertThrowsExactly(PageSourceException.class, () -> open(locked)));
     }
 
     @Test

@@ -9,6 +9,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class SerialPriorityExecutor implements ViewerTaskExecutor {
+    // A spread needs at most two pending reads per decoder.
+    private static final int SPREAD_PAGES = 2;
+
     private final ThreadPoolExecutor foreground = decoder("reader-page");
     private final ThreadPoolExecutor background = decoder("reader-prefetch");
     private final AtomicLong sequence = new AtomicLong();
@@ -27,12 +30,17 @@ public final class SerialPriorityExecutor implements ViewerTaskExecutor {
 
     private static ThreadPoolExecutor decoder(String name) {
         return new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
-                new ArrayBlockingQueue<>(PageWindow.MAX_PAGES), Thread.ofPlatform().daemon().name(name).factory());
+                new ArrayBlockingQueue<>(SPREAD_PAGES), Thread.ofPlatform().daemon().name(name).factory());
     }
 
     @Override
     public void decode(TaskPriority priority, RunnableFuture<?> read) {
-        ThreadPoolExecutor worker = priority == TaskPriority.PREFETCH ? background : foreground;
+        ThreadPoolExecutor worker = background;
+        if (priority == TaskPriority.INTERACTIVE) {
+            // A promoted task must not keep its completed raster in the prefetch queue.
+            background.remove(read);
+            worker = foreground;
+        }
         worker.purge();
         worker.execute(read);
     }

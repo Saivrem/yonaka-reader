@@ -1,13 +1,11 @@
 package org.dustyroom.ui.support.motion;
 
-import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.be.models.view.PageSpread;
 import org.dustyroom.ui.components.ImageComponent;
 import org.dustyroom.ui.components.ReaderGestures;
-import org.dustyroom.ui.components.ViewportState;
 import org.dustyroom.ui.rendering.SpreadRenderer;
 import org.dustyroom.ui.support.Edt;
 
@@ -56,51 +54,6 @@ public abstract class PageFixture {
                 assertEquals(step.getScale(), image.getScale(), 1e-6, step.getSize()::toString);
                 assertEquals(step.getPreferred(), image.getPreferredSize(), step.getSize()::toString);
             }
-        });
-    }
-
-    protected void refineZoomedSpread() {
-        SpreadRenderer renderer = new SpreadRenderer();
-        BufferedImage first = data.page("first");
-        BufferedImage second = data.page("second");
-        PageSpread preview = renderer.compose(data.page("miniature"), data.page("small"), true,
-                PageShape.from(first), PageShape.from(second));
-        PageSpread full = renderer.compose(first, second, true);
-        Edt.run(() -> {
-            image = new ImageComponent();
-            scroll = new JScrollPane(image);
-            scroll.setSize(data.getViewport());
-            image.setFitMode(FitMode.ORIGINAL);
-            image.setSpreadAndCenter(preview, scroll);
-            image.zoomAt(data.getCenter().getFactor(), data.getPointer(), scroll);
-            scroll.getViewport().setViewPosition(data.getStart());
-
-            image.refineSpread(full);
-            assertEquals(FitMode.ORIGINAL, image.getFitMode());
-            assertEquals(data.getCenter().getScale(), image.getScale());
-            assertEquals(data.getRefinedSize(), image.getPreferredSize());
-            assertEquals(data.getStart(), scroll.getViewport().getViewPosition());
-        });
-    }
-
-    protected void restoreAfterPreview() {
-        SpreadRenderer renderer = new SpreadRenderer();
-        PageSpread page = renderer.compose(data.page("original"), null, false);
-        PageSpread preview = renderer.compose(data.page("miniature"), null, false);
-        Edt.run(() -> {
-            image.zoomAtCenter(data.getCenter().getFactor(), scroll);
-            scroll.getViewport().setViewPosition(data.getStart());
-            ViewportState saved = image.captureView(scroll);
-
-            image.setFitMode(FitMode.FIT_SCREEN);
-            image.setSpreadAndCenter(preview, scroll);
-            image.restoreView(saved, page, scroll);
-
-            assertEquals(FitMode.ORIGINAL, image.getFitMode());
-            assertEquals(data.getCenter().getScale(), image.getScale());
-            assertEquals(data.getStart(), scroll.getViewport().getViewPosition());
-            image.restorePageFit();
-            assertEquals(FitMode.ORIGINAL, image.getFitMode());
         });
     }
 

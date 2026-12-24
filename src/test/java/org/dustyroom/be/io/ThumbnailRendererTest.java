@@ -6,16 +6,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.awt.image.BufferedImage;
-import java.util.concurrent.CancellationException;
-
-import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 class ThumbnailRendererTest extends RenderFixture {
-    @Test
-    void stopsBeforeTheNextReductionWhenAThumbnailLeavesTheWindow() {
-        assertThrowsExactly(CancellationException.class, this::stopAfterFirstReduction);
-    }
-
     @Test
     void averagesFineScreentonesInsteadOfDroppingThem() {
         expectGray(ThumbnailRenderer.render(screentone()));

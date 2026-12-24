@@ -74,20 +74,16 @@
     "comicsEnd": {"firstPage":4, "lastPage":4, "twoPageMode":true, "shiftedPairing":false, "readingMode":"COMICS"}
   },
   "decodes": {
-    "previewAndNeighbor": [1,1],
-    "firstWindow": [1,1,0,0,0],
-    "centerWindow": [1,1,1,1,0],
-    "shiftedWindow": [1,1,1,1,1],
-    "reversedWindow": [1,2,1,1,1],
-    "wrapWindow": [1,1,0,0,1],
+    "animatedOnce": [1,1,1],
     "thirdPending": [1,1,1,0],
+    "allFour": [1,1,1,1],
     "failedTurn": [1,1,0],
     "retriedTurn": [1,2,0],
     "rapidTurn": [1,0,1],
     "failedPreview": [1,1,1],
     "single": [1],
     "pairPrefetched": [1,1],
-    "reloaded": [2,2],
+    "reloaded": [2,1],
     "stalePrefetch": [1,1,0],
     "currentPrefetch": [1,1,1],
     "landscapeOnly": [1,0,0,0,0],
@@ -122,6 +118,7 @@
     "reset": ["Reset failed. The reader database could not be cleared. Your books were not touched. Check that storage is available and try again."]
   },
   "titles": {
+    "thirdOfFour": "four - three",
     "latest": "trilogy - three",
     "pairSecond": "pair - two",
     "replacement": "single - only",

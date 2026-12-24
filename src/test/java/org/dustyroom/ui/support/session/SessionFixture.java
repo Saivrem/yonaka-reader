@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.session;
 
+import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.sources.PageSource;
@@ -109,6 +110,15 @@ public abstract class SessionFixture extends LanguageFixture {
         source.gate.awaitEntry();
     }
 
+    protected void openPairs(String book, ReadingMode mode) {
+        prepare(book);
+        ReaderSettings settings = ReaderSettings.defaults()
+                                                .setDefaultReadingMode(mode)
+                                                .setDefaultTwoPageMode(true);
+        reader.configureDefaults(settings);
+        openBook();
+    }
+
     protected void openBook() {
         reader.open(source.getVolumeRoot());
     }
@@ -126,6 +136,15 @@ public abstract class SessionFixture extends LanguageFixture {
     protected void turnForward() {
         reader.next();
         runInteractive();
+    }
+
+    protected void requestNextWhileDecoding() throws InterruptedException {
+        reader.next();
+        // Wait for the turn to attach to the in-flight read before reversing or releasing it.
+        CountDownLatch processed = new CountDownLatch(1);
+        assertTrue(worker.execute(TaskPriority.INTERACTIVE, processed::countDown));
+        assertTrue(processed.await(5, TimeUnit.SECONDS), "Pending read blocked the navigation queue");
+        source.gate.assertBlocked();
     }
 
     protected void turnBack() {

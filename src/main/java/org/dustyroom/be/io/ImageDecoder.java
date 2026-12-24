@@ -14,8 +14,6 @@ import java.awt.image.Raster;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Iterator;
-import java.util.concurrent.CancellationException;
-import java.util.function.BooleanSupplier;
 
 /**
  * Decodes images while handling JPEGs whose JFIF and Adobe color markers
@@ -56,43 +54,14 @@ public final class ImageDecoder {
     }
 
     public static BufferedImage read(ImageInputStream input) throws IOException {
-        return read(input, -1, Integer.MAX_VALUE, Integer.MAX_VALUE, () -> false);
-    }
-
-    /**
-     * Decode an intermediate raster for fitting inside the requested bounds.
-     * GIF composition uses the original logical canvas and frame offsets.
-     *
-     * @throws IllegalArgumentException if either bound is non-positive
-     * @throws CancellationException if the image is no longer wanted
-     * @throws IOException if the image cannot be decoded
-     */
-    public static BufferedImage read(ImageInputStream input, long size, int maxWidth, int maxHeight,
-                                     BooleanSupplier cancelled) throws IOException {
-        if (maxWidth <= 0 || maxHeight <= 0) {
-            throw new IllegalArgumentException("Image bounds must be positive");
-        }
-
-        ImageCancellationListener listener = new ImageCancellationListener(cancelled);
-        listener.checkCancelled();
         return readWith(input, reader -> {
-            reader.addIIOReadProgressListener(listener);
-            BufferedImage image;
             if ("gif".equalsIgnoreCase(reader.getFormatName())) {
-                image = GifDecoder.firstFrame(reader);
-            } else {
-                boolean jfif = isJpeg(reader) && hasJfifMarker(input);
-                image = null;
-                if (maxWidth != Integer.MAX_VALUE || maxHeight != Integer.MAX_VALUE) {
-                    image = ThumbnailFilter.read(input, size, reader, maxWidth, maxHeight, listener);
-                }
-                if (image == null) {
-                    boolean raw = jfif && !reader.getImageTypes(0).hasNext();
-                    image = raw ? readUnsupportedJfif(reader, listener) : reader.read(0);
-                }
+                return GifDecoder.firstFrame(reader);
             }
-            listener.checkCancelled();
-            return image;
+            if (isJpeg(reader) && hasJfifMarker(input) && !reader.getImageTypes(0).hasNext()) {
+                return readUnsupportedJfif(reader);
+            }
+            return reader.read(0);
         });
     }
 
@@ -116,13 +85,12 @@ public final class ImageDecoder {
         }
     }
 
-    private static BufferedImage readUnsupportedJfif(ImageReader reader, ImageCancellationListener listener) throws IOException {
+    private static BufferedImage readUnsupportedJfif(ImageReader reader) throws IOException {
         Raster raster = reader.readRaster(0, null);
-        listener.checkCancelled();
         if (raster.getNumBands() != 3) {
             throw new IOException("Unsupported JPEG raster with " + raster.getNumBands() + " color bands");
         }
-        return yCbCrToRgb(raster, listener);
+        return yCbCrToRgb(raster);
     }
 
     private static boolean isJpeg(ImageReader reader) throws IOException {
@@ -188,7 +156,7 @@ public final class ImageDecoder {
         return marker == 0x01 || marker >= 0xd0 && marker <= 0xd8;
     }
 
-    private static BufferedImage yCbCrToRgb(Raster source, ImageCancellationListener listener) {
+    private static BufferedImage yCbCrToRgb(Raster source) {
         int width = source.getWidth();
         int height = source.getHeight();
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
@@ -198,7 +166,6 @@ public final class ImageDecoder {
         int minY = source.getMinY();
 
         for (int y = 0; y < height; y++) {
-            listener.checkCancelled();
             source.getPixels(minX, minY + y, width, 1, row);
             int destinationOffset = y * width;
             for (int x = 0, sample = 0; x < width; x++, sample += 3) {

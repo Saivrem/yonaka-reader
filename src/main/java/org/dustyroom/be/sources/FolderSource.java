@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -78,14 +77,8 @@ final class FolderSource implements PageSource {
 
     @Override
     public Supplier<Picture> detachedLoad(PageRef page) {
-        return detachedLoad(page, () -> false);
-    }
-
-    @Override
-    public Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight, BooleanSupplier cancelled) {
         File file = imageFile(page);
-        return () -> new Picture(readImage(file,
-                input -> ImageDecoder.read(input, input.length(), maxWidth, maxHeight, cancelled)), page.getMetadata());
+        return () -> new Picture(readImage(file, ImageDecoder::read), page.getMetadata());
     }
 
     private File imageFile(PageRef page) {

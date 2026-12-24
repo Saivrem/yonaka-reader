@@ -17,8 +17,6 @@ import java.io.File;
 @Accessors(chain = true)
 public final class ViewerFrame {
     private PageSpread spread;
-    private boolean preview;
-    private long requestId;
     private String title;
     private File directory;
     private int firstPage;
@@ -30,13 +28,7 @@ public final class ViewerFrame {
     private PageKey pageKey;
     private BookSelection selection;
 
-    public boolean isRefinementOf(ViewerFrame previous) {
-        return previous != null && previous.isPreview() && !preview && requestId == previous.getRequestId()
-                && firstPage == previous.getFirstPage() && lastPage == previous.getLastPage()
-                && readingMode == previous.getReadingMode() && pageKey.equals(previous.getPageKey());
-    }
-
-    /** Return an already rendered page in reading order, or null for a page outside this spread. */
+    /** Return the original raster in reading order, or null for a page outside the displayed spread. */
     public BufferedImage pageImage(int pageNumber) {
         if (pageNumber == firstPage) {
             return spread.isRightToLeft() ? spread.getRight() : spread.getLeft();

@@ -13,10 +13,6 @@ import java.util.stream.IntStream;
 @Getter
 final class ThumbnailData {
     private int pageCount;
-    private Dimension smallPreview;
-    private Dimension smallPage;
-    private Dimension largePreview;
-    private Dimension largePage;
     private Dimension sidebar;
     private Dimension workspace;
     private Dimension narrow;

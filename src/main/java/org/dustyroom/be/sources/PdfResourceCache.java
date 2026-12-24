@@ -14,7 +14,7 @@ import java.util.function.BooleanSupplier;
 final class PdfResourceCache extends DefaultResourceCache {
     private final BooleanSupplier cancelled;
 
-    /** Exit an obsolete render between PDF objects, leaving document cleanup to its owner. */
+    /** Stop an obsolete render when PDFBox looks up an indirect XObject. */
     @Override
     public PDXObject getXObject(COSObject key) {
         if (cancelled.getAsBoolean()) {

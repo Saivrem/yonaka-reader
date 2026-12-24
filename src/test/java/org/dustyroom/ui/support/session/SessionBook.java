@@ -16,10 +16,8 @@ import java.io.File;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -35,10 +33,8 @@ final class SessionBook implements PageSource {
         throw new IOException("Session must not open animation decoders");
     });
     final AtomicInteger closes = new AtomicInteger();
-    final AtomicInteger cancelledThumbnails = new AtomicInteger();
     final TaskGate gate = new TaskGate();
-    private volatile boolean previews;
-    private volatile String broken;
+    private String broken;
     private volatile String blocked;
 
     SessionBook(SessionData data, String name) {
@@ -95,37 +91,6 @@ final class SessionBook implements PageSource {
     @Override
     public Supplier<Picture> detachedLoad(PageRef page) {
         return () -> load(page);
-    }
-
-    @Override
-    public Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight, BooleanSupplier cancelled) {
-        if (maxWidth == Integer.MAX_VALUE && maxHeight == Integer.MAX_VALUE) {
-            return detachedLoad(page);
-        }
-        return () -> {
-            Picture picture = load(page);
-            if (cancelled.getAsBoolean()) {
-                cancelledThumbnails.incrementAndGet();
-                throw new CancellationException();
-            }
-            return picture;
-        };
-    }
-
-    void enablePreviews() {
-        previews = true;
-    }
-
-    @Override
-    public Supplier<Picture> detachedPreview(PageRef page, BooleanSupplier cancelled) {
-        if (!previews) {
-            return null;
-        }
-        return () -> {
-            BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
-            image.setRGB(0, 0, pages.indexOf(page) + 1);
-            return new Picture(image, page.getMetadata());
-        };
     }
 
     @Override

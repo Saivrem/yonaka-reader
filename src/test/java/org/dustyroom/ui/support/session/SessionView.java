@@ -24,7 +24,6 @@ public final class SessionView implements ViewerView {
     final List<List<AnimatedPage>> animations = new CopyOnWriteArrayList<>();
     final List<List<RecentBook>> recent = new CopyOnWriteArrayList<>();
     final List<List<Bookmark>> bookmarks = new CopyOnWriteArrayList<>();
-    volatile List<PageRef> previewPages = List.of();
     volatile List<PageRef> confirmedPages = List.of();
     final AtomicInteger loading = new AtomicInteger();
     final AtomicInteger openings = new AtomicInteger();
@@ -38,12 +37,6 @@ public final class SessionView implements ViewerView {
     @Override
     public void showLoading() {
         loading.incrementAndGet();
-    }
-
-    @Override
-    public void showPreview(ViewerFrame frame, List<PageRef> pages) {
-        previewPages = pages;
-        showFrame(frame);
     }
 
     @Override
