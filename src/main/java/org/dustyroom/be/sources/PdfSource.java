@@ -7,6 +7,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceCMYK;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.dustyroom.be.i18n.I18n;
@@ -31,6 +32,14 @@ final class PdfSource implements PageSource {
     // 288 dpi on typical pages. Cap the RGB raster at 32 MiB and also limit very narrow pages.
     private static final int MAX_PIXELS = 8 * 1024 * 1024;
     private static final int MAX_SIDE = 8192;
+
+    static {
+        // PDFBox shares this converter across documents. Install it once before any Reader render.
+        if (PDDeviceCMYK.INSTANCE.getClass() == PDDeviceCMYK.class
+                && System.getProperty("org.apache.pdfbox.rendering.UsePureJavaCMYKConversion") == null) {
+            PDDeviceCMYK.INSTANCE = new PdfCmyk();
+        }
+    }
 
     @Getter
     private final File volumeRoot;

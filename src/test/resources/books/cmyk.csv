@@ -1,0 +1,10 @@
+# pattern, width, height, use palette
+blank,256,256,true
+blank,255,257,false
+blank,65536,1,false
+noise,512,256,false
+offset,256,256,false
+reversed,256,256,false
+collisions,513,257,true
+gradient,512,513,true
+unique middle,257,511,true

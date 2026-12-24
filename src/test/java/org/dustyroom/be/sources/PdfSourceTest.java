@@ -1,5 +1,6 @@
 package org.dustyroom.be.sources;
 
+import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.support.books.PdfFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,6 +16,15 @@ class PdfSourceTest extends PdfFixture {
     void displaysTheJpeg2000ScanOverTheUnderlyingPageContent() throws IOException {
         open(scannedPage());
         expectScanPixels();
+    }
+
+    @Test
+    void detachedDeviceCmykPageUsesTheReaderConverterAndPreservesPdfBoxColors() throws IOException {
+        openSample("device-cmyk.pdf");
+
+        Picture page = readDetachedPage();
+
+        expectCmykPage(PdfCmyk.class, page);
     }
 
     @Test
