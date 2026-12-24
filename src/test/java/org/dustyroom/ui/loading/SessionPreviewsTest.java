@@ -5,6 +5,18 @@ import org.junit.jupiter.api.Test;
 
 class SessionPreviewsTest extends PreviewFixture {
     @Test
+    void scrollingAwayCancelsAReadInsideTheThumbnailDecoder() throws InterruptedException {
+        prepare("four");
+        openBook();
+        expectSpread("first");
+        blockThumbnail(4);
+
+        abandonThumbnail();
+
+        expectCancelledDuringRead();
+    }
+
+    @Test
     void thumbnailsYieldToNavigationAndDoNotChangeTheDisplayedPage() throws InterruptedException {
         prepare("four");
         openBook();

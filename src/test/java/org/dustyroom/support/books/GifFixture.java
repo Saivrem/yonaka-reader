@@ -8,12 +8,14 @@ import org.dustyroom.support.TestResources;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class GifFixture extends BookFixture {
@@ -28,6 +30,21 @@ public abstract class GifFixture extends BookFixture {
 
     protected AnimationClip animation() {
         return reader.animation(reader.getPages().getFirst());
+    }
+
+    protected void expectInterruptedPlayback(AnimationClip clip) throws IOException {
+        try (AnimationDecoder decoder = clip.getOpener().open()) {
+            boolean interrupted = Thread.currentThread().isInterrupted();
+            try {
+                Thread.currentThread().interrupt();
+                assertThrowsExactly(InterruptedIOException.class, decoder::next);
+                assertTrue(Thread.currentThread().isInterrupted());
+            } finally {
+                if (!interrupted) {
+                    Thread.interrupted();
+                }
+            }
+        }
     }
 
     protected AnimationClip trackLongAnimation() {

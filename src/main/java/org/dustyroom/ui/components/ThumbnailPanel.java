@@ -6,6 +6,8 @@ import lombok.Getter;
 import lombok.Setter;
 
 import org.dustyroom.be.models.book.PageRef;
+import org.dustyroom.be.io.ThumbnailRenderer;
+import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.ui.actions.RunnableAction;
 import org.dustyroom.ui.listeners.ComponentResizeListener;
 import org.dustyroom.ui.listeners.ComponentShownListener;
@@ -14,12 +16,15 @@ import org.dustyroom.ui.listeners.MouseClickListener;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.IntConsumer;
 
 /**
  * EDT-owned, virtualized list. Tracks up to two outstanding thumbnail requests.
@@ -34,20 +39,26 @@ public final class ThumbnailPanel extends JPanel {
     private final Map<Integer, Icon> cache = new HashMap<>();
     private final JPanel rail = new JPanel(new GridBagLayout());
     private final JButton gridButton = new JButton(new ReaderIcon(ReaderIconKind.PAGE_GRID, 16));
-    private final IntConsumer navigate;
+    private final BiConsumer<Integer, PageRef> navigate;
     @Setter
     private Consumer<Boolean> gridChanged = _ -> {
     };
     private boolean fullscreen;
     @Getter
     private boolean gridMode;
+    @Getter
+    private boolean opening;
     private boolean expanded;
     private List<PageRef> pages = List.of();
+    private boolean preview;
+    private final Set<Integer> previewRequests = new HashSet<>();
+    private boolean updating;
+    private boolean followSelection;
     private int windowStart, windowEnd = -1;
-    private final Map<Integer, AtomicBoolean> pending = new HashMap<>();
+    private final Map<AtomicBoolean, Integer> pending = new HashMap<>();
     private int first = -1, last = -1;
 
-    public ThumbnailPanel(ThumbnailLoader loader, IntConsumer navigate, Runnable hide) {
+    public ThumbnailPanel(ThumbnailLoader loader, BiConsumer<Integer, PageRef> navigate, Runnable hide) {
         super(new BorderLayout());
         this.loader = loader;
         this.navigate = navigate;
@@ -95,7 +106,7 @@ public final class ThumbnailPanel extends JPanel {
         UiText.bind(this, "labels", ThumbnailPanel::refreshLanguage);
         setExpanded(true);
         addComponentListener(new ComponentShownListener(() -> {
-            followCurrent();
+            followSelection = true;
             pump();
         }));
     }
@@ -120,10 +131,11 @@ public final class ThumbnailPanel extends JPanel {
     }
 
     public void setGridMode(boolean gridMode) {
-        if (this.gridMode == gridMode || (gridMode && pages.isEmpty())) {
+        if (this.gridMode == gridMode || (gridMode && (opening || pages.isEmpty()))) {
             return;
         }
         this.gridMode = gridMode;
+        followSelection = true;
         if (gridMode) {
             setExpanded(true);
         }
@@ -139,7 +151,6 @@ public final class ThumbnailPanel extends JPanel {
         revalidate();
         repaint();
         SwingUtilities.invokeLater(() -> {
-            followCurrent();
             pump();
             if (this.gridMode) {
                 list.requestFocusInWindow();
@@ -148,11 +159,11 @@ public final class ThumbnailPanel extends JPanel {
     }
 
     private void openPage(int index) {
-        if (index < 0 || index >= pages.size()) {
+        if (opening || index < 0 || index >= pages.size()) {
             return;
         }
         setGridMode(false);
-        navigate.accept(index + 1);
+        navigate.accept(index + 1, pages.get(index));
     }
 
     public void setExpanded(boolean expanded) {
@@ -171,75 +182,140 @@ public final class ThumbnailPanel extends JPanel {
         revalidate();
         repaint();
         if (expanded) {
-            SwingUtilities.invokeLater(() -> {
-                followCurrent();
-                pump();
-            });
+            followSelection = true;
+            SwingUtilities.invokeLater(this::pump);
         }
     }
 
     private void cancelPendingRequests() {
-        pending.values().forEach(wanted -> wanted.set(false));
+        pending.keySet().forEach(wanted -> wanted.set(false));
+    }
+
+    /** Keep the old list for rollback, without letting it request or select pages from the next source. */
+    public void setOpening(boolean opening) {
+        if (this.opening == opening) {
+            return;
+        }
+        this.opening = opening;
+        list.setEnabled(!opening);
+        gridButton.setEnabled(!opening && !pages.isEmpty());
+        if (opening) {
+            cancelPendingRequests();
+            setGridMode(false);
+            // A cancelled read may have returned null just before the opening notification.
+            cache.values().removeIf(icon -> icon.getIconWidth() < 0);
+        } else {
+            pump();
+        }
     }
 
     public void showPages(List<PageRef> newPages) {
-        if (pages == newPages) {
-            return;
+        if (opening || pages != newPages) {
+            showSpread(newPages, 0, 0, false);
         }
-        setGridMode(false);
-        cancelPendingRequests();
-        pages = newPages;
-        gridButton.setEnabled(!newPages.isEmpty());
-        cache.clear();
-        first = last = -1;
-        list.setModel(new PageListModel(List.copyOf(newPages)));
-        pump();
+    }
+
+    /** Retry only cells whose provisional source was smaller than the normal thumbnail. */
+    public void refineSpread(ViewerFrame preview, ViewerFrame full) {
+        for (int index : previewRequests) {
+            BufferedImage low = preview.pageImage(index + 1);
+            BufferedImage high = full.pageImage(index + 1);
+            if (low.getWidth() >= ThumbnailRenderer.PREVIEW_WIDTH || low.getHeight() >= ThumbnailRenderer.PREVIEW_HEIGHT
+                    || (low.getWidth() >= high.getWidth() && low.getHeight() >= high.getHeight())) {
+                continue;
+            }
+            cache.remove(index);
+            pending.forEach((wanted, page) -> {
+                if (page == index) {
+                    wanted.set(false);
+                }
+            });
+        }
     }
 
     public void showSpread(int firstPage, int lastPage) {
-        boolean changed = first != firstPage - 1 || last != lastPage - 1;
-        first = firstPage - 1;
-        last = lastPage - 1;
-        if (changed) {
-            list.setSelectedIndex(first);
-            followCurrent();
+        showSpread(pages, firstPage, lastPage, false);
+    }
+
+    /** Publish one-based page bounds together with the list. Preview requests cover only visible cells. */
+    public void showSpread(List<PageRef> newPages, int firstPage, int lastPage, boolean preview) {
+        boolean replace = pages != newPages;
+        updating = true;
+        try {
+            setOpening(false);
+            previewRequests.clear();
+            this.preview = preview;
+            if (replace) {
+                setGridMode(false);
+                cancelPendingRequests();
+                pages = newPages;
+                gridButton.setEnabled(!newPages.isEmpty());
+                cache.clear();
+                list.setModel(new PageListModel(List.copyOf(newPages)));
+            }
+            if (replace || first != firstPage - 1 || last != lastPage - 1) {
+                first = firstPage - 1;
+                last = lastPage - 1;
+                list.setSelectedIndex(first);
+                followSelection = first >= 0;
+            }
+        } finally {
+            updating = false;
         }
         list.repaint();
         pump();
     }
 
     private void followCurrent() {
-        if (expanded && isVisible() && first >= 0) {
+        // The old list may still be empty or shorter than the destination page.
+        // JViewport fires synchronous change notifications while updating the view size.
+        updating = true;
+        try {
+            scroll.getViewport().doLayout();
             Rectangle spread = list.getCellBounds(first, last);
             if (spread != null && spread.height <= list.getVisibleRect().height) {
                 list.scrollRectToVisible(spread);
             } else {
                 list.ensureIndexIsVisible(first);
             }
+            followSelection = false;
+        } finally {
+            updating = false;
         }
     }
 
     private void pump() {
-        if (!expanded || !isShowing() || pages.isEmpty()) {
+        if (opening || updating || !expanded || !isShowing() || pages.isEmpty() || scroll.getViewport().getViewRect().isEmpty()) {
             return;
+        }
+        if (followSelection && first >= 0) {
+            followCurrent();
         }
         int start = list.getFirstVisibleIndex(), end = list.getLastVisibleIndex();
         if (start < 0 || end < start) {
             return;
         }
-        windowStart = Math.max(0, start - PREFETCH_MARGIN);
-        windowEnd = Math.min(pages.size() - 1, end + PREFETCH_MARGIN);
-        cache.keySet().removeIf(index -> index < windowStart || index > windowEnd);
-        pending.forEach((index, wanted) -> {
+        int margin = preview ? 0 : PREFETCH_MARGIN;
+        // A provisional turn narrows new work, but keeps already decoded neighbors for the full frame.
+        cache.keySet().removeIf(index -> index < start - PREFETCH_MARGIN || index > end + PREFETCH_MARGIN);
+        windowStart = Math.max(0, start - margin);
+        windowEnd = Math.min(pages.size() - 1, end + margin);
+        pending.forEach((wanted, index) -> {
             if (index < windowStart || index > windowEnd) {
                 wanted.set(false);
             }
         });
-        // Visible pages first, then alternate forward/backward by distance from the viewport.
+        // The displayed preview is already decoded. Don't queue it behind reads of the cells above it.
+        if (preview) {
+            for (int index = Math.max(start, first); index <= Math.min(end, last) && pending.size() < MAX_PENDING; index++) {
+                request(index);
+            }
+        }
+        // Other visible pages first, then alternate forward/backward by distance from the viewport.
         for (int index = start; index <= end && pending.size() < MAX_PENDING; index++) {
             request(index);
         }
-        for (int distance = 1; distance <= PREFETCH_MARGIN && pending.size() < MAX_PENDING; distance++) {
+        for (int distance = 1; distance <= margin && pending.size() < MAX_PENDING; distance++) {
             if (end + distance <= windowEnd) {
                 request(end + distance);
             }
@@ -250,13 +326,24 @@ public final class ThumbnailPanel extends JPanel {
     }
 
     private void request(int index) {
-        if (cache.containsKey(index) || pending.containsKey(index)) {
+        if (cache.containsKey(index)) {
             return;
         }
+        // A cancelled request keeps its worker slot until completion, but no longer owns this index.
+        for (Map.Entry<AtomicBoolean, Integer> request : pending.entrySet()) {
+            if (request.getValue() == index && request.getKey().get()) {
+                return;
+            }
+        }
         AtomicBoolean wanted = new AtomicBoolean(true);
-        pending.put(index, wanted);
+        pending.put(wanted, index);
+        if (preview && index >= first && index <= last) {
+            previewRequests.add(index);
+        }
         loader.load(index, pages.get(index), wanted::get, image -> {
-            pending.remove(index);
+            if (pending.remove(wanted) == null) {
+                return;
+            }
             if (expanded && isShowing() && wanted.get() && index >= windowStart && index <= windowEnd) {
                 // Empty icon marks an unreadable page; retry only if it leaves and re-enters the window.
                 cache.put(index, image == null ? new ImageIcon() : new ThumbnailIcon(image));

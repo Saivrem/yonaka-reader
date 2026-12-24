@@ -91,6 +91,28 @@ public class PaintFixture {
         });
     }
 
+    public static void checkThinInk(int width, int height, int logicalWidth, int logicalHeight) {
+        BufferedImage source = paint(width, height, graphics -> {
+            graphics.setColor(Color.WHITE);
+            graphics.fillRect(0, 0, width, height);
+            graphics.setColor(Color.BLACK);
+            for (int x = 0; x < width; x += 3) {
+                graphics.drawLine(x, 0, x, height - 1);
+            }
+        });
+        Edt.run(() -> {
+            ThumbnailIcon icon = new ThumbnailIcon(source);
+            BufferedImage standard = render(icon, 1);
+            assertEquals(logicalWidth, standard.getWidth());
+            assertEquals(logicalHeight, standard.getHeight());
+            for (int pixel : pixels(standard)) {
+                int tone = pixel & 0xff;
+                assertTrue(tone > 0 && tone < 255, "Thin black lines must leave gray ink on white");
+            }
+            assertArrayEquals(pixels(source), pixels(render(icon, 3)), "Preserve detail after a monitor change");
+        });
+    }
+
     public static void checkRetinaStripes(int width, int height, int logicalWidth, int logicalHeight) {
         BufferedImage source = paint(width, height, graphics -> {
             graphics.setColor(Color.BLACK);

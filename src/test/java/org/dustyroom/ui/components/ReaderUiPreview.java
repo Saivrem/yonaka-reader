@@ -113,7 +113,7 @@ public final class ReaderUiPreview {
         NavigationPanel navigation = new NavigationPanel(actions);
         navigation.updateState(frame);
         ThumbnailPanel thumbnails = new ThumbnailPanel((_, _, _, result) ->
-                result.accept(ThumbnailRenderer.render(samplePage())), _ -> {
+                result.accept(ThumbnailRenderer.render(samplePage())), (_, _) -> {
         }, () -> {
         });
         JPanel content = new ReaderWorkspace(thumbnails, surface, navigation, _ -> {

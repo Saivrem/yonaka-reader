@@ -5,6 +5,23 @@ import org.junit.jupiter.api.Test;
 
 class SessionOpeningTest extends SessionFixture {
     @Test
+    void anOldThumbnailCannotJumpPastTheEndOfAShorterBook() {
+        deferCallbacks();
+        prepareReplacement("pair", "single");
+        openBook();
+        expectSpread("first");
+
+        openReplacement();
+        chooseThumbnail(2);
+        finishRequests();
+
+        expectTitle("replacement");
+        expectFrames(2);
+        expectOpenings(2);
+        expectNoErrors();
+    }
+
+    @Test
     void replacingSourceClosesTheOldSourceAndUsesTheNewGeneration() throws InterruptedException {
         prepareReplacement("pair", "single");
         openAndDecode();

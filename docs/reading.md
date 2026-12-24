@@ -12,6 +12,8 @@ and archives. Covers and thumbnails stay still. Reader does not rotate pages.
 On a slow PDF page, Reader may first show a smaller image. You can zoom and
 scroll while the page sharpens. Reader keeps your view when the full image
 arrives and saves your reading position only after the page loads successfully.
+With the sidebar open, visible thumbnails can appear as soon as the smaller
+image is on screen. Reader reuses that image for the current page.
 
 Reader keeps the current page or spread and prepares its neighbors in the
 background when space allows. This also works for image folders and archives.

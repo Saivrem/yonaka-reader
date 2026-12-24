@@ -8,12 +8,14 @@ import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class PreviewFixture extends SessionFixture {
+    private final AtomicBoolean wanted = new AtomicBoolean(true);
     private final BlockingQueue<Optional<BufferedImage>> previews = new LinkedBlockingQueue<>();
 
     protected void limitCacheToOnePage() {
@@ -23,7 +25,22 @@ public abstract class PreviewFixture extends SessionFixture {
     protected void requestThumbnail(int page) {
         int index = page - 1;
         PageRef target = source.getPages().get(index);
-        reader.thumbnail(index, target, () -> true, image -> previews.add(Optional.ofNullable(image)));
+        requestThumbnail(index, target);
+    }
+
+    final void requestThumbnail(int index, PageRef target) {
+        reader.thumbnail(index, target, wanted::get, image -> previews.add(Optional.ofNullable(image)));
+    }
+
+    protected void abandonThumbnail() {
+        wanted.set(false);
+        releaseDecode();
+    }
+
+    protected void expectCancelledDuringRead() throws InterruptedException {
+        expectThumbnail(false);
+        assertEquals(1, source.cancelledThumbnails.get());
+        expectNoErrors();
     }
 
     protected void blockThumbnail(int page) throws InterruptedException {
@@ -42,9 +59,13 @@ public abstract class PreviewFixture extends SessionFixture {
     }
 
     protected void expectThumbnail(boolean present) throws InterruptedException {
+        assertEquals(present, nextThumbnail().isPresent(), "Thumbnail delivered");
+    }
+
+    final Optional<BufferedImage> nextThumbnail() throws InterruptedException {
         Optional<BufferedImage> result = previews.poll(5, TimeUnit.SECONDS);
         assertNotNull(result, "Timed out awaiting a thumbnail");
-        assertEquals(present, result.isPresent(), "Thumbnail delivered");
+        return result;
     }
 
     protected void expectCached(int page, boolean present) {

@@ -145,8 +145,8 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     public ThumbnailPanel createThumbnailPanel() {
         thumbnailPanel = new ThumbnailPanel(session::thumbnail,
-                page -> {
-                    session.goToPage(page);
+                (number, page) -> {
+                    session.goToThumbnail(number, page);
                     // Leave the list's local navigation bindings after mouse or Enter activation.
                     frame.requestFocusInWindow();
                 }, this::toggleThumbnails);
@@ -157,7 +157,7 @@ public class ViewerController implements SettingsHost, ViewerView {
     }
 
     public void openPageGrid() {
-        if (thumbnailPanel == null || !thumbnailPanel.isVisible()) {
+        if (thumbnailPanel == null || !thumbnailPanel.isVisible() || thumbnailPanel.isOpening()) {
             return;
         }
         if (!thumbnailsVisible) {
@@ -206,7 +206,8 @@ public class ViewerController implements SettingsHost, ViewerView {
         if (fullscreen) {
             exitFullscreen();
         }
-        showPages(List.of());
+        completedPages = List.of();
+        thumbnailPanel.showPages(completedPages);
         thumbnailPanel.setVisible(false);
         if (beforePreview == null) {
             imageComponent.setSpreadAndCenter(null, scrollPane);
@@ -743,29 +744,31 @@ public class ViewerController implements SettingsHost, ViewerView {
         refreshShortcuts();
         ViewerActionState.apply(actions, displayedFrame, imageComponent.getFitMode(), fullscreen);
         actions.exitFullscreen().setEnabled(fullscreen || (thumbnailPanel != null && thumbnailPanel.isGridMode()));
-        actions.openPageGrid().setEnabled(hasCurrentPages() && thumbnailPanel != null && thumbnailPanel.isVisible());
+        actions.openPageGrid().setEnabled(displayedFrame != null && thumbnailPanel != null
+                && thumbnailPanel.isVisible() && !thumbnailPanel.isOpening());
     }
 
-    private boolean hasCurrentPages() {
-        return completedFrame != null && displayedFrame.getPageKey().sourceId().equals(completedFrame.getPageKey().sourceId());
-    }
-
-    private void showReadingSurface() {
+    private void showReadingSurface(List<PageRef> pages) {
+        thumbnailPanel.showSpread(pages, displayedFrame.getFirstPage(), displayedFrame.getLastPage(),
+                displayedFrame.isPreview());
         thumbnailPanel.setExpanded(thumbnailsVisible);
         thumbnailPanel.setVisible(true);
-        if (hasCurrentPages()) {
-            thumbnailPanel.showPages(completedPages);
-            thumbnailPanel.showSpread(displayedFrame.getFirstPage(), displayedFrame.getLastPage());
-        } else {
-            thumbnailPanel.showPages(List.of());
-        }
         readerSurface.showReading();
         frame.setTitle(displayedFrame.getTitle());
         frame.validate();
     }
 
     @Override
+    public void showPreview(ViewerFrame preview, List<PageRef> pages) {
+        applyFrame(preview, pages);
+    }
+
+    @Override
     public void showFrame(ViewerFrame viewerFrame) {
+        applyFrame(viewerFrame, completedPages);
+    }
+
+    private void applyFrame(ViewerFrame viewerFrame, List<PageRef> pages) {
         frame.setCursor(Cursor.getDefaultCursor());
         boolean refining = viewerFrame.isRefinementOf(displayedFrame);
         if (viewerFrame.isPreview() && beforePreview == null) {
@@ -778,12 +781,15 @@ public class ViewerController implements SettingsHost, ViewerView {
             imageComponent.restorePageFit();
         }
         initialFit = null;
+        if (refining) {
+            thumbnailPanel.refineSpread(displayedFrame, viewerFrame);
+        }
         displayedFrame = viewerFrame;
         if (!viewerFrame.isPreview()) {
             completedFrame = viewerFrame;
             beforePreview = null;
         }
-        showReadingSurface();
+        showReadingSurface(pages);
         if (refining) {
             imageComponent.refineSpread(viewerFrame.getSpread());
         } else {
@@ -809,12 +815,13 @@ public class ViewerController implements SettingsHost, ViewerView {
         }
         displayedFrame = completedFrame;
         if (completedFrame == null) {
+            thumbnailPanel.showPages(List.of());
             thumbnailPanel.setVisible(false);
             readerSurface.showWelcome();
             frame.setTitle(I18n.text("brand.name"));
             imageComponent.restoreView(beforePreview, null, scrollPane);
         } else {
-            showReadingSurface();
+            showReadingSurface(completedPages);
             imageComponent.restoreView(beforePreview, completedFrame.getSpread(), scrollPane);
         }
         beforePreview = null;
@@ -835,6 +842,15 @@ public class ViewerController implements SettingsHost, ViewerView {
     @Override
     public void showBoundaryHint(String message) {
         readerSurface.showBoundaryHint(message);
+    }
+
+    @Override
+    public void showOpening() {
+        if (thumbnailPanel != null) {
+            thumbnailPanel.setOpening(true);
+            refreshControls();
+        }
+        showLoading();
     }
 
     @Override
@@ -865,9 +881,6 @@ public class ViewerController implements SettingsHost, ViewerView {
     @Override
     public void showPages(List<PageRef> pages) {
         completedPages = pages;
-        if (thumbnailPanel != null) {
-            thumbnailPanel.showPages(pages);
-        }
     }
 
     @Override
@@ -878,6 +891,9 @@ public class ViewerController implements SettingsHost, ViewerView {
     @Override
     public void showError(String message) {
         discardPreview();
+        if (thumbnailPanel != null) {
+            thumbnailPanel.setOpening(false);
+        }
         if (navigationPanel != null) {
             navigationPanel.updateState(displayedFrame);
         }

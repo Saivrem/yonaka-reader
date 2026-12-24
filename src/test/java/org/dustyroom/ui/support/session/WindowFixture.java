@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.session;
 
+import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.VolumeBoundary;
 import org.dustyroom.be.models.view.ViewerFrame;
@@ -160,8 +161,12 @@ public abstract class WindowFixture extends PreviewFixture {
     }
 
     protected void startSlowOpening() throws InterruptedException {
+        startSlowOpening("single");
+    }
+
+    protected void startSlowOpening(String book) throws InterruptedException {
         useBackgroundWorkers();
-        prepare("single");
+        prepare(book);
         source.blockOn(1);
         source.enablePreviews();
         openBook();
@@ -172,6 +177,48 @@ public abstract class WindowFixture extends PreviewFixture {
         assertEquals(data.getPortrait().width, preview.getSpread().getWidth());
         assertEquals(data.getPortrait().height, preview.getSpread().getHeight());
         expectCached(1, false);
+    }
+
+    protected void openSlowSpread(ReadingMode mode) throws InterruptedException {
+        useBackgroundWorkers();
+        prepare("pair");
+        reader.configureDefaults(ReaderSettings.defaults().setDefaultReadingMode(mode).setDefaultTwoPageMode(true));
+        source.blockOn(1);
+        source.enablePreviews();
+        openBook();
+        source.gate.awaitEntry();
+        ViewerFrame spread = view.delivered.poll(5, TimeUnit.SECONDS);
+        assertNotNull(spread);
+        assertTrue(spread.isPreview());
+        assertEquals(2, spread.getLastPage());
+    }
+
+    protected void expectSourceOrder() throws InterruptedException {
+        expectPreviewPixel(1);
+        expectPreviewPixel(2);
+        source.gate.assertBlocked();
+        expectDecodes("originalCached");
+    }
+
+    private void expectPreviewPixel(int number) throws InterruptedException {
+        int index = number - 1;
+        requestThumbnail(index, view.previewPages.get(index));
+        BufferedImage thumbnail = nextThumbnail().orElseThrow();
+        assertEquals(number, thumbnail.getRGB(0, 0) & 0xffffff, "Preview for page " + number);
+    }
+
+    protected void expectEarlySidebar() throws InterruptedException {
+        assertEquals(source.getPages(), view.previewPages);
+        assertTrue(view.confirmedPages.isEmpty());
+        requestThumbnail(0, view.previewPages.getFirst());
+        BufferedImage current = nextThumbnail().orElseThrow();
+        assertEquals(frame().getSpread().getLeft().getWidth(), current.getWidth());
+        requestThumbnail(1, view.previewPages.get(1));
+        expectThumbnail(true);
+        source.gate.assertBlocked();
+        expectDecodes("previewAndNeighbor");
+        expectCached(1, false);
+        expectNoErrors();
     }
 
     protected void expectUnsavedPreview() throws Exception {
@@ -186,6 +233,7 @@ public abstract class WindowFixture extends PreviewFixture {
     protected void expectRefinement() throws InterruptedException {
         ViewerFrame full = awaitFrame(1);
         assertTrue(full.isRefinementOf(view.frames.getFirst()));
+        assertSame(view.previewPages, view.confirmedPages, "Keep already requested thumbnails");
         assertEquals(data.getPortrait().width, full.getSpread().getLeft().getWidth());
         expectCached(1, true);
         expectFrames(2);

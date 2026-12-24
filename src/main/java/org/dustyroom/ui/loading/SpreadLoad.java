@@ -13,6 +13,7 @@ import org.dustyroom.ui.navigation.BookNavigator;
 import org.dustyroom.ui.rendering.SpreadRenderer;
 
 import java.awt.image.BufferedImage;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -24,7 +25,8 @@ final class SpreadLoad {
     @Getter
     private final PageRef second;
     private final int number;
-    private final int count;
+    @Getter
+    private final List<PageRef> pages;
     private final ReadingMode mode;
     private final boolean paired;
     private final boolean shifted;
@@ -40,7 +42,7 @@ final class SpreadLoad {
         first = cursor.current();
         second = cursor.secondPage();
         number = cursor.getPageIndex() + 1;
-        count = cursor.getPages().size();
+        pages = cursor.getPages();
         mode = cursor.getReadingMode();
         paired = cursor.isTwoPageMode();
         shifted = cursor.isShiftedPairing();
@@ -94,7 +96,7 @@ final class SpreadLoad {
     private ViewerFrame frame(PageSpread spread) {
         return new ViewerFrame(spread, renderer.buildTitle(first.getMetadata(), second),
                 first.getMetadata().getDir(), number, second == null ? number : number + 1,
-                count, paired, mode, first.getKey())
+                pages.size(), paired, mode, first.getKey())
                 .setShiftedPairing(shifted)
                 .setSelection(selection)
                 .setRequestId(request);

@@ -142,6 +142,10 @@ public abstract class SessionFixture extends LanguageFixture {
         reader.open(replacement.getVolumeRoot());
     }
 
+    protected void chooseThumbnail(int number) {
+        reader.goToThumbnail(number, view.confirmedPages.get(number - 1));
+    }
+
     protected void breakPage(int number) {
         source.failOn(number);
     }
@@ -196,6 +200,10 @@ public abstract class SessionFixture extends LanguageFixture {
 
     protected void expectFrames(int count) {
         assertEquals(count, view.frames.size(), "Published frames");
+    }
+
+    protected void expectOpenings(int count) {
+        assertEquals(count, view.openings.get(), "Source opening notifications");
     }
 
     protected void expectErrors(String name) {

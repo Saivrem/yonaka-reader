@@ -62,6 +62,10 @@ public abstract class PdfFixture extends BookFixture {
         reader.detachedLoad(reader.getPages().getFirst(), () -> true).get();
     }
 
+    protected void readCancelledThumbnail() {
+        reader.detachedLoad(reader.getPages().getFirst(), data.getPreviewWidth(), data.getPreviewHeight(), () -> true).get();
+    }
+
     protected void expectCooperativeCancellation(PageSourceException failure) {
         assertInstanceOf(CancellationException.class, failure.getCause());
         assertFalse(Thread.currentThread().isInterrupted());

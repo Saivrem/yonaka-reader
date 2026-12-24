@@ -27,6 +27,15 @@ class PdfSourceTest extends PdfFixture {
     }
 
     @Test
+    void stoppingAThumbnailRenderLeavesTheOriginalDocumentReadable() throws IOException {
+        open(scannedPage());
+
+        PageSourceException failure = assertThrows(PageSourceException.class, this::readCancelledThumbnail);
+
+        expectCooperativeCancellation(failure);
+    }
+
+    @Test
     void rendersTheSelectedPageRegardlessOfLoadOrder() throws IOException {
         openBook("pdf");
 

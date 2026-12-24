@@ -116,16 +116,7 @@ final class PdfSource implements PageSource {
     }
 
     @Override
-    public Supplier<Picture> detachedLoad(PageRef page, BooleanSupplier cancelled) {
-        return detachedLoad(page, MAX_SIDE, MAX_SIDE, cancelled);
-    }
-
-    @Override
-    public Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight) {
-        return detachedLoad(page, maxWidth, maxHeight, () -> false);
-    }
-
-    private Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight, BooleanSupplier cancelled) {
+    public Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight, BooleanSupplier cancelled) {
         int number = pageIndex(page);
         File source = volumeRoot;
         DocumentVersion expected = version;

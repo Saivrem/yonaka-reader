@@ -31,6 +31,16 @@ public interface ViewerView {
 
     void showLoading();
 
+    /** Suspend interaction with the old book until its replacement is displayed or rejected. */
+    default void showOpening() {
+        showLoading();
+    }
+
+    /** Display provisional pages without replacing the last successfully opened book. */
+    default void showPreview(ViewerFrame frame, List<PageRef> pages) {
+        showFrame(frame);
+    }
+
     void showFrame(ViewerFrame frame);
 
     void showError(String message);

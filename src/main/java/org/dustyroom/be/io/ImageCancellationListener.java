@@ -1,13 +1,30 @@
-package org.dustyroom.be.animation.gif;
+package org.dustyroom.be.io;
+
+import lombok.RequiredArgsConstructor;
 
 import javax.imageio.ImageReader;
 import javax.imageio.event.IIOReadProgressListener;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 
-final class GifCancellationListener implements IIOReadProgressListener {
+/** Ask ImageIO to stop at a progress callback, without interrupting file I/O. */
+@RequiredArgsConstructor
+public final class ImageCancellationListener implements IIOReadProgressListener {
+    private final BooleanSupplier cancelled;
+    private boolean aborted;
 
+    @Override
     public void imageProgress(ImageReader source, float progress) {
-        if (Thread.currentThread().isInterrupted()) {
+        if (cancelled.getAsBoolean()) {
+            aborted = true;
             source.abort();
+        }
+    }
+
+    // Some readers return a partially filled image after abort().
+    void checkCancelled() {
+        if (aborted || cancelled.getAsBoolean()) {
+            throw new CancellationException();
         }
     }
 
@@ -33,5 +50,6 @@ final class GifCancellationListener implements IIOReadProgressListener {
     }
 
     public void readAborted(ImageReader source) {
+        aborted = true;
     }
 }

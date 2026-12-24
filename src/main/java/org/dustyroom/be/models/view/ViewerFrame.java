@@ -1,12 +1,13 @@
 package org.dustyroom.be.models.view;
 
-import org.dustyroom.be.models.state.BookSelection;
-import org.dustyroom.be.models.state.BookState;
 import lombok.*;
 import lombok.experimental.Accessors;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.direction.ReadingMode;
+import org.dustyroom.be.models.state.BookSelection;
+import org.dustyroom.be.models.state.BookState;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 
 @Getter
@@ -33,6 +34,17 @@ public final class ViewerFrame {
         return previous != null && previous.isPreview() && !preview && requestId == previous.getRequestId()
                 && firstPage == previous.getFirstPage() && lastPage == previous.getLastPage()
                 && readingMode == previous.getReadingMode() && pageKey.equals(previous.getPageKey());
+    }
+
+    /** Return an already rendered page in reading order, or null for a page outside this spread. */
+    public BufferedImage pageImage(int pageNumber) {
+        if (pageNumber == firstPage) {
+            return spread.isRightToLeft() ? spread.getRight() : spread.getLeft();
+        }
+        if (pageNumber == lastPage) {
+            return spread.isRightToLeft() ? spread.getLeft() : spread.getRight();
+        }
+        return null;
     }
 
     public BookState bookState() {

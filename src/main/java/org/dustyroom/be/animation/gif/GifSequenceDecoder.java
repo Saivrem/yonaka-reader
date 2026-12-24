@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.experimental.Accessors;
 
 import org.dustyroom.be.animation.AnimationDecoder;
+import org.dustyroom.be.io.ImageCancellationListener;
 import org.dustyroom.be.models.animation.AnimationFrame;
 import org.dustyroom.be.models.book.PageShape;
 import org.w3c.dom.Node;
@@ -35,7 +36,7 @@ final class GifSequenceDecoder implements AnimationDecoder {
         stream = new GifFrameInputStream(input);
         reader = ImageIO.getImageReadersByFormatName("gif").next();
         try {
-            reader.addIIOReadProgressListener(new GifCancellationListener());
+            reader.addIIOReadProgressListener(new ImageCancellationListener(() -> Thread.currentThread().isInterrupted()));
             reader.setInput(stream, true, false);
             Node metadata = streamMetadata(reader);
             PageShape shape = canvasShape(metadata);

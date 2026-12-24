@@ -1,5 +1,9 @@
 {
   "pageCount": 1000,
+  "smallPreview": {"width": 2, "height": 4},
+  "smallPage": {"width": 4, "height": 8},
+  "largePreview": {"width": 432, "height": 576},
+  "largePage": {"width": 864, "height": 1152},
   "sidebar": {"width": 164, "height": 500},
   "workspace": {"width": 1000, "height": 700},
   "narrow": {"width": 500, "height": 700},

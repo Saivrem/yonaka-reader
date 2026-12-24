@@ -74,6 +74,7 @@
     "comicsEnd": {"firstPage":4, "lastPage":4, "twoPageMode":true, "shiftedPairing":false, "readingMode":"COMICS"}
   },
   "decodes": {
+    "previewAndNeighbor": [1,1],
     "firstWindow": [1,1,0,0,0],
     "centerWindow": [1,1,1,1,0],
     "shiftedWindow": [1,1,1,1,1],

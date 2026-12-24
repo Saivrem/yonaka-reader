@@ -16,6 +16,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -34,6 +35,7 @@ final class SessionBook implements PageSource {
         throw new IOException("Session must not open animation decoders");
     });
     final AtomicInteger closes = new AtomicInteger();
+    final AtomicInteger cancelledThumbnails = new AtomicInteger();
     final TaskGate gate = new TaskGate();
     private volatile boolean previews;
     private volatile String broken;
@@ -95,6 +97,21 @@ final class SessionBook implements PageSource {
         return () -> load(page);
     }
 
+    @Override
+    public Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight, BooleanSupplier cancelled) {
+        if (maxWidth == Integer.MAX_VALUE && maxHeight == Integer.MAX_VALUE) {
+            return detachedLoad(page);
+        }
+        return () -> {
+            Picture picture = load(page);
+            if (cancelled.getAsBoolean()) {
+                cancelledThumbnails.incrementAndGet();
+                throw new CancellationException();
+            }
+            return picture;
+        };
+    }
+
     void enablePreviews() {
         previews = true;
     }
@@ -104,7 +121,11 @@ final class SessionBook implements PageSource {
         if (!previews) {
             return null;
         }
-        return () -> new Picture(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), page.getMetadata());
+        return () -> {
+            BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+            image.setRGB(0, 0, pages.indexOf(page) + 1);
+            return new Picture(image, page.getMetadata());
+        };
     }
 
     @Override

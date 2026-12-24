@@ -1,5 +1,6 @@
 package org.dustyroom.ui.loading;
 
+import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.VolumeBoundary;
 import org.dustyroom.ui.support.session.WindowFixture;
 import org.junit.jupiter.api.Test;
@@ -87,6 +88,24 @@ class PageWindowTest extends WindowFixture {
         rejectReset();
 
         advanceOriginal();
+    }
+
+    @ParameterizedTest
+    @EnumSource(ReadingMode.class)
+    void thumbnailsOfBothPreviewPagesFollowReadingOrder(ReadingMode mode) throws InterruptedException {
+        openSlowSpread(mode);
+
+        expectSourceOrder();
+    }
+
+    @Test
+    void sidebarUsesThePreviewAndReadsItsNeighborWhileFullRenderingIsBlocked() throws InterruptedException {
+        startSlowOpening("pair");
+        expectEarlySidebar();
+
+        releaseDecode();
+
+        expectRefinement();
     }
 
     @Test
