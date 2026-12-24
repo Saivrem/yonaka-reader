@@ -2,6 +2,8 @@ package org.dustyroom.be.sources;
 
 import org.dustyroom.support.books.PdfFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -13,6 +15,15 @@ class PdfSourceTest extends PdfFixture {
     void displaysTheJpeg2000ScanOverTheUnderlyingPageContent() throws IOException {
         open(scannedPage());
         expectScanPixels();
+    }
+
+    @Test
+    void stoppingADetachedRenderLeavesTheOriginalDocumentReadable() throws IOException {
+        open(scannedPage());
+
+        PageSourceException failure = assertThrows(PageSourceException.class, this::readCancelledScan);
+
+        expectCooperativeCancellation(failure);
     }
 
     @Test
@@ -31,6 +42,28 @@ class PdfSourceTest extends PdfFixture {
 
         expectDetachedPreview();
         deleteSource();
+    }
+
+    @Test
+    void readingPreviewUsesTheSelectedPageAfterClose() throws IOException {
+        openBook("pdf");
+        detachReadingPreview();
+
+        reader.close();
+
+        expectReadingPreview();
+        deleteSource();
+    }
+
+    @ParameterizedTest(name = "{0} × {1} rotated {2}°")
+    @CsvFileSource(resources = "/books/reading-preview.csv")
+    void readingPreviewUsesTheRotatedAndCappedPageSize(float width, float height, int rotation,
+                                                      int previewWidth, int previewHeight) throws IOException {
+        open(singlePage(width, height, rotation));
+
+        detachReadingPreview();
+
+        expectReadingPreviewSize(previewWidth, previewHeight);
     }
 
     @Test

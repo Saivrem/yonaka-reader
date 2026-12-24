@@ -32,6 +32,12 @@ final class TaskGate {
         assertTrue(entered.await(5, TimeUnit.SECONDS), "Worker did not reach the checkpoint");
     }
 
+    void assertBlocked() {
+        assertEquals(0, entered.getCount());
+        assertEquals(1, returned.getCount());
+        assertEquals(1, released.getCount());
+    }
+
     void release() {
         released.countDown();
     }

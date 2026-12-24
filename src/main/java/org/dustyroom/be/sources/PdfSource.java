@@ -21,6 +21,7 @@ import org.dustyroom.be.utils.FileUtils;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
@@ -33,15 +34,18 @@ final class PdfSource implements PageSource {
 
     @Getter
     private final File volumeRoot;
+    private final DocumentVersion version;
     @Getter
     private List<PageRef> pages;
     private PDDocument document;
 
     PdfSource(File file) {
         volumeRoot = file;
+        version = new DocumentVersion(file);
         document = open(file);
         try {
-            document.setResourceCache(new PdfResourceCache());
+            version.verify();
+            document.setResourceCache(new PdfResourceCache(() -> false));
             int count = document.getNumberOfPages();
             if (count == 0) {
                 throw new PageSourceException(I18n.text("pdf.empty", file.getName()), file);
@@ -112,17 +116,36 @@ final class PdfSource implements PageSource {
     }
 
     @Override
+    public Supplier<Picture> detachedLoad(PageRef page, BooleanSupplier cancelled) {
+        return detachedLoad(page, MAX_SIDE, MAX_SIDE, cancelled);
+    }
+
+    @Override
     public Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight) {
+        return detachedLoad(page, maxWidth, maxHeight, () -> false);
+    }
+
+    private Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight, BooleanSupplier cancelled) {
         int number = pageIndex(page);
         File source = volumeRoot;
+        DocumentVersion expected = version;
         return () -> {
             try (PDDocument independent = open(source)) {
-                independent.setResourceCache(new PdfResourceCache());
+                expected.verify();
+                independent.setResourceCache(new PdfResourceCache(cancelled));
                 return render(independent, source, page, number, maxWidth, maxHeight);
             } catch (IOException e) {
                 throw new PageSourceException(I18n.text("pdf.open", source.getName()), source, e);
             }
         };
+    }
+
+    @Override
+    public Supplier<Picture> detachedPreview(PageRef page, BooleanSupplier cancelled) {
+        PageShape full = shape(page);
+        // Rounding the short edge first can shrink a narrow page by much more than a factor of three.
+        int side = Math.ceilDiv(Math.max(full.getWidth(), full.getHeight()), 3);
+        return detachedLoad(page, side, side, cancelled);
     }
 
     private int pageIndex(PageRef page) {

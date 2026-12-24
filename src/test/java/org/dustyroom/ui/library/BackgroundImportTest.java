@@ -91,11 +91,8 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void emptyRefreshShowsProgressOnlyOnManualRequest() {
-        runAndAwait(this::startQuietly);
-        assertFalse(progressVisible());
-        checkReport("noFolders");
-        checkEmptyShelf();
+    void emptyRefreshShowsProgressAndReportsNoFolders() {
+        checkNoScan();
 
         refresh();
 
@@ -105,19 +102,18 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void startupRefreshFlagsAnAddedChapterAndImportsANewTitleOnlyOnce()
+    void reopeningTheShelfLeavesNewBooksAndChaptersForManualRefresh()
             throws IOException, InterruptedException, SQLException {
         importFolder();
         importEmptyFolder();
-        restartLibrary();
-        addNestedArchive();
-        addNewTitle();
 
-        runAndAwait(this::startAndRequestRefresh);
+        reopenChangedLibrary();
+        checkNoScan();
+        checkInitialSeries();
 
+        runAndAwait(this::repeatRefresh);
         checkReport("twoFolders");
         checkUpdatedFolders();
-        Edt.run(this::repeatStartup);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -502,13 +498,14 @@ class BackgroundImportTest extends BackgroundImportFixture {
         return Edt.call(() -> controller.importButton().isVisible());
     }
 
-    private void startQuietly() {
-        controller.refreshOnStartup();
+    private void checkNoScan() {
+        assertNull(Edt.call(controller::currentReport));
         assertFalse(progressVisible());
+        assertTrue(Edt.call(() -> controller.confirmExit(controller.panel())));
     }
 
-    private void startAndRequestRefresh() {
-        startQuietly();
+    private void repeatRefresh() {
+        clickRefresh();
         requestRefreshWhileBusy();
     }
 
@@ -518,12 +515,6 @@ class BackgroundImportTest extends BackgroundImportFixture {
         clickRefresh();
         assertTrue(progressVisible());
         assertSame(running, controller.currentReport());
-    }
-
-    private void repeatStartup() {
-        ImportReport completed = controller.currentReport();
-        controller.refreshOnStartup();
-        assertSame(completed, controller.currentReport());
     }
 
     private void repeatRequestsDuringImport() {

@@ -7,6 +7,7 @@ import org.dustyroom.be.models.book.Picture;
 
 import java.io.File;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -37,8 +38,22 @@ public interface PageSource extends AutoCloseable {
     /** Captures an independent read that owns its resources and can run after this source closes. */
     Supplier<Picture> detachedLoad(PageRef page);
 
+    /** Allow a long decode to stop at safe checkpoints without interrupting file I/O. */
+    default Supplier<Picture> detachedLoad(PageRef page, BooleanSupplier cancelled) {
+        return detachedLoad(page);
+    }
+
     default Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight) {
         return detachedLoad(page);
+    }
+
+    /**
+     * Captures an independent, reduced rendering for display while the full page is loading.
+     * Returns null when a source cannot render at a lower resolution. Use {@link #shape(PageRef)}
+     * for layout so replacing the preview does not move the page.
+     */
+    default Supplier<Picture> detachedPreview(PageRef page, BooleanSupplier cancelled) {
+        return null;
     }
 
     /**

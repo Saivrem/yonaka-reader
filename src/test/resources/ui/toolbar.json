@@ -18,6 +18,11 @@
         "goToPage", "nextImage", "lastImage", "fitScreen", "fitWidth", "fitHeight", "zoomOut", "zoomIn",
         "setMangaReadingMode", "setComicsReadingMode", "toggleTwoPageMode", "exitFullscreen"]
     },
+    "preview": {
+      "first": 2, "last": 3, "count": 10, "twoPage": true, "reading": "COMICS", "fit": "FIT_WIDTH",
+      "preview": true, "fullscreen": true, "position": "2–3 / 10", "disabled": ["addBookmark"],
+      "selected": ["toggleFullscreen", "fitWidth", "setComicsReadingMode", "toggleTwoPageMode"]
+    },
     "spread": {
       "first": 2, "last": 3, "count": 10, "twoPage": true, "reading": "COMICS", "fit": "FIT_WIDTH",
       "fullscreen": true, "position": "2–3 / 10", "disabled": [],

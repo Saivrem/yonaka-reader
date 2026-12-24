@@ -44,7 +44,7 @@ To keep data beside the standalone JAR, run this from the JAR’s folder.
 The launch option overrides the saved selection and disables **Change…** for that run.
 
 ```sh
-java -Dyonaka.dataDir=./reader-data -jar yonaka-reader-0.32.0.jar
+java -Dyonaka.dataDir=./reader-data -jar yonaka-reader-0.32.1.jar
 ```
 
 ## What gets deleted

@@ -7,7 +7,6 @@ import lombok.experimental.Accessors;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.direction.ReadingMode;
 
-import java.awt.image.BufferedImage;
 import java.io.File;
 
 @Getter
@@ -16,7 +15,9 @@ import java.io.File;
 @Setter
 @Accessors(chain = true)
 public final class ViewerFrame {
-    private BufferedImage image;
+    private PageSpread spread;
+    private boolean preview;
+    private long requestId;
     private String title;
     private File directory;
     private int firstPage;
@@ -28,14 +29,20 @@ public final class ViewerFrame {
     private PageKey pageKey;
     private BookSelection selection;
 
+    public boolean isRefinementOf(ViewerFrame previous) {
+        return previous != null && previous.isPreview() && !preview && requestId == previous.getRequestId()
+                && firstPage == previous.getFirstPage() && lastPage == previous.getLastPage()
+                && readingMode == previous.getReadingMode() && pageKey.equals(previous.getPageKey());
+    }
+
     public BookState bookState() {
         return new BookState(selection.getTarget(), pageKey.pageId(), firstPage, pageCount, twoPageMode, readingMode)
                 .setShiftedPairing(shiftedPairing);
     }
 
     @Builder
-    public ViewerFrame(BufferedImage image, String title, File directory, int firstPage, int lastPage, int pageCount, boolean twoPageMode, ReadingMode readingMode, PageKey pageKey) {
-        this.image = image;
+    public ViewerFrame(PageSpread spread, String title, File directory, int firstPage, int lastPage, int pageCount, boolean twoPageMode, ReadingMode readingMode, PageKey pageKey) {
+        this.spread = spread;
         this.title = title;
         this.directory = directory;
         this.firstPage = firstPage;

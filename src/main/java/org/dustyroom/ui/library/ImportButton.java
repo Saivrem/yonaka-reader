@@ -5,14 +5,13 @@ import org.dustyroom.ui.i18n.UiText;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JProgressBar;
-import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Manual scans stay visible after completion. All reports live until exit. */
+/** Scan progress stays visible after completion. All reports live until exit. */
 final class ImportButton extends JButton {
     private final List<ImportReport> history = new ArrayList<>();
     private final JLabel heading = new JLabel();
@@ -37,23 +36,13 @@ final class ImportButton extends JButton {
         return history.isEmpty() ? null : history.getLast();
     }
 
-    void start(ImportReport report, boolean showProgress) {
+    void start(ImportReport report) {
         history.add(report);
-        setVisible(showProgress);
+        setVisible(true);
         refresh();
     }
 
     void showReport(Component anchor) {
-        if (!isVisible()) {
-            setVisible(true);
-            // Give the newly visible button its bounds before positioning the popup.
-            SwingUtilities.invokeLater(() -> openPopup(anchor));
-            return;
-        }
-        openPopup(anchor);
-    }
-
-    private void openPopup(Component anchor) {
         if (anchor.isShowing() && current() != null) {
             popup.open(anchor);
         }

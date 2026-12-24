@@ -6,6 +6,7 @@
   "previewWidth": 60,
   "previewHeight": 75,
   "previewSize": [50, 75],
+  "readingPreviewSize": [133, 200],
   "pageWidth": 3000,
   "pageHeight": 6000,
   "rotation": 90,

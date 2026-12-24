@@ -9,6 +9,17 @@ import static org.dustyroom.be.models.state.FitMode.ORIGINAL;
 
 class ReaderInteractionTest extends PageFixture {
     @Test
+    void replacingPreviewPixelsKeepsZoomAndScrollPosition() {
+        refineZoomedSpread();
+    }
+
+    @Test
+    void failedPreviewRestoresThePreviousPositionAndPageFit() {
+        showPage("original", ORIGINAL);
+        restoreAfterPreview();
+    }
+
+    @Test
     void mixedSizeSpreadRefitsAfterRepeatedViewportResizes() {
         resizeMixedSpread();
         checkManualScaleSurvivesResize();

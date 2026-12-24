@@ -20,6 +20,8 @@ import java.io.IOException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class BookFixture extends LanguageFixture {
@@ -57,6 +60,12 @@ public abstract class BookFixture extends LanguageFixture {
 
     protected void openBook(String example) throws IOException {
         open(prepare(example));
+    }
+
+    protected void openLinkedDocument(String example) throws IOException {
+        Path path = prepare(example);
+        Path target = Files.move(path, path.resolveSibling("target-" + path.getFileName()));
+        open(Files.createSymbolicLink(path, target));
     }
 
     protected void openVolume(String name) throws IOException {
@@ -164,6 +173,27 @@ public abstract class BookFixture extends LanguageFixture {
 
     protected void expectDetachedPage(String example) {
         expectPage(example, detached.get());
+    }
+
+    protected void replaceDocument() throws IOException {
+        BasicFileAttributes before = Files.readAttributes(source, BasicFileAttributes.class);
+        Path previous = Files.move(source, source.resolveSibling("original-" + source.getFileName()));
+        Files.copy(previous, source);
+        Files.setLastModifiedTime(source, before.lastModifiedTime());
+        if (before.fileKey() == null) {
+            changeDocumentTime();
+        }
+    }
+
+    protected void changeDocumentTime() throws IOException {
+        FileTime timestamp = Files.getLastModifiedTime(source);
+        Files.setLastModifiedTime(source, FileTime.from(timestamp.toInstant().plusSeconds(2)));
+    }
+
+    protected void expectChangedDocument() {
+        PageSourceException failure = assertThrowsExactly(PageSourceException.class, detached::get);
+        expectFileError(failure);
+        assertEquals(TestResources.text("/books/unavailable.txt").stripTrailing(), failure.getMessage());
     }
 
     protected void expectSinglePageFrom(Path chapter) {

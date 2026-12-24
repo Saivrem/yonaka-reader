@@ -95,8 +95,12 @@ public abstract class SessionFixture extends LanguageFixture {
         prepareBlockedDecode(1);
     }
 
-    protected void prepareBlockedDecode(int page) throws InterruptedException {
+    protected void useBackgroundWorkers() {
         worker = new SerialPriorityExecutor();
+    }
+
+    protected void prepareBlockedDecode(int page) throws InterruptedException {
+        useBackgroundWorkers();
         boolean spread = page == 2;
         prepare(spread ? "pair" : "single");
         reader.configureDefaults(ReaderSettings.defaults().setDefaultTwoPageMode(spread));
@@ -240,6 +244,9 @@ public abstract class SessionFixture extends LanguageFixture {
         if (source != null) {
             releaseDecode();
         }
+        if (replacement != null) {
+            replacement.gate.release();
+        }
         if (reader == null) {
             worker.close();
             return;
@@ -252,6 +259,9 @@ public abstract class SessionFixture extends LanguageFixture {
         assertTrue(store.closed, "Session did not close its store");
         if (source != null) {
             source.gate.assertCompleted();
+        }
+        if (replacement != null) {
+            replacement.gate.assertCompleted();
         }
     }
 }

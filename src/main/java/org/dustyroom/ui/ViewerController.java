@@ -18,7 +18,6 @@ import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
-import org.dustyroom.be.persistence.RecoverableReaderStore;
 import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.utils.StorageUtils;
@@ -60,7 +59,6 @@ import static org.dustyroom.ui.utils.DialogUtils.showAbout;
 
 public class ViewerController implements SettingsHost, ViewerView {
     private final Path database;
-    private final boolean libraryAvailable;
     private final SystemThemeMonitor themeMonitor;
     private final JFrame frame;
     private final GraphicsDevice graphicsDevice;
@@ -74,6 +72,10 @@ public class ViewerController implements SettingsHost, ViewerView {
     private ReaderSurface readerSurface;
     private ViewerActions actions;
     private ViewerFrame displayedFrame;
+    private ViewerFrame completedFrame;
+    private List<PageRef> completedPages = List.of();
+    private ViewportState beforePreview;
+    private FitMode initialFit;
     private ThumbnailPanel thumbnailPanel;
     private LibraryController libraryController;
     private List<Bookmark> bookmarks = List.of();
@@ -93,7 +95,6 @@ public class ViewerController implements SettingsHost, ViewerView {
         this.frame = frame;
         this.preferences = settings.toBuilder().build();
         this.database = store.databasePath();
-        libraryAvailable = database != null && !(store instanceof RecoverableReaderStore);
         this.lastDirectory = settings.getLastDirectory();
         this.thumbnailsVisible = settings.isThumbnailsVisible();
         this.groupRecentByFolder = settings.isGroupRecentByFolder();
@@ -140,14 +141,6 @@ public class ViewerController implements SettingsHost, ViewerView {
         session.setGroupRecentByFolder(groupRecentByFolder);
         navigationPanel.updateState(displayedFrame);
         refreshControls();
-        if (libraryAvailable) {
-            // Let the window finish opening and queue any file supplied at launch first.
-            SwingUtilities.invokeLater(() -> {
-                if (!exiting && !resetting && !profileSwitchPending) {
-                    libraryController.refreshOnStartup();
-                }
-            });
-        }
     }
 
     public ThumbnailPanel createThumbnailPanel() {
@@ -208,12 +201,19 @@ public class ViewerController implements SettingsHost, ViewerView {
     private void leaveReader() {
         session.unload();
         displayedFrame = null;
+        completedFrame = null;
+        initialFit = null;
         if (fullscreen) {
             exitFullscreen();
         }
-        thumbnailPanel.showPages(List.of());
+        showPages(List.of());
         thumbnailPanel.setVisible(false);
-        imageComponent.setImageAndCenter(null, scrollPane);
+        if (beforePreview == null) {
+            imageComponent.setSpreadAndCenter(null, scrollPane);
+        } else {
+            imageComponent.restoreView(beforePreview, null, scrollPane);
+            beforePreview = null;
+        }
         navigationPanel.updateState(null);
         refreshControls();
         frame.setCursor(Cursor.getDefaultCursor());
@@ -299,7 +299,7 @@ public class ViewerController implements SettingsHost, ViewerView {
     }
 
     public void addBookmark() {
-        if (displayedFrame == null) {
+        if (displayedFrame == null || displayedFrame.isPreview()) {
             return;
         }
         ViewerFrame selected = displayedFrame;
@@ -536,12 +536,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         }, message -> {
             resetting = false;
             frame.setEnabled(true);
-            frame.setCursor(Cursor.getDefaultCursor());
-            refreshControls();
-            if (readerSurface != null) {
-                readerSurface.setLoading(false);
-            }
-            DialogUtils.showError(frame, message);
+            showError(message);
         });
     }
 
@@ -631,8 +626,10 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public ReaderSettings currentSettings() {
-        double zoom = imageComponent.getFitMode() == FitMode.ORIGINAL ? imageComponent.getScale() : 1.0;
-        return preferences.toBuilder().theme(UiUtils.currentTheme()).fitMode(imageComponent.getFitMode()).zoom(zoom)
+        FitMode fit = beforePreview == null ? imageComponent.getFitMode() : beforePreview.getFitMode();
+        double scale = beforePreview == null ? imageComponent.getScale() : beforePreview.getScale();
+        double zoom = fit == FitMode.ORIGINAL ? scale : 1.0;
+        return preferences.toBuilder().theme(UiUtils.currentTheme()).fitMode(fit).zoom(zoom)
                 .lastDirectory(lastDirectory).thumbnailsVisible(thumbnailsVisible).groupRecentByFolder(groupRecentByFolder).build();
     }
 
@@ -746,30 +743,81 @@ public class ViewerController implements SettingsHost, ViewerView {
         refreshShortcuts();
         ViewerActionState.apply(actions, displayedFrame, imageComponent.getFitMode(), fullscreen);
         actions.exitFullscreen().setEnabled(fullscreen || (thumbnailPanel != null && thumbnailPanel.isGridMode()));
-        actions.openPageGrid().setEnabled(displayedFrame != null && thumbnailPanel != null && thumbnailPanel.isVisible());
+        actions.openPageGrid().setEnabled(hasCurrentPages() && thumbnailPanel != null && thumbnailPanel.isVisible());
     }
 
-    private void applyFrame(ViewerFrame viewerFrame) {
-        frame.setCursor(Cursor.getDefaultCursor());
-        if (displayedFrame != null && !displayedFrame.getPageKey().equals(viewerFrame.getPageKey())) {
-            imageComponent.restorePageFit();
-        }
-        displayedFrame = viewerFrame;
+    private boolean hasCurrentPages() {
+        return completedFrame != null && displayedFrame.getPageKey().sourceId().equals(completedFrame.getPageKey().sourceId());
+    }
+
+    private void showReadingSurface() {
         thumbnailPanel.setExpanded(thumbnailsVisible);
         thumbnailPanel.setVisible(true);
-        thumbnailPanel.showSpread(viewerFrame.getFirstPage(), viewerFrame.getLastPage());
+        if (hasCurrentPages()) {
+            thumbnailPanel.showPages(completedPages);
+            thumbnailPanel.showSpread(displayedFrame.getFirstPage(), displayedFrame.getLastPage());
+        } else {
+            thumbnailPanel.showPages(List.of());
+        }
         readerSurface.showReading();
+        frame.setTitle(displayedFrame.getTitle());
+        frame.validate();
+    }
+
+    @Override
+    public void showFrame(ViewerFrame viewerFrame) {
+        frame.setCursor(Cursor.getDefaultCursor());
+        boolean refining = viewerFrame.isRefinementOf(displayedFrame);
+        if (viewerFrame.isPreview() && beforePreview == null) {
+            beforePreview = imageComponent.captureView(scrollPane);
+        }
+        if (initialFit != null && !refining) {
+            imageComponent.restoreView(initialFit, 1.0);
+        } else if (!refining && displayedFrame != null && (displayedFrame.isPreview()
+                || !displayedFrame.getPageKey().equals(viewerFrame.getPageKey()))) {
+            imageComponent.restorePageFit();
+        }
+        initialFit = null;
+        displayedFrame = viewerFrame;
+        if (!viewerFrame.isPreview()) {
+            completedFrame = viewerFrame;
+            beforePreview = null;
+        }
+        showReadingSurface();
+        if (refining) {
+            imageComponent.refineSpread(viewerFrame.getSpread());
+        } else {
+            imageComponent.setSpreadAndCenter(viewerFrame.getSpread(), scrollPane);
+        }
+        navigationPanel.updateState(viewerFrame);
+        refreshControls();
+        if (viewerFrame.isPreview()) {
+            return;
+        }
+
         String openedDirectory = normalizedPath(viewerFrame.getDirectory());
         if (!openedDirectory.equals(lastDirectory)) {
             lastDirectory = openedDirectory;
             saveSettings();
         }
-        frame.setTitle(viewerFrame.getTitle());
-        frame.validate();
-        imageComponent.setImageAndCenter(viewerFrame.getImage(), scrollPane);
         session.remember(viewerFrame);
-        navigationPanel.updateState(viewerFrame);
-        refreshControls();
+    }
+
+    private void discardPreview() {
+        if (beforePreview == null) {
+            return;
+        }
+        displayedFrame = completedFrame;
+        if (completedFrame == null) {
+            thumbnailPanel.setVisible(false);
+            readerSurface.showWelcome();
+            frame.setTitle(I18n.text("brand.name"));
+            imageComponent.restoreView(beforePreview, null, scrollPane);
+        } else {
+            showReadingSurface();
+            imageComponent.restoreView(beforePreview, completedFrame.getSpread(), scrollPane);
+        }
+        beforePreview = null;
     }
 
     @Override
@@ -781,7 +829,7 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public void useDefaultScale(FitMode mode) {
-        imageComponent.restoreView(mode, 1.0);
+        initialFit = mode;
     }
 
     @Override
@@ -816,14 +864,10 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public void showPages(List<PageRef> pages) {
+        completedPages = pages;
         if (thumbnailPanel != null) {
             thumbnailPanel.showPages(pages);
         }
-    }
-
-    @Override
-    public void showFrame(ViewerFrame viewerFrame) {
-        applyFrame(viewerFrame);
     }
 
     @Override
@@ -833,10 +877,11 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public void showError(String message) {
+        discardPreview();
         if (navigationPanel != null) {
             navigationPanel.updateState(displayedFrame);
         }
-        imageComponent.setAnimationPaused(false);
+        imageComponent.setAnimationPaused(thumbnailPanel != null && thumbnailPanel.isGridMode());
         frame.setCursor(Cursor.getDefaultCursor());
         refreshControls();
         if (readerSurface != null) {

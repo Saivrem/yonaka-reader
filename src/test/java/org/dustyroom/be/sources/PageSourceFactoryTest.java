@@ -2,12 +2,15 @@ package org.dustyroom.be.sources;
 
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.support.books.BookFixture;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 
 import static org.dustyroom.support.books.BluePage.assertBlue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PageSourceFactoryTest extends BookFixture {
@@ -65,6 +68,14 @@ class PageSourceFactoryTest extends BookFixture {
         expectFileError(assertThrows(PageSourceException.class, this::loadInitialPage));
     }
 
+    @ParameterizedTest(name = "No extra pass for {0}")
+    @CsvFileSource(resources = "/books/damaged-pages.csv")
+    void skipsReadingPreviewForRasterSourcesWithoutDecodingThem(String example) throws IOException {
+        openBook(example);
+
+        assertNull(reader.detachedPreview(reader.getPages().getFirst(), () -> false));
+    }
+
     @ParameterizedTest(name = "Detached read of {0}")
     @CsvFileSource(resources = "/books/relative.csv")
     void detachedReadKeepsTheNormalizedSourceAfterClose(String example, String root) throws IOException {
@@ -75,6 +86,30 @@ class PageSourceFactoryTest extends BookFixture {
 
         expectDetachedPage(example);
         deleteSource();
+    }
+
+    @ParameterizedTest(name = "Replacement of {0} at the same path")
+    @CsvFileSource(resources = "/books/documents.csv")
+    void detachedReadRejectsAReplacementDocument(String example) throws IOException {
+        openBook(example);
+        detachAndClose();
+
+        replaceDocument();
+
+        expectChangedDocument();
+        deleteSource();
+    }
+
+    @ParameterizedTest(name = "Modification of the linked {0} document")
+    @CsvFileSource(resources = "/books/documents.csv")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void detachedReadChecksTheTargetOfAnExplicitLink(String example) throws IOException {
+        openLinkedDocument(example);
+        detachAndClose();
+
+        changeDocumentTime();
+
+        expectChangedDocument();
     }
 
     @ParameterizedTest(name = "Close twice for {0}")

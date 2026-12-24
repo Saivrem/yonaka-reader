@@ -20,7 +20,6 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 
 /** Selects and scales one cover on the worker without changing the order of pages. */
 @UtilityClass
@@ -57,8 +56,7 @@ public class CoverImage {
 
         // A different file can take the same path while a page renders.
         BasicFileAttributes after = LibraryInspector.availableAttributes(path, volume);
-        if (after == null || !Objects.equals(before.fileKey(), after.fileKey())
-                || before.size() != after.size() || !before.lastModifiedTime().equals(after.lastModifiedTime())) {
+        if (after == null || !FileUtils.sameVersion(before, after)) {
             return null;
         }
         if (volume.isDirectory() && !verified.equals(LibraryStamp.of(path))) {

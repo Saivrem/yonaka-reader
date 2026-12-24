@@ -24,6 +24,7 @@ class ReaderUiTest extends ReaderFixture {
     @Test
     void toolbarTracksDisplayedPagesModesAndAvailability() {
         showAndCheckToolbar("empty");
+        showAndCheckToolbar("preview");
         showAndCheckToolbar("spread");
         showAndCheckToolbar("last");
     }

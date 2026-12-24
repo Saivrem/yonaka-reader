@@ -22,11 +22,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.function.Supplier;
 
 import static org.dustyroom.support.books.ImageTestFixtures.checkRegion;
 import static org.dustyroom.support.books.ImageTestFixtures.writePdf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class PdfFixture extends BookFixture {
@@ -52,9 +55,35 @@ public abstract class PdfFixture extends BookFixture {
     }
 
     protected void expectDetachedPreview() {
+        expectSecondPage(data.getPreviewSize());
+    }
+
+    protected void readCancelledScan() {
+        reader.detachedLoad(reader.getPages().getFirst(), () -> true).get();
+    }
+
+    protected void expectCooperativeCancellation(PageSourceException failure) {
+        assertInstanceOf(CancellationException.class, failure.getCause());
+        assertFalse(Thread.currentThread().isInterrupted());
+        expectScanPixels();
+    }
+
+    protected void detachReadingPreview() {
+        preview = reader.detachedPreview(reader.getPages().getLast(), () -> false);
+    }
+
+    protected void expectReadingPreview() {
+        expectSecondPage(data.getReadingPreviewSize());
+    }
+
+    protected void expectReadingPreviewSize(int width, int height) {
+        checkSize(List.of(width, height), preview.get().getImage());
+    }
+
+    private void expectSecondPage(List<Integer> size) {
         Picture picture = preview.get();
         expectPage("pdfSecond", picture);
-        checkSize(data.getPreviewSize(), picture.getImage());
+        checkSize(size, picture.getImage());
         checkPageColor(picture, data.getSecondPageColor());
     }
 
@@ -108,11 +137,15 @@ public abstract class PdfFixture extends BookFixture {
     }
 
     protected Path rotatedPage() throws IOException {
+        return singlePage(data.getPageWidth(), data.getPageHeight(), data.getRotation());
+    }
+
+    protected Path singlePage(float width, float height, int rotation) throws IOException {
         Path path = directory.resolve("oversize.pdf");
         try (PDDocument doc = new PDDocument()) {
-            PDPage rotated = new PDPage(new PDRectangle(data.getPageWidth(), data.getPageHeight()));
-            rotated.setRotation(data.getRotation());
-            doc.addPage(rotated);
+            PDPage page = new PDPage(new PDRectangle(width, height));
+            page.setRotation(rotation);
+            doc.addPage(page);
             doc.save(path.toFile());
         }
         return path;

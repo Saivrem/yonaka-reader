@@ -241,7 +241,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
 
     protected final void stopQueuedRefresh(Runnable stop) throws InterruptedException {
         queueWhileReaderIsBusy(() -> {
-            controller.refreshOnStartup();
+            clickRefresh();
             stop.run();
         });
     }
@@ -272,8 +272,18 @@ public abstract class BackgroundImportFixture extends SwingFixture {
         assertNull(failure.get());
     }
 
-    protected final void addNewTitle() throws IOException {
+    protected final void reopenChangedLibrary() throws IOException, InterruptedException {
+        closeLibrary();
+        addNestedArchive();
         createTitle(secondRoot);
+        openLibrary();
+
+        Edt.run(controller::reload);
+        await("saved shelf")
+                .atMost(Duration.ofSeconds(5))
+                .until(() -> Edt.call(() -> Components
+                        .find(controller.panel(), JLabel.class)
+                        .anyMatch(label -> I18n.text("library.workCount", 1).equals(label.getText()))));
     }
 
     protected final void addSiblingTitle() throws IOException {

@@ -14,6 +14,8 @@ import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.VolumeBoundary;
 
 import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -105,18 +107,57 @@ public final class BookNavigator {
 
     /** Keep all cursor settings together when a frame cannot be rendered. */
     public void navigate(Runnable command) {
+        Runnable restore = checkpoint();
+        try {
+            command.run();
+        } catch (RuntimeException failure) {
+            restore.run();
+            throw failure;
+        }
+    }
+
+    /** Restore the last successfully rendered cursor after an asynchronous read fails. */
+    public Runnable checkpoint() {
         int index = pageIndex;
         boolean paired = twoPageMode;
         boolean shifted = shiftedPairing;
         ReadingMode mode = readingMode;
-        try {
-            command.run();
-        } catch (RuntimeException failure) {
+        return () -> {
             pageIndex = index;
             twoPageMode = paired;
             shiftedPairing = shifted;
             readingMode = mode;
-            throw failure;
+        };
+    }
+
+    /** Plan both adjacent positions with the same pairing and boundary rules as a turn. */
+    public Set<PageRef> window(VolumeBoundary boundary, Direction preferred) {
+        Set<PageRef> window = new LinkedHashSet<>();
+        addSpread(window);
+        addNeighbor(window, preferred, boundary);
+        addNeighbor(window, preferred == Direction.NEXT ? Direction.PREV : Direction.NEXT, boundary);
+        return window;
+    }
+
+    private void addNeighbor(Set<PageRef> window, Direction direction, VolumeBoundary boundary) {
+        int saved = pageIndex;
+        try {
+            if (turn(direction, boundary)) {
+                alignSpread();
+                addSpread(window);
+            }
+        } catch (RuntimeException unavailable) {
+            // A broken adjacent header must not fail the displayed spread.
+        } finally {
+            pageIndex = saved;
+        }
+    }
+
+    private void addSpread(Set<PageRef> window) {
+        window.add(current());
+        PageRef facing = secondPage();
+        if (facing != null) {
+            window.add(facing);
         }
     }
 

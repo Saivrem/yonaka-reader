@@ -52,13 +52,14 @@ class SessionPreviewsTest extends PreviewFixture {
     }
 
     @Test
-    void evictionReloadsAReferencedPageWithoutKeepingImagesInHistory() {
+    void prefetchCannotEvictTheOnlyVisiblePageToMakeRoomForANeighbor() {
         limitCacheToOnePage();
         prepare("pair");
         openAndDecode();
         runPrefetch();
         expectDecodes("pairPrefetched");
-        expectCached(1, false);
+        expectCached(1, true);
+        expectCached(2, false);
 
         turnForward();
         turnBack();

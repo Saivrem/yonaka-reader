@@ -13,6 +13,7 @@ final class ToolbarState {
     private int last;
     private int count;
     private boolean twoPage;
+    private boolean preview;
     private ReadingMode reading;
     private FitMode fit;
     private boolean fullscreen;
@@ -24,6 +25,6 @@ final class ToolbarState {
         if (count == 0) {
             return null;
         }
-        return new ViewerFrame(null, "Book", null, first, last, count, twoPage, reading, null);
+        return new ViewerFrame(null, "Book", null, first, last, count, twoPage, reading, null).setPreview(preview);
     }
 }

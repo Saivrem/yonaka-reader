@@ -13,6 +13,9 @@ final class RenderData {
     private Map<String, Integer> colors;
     private Map<String, List<Rectangle>> layout;
     private Dimension spread;
+    private double zoom;
+    private int density;
+    private Dimension physicalSize;
     private List<Integer> spreadColors;
     private Dimension transparent;
     private Dimension preview;

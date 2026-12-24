@@ -1,5 +1,8 @@
 package org.dustyroom.support.books;
 
+import org.dustyroom.be.models.view.PageSpread;
+import org.dustyroom.ui.support.paint.PaintFixture;
+
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
@@ -48,6 +51,16 @@ public abstract class RenderFixture {
         assertEquals(data.getSpread(), size(spread), name);
         List<Rectangle> expected = data.getLayout().get(name);
         assertEquals(expected, bounds, name);
+        checkPages(name, spread, expected);
+    }
+
+    protected void checkScaledSpread(PageSpread spread) {
+        BufferedImage canvas = PaintFixture.paint(spread, data.getZoom(), data.getDensity());
+        assertEquals(data.getPhysicalSize(), size(canvas));
+        checkPages("Retina", canvas, data.getLayout().get("retina"));
+    }
+
+    private void checkPages(String name, BufferedImage spread, List<Rectangle> expected) {
         for (int index = 0; index < expected.size(); index++) {
             checkRegion(spread, expected.get(index), data.getSpreadColors().get(index), name);
         }

@@ -16,7 +16,8 @@ public class ViewerActionState {
 
     public static void apply(ViewerActions actions, ViewerFrame frame, FitMode fit, boolean fullscreen) {
         boolean loaded = frame != null;
-        for (Action action : List.of(actions.addBookmark(), actions.openPageGrid(), actions.nextImage(), actions.prevImage(), actions.firstImage(),
+        actions.addBookmark().setEnabled(loaded && !frame.isPreview());
+        for (Action action : List.of(actions.openPageGrid(), actions.nextImage(), actions.prevImage(), actions.firstImage(),
                 actions.lastImage(), actions.nextVolume(), actions.prevVolume(), actions.goToPage(),
                 actions.scrollUp(), actions.scrollDown(), actions.scrollLeft(), actions.scrollRight(),
                 actions.fitHeight(), actions.fitWidth(), actions.fitScreen(), actions.zoomIn(), actions.zoomOut(),

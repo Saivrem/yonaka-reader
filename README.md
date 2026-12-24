@@ -10,7 +10,7 @@ directly, or add a series to your library and pick up from the last chapter you 
 ## Install
 
 [Download the latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
-This guide covers Yonaka Reader 0.32.0.
+This guide covers Yonaka Reader 0.32.1.
 Native packages include Java. Extract portable archives completely before launching.
 
 | Platform | Package | Installation |
@@ -76,6 +76,9 @@ the full name and path. One PDF can have [three independent positions](docs/read
 Choose **File → Library**, then **Add folder…**. For a series like
 `Manga/Title/Volume 1/04.zip`, add **Manga** to keep all volumes under **Title**.
 [How folders become books](docs/reading.md#library).
+
+Reader skips folder scans at startup. Click [**Refresh**](docs/reading.md#refresh-and-reimport)
+to find new books and changes to existing series.
 
 On writable drives, Reader saves a [hidden identity file](docs/storage.md#book-identity).
 Move it with the book so Reader can recognize the new location.

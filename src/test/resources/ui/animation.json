@@ -1,5 +1,8 @@
 {
   "size": 20,
+  "zoom": 0.76,
+  "scaledSize": 15,
+  "seam": 8,
   "still": "#FF0000",
   "left": "#0000FF",
   "right": "#FFFF00",
