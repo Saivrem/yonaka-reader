@@ -7,6 +7,7 @@ import org.dustyroom.ui.support.Components;
 import org.dustyroom.ui.support.Edt;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
@@ -23,6 +25,7 @@ import javax.swing.SwingConstants;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -65,11 +68,13 @@ public abstract class ThumbnailFixture {
         panel = new ThumbnailPanel((index, page, wanted, reply) -> {
             assertEquals(pages.get(index), page, "Requested thumbnail " + index);
             assertTrue(wanted.getAsBoolean(), "New request already cancelled for page " + index);
+            assertTrue(pending.size() < data.getInitial().size(), "Cancelled requests still occupy worker slots");
             requested.add(index);
             pending.add(new ThumbnailRequest(index, wanted, reply));
-        }, page -> {
+        }, (number, page) -> {
             assertTrue(returned, "Restore the reader before opening the selected page");
-            opened.add(page);
+            assertSame(pages.get(number - 1), page);
+            opened.add(number);
         }, () -> {});
         list = Components.find(panel, JList.class).findFirst().orElseThrow();
     }
@@ -89,23 +94,96 @@ public abstract class ThumbnailFixture {
         }
     }
 
-    private void showPages(String source) {
+    private void showBook(String source, int firstPage, int lastPage) {
         pages = data.pages(source);
-        panel.showPages(pages);
-    }
-
-    protected void openBook() {
-        showPages("book");
-        panel.showSpread(1, 1);
+        panel.showSpread(pages, firstPage, lastPage);
         Components.layout(workspace == null ? panel : workspace);
     }
 
+    protected void openBook() {
+        showBook("book", 1, 1);
+    }
+
     protected void checkFirstTwoRequests() {
-        showPages("book");
-        panel.showSpread(1, 2);
-        assertEquals(data.getInitial(), requested);
+        startVisibleRequests();
         deliver(pending.remove(1));
         assertEquals(data.getAfterSecond(), requested);
+    }
+
+    protected void openMiddleSpread() {
+        int page = data.getMiddlePage();
+        showBook("book", page, page + 1);
+        assertEquals(page - 1, list.getSelectedIndex());
+        Rectangle pair = list.getCellBounds(page - 1, page);
+        Rectangle visible = list.getVisibleRect();
+        assertTrue(pair.y >= visible.y && pair.getMaxY() <= visible.getMaxY(), "Both pages must be visible");
+    }
+
+    protected void startVisibleRequests() {
+        showBook("book", 1, 2);
+        assertEquals(data.getInitial(), requested);
+    }
+
+    protected void pauseForReplacement() {
+        panel.setOpening(true);
+        assertFalse(list.isEnabled());
+        panel.setGridMode(true);
+        assertFalse(panel.isGridMode());
+        activateSelection();
+        assertTrue(opened.isEmpty());
+        drainCancelled();
+        assertEquals(data.getInitial(), requested);
+    }
+
+    protected void finishReplacement(boolean succeeded) {
+        if (succeeded) {
+            showBook("another", 1, 2);
+        } else {
+            panel.setOpening(false);
+        }
+        assertTrue(list.isEnabled());
+        completeWindow();
+    }
+
+    protected void invalidateVisibleRequests(boolean replaceBook) {
+        if (replaceBook) {
+            showBook("another", 1, 2);
+        } else {
+            list.ensureIndexIsVisible(data.getMiddlePage() - 1);
+            list.ensureIndexIsVisible(0);
+        }
+        assertEquals(data.getInitial(), requested, "No additional work until a cancelled request returns");
+        for (ThumbnailRequest request : pending) {
+            assertFalse(request.getWanted().getAsBoolean(), "Stale request " + request.getIndex());
+        }
+    }
+
+    protected void completeObsoleteRequestsOutOfOrder() {
+        ThumbnailRequest last = pending.removeLast();
+        last.getReply().accept(null);
+        ThumbnailRequest replacement = pending.getLast();
+        assertEquals(list.getFirstVisibleIndex(), replacement.getIndex());
+        ThumbnailRequest first = pending.removeFirst();
+        first.getReply().accept(null);
+        assertTrue(replacement.getWanted().getAsBoolean(), "A late reply must not cancel its replacement");
+        completeWindow();
+    }
+
+    protected void checkFreshThumbnails() {
+        int first = list.getFirstVisibleIndex();
+        int last = list.getLastVisibleIndex();
+        List<Integer> expected = new ArrayList<>(data.getInitial());
+        expected.addAll(indices(first, last + data.getMargin()));
+        assertEquals(expected, requested, "Each visible index should be requested once after cancellation");
+        for (int index = first; index <= last; index++) {
+            assertEquals(preview.getWidth(), renderedCell(list, index).getIcon().getIconWidth(), "Thumbnail " + index);
+        }
+    }
+
+    private static <T> JLabel renderedCell(JList<T> list, int index) {
+        T page = list.getModel().getElementAt(index);
+        Component cell = list.getCellRenderer().getListCellRendererComponent(list, page, index, false, false);
+        return assertInstanceOf(JLabel.class, cell);
     }
 
     protected void collapseAndCheckCancellation() {
@@ -117,7 +195,7 @@ public abstract class ThumbnailFixture {
     }
 
     protected void switchBookWhileHidden() {
-        showPages("another");
+        showBook("another", 1, 1);
         assertEquals(data.getAfterSecond(), requested);
     }
 
@@ -138,7 +216,11 @@ public abstract class ThumbnailFixture {
     }
 
     protected void moveToMiddleAndCheckVisibleFirst() {
-        panel.showSpread(data.getMiddlePage(), data.getMiddlePage() + 1);
+        panel.showSpread(pages, data.getMiddlePage(), data.getMiddlePage() + 1);
+        checkMiddleWindow();
+    }
+
+    protected void checkMiddleWindow() {
         int first = list.getFirstVisibleIndex();
         int last = list.getLastVisibleIndex();
         completeWindow();
@@ -151,7 +233,7 @@ public abstract class ThumbnailFixture {
     }
 
     protected void returnToStart() {
-        panel.showSpread(1, 1);
+        panel.showSpread(pages, 1, 1);
     }
 
     private static List<Integer> indices(int first, int last) {
@@ -186,11 +268,15 @@ public abstract class ThumbnailFixture {
 
     protected void pressEnter() {
         list.setSelectedIndex(data.getEnterIndex());
-        Object command = list.getInputMap().get(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
-        list.getActionMap().get(command).actionPerformed(null);
+        activateSelection();
         Components.layout(workspace);
         assertEquals(data.getAfterEnter(), opened);
         assertSidebarRestored();
+    }
+
+    private void activateSelection() {
+        Object command = list.getInputMap().get(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
+        list.getActionMap().get(command).actionPerformed(null);
     }
 
     private void assertSidebarRestored() {
@@ -208,7 +294,7 @@ public abstract class ThumbnailFixture {
     }
 
     protected void closeFullscreenGrid() {
-        panel.showSpread(data.getFullscreenPage(), data.getFullscreenPage() + 1);
+        panel.showSpread(pages, data.getFullscreenPage(), data.getFullscreenPage() + 1);
         expandGrid();
         panel.setGridMode(false);
         assertFalse(panel.isGridMode());
@@ -241,7 +327,7 @@ public abstract class ThumbnailFixture {
 
     protected void switchBookFromGrid() {
         panel.setGridMode(true);
-        showPages("another");
+        showBook("another", 1, 1);
         assertFalse(panel.isGridMode(), "Changing books must restore the reading workspace");
     }
 

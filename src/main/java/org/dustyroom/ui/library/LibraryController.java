@@ -324,28 +324,21 @@ public final class LibraryController {
     }
 
     public void importFolder(Path directory) {
-        startImport(new ImportReport(directory.toAbsolutePath().normalize()), true);
+        startImport(new ImportReport(directory.toAbsolutePath().normalize()));
     }
 
     /** Scan remembered folders for new sources and books previously removed from the shelf. */
     public void refresh() {
-        startImport(new ImportReport(), true);
+        startImport(new ImportReport());
     }
 
-    /** A manual import started before the startup callback takes precedence. */
-    public void refreshOnStartup() {
-        if (imports.current() == null) {
-            startImport(new ImportReport(), false);
-        }
-    }
-
-    private void startImport(ImportReport report, boolean showProgress) {
+    private void startImport(ImportReport report) {
         if (importing != null) {
             imports.showReport(imports);
             return;
         }
 
-        imports.start(report, showProgress);
+        imports.start(report);
         importing = new ImportWorker(this, session, report);
         importing.execute();
     }

@@ -3,6 +3,7 @@ package org.dustyroom.ui.support.motion;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.state.ViewerTheme;
+import org.dustyroom.be.models.view.PageSpread;
 import org.dustyroom.ui.components.ImageComponent;
 import org.dustyroom.ui.components.ReaderGestures;
 import org.dustyroom.ui.rendering.SpreadRenderer;
@@ -42,11 +43,11 @@ public abstract class PageFixture {
     }
 
     protected void resizeMixedSpread() {
-        BufferedImage spread = new SpreadRenderer().compose(data.page("first"), data.page("second"), true);
+        PageSpread spread = new SpreadRenderer().compose(data.page("first"), data.page("second"), true);
         Edt.run(() -> {
             image = new ImageComponent();
             scroll = new JScrollPane(image);
-            image.setImageAndCenter(spread, scroll);
+            image.setSpreadAndCenter(spread, scroll);
             for (MotionStep step : data.getResizes()) {
                 scroll.getViewport().setSize(step.getSize());
                 image.setFitMode(FitMode.FIT_SCREEN);

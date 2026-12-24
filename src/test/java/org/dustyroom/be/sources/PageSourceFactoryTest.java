@@ -2,6 +2,8 @@ package org.dustyroom.be.sources;
 
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.support.books.BookFixture;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
@@ -75,6 +77,30 @@ class PageSourceFactoryTest extends BookFixture {
 
         expectDetachedPage(example);
         deleteSource();
+    }
+
+    @ParameterizedTest(name = "Replacement of {0} at the same path")
+    @CsvFileSource(resources = "/books/documents.csv")
+    void detachedReadRejectsAReplacementDocument(String example) throws IOException {
+        openBook(example);
+        detachAndClose();
+
+        replaceDocument();
+
+        expectChangedDocument();
+        deleteSource();
+    }
+
+    @ParameterizedTest(name = "Modification of the linked {0} document")
+    @CsvFileSource(resources = "/books/documents.csv")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Creating symbolic links can require elevated rights on Windows")
+    void detachedReadChecksTheTargetOfAnExplicitLink(String example) throws IOException {
+        openLinkedDocument(example);
+        detachAndClose();
+
+        changeDocumentTime();
+
+        expectChangedDocument();
     }
 
     @ParameterizedTest(name = "Close twice for {0}")

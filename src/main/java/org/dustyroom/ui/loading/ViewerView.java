@@ -31,6 +31,11 @@ public interface ViewerView {
 
     void showLoading();
 
+    /** Suspend interaction with the old book until its replacement is displayed or rejected. */
+    default void showOpening() {
+        showLoading();
+    }
+
     void showFrame(ViewerFrame frame);
 
     void showError(String message);

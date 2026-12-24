@@ -3,6 +3,7 @@ package org.dustyroom.ui.support.session;
 import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.ui.loading.BoundedImageCache;
 
+import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
@@ -42,9 +43,27 @@ public abstract class PreviewFixture extends SessionFixture {
     }
 
     protected void expectThumbnail(boolean present) throws InterruptedException {
+        assertEquals(present, nextThumbnail().isPresent(), "Thumbnail delivered");
+    }
+
+    protected void checkSpreadThumbnails() throws InterruptedException {
+        finishRequests();
+        for (int number = 1; number <= 2; number++) {
+            expectCached(number, false);
+            requestThumbnail(number);
+            runWorker();
+            BufferedImage image = nextThumbnail().orElseThrow();
+            Dimension expected = data.getPageSizes().get(source.key(number).pageId());
+            assertEquals(expected, new Dimension(image.getWidth(), image.getHeight()), "Thumbnail " + number);
+        }
+        expectDecodes("animatedOnce");
+        expectNoErrors();
+    }
+
+    private Optional<BufferedImage> nextThumbnail() throws InterruptedException {
         Optional<BufferedImage> result = previews.poll(5, TimeUnit.SECONDS);
         assertNotNull(result, "Timed out awaiting a thumbnail");
-        assertEquals(present, result.isPresent(), "Thumbnail delivered");
+        return result;
     }
 
     protected void expectCached(int page, boolean present) {

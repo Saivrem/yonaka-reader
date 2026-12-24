@@ -11,6 +11,10 @@
     "first": -65536, "second": -16776961, "single": -65536, "left": 0, "right": 0
   },
   "layout": {
+    "retina": [
+      {"x":74, "y":0, "width":54, "height":92},
+      {"x":0, "y":0, "width":74, "height":92}
+    ],
     "comics": [
       {"x":0, "y":0, "width":60, "height":100},
       {"x":60, "y":0, "width":80, "height":100}
@@ -21,6 +25,9 @@
     ]
   },
   "spread": {"width":140, "height":100},
+  "zoom": 0.463,
+  "density": 2,
+  "physicalSize": {"width":128, "height":92},
   "spreadColors": [-65536, -16776961],
   "transparent": {"width":88, "height":80},
   "preview": {"width":432, "height":576},

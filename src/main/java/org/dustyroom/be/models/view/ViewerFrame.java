@@ -1,11 +1,11 @@
 package org.dustyroom.be.models.view;
 
-import org.dustyroom.be.models.state.BookSelection;
-import org.dustyroom.be.models.state.BookState;
 import lombok.*;
 import lombok.experimental.Accessors;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.direction.ReadingMode;
+import org.dustyroom.be.models.state.BookSelection;
+import org.dustyroom.be.models.state.BookState;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -16,7 +16,7 @@ import java.io.File;
 @Setter
 @Accessors(chain = true)
 public final class ViewerFrame {
-    private BufferedImage image;
+    private PageSpread spread;
     private String title;
     private File directory;
     private int firstPage;
@@ -28,14 +28,25 @@ public final class ViewerFrame {
     private PageKey pageKey;
     private BookSelection selection;
 
+    /** Return the original raster in reading order, or null for a page outside the displayed spread. */
+    public BufferedImage pageImage(int pageNumber) {
+        if (pageNumber == firstPage) {
+            return spread.isRightToLeft() ? spread.getRight() : spread.getLeft();
+        }
+        if (pageNumber == lastPage) {
+            return spread.isRightToLeft() ? spread.getLeft() : spread.getRight();
+        }
+        return null;
+    }
+
     public BookState bookState() {
         return new BookState(selection.getTarget(), pageKey.pageId(), firstPage, pageCount, twoPageMode, readingMode)
                 .setShiftedPairing(shiftedPairing);
     }
 
     @Builder
-    public ViewerFrame(BufferedImage image, String title, File directory, int firstPage, int lastPage, int pageCount, boolean twoPageMode, ReadingMode readingMode, PageKey pageKey) {
-        this.image = image;
+    public ViewerFrame(PageSpread spread, String title, File directory, int firstPage, int lastPage, int pageCount, boolean twoPageMode, ReadingMode readingMode, PageKey pageKey) {
+        this.spread = spread;
         this.title = title;
         this.directory = directory;
         this.firstPage = firstPage;

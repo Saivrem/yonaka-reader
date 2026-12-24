@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -63,6 +64,13 @@ public class FileUtils {
 
     public static boolean isSupportedArchive(String path) {
         return bookFormat(path) == BookFormat.ARCHIVE;
+    }
+
+    /** Compare the filesystem's identity, when available, and observable changes at the same path. */
+    public static boolean sameVersion(BasicFileAttributes before, BasicFileAttributes after) {
+        return Objects.equals(before.fileKey(), after.fileKey())
+                && before.size() == after.size()
+                && before.lastModifiedTime().equals(after.lastModifiedTime());
     }
 
     /**

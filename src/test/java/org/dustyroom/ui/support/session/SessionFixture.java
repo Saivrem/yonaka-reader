@@ -1,5 +1,6 @@
 package org.dustyroom.ui.support.session;
 
+import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.sources.PageSource;
@@ -95,14 +96,27 @@ public abstract class SessionFixture extends LanguageFixture {
         prepareBlockedDecode(1);
     }
 
-    protected void prepareBlockedDecode(int page) throws InterruptedException {
+    protected void useBackgroundWorkers() {
         worker = new SerialPriorityExecutor();
+    }
+
+    protected void prepareBlockedDecode(int page) throws InterruptedException {
+        useBackgroundWorkers();
         boolean spread = page == 2;
         prepare(spread ? "pair" : "single");
         reader.configureDefaults(ReaderSettings.defaults().setDefaultTwoPageMode(spread));
         source.blockOn(page);
         openBook();
         source.gate.awaitEntry();
+    }
+
+    protected void openPairs(String book, ReadingMode mode) {
+        prepare(book);
+        ReaderSettings settings = ReaderSettings.defaults()
+                                                .setDefaultReadingMode(mode)
+                                                .setDefaultTwoPageMode(true);
+        reader.configureDefaults(settings);
+        openBook();
     }
 
     protected void openBook() {
@@ -124,6 +138,15 @@ public abstract class SessionFixture extends LanguageFixture {
         runInteractive();
     }
 
+    protected void requestNextWhileDecoding() throws InterruptedException {
+        reader.next();
+        // Wait for the turn to attach to the in-flight read before reversing or releasing it.
+        CountDownLatch processed = new CountDownLatch(1);
+        assertTrue(worker.execute(TaskPriority.INTERACTIVE, processed::countDown));
+        assertTrue(processed.await(5, TimeUnit.SECONDS), "Pending read blocked the navigation queue");
+        source.gate.assertBlocked();
+    }
+
     protected void turnBack() {
         reader.previous();
         runInteractive();
@@ -136,6 +159,10 @@ public abstract class SessionFixture extends LanguageFixture {
 
     protected void openReplacement() {
         reader.open(replacement.getVolumeRoot());
+    }
+
+    protected void chooseThumbnail(int number) {
+        reader.goToThumbnail(number, view.confirmedPages.get(number - 1));
     }
 
     protected void breakPage(int number) {
@@ -194,6 +221,10 @@ public abstract class SessionFixture extends LanguageFixture {
         assertEquals(count, view.frames.size(), "Published frames");
     }
 
+    protected void expectOpenings(int count) {
+        assertEquals(count, view.openings.get(), "Source opening notifications");
+    }
+
     protected void expectErrors(String name) {
         assertEquals(data.getMessages().get(name), view.errors, name);
     }
@@ -240,6 +271,9 @@ public abstract class SessionFixture extends LanguageFixture {
         if (source != null) {
             releaseDecode();
         }
+        if (replacement != null) {
+            replacement.gate.release();
+        }
         if (reader == null) {
             worker.close();
             return;
@@ -252,6 +286,9 @@ public abstract class SessionFixture extends LanguageFixture {
         assertTrue(store.closed, "Session did not close its store");
         if (source != null) {
             source.gate.assertCompleted();
+        }
+        if (replacement != null) {
+            replacement.gate.assertCompleted();
         }
     }
 }

@@ -105,19 +105,27 @@ public final class BookNavigator {
 
     /** Keep all cursor settings together when a frame cannot be rendered. */
     public void navigate(Runnable command) {
+        Runnable restore = checkpoint();
+        try {
+            command.run();
+        } catch (RuntimeException failure) {
+            restore.run();
+            throw failure;
+        }
+    }
+
+    /** Restore the last successfully rendered cursor after an asynchronous read fails. */
+    public Runnable checkpoint() {
         int index = pageIndex;
         boolean paired = twoPageMode;
         boolean shifted = shiftedPairing;
         ReadingMode mode = readingMode;
-        try {
-            command.run();
-        } catch (RuntimeException failure) {
+        return () -> {
             pageIndex = index;
             twoPageMode = paired;
             shiftedPairing = shifted;
             readingMode = mode;
-            throw failure;
-        }
+        };
     }
 
     public void first() {

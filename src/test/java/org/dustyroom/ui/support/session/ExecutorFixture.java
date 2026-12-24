@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
 import static org.dustyroom.support.TestResources.json;
@@ -46,6 +47,28 @@ public abstract class ExecutorFixture {
         assertEquals(List.of(json("/session/priority.json", TaskPriority[].class)), sequence);
     }
 
+    protected void blockBackgroundDecode() throws InterruptedException {
+        executor.decode(TaskPriority.PREFETCH, new FutureTask<>(blocker::block, null));
+        blocker.awaitEntry();
+    }
+
+    protected void promoteQueuedReads() throws Exception {
+        for (int index = 0; index < 8; index++) {
+            FutureTask<Boolean> read = new FutureTask<>(() -> true);
+            executor.decode(TaskPriority.PREFETCH, read);
+            executor.decode(TaskPriority.INTERACTIVE, read);
+            assertTrue(read.get(5, TimeUnit.SECONDS));
+        }
+    }
+
+    protected void expectAnotherPrefetch() throws Exception {
+        FutureTask<Boolean> next = new FutureTask<>(() -> true);
+        executor.decode(TaskPriority.PREFETCH, next);
+        blocker.assertBlocked();
+        blocker.release();
+        assertTrue(next.get(5, TimeUnit.SECONDS));
+    }
+
     protected void expectSubmissionRejected() {
         assertFalse(executor.execute(TaskPriority.PREFETCH, () -> sequence.add(TaskPriority.PREFETCH)));
         assertEquals(List.of(), sequence);
@@ -54,6 +77,7 @@ public abstract class ExecutorFixture {
     @AfterEach
     protected final void closeExecutor() throws InterruptedException {
         blocker.release();
+        executor.finishDecoding();
         executor.close();
         if (worker != null) {
             assertTrue(worker.join(Duration.ofSeconds(5)), "Executor did not stop");

@@ -15,6 +15,12 @@ class AnimationRenderingTest {
     }
 
     @Test
+    void transparentGifReplacesOnlyItsOwnPageAtFractionalZoom() throws InterruptedException {
+        animation.showImage();
+        animation.checkTransparentPage();
+    }
+
+    @Test
     void unchangedFramesDoNotFloodTheEventThreadAndPauseClosesTheSource() throws InterruptedException {
         animation.showImage();
         animation.playSpread();

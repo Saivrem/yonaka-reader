@@ -1,10 +1,13 @@
 package org.dustyroom.support.books;
 
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceCMYK;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.dustyroom.be.library.CoverImage;
@@ -22,11 +25,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.function.Supplier;
 
 import static org.dustyroom.support.books.ImageTestFixtures.checkRegion;
+import static org.dustyroom.support.books.ImageTestFixtures.pixels;
 import static org.dustyroom.support.books.ImageTestFixtures.writePdf;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class PdfFixture extends BookFixture {
@@ -40,6 +48,36 @@ public abstract class PdfFixture extends BookFixture {
         for (int[] point : data.getScanPixels()) {
             assertEquals(point[2], scan.getRGB(point[0], point[1]), "Pixel at (%d, %d)".formatted(point[0], point[1]));
         }
+    }
+
+    protected Picture readDetachedPage() {
+        return reader.detachedLoad(reader.getPages().getFirst()).get();
+    }
+
+    protected void expectCmykPage(Class<? extends PDDeviceCMYK> converter, Picture page) throws IOException {
+        try (PDDocument document = Loader.loadPDF(reader.getVolumeRoot())) {
+            PDResources resources = document.getPage(0).getResources();
+            PDImageXObject image = assertInstanceOf(PDImageXObject.class,
+                    resources.getXObject(COSName.getPDFName("Swatches")));
+            assertInstanceOf(converter, image.getColorSpace());
+
+            // The 256 × 256 image fills the 64 pt page at 288 dpi, with one output pixel per sample.
+            BufferedImage expected = new StockCmyk().toRGBImage(image.getRawRaster());
+            BufferedImage actual = page.getImage();
+            checkSize(List.of(expected.getWidth(), expected.getHeight()), actual);
+            assertArrayEquals(pixels(expected), pixels(actual));
+        }
+    }
+
+    protected Supplier<Picture> cancelledScan() {
+        return reader.detachedLoad(reader.getPages().getFirst(), () -> true);
+    }
+
+    protected void expectCooperativeCancellation(PageSourceException failure) {
+        expectFileError(failure);
+        assertInstanceOf(CancellationException.class, failure.getCause());
+        assertFalse(Thread.currentThread().isInterrupted());
+        expectScanPixels();
     }
 
     protected void expectPageColors() {

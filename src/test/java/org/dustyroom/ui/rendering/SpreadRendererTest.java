@@ -1,6 +1,8 @@
 package org.dustyroom.ui.rendering;
 
+import org.dustyroom.be.models.view.PageSpread;
 import org.dustyroom.support.books.RenderFixture;
+import org.dustyroom.ui.support.paint.PaintFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
@@ -18,18 +20,27 @@ class SpreadRendererTest extends RenderFixture {
         BufferedImage first = solid("first");
         BufferedImage second = solid("second");
 
-        BufferedImage spread = renderer.compose(first, second, rightToLeft);
-        checkSpread(direction, spread, renderer.layout(first, second, rightToLeft));
+        PageSpread spread = renderer.compose(first, second, rightToLeft);
+        assertSame(first, rightToLeft ? spread.getRight() : spread.getLeft());
+        assertSame(second, rightToLeft ? spread.getLeft() : spread.getRight());
+        checkSpread(direction, PaintFixture.paint(spread, 1, 1), spread.getBounds());
+    }
+
+    @Test
+    void fractionalZoomKeepsACommonEdgeOnRetina() {
+        PageSpread spread = renderer.compose(solid("first"), solid("second"), true);
+        checkScaledSpread(spread);
     }
 
     @Test
     void leavesSinglePagesUntouched() {
         BufferedImage page = solid("single");
-        assertSame(page, renderer.compose(page, null, true));
+        assertSame(page, renderer.compose(page, null, true).getLeft());
     }
 
     @Test
     void retainsTransparency() {
-        expectTransparent(renderer.compose(solid("left"), solid("right"), false));
+        PageSpread spread = renderer.compose(solid("left"), solid("right"), false);
+        expectTransparent(PaintFixture.paint(spread, 1, 1));
     }
 }

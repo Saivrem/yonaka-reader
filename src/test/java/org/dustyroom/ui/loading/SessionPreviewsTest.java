@@ -1,7 +1,10 @@
 package org.dustyroom.ui.loading;
 
+import org.dustyroom.be.models.direction.ReadingMode;
 import org.dustyroom.ui.support.session.PreviewFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class SessionPreviewsTest extends PreviewFixture {
     @Test
@@ -38,6 +41,29 @@ class SessionPreviewsTest extends PreviewFixture {
         expectThumbnail(false);
         expectDecodes("failedPreview");
         expectNoErrors();
+    }
+
+    @Test
+    void thumbnailOfAPrefetchedPageUsesTheCachedImage() throws InterruptedException {
+        prepare("pair");
+        openBook();
+        expectSpread("first");
+
+        requestThumbnail(2);
+        runWorker();
+
+        expectThumbnail(true);
+        expectDecodes("pairPrefetched");
+    }
+
+    @ParameterizedTest
+    @EnumSource(ReadingMode.class)
+    void visiblePagesLargerThanTheCacheSupplyBothThumbnailsInReadingOrder(ReadingMode mode) throws InterruptedException {
+        limitCacheToOneByte();
+
+        openPairs("animated", mode);
+
+        checkSpreadThumbnails();
     }
 
     @Test

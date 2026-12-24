@@ -14,6 +14,37 @@ import static org.dustyroom.be.models.state.VolumeBoundary.NEXT_VOLUME;
 import static org.dustyroom.be.models.state.VolumeBoundary.WRAP;
 
 class SessionNavigationTest extends NavigationFixture {
+    @Test
+    void onlyChangingTheSourcePausesTheThumbnailList() throws IOException {
+        openFirstVolume();
+        expectVolume(1, "first");
+        expectOpenings(1);
+
+        chooseThumbnail(2);
+        expectVolume(1, "second");
+        expectOpenings(1);
+
+        setBoundary(NEXT_VOLUME);
+        reader.next();
+        expectVolume(2, "first");
+        expectOpenings(2);
+    }
+
+    @Test
+    void aThumbnailFromTheOldVolumeCannotOverrideTheNewVolumesOpeningPage() throws IOException {
+        deferCallbacks();
+        openFirstVolume();
+        expectVolume(1, "first");
+
+        reader.nextVolume();
+        chooseThumbnail(2);
+
+        expectVolume(2, "first");
+        expectFrames(2);
+        expectOpenings(2);
+        expectNoErrors();
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("directBooks")
     void directNavigationStaysWithinTheSelection(DirectBook book) throws IOException {
@@ -147,6 +178,7 @@ class SessionNavigationTest extends NavigationFixture {
         readFirstVolume("first", "second");
 
         advanceToDamagedVolume(automatic, 1);
+        reader.previous();
 
         checkFailedSwitch("first", "second", error);
     }

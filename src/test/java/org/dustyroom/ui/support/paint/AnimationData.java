@@ -8,6 +8,9 @@ import java.awt.image.BufferedImage;
 @Getter
 final class AnimationData {
     private int size;
+    private double zoom;
+    private int scaledSize;
+    private int seam;
     private String still;
     private String left;
     private String right;

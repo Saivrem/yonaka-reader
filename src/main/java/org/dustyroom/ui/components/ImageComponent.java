@@ -4,6 +4,7 @@ import lombok.Getter;
 import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.animation.AnimationFrame;
 import org.dustyroom.be.models.state.FitMode;
+import org.dustyroom.be.models.view.PageSpread;
 import org.dustyroom.ui.loading.BufferedAnimation;
 
 import javax.swing.JComponent;
@@ -17,7 +18,6 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
-import java.awt.geom.Area;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
@@ -29,7 +29,7 @@ public class ImageComponent extends JComponent {
     private final Timer refineTimer = new Timer(150, _ -> repaint());
     private final Point2D.Double zoomPosition = new Point2D.Double();
     private Point zoomAnchor;
-    private BufferedImage image;
+    private PageSpread spread;
     private List<AnimatedPage> animations = List.of();
     private List<BufferedAnimation> players = List.of();
     private boolean animationPaused;
@@ -125,7 +125,15 @@ public class ImageComponent extends JComponent {
     }
 
     public void setImageAndCenter(BufferedImage img, JScrollPane scrollPane) {
-        setImage(img);
+        setSpreadAndCenter(img == null ? null : PageSpread.single(img), scrollPane);
+    }
+
+    public void setSpreadAndCenter(PageSpread spread, JScrollPane scrollPane) {
+        stopAnimations();
+        animations = List.of();
+        animationPaused = false;
+        this.spread = spread;
+        refreshView();
 
         JViewport viewport = scrollPane.getViewport();
         // Finish layout before painting: no intermediate frame at x=0 or stale sidebar width.
@@ -145,14 +153,6 @@ public class ImageComponent extends JComponent {
         Dimension preferred = getPreferredSize();
         setSize(Math.max(preferred.width, viewport.getWidth()),
                 Math.max(preferred.height, viewport.getHeight()));
-    }
-
-    private void setImage(BufferedImage image) {
-        stopAnimations();
-        animations = List.of();
-        animationPaused = false;
-        this.image = image;
-        refreshView();
     }
 
     public void setFitMode(FitMode mode) {
@@ -176,7 +176,7 @@ public class ImageComponent extends JComponent {
     }
 
     public void updateScale() {
-        if (image == null || fitMode == FitMode.ORIGINAL) {
+        if (spread == null || fitMode == FitMode.ORIGINAL) {
             return;
         }
 
@@ -188,11 +188,11 @@ public class ImageComponent extends JComponent {
             return;
         }
         switch (fitMode) {
-            case FIT_WIDTH -> scale = parentSize.getWidth() / image.getWidth();
-            case FIT_HEIGHT -> scale = parentSize.getHeight() / image.getHeight();
+            case FIT_WIDTH -> scale = parentSize.getWidth() / spread.getWidth();
+            case FIT_HEIGHT -> scale = parentSize.getHeight() / spread.getHeight();
             case FIT_SCREEN -> scale = Math.min(
-                    parentSize.getWidth() / image.getWidth(),
-                    parentSize.getHeight() / image.getHeight()
+                    parentSize.getWidth() / spread.getWidth(),
+                    parentSize.getHeight() / spread.getHeight()
             );
         }
     }
@@ -205,13 +205,13 @@ public class ImageComponent extends JComponent {
             zoomAnchor = null;
         }
         super.setBounds(x, y, width, height);
-        if (moved && image != null && isShowing()) {
+        if (moved && spread != null && isShowing()) {
             refineTimer.restart();
         }
     }
 
     public void zoomAt(double factor, Point viewportAnchor, JScrollPane scroll) {
-        if (image == null || !Double.isFinite(factor) || factor <= 0) {
+        if (spread == null || !Double.isFinite(factor) || factor <= 0) {
             return;
         }
         double nextScale = Math.clamp(scale * factor, 0.05, 20);
@@ -278,69 +278,56 @@ public class ImageComponent extends JComponent {
         // JComponent has no UI delegate to clear an opaque background for us.
         g.setColor(getBackground());
         g.fillRect(0, 0, getWidth(), getHeight());
-        if (image == null) {
+        if (spread == null) {
             return;
         }
 
         Graphics2D g2d = (Graphics2D) g;
-        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, refineTimer.isRunning()
-                ? RenderingHints.VALUE_INTERPOLATION_BILINEAR : RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        Rectangle pageBounds = imageBounds();
-        int x = pageBounds.x;
-        int y = pageBounds.y;
-        if (players.isEmpty()) {
-            g2d.drawImage(image, x, y, pageBounds.width, pageBounds.height, this);
+        Rectangle bounds = imageBounds();
+        if (spread.getRight() == null) {
+            paintPage(g2d, spread.getLeft(), 0, bounds.x, bounds.y, bounds.width, bounds.height);
             return;
         }
 
-        // Do not rescale a full static image only to cover it with the animated frame.
-        // In spreads retain the still page while replacing only animated page bounds.
-        Area stillArea = new Area(pageBounds);
-        for (int i = 0; i < players.size(); i++) {
-            if (players.get(i).currentFrame() != null) {
-                AnimatedPage page = animations.get(i);
-                stillArea.subtract(new Area(animationBounds(page, x, y)));
-            }
-        }
-        if (!stillArea.isEmpty()) {
-            Graphics2D stillGraphics = (Graphics2D) g2d.create();
-            try {
-                stillGraphics.clip(stillArea);
-                stillGraphics.drawImage(image, x, y, pageBounds.width, pageBounds.height, this);
-            } finally {
-                stillGraphics.dispose();
-            }
-        }
-        // Bicubic resampling of every moving frame monopolizes the EDT on large GIFs.
-        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        for (int i = 0; i < players.size(); i++) {
-            AnimationFrame frame = players.get(i).currentFrame();
-            if (frame == null) {
-                continue;
-            }
-            AnimatedPage page = animations.get(i);
-            Rectangle bounds = animationBounds(page, x, y);
-            int px = bounds.x, py = bounds.y, width = bounds.width, height = bounds.height;
-            g2d.setColor(getBackground());
-            g2d.fillRect(px, py, width, height);
-            g2d.drawImage(frame.getImage(), px, py, width, height, this);
-        }
+        // Round the shared edge only once, including at fractional zoom.
+        int leftWidth = (int) Math.round((double) spread.getLeftWidth() * bounds.width / spread.getWidth());
+        paintPage(g2d, spread.getLeft(), 0, bounds.x, bounds.y, leftWidth, bounds.height);
+        paintPage(g2d, spread.getRight(), spread.getLeftWidth(),
+                bounds.x + leftWidth, bounds.y, bounds.width - leftWidth, bounds.height);
     }
 
-    private Rectangle animationBounds(AnimatedPage page, int x, int y) {
-        return new Rectangle(x + (int) Math.round(page.getX() * scale),
-                y + (int) Math.round(page.getY() * scale),
-                (int) Math.round(page.getWidth() * scale), (int) Math.round(page.getHeight() * scale));
+    private void paintPage(Graphics2D graphics, BufferedImage image, int pageX, int x, int y, int width, int height) {
+        if (width <= 0 || !graphics.hitClip(x, y, width, height)) {
+            return;
+        }
+
+        AnimationFrame frame = animationAt(pageX);
+        // GIF transparency must reveal the background, never the original still.
+        if (frame != null) {
+            image = frame.getImage();
+        }
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, frame != null || refineTimer.isRunning()
+                ? RenderingHints.VALUE_INTERPOLATION_BILINEAR : RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        graphics.drawImage(image, x, y, width, height, this);
+    }
+
+    private AnimationFrame animationAt(int pageX) {
+        for (int i = 0; i < players.size(); i++) {
+            if (animations.get(i).getX() == pageX) {
+                return players.get(i).currentFrame();
+            }
+        }
+        return null;
     }
 
     @Override
     public Dimension getPreferredSize() {
-        if (image == null) {
+        if (spread == null) {
             return new Dimension(0, 0);
         }
         return new Dimension(
-                Math.max(1, (int) (image.getWidth() * scale)),
-                Math.max(1, (int) (image.getHeight() * scale))
+                Math.max(1, (int) (spread.getWidth() * scale)),
+                Math.max(1, (int) (spread.getHeight() * scale))
         );
     }
 }

@@ -1,6 +1,8 @@
 package org.dustyroom.ui.support.paint;
 
 import lombok.experimental.UtilityClass;
+import org.dustyroom.be.models.state.FitMode;
+import org.dustyroom.be.models.view.PageSpread;
 import org.dustyroom.ui.components.ImageComponent;
 import org.dustyroom.ui.components.ReaderIcon;
 import org.dustyroom.ui.components.ReaderIconKind;
@@ -14,6 +16,7 @@ import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.function.Consumer;
 import javax.swing.Icon;
+import javax.swing.JScrollPane;
 
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.books.ImageTestFixtures.pixels;
@@ -23,6 +26,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @UtilityClass
 public class PaintFixture {
+    public static BufferedImage paint(PageSpread spread, double zoom, int density) {
+        return Edt.call(() -> {
+            ImageComponent component = new ImageComponent();
+            JScrollPane scroll = new JScrollPane(component);
+            component.setBackground(new Color(0, true));
+            component.restoreView(FitMode.ORIGINAL, zoom);
+            component.setSpreadAndCenter(spread, scroll);
+            component.setSize(component.getPreferredSize());
+            return paint(component.getWidth() * density, component.getHeight() * density, graphics -> {
+                graphics.scale(density, density);
+                component.paint(graphics);
+            });
+        });
+    }
+
     public static BufferedImage paint(int width, int height, Consumer<Graphics2D> operation) {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = image.createGraphics();

@@ -30,12 +30,14 @@ import java.util.zip.ZipFile;
 final class ZipSource implements PageSource {
     @Getter
     private final File volumeRoot;
+    private final DocumentVersion version;
     @Getter
     private List<PageRef> pages;
     private ZipFile archive;
 
     ZipSource(File file) {
         volumeRoot = file;
+        version = new DocumentVersion(file);
         try {
             archive = new ZipFile(file);
         } catch (IOException e) {
@@ -43,6 +45,7 @@ final class ZipSource implements PageSource {
         }
 
         try (Stream<? extends ZipEntry> entries = FileUtils.sortedImages(archive)) {
+            version.verify();
             pages = entries
                     .map(this::pageRef)
                     .toList();
@@ -75,10 +78,12 @@ final class ZipSource implements PageSource {
 
         // Playback owns an independent archive handle, including after switching volumes.
         File source = volumeRoot;
+        DocumentVersion expected = version;
         String entryName = page.getKey().pageId();
         return GifDecoder.read(() -> {
             ZipFile zip = new ZipFile(source);
             try {
+                expected.verify();
                 ZipEntry entry = zip.getEntry(entryName);
                 if (entry == null) {
                     throw new IOException(I18n.text("zip.gifMissing", entryName));
@@ -111,8 +116,10 @@ final class ZipSource implements PageSource {
     public Supplier<Picture> detachedLoad(PageRef page) {
         validatePage(page);
         File source = volumeRoot;
+        DocumentVersion expected = version;
         return () -> {
             try (ZipFile zip = new ZipFile(source)) {
+                expected.verify();
                 return new Picture(readImage(zip, source, page, ImageDecoder::read), page.getMetadata());
             } catch (IOException e) {
                 throw new PageSourceException(I18n.text("zip.open", source.getName()), source, e);

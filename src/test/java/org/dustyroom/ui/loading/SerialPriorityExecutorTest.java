@@ -18,6 +18,15 @@ class SerialPriorityExecutorTest extends ExecutorFixture {
     }
 
     @Test
+    void promotedReadsFreeTheirSlotsWhileTheBackgroundWorkerIsBusy() throws Exception {
+        blockBackgroundDecode();
+
+        promoteQueuedReads();
+
+        expectAnotherPrefetch();
+    }
+
+    @Test
     void submissionAfterCloseIsRejectedWithoutThrowing() throws InterruptedException {
         closeExecutor();
         expectSubmissionRejected();

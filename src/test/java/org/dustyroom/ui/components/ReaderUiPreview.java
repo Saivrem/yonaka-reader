@@ -14,6 +14,7 @@ import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.ui.actions.ViewerActionState;
 import org.dustyroom.ui.actions.ViewerActions;
+import org.dustyroom.ui.rendering.SpreadRenderer;
 import org.dustyroom.ui.utils.BrandAssets;
 import org.dustyroom.ui.utils.DialogUtils;
 import org.dustyroom.ui.utils.UiUtils;
@@ -91,7 +92,7 @@ public final class ReaderUiPreview {
     private static void render(File output, ViewerTheme theme, boolean loaded, int width, int height,
                                double density, boolean grid) {
         ViewerActions actions = actions();
-        ViewerFrame frame = loaded ? new ViewerFrame(samplePage(), "Sample book", null,
+        ViewerFrame frame = loaded ? new ViewerFrame(new SpreadRenderer().compose(samplePage(), null, false), "Sample book", null,
                 24, 25, 180, true, ReadingMode.MANGA, null) : null;
         ViewerActionState.apply(actions, frame, FitMode.FIT_SCREEN, false);
         ImageComponent image = new ImageComponent();
@@ -112,7 +113,7 @@ public final class ReaderUiPreview {
         NavigationPanel navigation = new NavigationPanel(actions);
         navigation.updateState(frame);
         ThumbnailPanel thumbnails = new ThumbnailPanel((_, _, _, result) ->
-                result.accept(ThumbnailRenderer.render(samplePage())), _ -> {
+                result.accept(ThumbnailRenderer.render(samplePage())), (_, _) -> {
         }, () -> {
         });
         JPanel content = new ReaderWorkspace(thumbnails, surface, navigation, _ -> {
@@ -135,12 +136,11 @@ public final class ReaderUiPreview {
                         return new PageRef(new PageKey("preview", name), new PictureMetadata(name, "preview", new File(".")));
                     })
                     .toList();
-            thumbnails.showPages(pages);
+            thumbnails.showSpread(pages, 24, 25);
         }
         layout(root);
         if (loaded) {
-            thumbnails.showSpread(24, 25);
-            image.setImageAndCenter(frame.getImage(), scroll);
+            image.setSpreadAndCenter(frame.getSpread(), scroll);
             layout(root);
         }
         if (grid) {

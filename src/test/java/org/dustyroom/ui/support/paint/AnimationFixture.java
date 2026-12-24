@@ -4,6 +4,8 @@ import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.animation.AnimationFrame;
 import org.dustyroom.be.models.state.FitMode;
+import org.dustyroom.be.models.view.PageSpread;
+import org.dustyroom.ui.rendering.SpreadRenderer;
 import org.dustyroom.ui.support.Edt;
 
 import java.awt.Color;
@@ -34,7 +36,7 @@ public final class AnimationFixture implements AutoCloseable {
         return new AnimatedPage(new AnimationClip(() -> {
             opened.add(decoder);
             return decoder;
-        }), x, 0, width, size, false);
+        }), x, 0, width, size, width < size);
     }
 
     public void showImage() {
@@ -51,9 +53,36 @@ public final class AnimationFixture implements AutoCloseable {
     }
 
     public void playSpread() {
+        showSpread(1);
         Edt.run(() -> {
             component.setAnimations(List.of(page(left, 0, size / 2), page(right, size / 2, size / 2)));
             component.resetRepaints();
+        });
+    }
+
+    private void showSpread(double scale) {
+        BufferedImage still = data.solid(data.getStill());
+        PageSpread spread = new SpreadRenderer().compose(still.getSubimage(0, 0, size / 2, size),
+                still.getSubimage(size / 2, 0, size / 2, size), true);
+        Edt.run(() -> {
+            component.restoreView(FitMode.ORIGINAL, scale);
+            component.setSpreadAndCenter(spread, scroll);
+            component.setSize(component.getPreferredSize());
+        });
+    }
+
+    public void checkTransparentPage() throws InterruptedException {
+        showSpread(data.getZoom());
+        AnimationFrame clear = new AnimationFrame(PaintFixture.paint(size, size, _ -> {}), data.getFrameDurationMillis());
+        HeldFrameDecoder decoder = new HeldFrameDecoder(clear, clear);
+        Edt.run(() -> component.setAnimations(List.of(page(decoder, size / 2, size / 2))));
+        decoder.awaitFirstFrame("Transparent GIF");
+        Edt.run(() -> {
+            int scaled = data.getScaledSize();
+            int seam = data.getSeam();
+            BufferedImage canvas = PaintFixture.paint(scaled, scaled, component::paint);
+            PaintFixture.checkSolidColor(canvas.getSubimage(0, 0, seam, scaled), Color.decode(data.getStill()));
+            PaintFixture.checkSolidColor(canvas.getSubimage(seam, 0, scaled - seam, scaled), Color.BLACK);
         });
     }
 

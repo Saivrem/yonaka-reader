@@ -74,6 +74,9 @@
     "comicsEnd": {"firstPage":4, "lastPage":4, "twoPageMode":true, "shiftedPairing":false, "readingMode":"COMICS"}
   },
   "decodes": {
+    "animatedOnce": [1,1,1],
+    "thirdPending": [1,1,1,0],
+    "allFour": [1,1,1,1],
     "failedTurn": [1,1,0],
     "retriedTurn": [1,2,0],
     "rapidTurn": [1,0,1],
@@ -115,6 +118,7 @@
     "reset": ["Reset failed. The reader database could not be cleared. Your books were not touched. Check that storage is available and try again."]
   },
   "titles": {
+    "thirdOfFour": "four - three",
     "latest": "trilogy - three",
     "pairSecond": "pair - two",
     "replacement": "single - only",

@@ -1,29 +1,29 @@
 package org.dustyroom.ui.loading;
 
 import org.dustyroom.be.i18n.I18n;
-import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.io.ThumbnailRenderer;
-import org.dustyroom.be.sources.PageSource;
-import org.dustyroom.be.sources.PageSourceFactory;
+import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageRef;
-import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.direction.Direction;
+import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.Bookmark;
 import org.dustyroom.be.models.state.BookmarkWork;
 import org.dustyroom.be.models.state.FitMode;
 import org.dustyroom.be.models.state.ReaderSettings;
+import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.models.state.VolumeBoundary;
+import org.dustyroom.be.models.view.PageSpread;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
+import org.dustyroom.be.sources.PageSource;
+import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.utils.TransactionOutcome;
-import org.dustyroom.be.models.state.ReadingTarget;
-import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.ui.navigation.BookMap;
 import org.dustyroom.ui.navigation.BookNavigator;
 import org.dustyroom.ui.navigation.BookProbe;
@@ -31,19 +31,21 @@ import org.dustyroom.ui.navigation.SpreadPlanner;
 import org.dustyroom.ui.rendering.SpreadRenderer;
 
 import javax.swing.*;
-import java.awt.image.BufferedImage;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Supplier;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static org.dustyroom.be.models.direction.ReadingMode.COMICS;
 import static org.dustyroom.be.models.direction.ReadingMode.MANGA;
@@ -63,6 +65,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     private final ExecutorService thumbnailWorkers = Executors.newFixedThreadPool(2,
             Thread.ofPlatform().daemon().name("reader-thumbnail-", 0).factory());
     private final BoundedImageCache cache;
+    private final PageReads reads;
     private final SpreadPlanner spreadPlanner;
     private final SpreadRenderer spreadRenderer;
     private final AtomicLong generation = new AtomicLong();
@@ -77,7 +80,13 @@ public final class AsyncViewerSession implements AutoCloseable {
     private boolean cleanupComplete;
     private boolean closeCallbackDrainScheduled;
     // The following state is owned by the serial task executor.
-    private PageSource source;
+    private final Deque<Runnable> afterOpen = new ArrayDeque<>();
+    private PageSource opening;
+    private ViewerFrame committedFrame;
+    private long committedRequest = -1;
+    private long failedOpenThrough = -1;
+    private Runnable restoreCursor;
+    private volatile PageSource source;
     private BookNavigator navigator;
     private long frameRequest = -1;
     private ReaderSettings defaults = ReaderSettings.defaults();
@@ -126,6 +135,7 @@ public final class AsyncViewerSession implements AutoCloseable {
         this.tasks = tasks;
         this.uiExecutor = uiExecutor;
         this.cache = cache;
+        reads = new PageReads(tasks, cache);
         this.spreadPlanner = spreadPlanner;
         this.spreadRenderer = spreadRenderer;
     }
@@ -165,16 +175,16 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
         long targetGeneration = generation.incrementAndGet();
         long requestId = nextRequest();
-        postLoading(targetGeneration, requestId);
+        postOpening(targetGeneration);
         tasks.execute(INTERACTIVE, () -> {
             if (!isActive(targetGeneration)) {
                 return;
             }
+            restoreCommittedBook();
             try {
                 command.run(targetGeneration, requestId);
             } catch (RuntimeException error) {
-                lastSourceError = errorMessage(error);
-                navigationFailed(targetGeneration, requestId, error);
+                openingFailed(targetGeneration, error);
             }
         });
     }
@@ -202,6 +212,7 @@ public final class AsyncViewerSession implements AutoCloseable {
                 store.reset();
             } catch (RuntimeException failure) {
                 if (!TransactionOutcome.COMMITTED.matches(failure) && !TransactionOutcome.UNKNOWN.matches(failure)) {
+                    restoreCommittedBook();
                     closed.set(false);
                     uiExecutor.execute(() -> onFailure.accept(I18n.text("reset.failed")));
                     return;
@@ -508,22 +519,27 @@ public final class AsyncViewerSession implements AutoCloseable {
         });
     }
 
-    /**
-     * Snapshots the source on its owning worker and decodes previews independently of navigation.
-     */
+    /** Capture a read on the source owner, then let the thumbnail workers decode independently. */
     public void thumbnail(int index, PageRef expected, BooleanSupplier wanted, Consumer<BufferedImage> result) {
         long targetGeneration = generation.get();
         boolean queued = !closed.get() && tasks.execute(TaskPriority.THUMBNAIL, () -> {
-            if (!wanted.getAsBoolean() || !isActive(targetGeneration) || navigator == null
-                    || index < 0 || index >= navigator.getPages().size() || !navigator.getPages().get(index).equals(expected)) {
+            PageSource owner = source;
+            if (!isActive(targetGeneration) || !wanted.getAsBoolean() || opening != null || owner == null
+                    || !ownsPage(owner.getPages(), index, expected)) {
                 uiExecutor.execute(() -> result.accept(null));
                 return;
             }
-            BufferedImage cached = cache.get(expected.getKey());
-            Supplier<Picture> read = source.detachedLoad(expected, ThumbnailRenderer.PREVIEW_WIDTH, ThumbnailRenderer.PREVIEW_HEIGHT);
+            BooleanSupplier current = () -> isActive(targetGeneration) && owner == source && wanted.getAsBoolean();
+            Supplier<BufferedImage> read;
+            try {
+                read = thumbnailRead(owner, index, expected);
+            } catch (RuntimeException ignored) {
+                uiExecutor.execute(() -> result.accept(null));
+                return;
+            }
             thumbnailWorkers.execute(() -> {
-                BufferedImage image = renderThumbnail(cached, read, wanted, targetGeneration);
-                uiExecutor.execute(() -> result.accept(isActive(targetGeneration) ? image : null));
+                BufferedImage image = renderThumbnail(read, current);
+                uiExecutor.execute(() -> result.accept(current.getAsBoolean() ? image : null));
             });
         });
         if (!queued) {
@@ -531,16 +547,29 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
     }
 
-    private BufferedImage renderThumbnail(BufferedImage cached, Supplier<Picture> read,
-                                          BooleanSupplier wanted, long targetGeneration) {
-        if (!wanted.getAsBoolean() || !isActive(targetGeneration)) {
+    private Supplier<BufferedImage> thumbnailRead(PageSource owner, int index, PageRef page) {
+        // A large page can still be visible after it was evicted or refused by the cache.
+        BufferedImage visible = committedFrame.pageImage(index + 1);
+        if (visible != null) {
+            return () -> visible;
+        }
+        BufferedImage cached = cache.get(page.getKey());
+        if (cached != null) {
+            return () -> cached;
+        }
+        Supplier<Picture> read = owner.detachedLoad(page, ThumbnailRenderer.PREVIEW_WIDTH, ThumbnailRenderer.PREVIEW_HEIGHT);
+        return () -> read.get().getImage();
+    }
+
+    private BufferedImage renderThumbnail(Supplier<BufferedImage> read, BooleanSupplier current) {
+        if (!current.getAsBoolean()) {
             return null;
         }
         try {
-            BufferedImage image = cached == null ? read.get().getImage() : cached;
-            return wanted.getAsBoolean() ? ThumbnailRenderer.render(image) : null;
+            BufferedImage image = read.get();
+            return current.getAsBoolean() ? ThumbnailRenderer.render(image) : null;
         } catch (RuntimeException ignored) {
-            // An unreadable preview must not interrupt reading.
+            // An unreadable thumbnail must not interrupt reading.
             return null;
         }
     }
@@ -563,6 +592,19 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     public void goToPage(int pageNumber) {
         navigate(cursor -> cursor.goToPage(pageNumber));
+    }
+
+    /** An activation queued just before showOpening must not select the same number in a different book. */
+    public void goToThumbnail(int pageNumber, PageRef page) {
+        navigate(cursor -> {
+            if (ownsPage(cursor.getPages(), pageNumber - 1, page)) {
+                cursor.goToPage(pageNumber);
+            }
+        });
+    }
+
+    private static boolean ownsPage(List<PageRef> pages, int index, PageRef expected) {
+        return index >= 0 && index < pages.size() && pages.get(index) == expected;
     }
 
     public void nextVolume() {
@@ -627,11 +669,17 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     private void unloadOnWorker() {
         try {
+            discardOpening();
+            afterOpen.clear();
             closeSource(source);
         } finally {
             source = null;
             navigator = null;
+            reads.cancelAll();
             cache.clear();
+            committedFrame = null;
+            committedRequest = -1;
+            restoreCursor = null;
             displayedRequest = -1;
             frameRequest = -1;
             lastSourceError = null;
@@ -642,6 +690,8 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     private void closeOnWorker() {
+        reads.cancelAll();
+        tasks.finishDecoding();
         thumbnailWorkers.close();
         recentBooks.clear();
         try {
@@ -700,10 +750,8 @@ public final class AsyncViewerSession implements AutoCloseable {
         BookProbe.validate(target, store);
         File file = new File(target.getSourceId());
         PageSource candidate = sourceFactory.apply(file);
+        opening = candidate;
         try {
-            if (!isActive(targetGeneration)) {
-                return;
-            }
             BookNavigator next = new BookNavigator(target, candidate.getPages(), candidate.getInitialPageIndex(),
                     defaults, spreadPlanner, candidate::shape);
             BookSelection selection = BookIdentity.capture(next.getTarget());
@@ -714,49 +762,65 @@ public final class AsyncViewerSession implements AutoCloseable {
             } else if (startAtEnd) {
                 next.lastSpread();
             }
-            PageRef initialPage = next.current();
-            BufferedImage initialImage = decodeImage(candidate, initialPage);
-            if (!isActive(targetGeneration)) {
-                return;
-            }
+            reads.cancelAll();
+            SpreadLoad load = new SpreadLoad(next, candidate, selection, reads, spreadRenderer, true);
+            readFrame(load, targetGeneration, requestId, true, frame -> {
+                PageSource previous = source;
+                source = candidate;
+                opening = null;
+                navigator = next;
+                activeBook = selection;
+                lastSourceError = null;
+                removed = false;
+                remembered = false;
+                cache.clear();
+                if (previous != candidate) {
+                    closeSource(previous);
+                }
+                publish(load, frame, targetGeneration, requestId, saved.isEmpty());
+            });
+        } catch (RuntimeException error) {
+            discardOpening();
+            throw error;
+        }
+    }
 
-            PageSource previousSource = source;
-            BookNavigator previousNavigator = navigator;
-            BookSelection previousBook = activeBook;
-            long previousFrame = frameRequest;
-            source = candidate;
-            navigator = next;
-            activeBook = selection;
-            cache.clear();
-            boolean ready = false;
-            try {
-                next.rememberShape(initialPage, PageShape.from(initialImage));
-                cache.put(initialPage.getKey(), initialImage);
-                // Resolving the anchor or the facing page can still fail after the first decode.
-                renderAndPublish(targetGeneration, requestId, initialImage, saved.isEmpty());
-                if (!isActive(targetGeneration)) {
-                    return;
-                }
-                ready = true;
-            } finally {
-                if (!ready) {
-                    source = previousSource;
-                    navigator = previousNavigator;
-                    activeBook = previousBook;
-                    frameRequest = previousFrame;
-                    cache.clear();
-                }
-            }
-            lastSourceError = null;
-            removed = false;
-            remembered = false;
-            if (previousSource != source) {
-                closeSource(previousSource);
-            }
-        } finally {
-            if (candidate != source) {
-                closeSource(candidate);
-            }
+    private void discardOpening() {
+        if (opening == null) {
+            return;
+        }
+        reads.cancelAll();
+        if (opening != source) {
+            closeSource(opening);
+        }
+        opening = null;
+    }
+
+    private void restoreCommittedBook() {
+        discardOpening();
+        afterOpen.clear();
+        if (restoreCursor != null) {
+            restoreCursor.run();
+            frameRequest = committedRequest;
+        }
+    }
+
+    private void openingFailed(long targetGeneration, RuntimeException error) {
+        long through = latestRequest.get();
+        if (!isActive(targetGeneration)) {
+            return;
+        }
+        restoreCommittedBook();
+        lastSourceError = errorMessage(error);
+        // Commands issued against the rejected book must never turn the previous book.
+        failedOpenThrough = through;
+        navigationFailed(targetGeneration, failedOpenThrough, error);
+    }
+
+    /** A queued turn belongs to the book being opened, even while its first frame is loading. */
+    private void runAfterOpen() {
+        while (opening == null && !afterOpen.isEmpty()) {
+            afterOpen.removeFirst().run();
         }
     }
 
@@ -782,8 +846,12 @@ public final class AsyncViewerSession implements AutoCloseable {
             return;
         }
 
-        postLoading(generation, request);
-        openOnWorker(adjacent, generation, request, continuing && direction == Direction.PREV, null);
+        postOpening(generation);
+        try {
+            openOnWorker(adjacent, generation, request, continuing && direction == Direction.PREV, null);
+        } catch (RuntimeException error) {
+            openingFailed(generation, error);
+        }
     }
 
     private void submitInteractive(WorkerCommand command) {
@@ -796,31 +864,40 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
         long targetGeneration = generation.get();
         long requestId = nextRequest();
+        Runnable turn = () -> runInteractive(targetGeneration, requestId, showLoading, command);
         tasks.execute(INTERACTIVE, () -> {
-            if (!isActive(targetGeneration)) {
-                return;
-            }
-            if (navigator == null) {
-                if (lastSourceError != null) {
-                    postError(
-                            targetGeneration,
-                            requestId,
-                            new IllegalStateException(lastSourceError)
-                    );
-                }
-                return;
-            }
-            if (showLoading) {
-                postLoading(targetGeneration, requestId);
-            }
-            long previousFrame = frameRequest;
-            try {
-                navigator.navigate(() -> command.run(targetGeneration, requestId));
-            } catch (RuntimeException e) {
-                frameRequest = previousFrame;
-                navigationFailed(targetGeneration, requestId, e);
+            if (opening == null) {
+                turn.run();
+            } else {
+                afterOpen.addLast(turn);
             }
         });
+    }
+
+    private void runInteractive(long targetGeneration, long requestId, boolean showLoading, WorkerCommand command) {
+        if (!isActive(targetGeneration) || requestId <= failedOpenThrough) {
+            return;
+        }
+        if (navigator == null) {
+            if (lastSourceError != null) {
+                postError(
+                        targetGeneration,
+                        requestId,
+                        new IllegalStateException(lastSourceError)
+                );
+            }
+            return;
+        }
+        if (showLoading) {
+            postLoading(targetGeneration, requestId);
+        }
+        long previousFrame = frameRequest;
+        try {
+            navigator.navigate(() -> command.run(targetGeneration, requestId));
+        } catch (RuntimeException e) {
+            frameRequest = previousFrame;
+            navigationFailed(targetGeneration, requestId, e);
+        }
     }
 
     private void navigationFailed(long targetGeneration, long requestId, RuntimeException error) {
@@ -848,8 +925,15 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     /** A later command can suppress a successful turn's frame and then fail or reach the boundary. */
     private void publishPendingFrame(long targetGeneration, long requestId) {
-        if (displayedRequest != frameRequest && isLatest(targetGeneration, requestId)) {
-            postLoading(targetGeneration, requestId);
+        if (displayedRequest == frameRequest || !isLatest(targetGeneration, requestId)) {
+            return;
+        }
+        if (frameRequest == committedRequest) {
+            // The UI may have skipped a decoded frame. Recovery must never read the failed source again.
+            frameRequest = requestId;
+            committedRequest = requestId;
+            display(committedFrame, targetGeneration, requestId, false);
+        } else {
             renderAndPublish(targetGeneration, requestId);
         }
     }
@@ -870,58 +954,85 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     private void renderAndPublish(long targetGeneration, long requestId) {
-        renderAndPublish(targetGeneration, requestId, null, false);
+        frameRequest = requestId;
+        if (!isLatest(targetGeneration, requestId)) {
+            navigator.alignSpread();
+            return;
+        }
+        SpreadLoad load = new SpreadLoad(navigator, source, activeBook, reads, spreadRenderer, false);
+        readFrame(load, targetGeneration, requestId, false,
+                frame -> publish(load, frame, targetGeneration, requestId, false));
     }
 
-    private void renderAndPublish(long targetGeneration, long requestId, BufferedImage initialImage, boolean useDefaultScale) {
-        // Queued turns can suppress a frame, but must still start from a fully decoded opening spread.
-        BooleanSupplier decode = initialImage == null
-                ? () -> isLatest(targetGeneration, requestId)
-                : () -> isActive(targetGeneration);
-        frameRequest = requestId;
-        int selected = navigator.getPageIndex();
-        navigator.alignSpread();
-        if (!decode.getAsBoolean()) {
-            return;
+    private void readFrame(SpreadLoad load, long targetGeneration, long request, boolean firstFrame,
+                           Consumer<ViewerFrame> success) {
+        CompletableFuture<ViewerFrame> result = load.fullFrame();
+        Runnable complete = () -> {
+            if (!isActive(targetGeneration) || (!firstFrame && !isLatest(targetGeneration, request))) {
+                return;
+            }
+            try {
+                success.accept(result.join());
+            } catch (CompletionException failure) {
+                Throwable cause = failure.getCause();
+                RuntimeException error = cause instanceof RuntimeException ex ? ex : failure;
+                if (firstFrame) {
+                    openingFailed(targetGeneration, error);
+                } else {
+                    restoreCursor.run();
+                    frameRequest = committedRequest;
+                    navigationFailed(targetGeneration, request, error);
+                }
+            } finally {
+                if (firstFrame && !afterOpen.isEmpty()) {
+                    runAfterOpen();
+                }
+            }
+        };
+        if (result.isDone()) {
+            complete.run();
+        } else {
+            result.whenComplete((_, _) -> tasks.execute(INTERACTIVE, complete));
         }
-        int pageIndex = navigator.getPageIndex();
-        if (pageIndex != selected) {
-            initialImage = null;
-        }
-        PageRef current = navigator.current();
-        BufferedImage currentImage = initialImage != null ? initialImage : loadImage(current);
-        if (!decode.getAsBoolean()) {
-            return;
-        }
-        PageRef second = navigator.secondPage();
-        if (!decode.getAsBoolean()) {
-            return;
-        }
-        BufferedImage secondImage = second == null ? null : loadImage(second);
-        if (!isLatest(targetGeneration, requestId)) {
-            return;
-        }
+    }
 
-        BufferedImage composed = spreadRenderer.compose(
-                currentImage,
-                secondImage,
-                navigator.getReadingMode() == MANGA
-        );
-        if (!isLatest(targetGeneration, requestId)) {
+    private void publish(SpreadLoad load, ViewerFrame frame, long targetGeneration, long request, boolean defaultScale) {
+        frameRequest = request;
+        load.remember(navigator, cache);
+        committedFrame = frame;
+        committedRequest = request;
+        restoreCursor = navigator.checkpoint();
+        if (!isLatest(targetGeneration, request)) {
             return;
         }
-        ViewerFrame frame = new ViewerFrame(
-                composed,
-                spreadRenderer.buildTitle(current.getMetadata(), second),
-                current.getMetadata().getDir(),
-                pageIndex + 1, pageIndex + (second == null ? 1 : 2), navigator.getPages().size(),
-                navigator.isTwoPageMode(), navigator.getReadingMode(), current.getKey()
-        ).setShiftedPairing(navigator.isShiftedPairing())
-         .setSelection(activeBook);
-        postFrame(targetGeneration, requestId, frame, useDefaultScale);
+        display(frame, targetGeneration, request, defaultScale);
+    }
+
+    private void display(ViewerFrame frame, long targetGeneration, long request, boolean defaultScale) {
         navigator.rememberSpread(frame.getLastPage());
-        scheduleAnimations(targetGeneration, requestId, current, second, currentImage, secondImage, navigator.getReadingMode() == MANGA);
-        schedulePrefetch(targetGeneration, requestId, pageIndex, second != null);
+        postFrame(targetGeneration, request, frame, defaultScale);
+        List<PageRef> pages = navigator.getPages();
+        PageRef first = pages.get(frame.getFirstPage() - 1);
+        boolean paired = frame.getFirstPage() != frame.getLastPage();
+        PageRef second = paired ? pages.get(frame.getLastPage() - 1) : null;
+        scheduleAnimations(targetGeneration, request, first, second, frame.getSpread());
+        tasks.execute(PREFETCH, () -> {
+            if (isLatest(targetGeneration, request)) {
+                prefetch(pages, frame.getLastPage(), paired ? 2 : 1);
+            }
+        });
+    }
+
+    /** Warm the next one or two pages without scanning headers or removing previous pages from the LRU. */
+    private void prefetch(List<PageRef> pages, int start, int count) {
+        int limit = Math.min(count, pages.size() - count);
+        for (int offset = 0; offset < limit; offset++) {
+            int index = start + offset;
+            if (index >= pages.size() && defaults.getVolumeBoundary() != VolumeBoundary.WRAP) {
+                break;
+            }
+            reads.prefetch(source, pages.get(index % pages.size()));
+        }
     }
 
     private static boolean isGif(PageRef page) {
@@ -929,7 +1040,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     private void scheduleAnimations(long targetGeneration, long requestId, PageRef first, PageRef second,
-                                    BufferedImage firstImage, BufferedImage secondImage, boolean manga) {
+                                    PageSpread spread) {
         List<PageRef> refs = second == null ? List.of(first) : List.of(first, second);
         if (!isGif(first) && (second == null || !isGif(second))) {
             return;
@@ -938,7 +1049,7 @@ public final class AsyncViewerSession implements AutoCloseable {
             if (!isLatest(targetGeneration, requestId)) {
                 return;
             }
-            List<Rectangle> bounds = spreadRenderer.layout(firstImage, secondImage, manga);
+            List<Rectangle> bounds = spread.getBounds();
 
             List<AnimatedPage> animated = new ArrayList<>();
             for (int index = 0; index < refs.size(); index++) {
@@ -969,73 +1080,19 @@ public final class AsyncViewerSession implements AutoCloseable {
         });
     }
 
-    private BufferedImage loadImage(PageRef page) {
-        BufferedImage cached = cache.get(page.getKey());
-        if (cached != null) {
-            return cached;
-        }
-
-        BufferedImage image = decodeImage(source, page);
-        navigator.rememberShape(page, PageShape.from(image));
-        cache.put(page.getKey(), image);
-        return image;
-    }
-
-    private BufferedImage decodeImage(PageSource imageSource, PageRef page) {
-        Picture loaded = imageSource.load(page);
-        if (loaded == null || loaded.getImage() == null) {
-            throw new IllegalStateException(I18n.text("ui.image_source_returned_an_empty_page"));
-        }
-        return loaded.getImage();
-    }
-
-    private void schedulePrefetch(
-            long targetGeneration,
-            long requestId,
-            int anchorIndex,
-            boolean spreadVisible
-    ) {
-        if (!isLatest(targetGeneration, requestId)) {
-            return;
-        }
-        List<PageRef> pages = navigator.getPages();
-        Set<PageRef> targets = new LinkedHashSet<>();
-        int[] offsets = spreadVisible ? new int[]{2, 3} : new int[]{1};
-        for (int offset : offsets) {
-            if (pages.size() <= 1) {
-                break;
-            }
-            PageRef candidate = pages.get(Math.floorMod(anchorIndex + offset, pages.size()));
-            if (!candidate.equals(pages.get(anchorIndex))) {
-                targets.add(candidate);
-            }
-        }
-        if (targets.isEmpty()) {
-            return;
-        }
-
-        List<PageRef> capturedTargets = new ArrayList<>(targets);
-        tasks.execute(PREFETCH, () -> {
-            if (!isLatest(targetGeneration, requestId)) {
-                return;
-            }
-            for (PageRef target : capturedTargets) {
-                if (!isLatest(targetGeneration, requestId)) {
-                    return;
-                }
-                try {
-                    loadImage(target);
-                } catch (RuntimeException ignored) {
-                    // Prefetch is opportunistic; interactive loading reports errors.
-                }
-            }
-        });
-    }
-
     private void postBoundaryHint(long targetGeneration, long requestId, String key) {
         uiExecutor.execute(() -> {
             if (isLatest(targetGeneration, requestId)) {
                 view.showBoundaryHint(I18n.text(key));
+            }
+        });
+    }
+
+    private void postOpening(long targetGeneration) {
+        uiExecutor.execute(() -> {
+            // A queued turn can supersede the first frame without changing the book being opened.
+            if (isActive(targetGeneration)) {
+                view.showOpening();
             }
         });
     }

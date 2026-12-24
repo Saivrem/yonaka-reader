@@ -18,7 +18,6 @@ import org.dustyroom.be.models.state.ViewerTheme;
 import org.dustyroom.be.models.view.RecentBook;
 import org.dustyroom.be.models.view.ViewerFrame;
 import org.dustyroom.be.persistence.ReaderStore;
-import org.dustyroom.be.persistence.RecoverableReaderStore;
 import org.dustyroom.be.settings.ProfileManager;
 import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.be.utils.StorageUtils;
@@ -60,7 +59,6 @@ import static org.dustyroom.ui.utils.DialogUtils.showAbout;
 
 public class ViewerController implements SettingsHost, ViewerView {
     private final Path database;
-    private final boolean libraryAvailable;
     private final SystemThemeMonitor themeMonitor;
     private final JFrame frame;
     private final GraphicsDevice graphicsDevice;
@@ -74,6 +72,7 @@ public class ViewerController implements SettingsHost, ViewerView {
     private ReaderSurface readerSurface;
     private ViewerActions actions;
     private ViewerFrame displayedFrame;
+    private List<PageRef> displayedPages = List.of();
     private ThumbnailPanel thumbnailPanel;
     private LibraryController libraryController;
     private List<Bookmark> bookmarks = List.of();
@@ -93,7 +92,6 @@ public class ViewerController implements SettingsHost, ViewerView {
         this.frame = frame;
         this.preferences = settings.toBuilder().build();
         this.database = store.databasePath();
-        libraryAvailable = database != null && !(store instanceof RecoverableReaderStore);
         this.lastDirectory = settings.getLastDirectory();
         this.thumbnailsVisible = settings.isThumbnailsVisible();
         this.groupRecentByFolder = settings.isGroupRecentByFolder();
@@ -140,20 +138,12 @@ public class ViewerController implements SettingsHost, ViewerView {
         session.setGroupRecentByFolder(groupRecentByFolder);
         navigationPanel.updateState(displayedFrame);
         refreshControls();
-        if (libraryAvailable) {
-            // Let the window finish opening and queue any file supplied at launch first.
-            SwingUtilities.invokeLater(() -> {
-                if (!exiting && !resetting && !profileSwitchPending) {
-                    libraryController.refreshOnStartup();
-                }
-            });
-        }
     }
 
     public ThumbnailPanel createThumbnailPanel() {
         thumbnailPanel = new ThumbnailPanel(session::thumbnail,
-                page -> {
-                    session.goToPage(page);
+                (number, page) -> {
+                    session.goToThumbnail(number, page);
                     // Leave the list's local navigation bindings after mouse or Enter activation.
                     frame.requestFocusInWindow();
                 }, this::toggleThumbnails);
@@ -164,7 +154,7 @@ public class ViewerController implements SettingsHost, ViewerView {
     }
 
     public void openPageGrid() {
-        if (thumbnailPanel == null || !thumbnailPanel.isVisible()) {
+        if (thumbnailPanel == null || !thumbnailPanel.isVisible() || thumbnailPanel.isOpening()) {
             return;
         }
         if (!thumbnailsVisible) {
@@ -208,12 +198,13 @@ public class ViewerController implements SettingsHost, ViewerView {
     private void leaveReader() {
         session.unload();
         displayedFrame = null;
+        displayedPages = List.of();
         if (fullscreen) {
             exitFullscreen();
         }
-        thumbnailPanel.showPages(List.of());
+        thumbnailPanel.showSpread(displayedPages, 0, 0);
         thumbnailPanel.setVisible(false);
-        imageComponent.setImageAndCenter(null, scrollPane);
+        imageComponent.setSpreadAndCenter(null, scrollPane);
         navigationPanel.updateState(null);
         refreshControls();
         frame.setCursor(Cursor.getDefaultCursor());
@@ -536,12 +527,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         }, message -> {
             resetting = false;
             frame.setEnabled(true);
-            frame.setCursor(Cursor.getDefaultCursor());
-            refreshControls();
-            if (readerSurface != null) {
-                readerSurface.setLoading(false);
-            }
-            DialogUtils.showError(frame, message);
+            showError(message);
         });
     }
 
@@ -746,10 +732,12 @@ public class ViewerController implements SettingsHost, ViewerView {
         refreshShortcuts();
         ViewerActionState.apply(actions, displayedFrame, imageComponent.getFitMode(), fullscreen);
         actions.exitFullscreen().setEnabled(fullscreen || (thumbnailPanel != null && thumbnailPanel.isGridMode()));
-        actions.openPageGrid().setEnabled(displayedFrame != null && thumbnailPanel != null && thumbnailPanel.isVisible());
+        actions.openPageGrid().setEnabled(displayedFrame != null && thumbnailPanel != null
+                && thumbnailPanel.isVisible() && !thumbnailPanel.isOpening());
     }
 
-    private void applyFrame(ViewerFrame viewerFrame) {
+    @Override
+    public void showFrame(ViewerFrame viewerFrame) {
         frame.setCursor(Cursor.getDefaultCursor());
         if (displayedFrame != null && !displayedFrame.getPageKey().equals(viewerFrame.getPageKey())) {
             imageComponent.restorePageFit();
@@ -757,7 +745,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         displayedFrame = viewerFrame;
         thumbnailPanel.setExpanded(thumbnailsVisible);
         thumbnailPanel.setVisible(true);
-        thumbnailPanel.showSpread(viewerFrame.getFirstPage(), viewerFrame.getLastPage());
+        thumbnailPanel.showSpread(displayedPages, viewerFrame.getFirstPage(), viewerFrame.getLastPage());
         readerSurface.showReading();
         String openedDirectory = normalizedPath(viewerFrame.getDirectory());
         if (!openedDirectory.equals(lastDirectory)) {
@@ -766,7 +754,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         }
         frame.setTitle(viewerFrame.getTitle());
         frame.validate();
-        imageComponent.setImageAndCenter(viewerFrame.getImage(), scrollPane);
+        imageComponent.setSpreadAndCenter(viewerFrame.getSpread(), scrollPane);
         session.remember(viewerFrame);
         navigationPanel.updateState(viewerFrame);
         refreshControls();
@@ -786,7 +774,18 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public void showBoundaryHint(String message) {
+        // A boundary command may supersede the callback for a failed turn or opening.
+        finishLoading();
         readerSurface.showBoundaryHint(message);
+    }
+
+    @Override
+    public void showOpening() {
+        if (thumbnailPanel != null) {
+            thumbnailPanel.setOpening(true);
+            refreshControls();
+        }
+        showLoading();
     }
 
     @Override
@@ -816,14 +815,7 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public void showPages(List<PageRef> pages) {
-        if (thumbnailPanel != null) {
-            thumbnailPanel.showPages(pages);
-        }
-    }
-
-    @Override
-    public void showFrame(ViewerFrame viewerFrame) {
-        applyFrame(viewerFrame);
+        displayedPages = pages;
     }
 
     @Override
@@ -833,16 +825,23 @@ public class ViewerController implements SettingsHost, ViewerView {
 
     @Override
     public void showError(String message) {
+        finishLoading();
+        DialogUtils.showError(frame, message);
+    }
+
+    private void finishLoading() {
+        if (thumbnailPanel != null) {
+            thumbnailPanel.setOpening(false);
+        }
         if (navigationPanel != null) {
             navigationPanel.updateState(displayedFrame);
         }
-        imageComponent.setAnimationPaused(false);
+        imageComponent.setAnimationPaused(thumbnailPanel != null && thumbnailPanel.isGridMode());
         frame.setCursor(Cursor.getDefaultCursor());
         refreshControls();
         if (readerSurface != null) {
             readerSurface.setLoading(false);
         }
-        DialogUtils.showError(frame, message);
     }
 
 }
