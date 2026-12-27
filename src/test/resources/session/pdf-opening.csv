@@ -1,0 +1,4 @@
+# Case, shelf opening, already turned, width, height, ARGB
+Direct opening reuses displayed page,false,false,640,362,-65536
+Chapter reuses displayed page,true,false,640,362,-65536
+Later page needs original first page,false,true,640,362,-1

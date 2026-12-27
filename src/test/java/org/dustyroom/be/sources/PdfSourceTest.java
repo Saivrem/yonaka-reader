@@ -3,6 +3,9 @@ package org.dustyroom.be.sources;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.support.books.PdfFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -18,12 +21,43 @@ class PdfSourceTest extends PdfFixture {
     }
 
     @Test
+    @EnabledIf("usesPdfBox")
     void detachedDeviceCmykPageUsesTheReaderConverterAndPreservesPdfBoxColors() throws IOException {
         openSample("device-cmyk.pdf");
 
         Picture page = readDetachedPage();
 
         expectCmykPage(PdfCmyk.class, page);
+    }
+
+    private static boolean usesPdfBox() {
+        return PdfiumRenderer.instance() == null;
+    }
+
+    @Test
+    void rejectsAnOpenDocumentModifiedBeforeThePageIsRead() throws IOException {
+        openBook("pdf");
+        changeDocumentTime();
+
+        expectChangedDocument(assertThrowsExactly(PageSourceException.class, this::loadInitialPage));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/books/invalid-rotations.csv")
+    void preservesTheIndexedOrientationWhenTheRotationIsInvalid(String name, String file, int width, int height)
+            throws IOException {
+        openSample(file);
+
+        expectIndexedStripes(width, height);
+    }
+
+    @Test
+    void keepsTheCheckedFieldInTheThumbnailAfterClosingTheIndex() throws IOException {
+        openCheckedForm();
+        detachLastPreview();
+        reader.close();
+
+        expectStripedPreview();
     }
 
     @Test
@@ -34,6 +68,7 @@ class PdfSourceTest extends PdfFixture {
         PageSourceException failure = assertThrowsExactly(PageSourceException.class, scan::get);
 
         expectCooperativeCancellation(failure);
+        expectScanPixels();
     }
 
     @Test

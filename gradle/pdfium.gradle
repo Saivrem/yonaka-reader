@@ -1,0 +1,134 @@
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+def pins = new Properties()
+file('src/main/resources/pdfium.properties').withInputStream { pins.load(it) }
+def repository = 'bblanchon/pdfium-binaries'
+def release = pins.getProperty('release')
+def platforms = pins.stringPropertyNames().findAll { it.endsWith('.library') }
+        .collect { it - '.library' }.sort()
+
+// Use Gradle's dependency cache (including --offline). No other modules may resolve here.
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                name = 'PdfiumBinaries'
+                url = uri("https://github.com/${repository}/releases/download")
+                patternLayout { artifact 'chromium/[revision]/[artifact].[ext]' }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeGroup 'com.github.bblanchon.pdfium-binaries' }
+    }
+}
+
+def verifyHash = { String name, byte[] bytes, String expected ->
+    String actual = MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+    if (actual != expected) {
+        throw new GradleException("PDFium SHA-256 mismatch for ${name}: expected ${expected}, got ${actual}")
+    }
+}
+
+def provenance = tasks.register('verifyPdfiumProvenance') {
+    group = 'verification'
+    description = 'Verify GitHub release membership and signed provenance of all pinned PDFium archives.'
+}
+
+def prepared = [:]
+platforms.each { platform ->
+    def name = "pdfium-${platform}"
+    def dependency = dependencies.create("com.github.bblanchon.pdfium-binaries:${name}:${release}@tgz")
+    def archive = configurations.detachedConfiguration(dependency)
+    def library = pins.getProperty("${platform}.library")
+    def member = (platform == 'win-x64' ? 'bin/' : 'lib/') + library
+    def destination = layout.buildDirectory.dir("generated/pdfium/${platform}")
+    def taskSuffix = platform.split('-').collect { it.capitalize() }.join()
+    def verified = providers.provider {
+        File file = archive.singleFile
+        verifyHash(file.name, file.bytes, pins.getProperty("${platform}.archive.sha256"))
+        return file
+    }
+
+    prepared[platform] = tasks.register("preparePdfium${taskSuffix}", Sync) {
+        // The provider checks the compressed bytes before Gradle can inspect the tar.
+        from({ tarTree(resources.gzip(verified.get())) }) {
+            include member, 'LICENSE', 'licenses/**', 'args.gn', 'revinfo.json', 'VERSION'
+            includeEmptyDirs = false
+            eachFile {
+                if (path == member) {
+                    path = "pdfium/${platform}/${library}"
+                } else {
+                    path = "META-INF/licenses/pdfium/${platform}/${path}"
+                }
+            }
+        }
+        into destination
+        inputs.property('libraryHash', pins.getProperty("${platform}.sha256"))
+        doLast {
+            verifyHash(library, destination.get().file("pdfium/${platform}/${library}").asFile.bytes,
+                    pins.getProperty("${platform}.sha256"))
+        }
+    }
+    def checkRelease = tasks.register("verifyPdfiumRelease${taskSuffix}", Exec) {
+        doFirst {
+            commandLine 'gh', 'release', 'verify-asset', "chromium/${release}", verified.get(), '-R', repository
+        }
+    }
+    def checkWorkflow = tasks.register("verifyPdfiumWorkflow${taskSuffix}", Exec) {
+        dependsOn checkRelease
+        doFirst {
+            commandLine 'gh', 'attestation', 'verify', verified.get(), '-R', repository,
+                    '--signer-workflow', "${repository}/.github/workflows/build-all.yml",
+                    '--source-ref', 'refs/heads/master', '--source-digest', pins.getProperty('workflow.commit'),
+                    '--deny-self-hosted-runners'
+        }
+    }
+    provenance.configure { dependsOn checkWorkflow }
+}
+
+def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def arch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+String host
+if (os.startsWith('mac') || os.startsWith('darwin')) {
+    if (arch in ['aarch64', 'arm64']) host = 'mac-arm64'
+} else if (arch in ['amd64', 'x86_64', 'x64']) {
+    if (os.startsWith('windows')) host = 'win-x64'
+    if (os == 'linux') host = 'linux-x64'
+}
+
+// Local development and native packages need just the host. The standalone JAR travels between OSes.
+if (host != null) {
+    sourceSets.main.resources.srcDir(prepared[host])
+}
+tasks.named('fatJar', Jar) {
+    platforms.findAll { it != host }.each { platform ->
+        from(prepared[platform])
+    }
+}
+
+// Check the actual JAR, including libraries for platforms that cannot run on this machine.
+def checkBundle = { File file, List targets ->
+    new ZipFile(file).withCloseable { zip ->
+        def requireEntry = { name ->
+            def entry = zip.getEntry(name.toString())
+            if (entry == null || entry.size <= 0) {
+                throw new GradleException("Missing ${name} in ${file.name}")
+            }
+            return entry
+        }
+        def prefix = 'META-INF/licenses/pdfium'
+        ['OpenJPEG.txt', 'libcxx.txt', 'libcxxabi.txt'].each { requireEntry("${prefix}/${it}") }
+        targets.each { platform ->
+            def entry = requireEntry("pdfium/${platform}/${pins.getProperty(platform + '.library')}")
+            zip.getInputStream(entry).withCloseable { input ->
+                verifyHash(entry.name, input.bytes, pins.getProperty("${platform}.sha256"))
+            }
+            ['LICENSE', 'VERSION', 'args.gn', 'revinfo.json', 'licenses/pdfium.txt'].each {
+                requireEntry("${prefix}/${platform}/${it}")
+            }
+        }
+    }
+}
+tasks.named('fatJar') { doLast { checkBundle(archiveFile.get().asFile, platforms) } }
+tasks.named('desktopJar') { doLast { checkBundle(archiveFile.get().asFile, host ? [host] : []) } }

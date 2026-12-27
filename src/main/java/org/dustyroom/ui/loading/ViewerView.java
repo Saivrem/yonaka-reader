@@ -11,7 +11,8 @@ import org.dustyroom.be.models.view.ViewerFrame;
 import java.util.List;
 
 public interface ViewerView {
-    default void showPages(List<PageRef> pages) {
+    /** Supply page order and whether previews compete with page turns on one renderer. */
+    default void showPages(List<PageRef> pages, boolean renderingSerialized) {
     }
 
     default void showBookmarks(List<Bookmark> entries) {

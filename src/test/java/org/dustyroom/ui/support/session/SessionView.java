@@ -40,7 +40,7 @@ public final class SessionView implements ViewerView {
     }
 
     @Override
-    public void showPages(List<PageRef> pages) {
+    public void showPages(List<PageRef> pages, boolean renderingSerialized) {
         confirmedPages = pages;
     }
 

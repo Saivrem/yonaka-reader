@@ -1,0 +1,4 @@
+# case, sample, indexed width and height at 4x
+Quarter turn swaps dimensions,invalid-rotation.pdf,160,96
+Half turn preserves dimensions,invalid-half-turn.pdf,160,96
+Quarter turn on a square page,invalid-square-rotation.pdf,160,160

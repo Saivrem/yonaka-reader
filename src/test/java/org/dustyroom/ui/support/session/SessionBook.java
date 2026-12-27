@@ -1,6 +1,7 @@
 package org.dustyroom.ui.support.session;
 
 import lombok.Getter;
+import lombok.Setter;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
@@ -29,13 +30,16 @@ final class SessionBook implements PageSource {
     private final List<PageRef> pages;
     private final Map<String, BufferedImage> images = new ConcurrentHashMap<>();
     private final Map<String, Integer> loads = new ConcurrentHashMap<>();
+    private final Map<String, TaskGate> checkpoints = new ConcurrentHashMap<>();
     private final AnimationClip animation = new AnimationClip(() -> {
         throw new IOException("Session must not open animation decoders");
     });
     final AtomicInteger closes = new AtomicInteger();
     final TaskGate gate = new TaskGate();
+    @Getter
+    @Setter
+    private boolean renderingSerialized;
     private String broken;
-    private volatile String blocked;
 
     SessionBook(SessionData data, String name) {
         volumeRoot = new File(name);
@@ -55,7 +59,11 @@ final class SessionBook implements PageSource {
     }
 
     void blockOn(int page) {
-        blocked = key(page).pageId();
+        blockOn(page, gate);
+    }
+
+    void blockOn(int page, TaskGate checkpoint) {
+        checkpoints.put(key(page).pageId(), checkpoint);
     }
 
     PageKey key(int page) {
@@ -78,9 +86,9 @@ final class SessionBook implements PageSource {
     public Picture load(PageRef page) {
         String id = page.getKey().pageId();
         loads.merge(id, 1, Integer::sum);
-        if (id.equals(blocked)) {
-            blocked = null;
-            gate.block();
+        TaskGate checkpoint = checkpoints.remove(id);
+        if (checkpoint != null) {
+            checkpoint.block();
         }
         if (id.equals(broken)) {
             throw new PageSourceException("Failed to decode " + id, volumeRoot);

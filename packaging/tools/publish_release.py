@@ -123,7 +123,8 @@ def publish(repository, commit, version, artifacts, output):
     ensure_tag(repository, tag, commit)
     if release is None:
         gh("release", "create", tag, "--repo", repository, "--target", commit,
-           "--verify-tag", "--draft", "--generate-notes", "--title", f"Yonaka Reader {version}")
+           "--verify-tag", "--draft", "--generate-notes", "--title", f"Yonaka Reader {version}",
+           "--notes", f"[PDFium sources and licenses](https://github.com/{repository}/blob/{tag}/THIRD_PARTY_NOTICES.md#pdfium)")
 
     gh("release", "upload", tag, "--repo", repository, "--clobber", *map(str, assets))
     release = find_release(repository, tag)

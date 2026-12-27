@@ -10,7 +10,7 @@ directly, or add a series to your library and pick up from the last chapter you 
 ## Install
 
 [Download the latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
-This guide covers Yonaka Reader 0.32.1.
+This guide covers Yonaka Reader 0.33.0.
 Native packages include Java. Extract portable archives completely before launching.
 
 | Platform | Package | Installation |
@@ -22,6 +22,12 @@ Native packages include Java. Extract portable archives completely before launch
 The macOS app is ad-hoc signed and the Windows binaries are unsigned.
 See [package details](docs/packaging.md) for Windows file associations and uninstall steps.
 Each release includes `SHA256SUMS` and a standalone [JAR for Java 25](docs/building.md#run).
+
+Reader uses [PDFium](THIRD_PARTY_NOTICES.md#pdfium) to render PDF pages, covers
+and thumbnails on the platforms above. PDFBox reads the document structure
+and renders pages with form fields to keep their contents visible. It also
+takes over if PDFium cannot load or fails on a document. Reading PDFs works
+offline. No browser or separate PDF installation is required.
 
 **Upgrading from 0.27.1 or earlier?** Reader starts with an empty [V2 profile](docs/storage.md#v2-profiles).
 Your old profile stays available to the previous version. Use **Add folder…** to rebuild your shelf.

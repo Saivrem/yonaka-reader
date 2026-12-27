@@ -23,9 +23,11 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import static org.dustyroom.support.books.ImageTestFixtures.checkRegion;
@@ -54,6 +56,14 @@ public abstract class PdfFixture extends BookFixture {
         return reader.detachedLoad(reader.getPages().getFirst()).get();
     }
 
+    protected void openCheckedForm() throws IOException {
+        openSample("checked-field.pdf");
+    }
+
+    protected Picture readCheckedField() {
+        return reader.detachedLoad(reader.getPages().getLast()).get();
+    }
+
     protected void expectCmykPage(Class<? extends PDDeviceCMYK> converter, Picture page) throws IOException {
         try (PDDocument document = Loader.loadPDF(reader.getVolumeRoot())) {
             PDResources resources = document.getPage(0).getResources();
@@ -77,7 +87,40 @@ public abstract class PdfFixture extends BookFixture {
         expectFileError(failure);
         assertInstanceOf(CancellationException.class, failure.getCause());
         assertFalse(Thread.currentThread().isInterrupted());
-        expectScanPixels();
+    }
+
+    protected void openLayeredPage() throws IOException {
+        open(Files.write(directory.resolve("日本語.pdf"), sample("layered.pdf")));
+    }
+
+    protected Supplier<Picture> cancelDuringRender() {
+        Thread caller = Thread.currentThread();
+        AtomicInteger checks = new AtomicInteger();
+        return reader.detachedLoad(reader.getPages().getFirst(),
+                () -> Thread.currentThread() != caller && checks.incrementAndGet() >= 3);
+    }
+
+    protected void expectStripedPage(Picture picture) {
+        checkStripes(data.getLayeredSize(), picture.getImage());
+    }
+
+    protected void expectIndexedStripes(int width, int height) {
+        expectInitialShape(width, height);
+        checkStripes(List.of(width, height), readDetachedPage().getImage());
+    }
+
+    protected void expectStripedPreview() {
+        checkStripes(data.getLayeredPreviewSize(), preview.get().getImage());
+    }
+
+    private void checkStripes(List<Integer> size, BufferedImage image) {
+        checkSize(size, image);
+        int[] colors = data.getStripeColors();
+        int width = image.getWidth() / colors.length;
+        for (int i = 0; i < colors.length; i++) {
+            Rectangle stripe = new Rectangle(i * width, 0, width, image.getHeight());
+            checkRegion(image, stripe, colors[i], "PDF stripe " + i);
+        }
     }
 
     protected void expectPageColors() {

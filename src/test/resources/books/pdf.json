@@ -1,6 +1,9 @@
 {
   "scanSize": 64,
   "scanPixels": [[8, 32, -16777216], [56, 32, -1]],
+  "layeredSize": [160, 96],
+  "layeredPreviewSize": [60, 36],
+  "stripeColors": [-16777216, -1, -65536, -16776961],
   "firstPageColor": -1,
   "secondPageColor": -16776961,
   "previewWidth": 60,

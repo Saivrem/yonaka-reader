@@ -57,8 +57,8 @@ tasks.register('generateMacIcon') {
 }
 
 tasks.register('prepareMacInput', Sync) {
-    dependsOn tasks.named('fatJar')
-    from(tasks.named('fatJar').flatMap { it.archiveFile })
+    dependsOn tasks.named('desktopJar')
+    from(tasks.named('desktopJar').flatMap { it.archiveFile })
     from('THIRD_PARTY_NOTICES.md')
     into(packageRoot.map { it.dir('input') })
 }
@@ -75,7 +75,7 @@ tasks.register('packageMacApp', Exec) {
                     '--app-version', bundleBuildVersion, '--vendor', 'Dustyroom',
                     '--description', 'Manga and image archive reader',
                     '--input', packageRoot.get().dir('input').asFile.absolutePath,
-                    '--main-jar', tasks.named('fatJar').get().archiveFileName.get(),
+                    '--main-jar', tasks.named('desktopJar').get().archiveFileName.get(),
                     '--main-class', 'org.dustyroom.Main',
                     '--java-options', '--enable-native-access=ALL-UNNAMED',
                     '--java-options', gestureExport,
@@ -103,27 +103,19 @@ tasks.register('packageMacApp', Exec) {
     }
 }
 
-tasks.register('compileMacSmoke', JavaCompile) {
-    source = files('src/test/java/org/dustyroom/persistence/PackagedStoreSmoke.java')
-    classpath = files(tasks.named('fatJar'))
-    destinationDirectory = packageRoot.map { it.dir('smoke-classes') }
-    options.release = 25
-    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
-}
-
 tasks.register('verifyMacApp', Exec) {
     group = 'verification'
-    description = 'Check SQLite using the bundled runtime and packaged JAR, without a system Java.'
-    dependsOn tasks.named('packageMacApp'), tasks.named('compileMacSmoke')
+    description = 'Check PDF rendering and SQLite using the bundled runtime and packaged JAR, without a system Java.'
+    dependsOn tasks.named('packageMacApp'), tasks.named('compileDesktopSmoke')
     doFirst {
         requireMac()
         def temp = packageRoot.get().dir('smoke-temp').asFile
         temp.mkdirs()
         def home = appBundle.get().dir('Contents')
         commandLine home.file('runtime/Contents/Home/bin/java').asFile.absolutePath,
-                '-Djava.awt.headless=true', '--enable-native-access=ALL-UNNAMED', "-Dorg.sqlite.tmpdir=${temp.absolutePath}",
-                '-cp', home.file("app/${tasks.named('fatJar').get().archiveFileName.get()}").asFile.absolutePath +
-                    File.pathSeparator + tasks.named('compileMacSmoke').get().destinationDirectory.get().asFile.absolutePath,
+                '-Djava.awt.headless=true', '--enable-native-access=ALL-UNNAMED', "-Dorg.sqlite.tmpdir=${temp.absolutePath}", "-Djava.io.tmpdir=${temp.absolutePath}",
+                '-cp', home.file("app/${tasks.named('desktopJar').get().archiveFileName.get()}").asFile.absolutePath +
+                    File.pathSeparator + tasks.named('compileDesktopSmoke').get().destinationDirectory.get().asFile.absolutePath,
                 'org.dustyroom.persistence.PackagedStoreSmoke'
     }
 }

@@ -11,8 +11,8 @@ def associations = {
 }
 
 tasks.register('prepareDesktopInput', Sync) {
-    dependsOn tasks.named('fatJar')
-    from(tasks.named('fatJar').flatMap { it.archiveFile })
+    dependsOn tasks.named('desktopJar')
+    from(tasks.named('desktopJar').flatMap { it.archiveFile })
     from('THIRD_PARTY_NOTICES.md')
     into(root.map { it.dir('input') })
 }
@@ -26,14 +26,6 @@ tasks.register('generateWindowsIcon', Exec) {
         commandLine jdk.get().executablePath.asFile.absolutePath, '-Djava.awt.headless=true', '--enable-native-access=ALL-UNNAMED',
                 'packaging/tools/WindowsIcon.java', source.absolutePath, icon.get().asFile.absolutePath
     }
-}
-
-tasks.register('compileDesktopSmoke', JavaCompile) {
-    source = files('src/test/java/org/dustyroom/persistence/PackagedStoreSmoke.java')
-    classpath = files(tasks.named('fatJar'))
-    destinationDirectory = root.map { it.dir('smoke-classes') }
-    options.release = 25
-    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 
 ['Windows', 'Linux'].each { platform ->
@@ -62,7 +54,7 @@ tasks.register('compileDesktopSmoke', JavaCompile) {
                          '--app-version', appVersion, '--vendor', 'Dustyroom',
                          '--description', appDescription,
                          '--input', root.get().dir('input').asFile.absolutePath,
-                         '--main-jar', tasks.named('fatJar').get().archiveFileName.get(),
+                         '--main-jar', tasks.named('desktopJar').get().archiveFileName.get(),
                          '--main-class', 'org.dustyroom.Main',
                          '--java-options', '--enable-native-access=ALL-UNNAMED', '--icon', icon.absolutePath,
                          '--dest', directory.get().dir('image').asFile.absolutePath,
@@ -81,7 +73,7 @@ tasks.register('compileDesktopSmoke', JavaCompile) {
     }
     tasks.register("verify${platform}App", Exec) {
         group = 'verification'
-        description = "Test SQLite with the bundled ${platform} Java and packaged JAR."
+        description = "Test PDF rendering and SQLite with the bundled ${platform} Java and packaged JAR."
         dependsOn tasks.named(windows ? 'configureWindowsLauncher' : 'packageLinuxApp'), tasks.named('compileDesktopSmoke')
         doFirst {
             requireHost()
@@ -90,8 +82,8 @@ tasks.register('compileDesktopSmoke', JavaCompile) {
             def javaPath = windows ? 'runtime/bin/java.exe' : 'lib/runtime/bin/java'
             def appPath = windows ? 'app' : 'lib/app'
             commandLine image.get().file(javaPath).asFile.absolutePath,
-                    '-Djava.awt.headless=true', '--enable-native-access=ALL-UNNAMED', "-Dorg.sqlite.tmpdir=${temp.absolutePath}",
-                    '-cp', image.get().file("${appPath}/${tasks.named('fatJar').get().archiveFileName.get()}").asFile.absolutePath +
+                    '-Djava.awt.headless=true', '--enable-native-access=ALL-UNNAMED', "-Dorg.sqlite.tmpdir=${temp.absolutePath}", "-Djava.io.tmpdir=${temp.absolutePath}",
+                    '-cp', image.get().file("${appPath}/${tasks.named('desktopJar').get().archiveFileName.get()}").asFile.absolutePath +
                         File.pathSeparator + tasks.named('compileDesktopSmoke').get().destinationDirectory.get().asFile.absolutePath,
                     'org.dustyroom.persistence.PackagedStoreSmoke'
         }

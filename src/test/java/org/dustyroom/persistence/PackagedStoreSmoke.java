@@ -7,6 +7,7 @@ import org.dustyroom.be.models.state.ReaderSettings;
 import org.dustyroom.be.persistence.ReaderStore;
 import org.dustyroom.be.persistence.SqliteReaderStore;
 import org.dustyroom.be.settings.ProfileManager;
+import org.dustyroom.be.sources.PackagedPdfiumSmoke;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -36,6 +37,8 @@ public final class PackagedStoreSmoke {
     static void main(String[] args) throws IOException {
         PackagedStoreSmoke sample = fixture("storage/packaged-smoke.json", PackagedStoreSmoke.class);
         sample.checkDecoders();
+        PackagedPdfiumSmoke pdf = fixture("books/pdf.json", PackagedPdfiumSmoke.class);
+        pdf.verify(RESOURCES.resolve("books/samples"));
         sample.checkTranslations();
         sample.checkDatabase();
         System.out.println("Packaged SQLite and language catalogs passed");

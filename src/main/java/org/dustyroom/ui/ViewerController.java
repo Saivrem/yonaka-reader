@@ -73,6 +73,7 @@ public class ViewerController implements SettingsHost, ViewerView {
     private ViewerActions actions;
     private ViewerFrame displayedFrame;
     private List<PageRef> displayedPages = List.of();
+    private boolean renderingSerialized;
     private ThumbnailPanel thumbnailPanel;
     private LibraryController libraryController;
     private List<Bookmark> bookmarks = List.of();
@@ -202,7 +203,7 @@ public class ViewerController implements SettingsHost, ViewerView {
         if (fullscreen) {
             exitFullscreen();
         }
-        thumbnailPanel.showSpread(displayedPages, 0, 0);
+        thumbnailPanel.showSpread(displayedPages, 0, 0, false);
         thumbnailPanel.setVisible(false);
         imageComponent.setSpreadAndCenter(null, scrollPane);
         navigationPanel.updateState(null);
@@ -745,7 +746,8 @@ public class ViewerController implements SettingsHost, ViewerView {
         displayedFrame = viewerFrame;
         thumbnailPanel.setExpanded(thumbnailsVisible);
         thumbnailPanel.setVisible(true);
-        thumbnailPanel.showSpread(displayedPages, viewerFrame.getFirstPage(), viewerFrame.getLastPage());
+        thumbnailPanel.showSpread(displayedPages, viewerFrame.getFirstPage(), viewerFrame.getLastPage(),
+                renderingSerialized);
         readerSurface.showReading();
         String openedDirectory = normalizedPath(viewerFrame.getDirectory());
         if (!openedDirectory.equals(lastDirectory)) {
@@ -814,8 +816,9 @@ public class ViewerController implements SettingsHost, ViewerView {
     }
 
     @Override
-    public void showPages(List<PageRef> pages) {
+    public void showPages(List<PageRef> pages, boolean renderingSerialized) {
         displayedPages = pages;
+        this.renderingSerialized = renderingSerialized;
     }
 
     @Override

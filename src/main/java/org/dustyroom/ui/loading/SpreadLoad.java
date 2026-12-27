@@ -39,7 +39,7 @@ final class SpreadLoad {
         shifted = cursor.isShiftedPairing();
         this.selection = selection;
         this.renderer = renderer;
-        reads.select(first, second);
+        reads.select(source, number - 1, second != null);
         firstImage = reads.load(source, first, opening);
         secondImage = reads.load(source, second, opening);
     }

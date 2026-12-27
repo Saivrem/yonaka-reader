@@ -1,0 +1,3 @@
+Still visible,true,false,true,retriedPreview
+No longer wanted,false,false,false,withdrawnPreview
+Still visible but unreadable,true,true,false,retriedPreview

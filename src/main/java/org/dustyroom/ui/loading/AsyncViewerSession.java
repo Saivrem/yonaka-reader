@@ -35,6 +35,7 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.*;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
@@ -83,6 +84,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     private final Deque<Runnable> afterOpen = new ArrayDeque<>();
     private PageSource opening;
     private ViewerFrame committedFrame;
+    private CompletableFuture<Void> pendingFrame;
     private long committedRequest = -1;
     private long failedOpenThrough = -1;
     private Runnable restoreCursor;
@@ -316,7 +318,8 @@ public final class AsyncViewerSession implements AutoCloseable {
             }
             boolean opening = !remembered;
             boolean saved = persist(() -> {
-                String marker = store.saveBook(state, activeBook.getMarkerId(), opening, recentBooks::rememberCover);
+                String marker = store.saveBook(state, activeBook.getMarkerId(), opening,
+                        this::openingCover, recentBooks::rememberCover);
                 if (opening) {
                     activeBook = new BookSelection(state.getTarget(), marker);
                     remembered = true;
@@ -326,6 +329,17 @@ public final class AsyncViewerSession implements AutoCloseable {
                 refreshRecentBooks();
             }
         });
+    }
+
+    /** Called synchronously on the command worker only when a stored cover is missing. */
+    private BufferedImage openingCover(File file) {
+        if (source == null || !source.getVolumeRoot().equals(file) || committedFrame == null
+                || !source.getPages().getFirst().getKey().equals(committedFrame.getPageKey())) {
+            return null;
+        }
+
+        BufferedImage first = committedFrame.pageImage(1);
+        return first == null ? null : source.coverFromFirstPage(first);
     }
 
     public void setGroupRecentByFolder(boolean grouped) {
@@ -521,57 +535,96 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     /** Capture a read on the source owner, then let the thumbnail workers decode independently. */
     public void thumbnail(int index, PageRef expected, BooleanSupplier wanted, Consumer<BufferedImage> result) {
-        long targetGeneration = generation.get();
+        queueThumbnail(generation.get(), index, expected, wanted, result, false);
+    }
+
+    private void queueThumbnail(long targetGeneration, int index, PageRef page, BooleanSupplier wanted,
+                                Consumer<BufferedImage> result, boolean afterCancellation) {
         boolean queued = !closed.get() && tasks.execute(TaskPriority.THUMBNAIL, () -> {
             PageSource owner = source;
             if (!isActive(targetGeneration) || !wanted.getAsBoolean() || opening != null || owner == null
-                    || !ownsPage(owner.getPages(), index, expected)) {
+                    || !ownsPage(owner.getPages(), index, page)) {
                 uiExecutor.execute(() -> result.accept(null));
                 return;
             }
             BooleanSupplier current = () -> isActive(targetGeneration) && owner == source && wanted.getAsBoolean();
-            Supplier<BufferedImage> read;
+            Runnable retry = () -> queueThumbnail(targetGeneration, index, page, wanted, result, true);
             try {
-                read = thumbnailRead(owner, index, expected);
+                // A jump dropped the shared read. Check again after the entire spread commits or fails.
+                if (afterCancellation && pendingFrame != null) {
+                    pendingFrame.thenRun(retry);
+                    return;
+                }
+                boolean serial = owner.isRenderingSerialized();
+                BufferedImage ready = thumbnailPage(owner, index, page, serial && !afterCancellation);
+                if (ready != null) {
+                    thumbnailWorkers.execute(() -> renderThumbnail(() -> ready, current, result));
+                    return;
+                }
+
+                CompletableFuture<BufferedImage> pending = reads.inFlight(page);
+                Supplier<Picture> preview = owner.detachedLoad(page, ThumbnailRenderer.PREVIEW_WIDTH,
+                        ThumbnailRenderer.PREVIEW_HEIGHT, () -> !current.getAsBoolean());
+                thumbnailWorkers.execute(() -> loadThumbnail(pending, preview, current, result, serial ? retry : null));
             } catch (RuntimeException ignored) {
                 uiExecutor.execute(() -> result.accept(null));
-                return;
             }
-            thumbnailWorkers.execute(() -> {
-                BufferedImage image = renderThumbnail(read, current);
-                uiExecutor.execute(() -> result.accept(current.getAsBoolean() ? image : null));
-            });
         });
         if (!queued) {
             uiExecutor.execute(() -> result.accept(null));
         }
     }
 
-    private Supplier<BufferedImage> thumbnailRead(PageSource owner, int index, PageRef page) {
+    private BufferedImage thumbnailPage(PageSource owner, int index, PageRef page, boolean warmNearby) {
         // A large page can still be visible after it was evicted or refused by the cache.
         BufferedImage visible = committedFrame.pageImage(index + 1);
         if (visible != null) {
-            return () -> visible;
+            return visible;
         }
-        BufferedImage cached = cache.get(page.getKey());
-        if (cached != null) {
-            return () -> cached;
+        // The old panel can still ask for thumbnails during a turn. Only warm the page
+        // following the new target so a jump cannot restart cancelled full-page reads.
+        int distance = index + 1 - committedFrame.getLastPage();
+        boolean nearTarget = frameRequest == committedRequest || index == navigator.getPageIndex() + 1;
+        if (warmNearby && nearTarget && distance > 0 && distance <= 2) {
+            reads.prefetch(owner, page);
         }
-        Supplier<Picture> read = owner.detachedLoad(page, ThumbnailRenderer.PREVIEW_WIDTH, ThumbnailRenderer.PREVIEW_HEIGHT);
-        return () -> read.get().getImage();
+        // A synchronous prefetch may have already moved the result from pending into the cache.
+        return cache.get(page.getKey());
     }
 
-    private BufferedImage renderThumbnail(Supplier<BufferedImage> read, BooleanSupplier current) {
-        if (!current.getAsBoolean()) {
-            return null;
+    /** Only thumbnail workers wait for a full read. Navigation and cancellation stay on the owner. */
+    private void loadThumbnail(CompletableFuture<BufferedImage> pending, Supplier<Picture> preview,
+                               BooleanSupplier current, Consumer<BufferedImage> result, Runnable retry) {
+        Supplier<BufferedImage> read = () -> preview.get().getImage();
+        if (pending != null && current.getAsBoolean()) {
+            try {
+                BufferedImage image = pending.join();
+                read = () -> image;
+            } catch (CancellationException | CompletionException ignored) {
+                if (retry != null && pending.isCancelled()) {
+                    retry.run();
+                    return;
+                }
+                // A failed full read can still have a usable bounded preview.
+            }
         }
-        try {
-            BufferedImage image = read.get();
-            return current.getAsBoolean() ? ThumbnailRenderer.render(image) : null;
-        } catch (RuntimeException ignored) {
-            // An unreadable thumbnail must not interrupt reading.
-            return null;
+        renderThumbnail(read, current, result);
+    }
+
+    private void renderThumbnail(Supplier<BufferedImage> read, BooleanSupplier current, Consumer<BufferedImage> result) {
+        BufferedImage icon = null;
+        if (current.getAsBoolean()) {
+            try {
+                BufferedImage image = read.get();
+                if (current.getAsBoolean()) {
+                    icon = ThumbnailRenderer.render(image);
+                }
+            } catch (RuntimeException ignored) {
+                // An unreadable thumbnail must not interrupt reading.
+            }
         }
+        BufferedImage captured = icon;
+        uiExecutor.execute(() -> result.accept(current.getAsBoolean() ? captured : null));
     }
 
     public void next() {
@@ -990,10 +1043,28 @@ public final class AsyncViewerSession implements AutoCloseable {
             }
         };
         if (result.isDone()) {
+            pendingFrame = null;
             complete.run();
-        } else {
-            result.whenComplete((_, _) -> tasks.execute(INTERACTIVE, complete));
+            return;
         }
+
+        CompletableFuture<Void> finished = new CompletableFuture<>();
+        pendingFrame = finished;
+        result.whenComplete((_, _) -> {
+            boolean queued = tasks.execute(INTERACTIVE, () -> {
+                if (pendingFrame == finished) {
+                    pendingFrame = null;
+                }
+                try {
+                    complete.run();
+                } finally {
+                    finished.complete(null);
+                }
+            });
+            if (!queued) {
+                finished.complete(null);
+            }
+        });
     }
 
     private void publish(SpreadLoad load, ViewerFrame frame, long targetGeneration, long request, boolean defaultScale) {
@@ -1108,12 +1179,13 @@ public final class AsyncViewerSession implements AutoCloseable {
     private void postFrame(long targetGeneration, long requestId, ViewerFrame frame, boolean useDefaultScale) {
         FitMode initialScale = defaults.getDefaultFitMode();
         List<PageRef> capturedPages = navigator.getPages();
+        boolean renderingSerialized = source.isRenderingSerialized();
         uiExecutor.execute(() -> {
             if (isLatest(targetGeneration, requestId)) {
                 if (useDefaultScale) {
                     view.useDefaultScale(initialScale);
                 }
-                view.showPages(capturedPages);
+                view.showPages(capturedPages, renderingSerialized);
                 displayedRequest = requestId;
                 view.showFrame(frame);
             }

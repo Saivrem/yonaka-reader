@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 final class PageRead extends FutureTask<BufferedImage> {
     @Getter
     private final CompletableFuture<BufferedImage> result;
+    @Getter
     private boolean interactive;
     @Getter
     private volatile boolean started;

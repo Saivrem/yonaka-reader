@@ -13,6 +13,7 @@ import org.dustyroom.be.utils.SqliteUtils;
 import org.dustyroom.be.utils.TransactionOutcome;
 
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -67,14 +68,14 @@ final class ThumbnailStore {
         if (!id.equals(volumeId(target)) || !files.canRepairVolume(id)) {
             return null;
         }
-        return generateVolume(target, id, library, IGNORE_COVER);
+        return generateVolume(target, id, library, null, IGNORE_COVER);
     }
 
-    void ensureVolume(ReadingTarget target, LibraryStore library,
+    void ensureVolume(ReadingTarget target, LibraryStore library, Function<File, BufferedImage> firstPage,
                       BiConsumer<String, BufferedImage> generatedCover) throws SQLException {
         String id = volumeId(target);
         if (id != null && files.needsGeneration(id)) {
-            generateVolume(target, id, library, generatedCover);
+            generateVolume(target, id, library, firstPage, generatedCover);
         }
     }
 
@@ -98,12 +99,13 @@ final class ThumbnailStore {
     }
 
     private BufferedImage generateVolume(ReadingTarget target, String id, LibraryStore library,
+                                         Function<File, BufferedImage> firstPage,
                                          BiConsumer<String, BufferedImage> generatedCover) throws SQLException {
         CoverKeywords keywords = SqliteReaderStore.coverKeywords(connection);
         BufferedImage image = library.librarySource(target.getChapterId())
                 .filter(source -> target.getSourceId().equals(source.getPath()))
                 .filter(source -> id.equals(volumeId(target.getChapterId(), source.getStamp())))
-                .map(source -> CoverImage.forVolume(source, keywords))
+                .map(source -> CoverImage.forVolume(source, keywords, firstPage))
                 .orElse(null);
         if (image == null) {
             return null;
@@ -165,8 +167,10 @@ final class ThumbnailStore {
         work.setThumbnailId(id);
     }
 
-    void ensureDirect(ReadingTarget target, BiConsumer<String, BufferedImage> generatedCover) throws SQLException {
-        generate(directCover(target), keywords -> CoverImage.discover(target.getOpeningRoot(), target.getSourceId(), keywords),
+    void ensureDirect(ReadingTarget target, Function<File, BufferedImage> firstPage,
+                      BiConsumer<String, BufferedImage> generatedCover) throws SQLException {
+        generate(directCover(target),
+                keywords -> CoverImage.discover(target.getOpeningRoot(), target.getSourceId(), keywords, firstPage),
                 generatedCover, MetadataSql.SET_FILE_COVER, target.getSourceId(), target.getOpeningRoot());
     }
 

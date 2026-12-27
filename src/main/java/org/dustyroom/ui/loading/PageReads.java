@@ -6,6 +6,7 @@ import org.dustyroom.be.sources.PageSource;
 
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -28,15 +29,25 @@ final class PageReads {
         pending.clear();
     }
 
-    /** Keep running reads reusable across a reversal. Drop obsolete work still waiting in either queue. */
-    void select(PageRef first, PageRef second) {
+    /** Keep a panel prefetch behind the selected page, never an obsolete turn ahead of it. */
+    void select(PageSource source, int index, boolean paired) {
+        if (pending.isEmpty()) {
+            return;
+        }
+        boolean serial = source.isRenderingSerialized();
+        List<PageRef> pages = source.getPages();
+        PageKey first = pages.get(index).getKey();
+        boolean keepAdjacent = paired || serial && (cache.contains(first) || pending.containsKey(first));
+        PageKey second = keepAdjacent && index + 1 < pages.size() ? pages.get(index + 1).getKey() : null;
+
         pending.entrySet().removeIf(entry -> {
             PageKey key = entry.getKey();
-            if (key.equals(first.getKey()) || second != null && key.equals(second.getKey())) {
+            PageRead read = entry.getValue();
+            if (key.equals(first) || key.equals(second) && (paired || !read.isInteractive())) {
                 return false;
             }
-            PageRead read = entry.getValue();
-            return !read.isStarted() && read.cancel(false);
+            // Independent decoders can finish an already started read without delaying a reversal.
+            return (serial || !read.isStarted()) && read.cancel(false);
         });
     }
 
@@ -57,6 +68,11 @@ final class PageReads {
             read.promote(tasks);
         }
         return read.getResult();
+    }
+
+    CompletableFuture<BufferedImage> inFlight(PageRef page) {
+        PageRead read = pending.get(page.getKey());
+        return read == null ? null : read.getResult();
     }
 
     void prefetch(PageSource source, PageRef page) {
