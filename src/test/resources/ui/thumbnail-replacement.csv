@@ -1,0 +1,5 @@
+# case, original renderer serialized, replacement succeeds, prefetch outside the viewport
+Independent renderer replaced by independent renderer,false,true,true
+Independent renderer restored after failure,false,false,true
+Serial renderer replaced by independent renderer,true,true,true
+Serial renderer restored after failure,true,false,false

@@ -27,6 +27,37 @@ class PageReadsTest extends PageReadFixture {
         expectSharedThumbnail();
     }
 
+    @ParameterizedTest(name = "Return while the jump is still decoding = {0}")
+    @ValueSource(booleans = {true, false})
+    void aThumbnailOfACancelledReadSharesTheReplacementPrefetch(boolean duringJump) throws InterruptedException {
+        blockSerialPrefetch();
+
+        returnToCoverWithPendingThumbnail(duringJump);
+
+        expectSharedReplacement(2, 2);
+    }
+
+    @Test
+    void aCancelledThumbnailWaitsForTheEntireSpreadBeforeRetrying() throws InterruptedException {
+        blockSerialSpreadPrefetch();
+
+        returnToCoverDuringSecondPageDecode();
+
+        expectSharedReplacement(3, 4);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/session/cancelled-thumbnail.csv")
+    void onlyAStillWantedThumbnailRetriesOnceAfterLeavingTheCover(String scenario, boolean wanted, boolean broken,
+                                                                  boolean delivered, String decodes)
+            throws InterruptedException {
+        blockSerialPrefetch();
+
+        leaveCoverWithPendingThumbnail(wanted, broken);
+
+        expectThumbnailAfterJump(delivered, decodes);
+    }
+
     @Test
     void reversingAQueuedJumpDoesNotRenderTheAbandonedPageBeforeTheDestination() throws InterruptedException {
         blockSerialJump(3);

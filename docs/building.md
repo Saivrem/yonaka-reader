@@ -58,9 +58,13 @@ document if the library is unavailable or invalid, or if the native renderer
 reports an error or disagrees with the page count, rotation or dimensions.
 A native crash can still terminate the JVM.
 
-Reader prioritizes the visible page on the single PDFium worker. When a PDF
-needs a cover in Recent books and no artwork takes precedence, Reader can
-scale the displayed first page without rendering it again.
+Reader prioritizes the visible page on the single PDFium worker. The sidebar
+and grid request only visible thumbnails while retaining nearby icons for
+scrolling back. If a turn cancels a shared page read, a still-visible thumbnail
+checks for the replacement page before starting a separate render. Reader
+continues to prefetch full pages for reading. When a PDF needs a cover in
+Recent books and no artwork takes precedence, Reader can scale the displayed
+first page without rendering it again.
 
 To force PDFBox, run `./gradlew -Dyonaka.pdfium.path= run` or put
 `-Dyonaka.pdfium.path=` before `-jar`. To diagnose restrictions on loading

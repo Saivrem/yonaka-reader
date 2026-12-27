@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -35,9 +36,13 @@ public abstract class PreviewFixture extends SessionFixture {
     }
 
     protected void requestThumbnail(int page) {
+        requestThumbnail(page, () -> true);
+    }
+
+    final void requestThumbnail(int page, BooleanSupplier wanted) {
         int index = page - 1;
         PageRef target = source.getPages().get(index);
-        reader.thumbnail(index, target, () -> true, image -> previews.add(Optional.ofNullable(image)));
+        reader.thumbnail(index, target, wanted, image -> previews.add(Optional.ofNullable(image)));
     }
 
     protected void blockThumbnail(int page) throws InterruptedException {

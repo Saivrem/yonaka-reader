@@ -43,6 +43,7 @@ public final class ThumbnailPanel extends JPanel {
     @Getter
     private boolean opening;
     private boolean expanded;
+    private boolean renderingSerialized;
     private List<PageRef> pages = List.of();
     private boolean updating;
     private boolean followSelection;
@@ -159,14 +160,14 @@ public final class ThumbnailPanel extends JPanel {
     }
 
     public void setExpanded(boolean expanded) {
-        if (!expanded) {
-            cancelPendingRequests();
-            setGridMode(false);
-        }
         if (this.expanded == expanded) {
             return;
         }
         this.expanded = expanded;
+        if (!expanded) {
+            cancelPendingRequests();
+            setGridMode(false);
+        }
         updateGridButton();
         scroll.setVisible(expanded);
         setPreferredSize(new Dimension(expanded ? 200 : 16, 0));
@@ -201,8 +202,12 @@ public final class ThumbnailPanel extends JPanel {
         }
     }
 
-    /** Set the current spread before the first thumbnail request, including on a resumed page. */
-    public void showSpread(List<PageRef> newPages, int firstPage, int lastPage) {
+    /**
+     * Set the current spread before the first thumbnail request, including on a resumed page.
+     * A serialized renderer shares one worker with reading, so request only visible thumbnails.
+     */
+    public void showSpread(List<PageRef> newPages, int firstPage, int lastPage, boolean renderingSerialized) {
+        this.renderingSerialized = renderingSerialized;
         boolean replace = pages != newPages;
         updating = true;
         try {
@@ -257,17 +262,24 @@ public final class ThumbnailPanel extends JPanel {
         if (start < 0 || end < start) {
             return;
         }
+        // Keep completed icons for a quick scroll back, even when they no longer merit a read.
         windowStart = Math.max(0, start - PREFETCH_MARGIN);
         windowEnd = Math.min(pages.size() - 1, end + PREFETCH_MARGIN);
         cache.keySet().removeIf(index -> index < windowStart || index > windowEnd);
+
+        int requestStart = renderingSerialized ? start : windowStart;
+        int requestEnd = renderingSerialized ? end : windowEnd;
         pending.forEach((wanted, index) -> {
-            if (index < windowStart || index > windowEnd) {
+            if (index < requestStart || index > requestEnd) {
                 wanted.set(false);
             }
         });
         // Visible pages first, then alternate forward/backward by distance from the viewport.
         for (int index = start; index <= end && pending.size() < MAX_PENDING; index++) {
             request(index);
+        }
+        if (renderingSerialized) {
+            return;
         }
         for (int distance = 1; distance <= PREFETCH_MARGIN && pending.size() < MAX_PENDING; distance++) {
             if (end + distance <= windowEnd) {
