@@ -29,21 +29,24 @@ final class PageReads {
         pending.clear();
     }
 
-    /** Free a serial renderer on jumps. Keep the next page requested by the thumbnail panel on forward turns. */
+    /** Keep a panel prefetch behind the selected page, never an obsolete turn ahead of it. */
     void select(PageSource source, int index, boolean paired) {
+        if (pending.isEmpty()) {
+            return;
+        }
         boolean serial = source.isRenderingSerialized();
         List<PageRef> pages = source.getPages();
         PageKey first = pages.get(index).getKey();
-        boolean keepAdjacent = (paired || serial) && index + 1 < pages.size();
-        PageKey second = keepAdjacent ? pages.get(index + 1).getKey() : null;
+        boolean keepAdjacent = paired || serial && (cache.contains(first) || pending.containsKey(first));
+        PageKey second = keepAdjacent && index + 1 < pages.size() ? pages.get(index + 1).getKey() : null;
 
         pending.entrySet().removeIf(entry -> {
             PageKey key = entry.getKey();
-            if (key.equals(first) || key.equals(second)) {
+            PageRead read = entry.getValue();
+            if (key.equals(first) || key.equals(second) && (paired || !read.isInteractive())) {
                 return false;
             }
             // Independent decoders can finish an already started read without delaying a reversal.
-            PageRead read = entry.getValue();
             return (serial || !read.isStarted()) && read.cancel(false);
         });
     }

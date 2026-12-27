@@ -32,6 +32,11 @@ public class ThumbnailRenderer {
                 (double) maxHeight / image.getHeight()));
         int width = Math.max(1, (int) Math.round(image.getWidth() * scale));
         int height = Math.max(1, (int) Math.round(image.getHeight() * scale));
+        return resize(image, width, height);
+    }
+
+    /** Reduce an image in steps to the exact positive dimensions supplied by the caller. */
+    public static BufferedImage resize(BufferedImage image, int width, int height) {
         BufferedImage current = image;
         // Large single-step reductions discard thin ink lines and alias screentones.
         // Each intermediate reduction is at most 2:1, averaging detail before the final resample.

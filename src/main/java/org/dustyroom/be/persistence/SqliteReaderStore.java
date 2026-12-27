@@ -37,6 +37,7 @@ import java.nio.file.Path;
 import java.sql.*;
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 public final class SqliteReaderStore implements ReaderStore {
     private final Path database;
@@ -220,7 +221,7 @@ public final class SqliteReaderStore implements ReaderStore {
 
     @Override
     public String saveBook(BookState state, String expectedMarker, boolean opened,
-                           BiConsumer<String, BufferedImage> generatedCover) {
+                           Function<File, BufferedImage> firstPage, BiConsumer<String, BufferedImage> generatedCover) {
         try {
             ReadingTarget target = state.getTarget();
             boolean direct = target.getChapterId() == null;
@@ -253,10 +254,10 @@ public final class SqliteReaderStore implements ReaderStore {
             }
             if (direct) {
                 String assigned = marker == null ? markers.attach(target) : marker;
-                thumbnails.ensureDirect(target, generatedCover);
+                thumbnails.ensureDirect(target, firstPage, generatedCover);
                 return assigned;
             }
-            thumbnails.ensureVolume(target, library, generatedCover);
+            thumbnails.ensureVolume(target, library, firstPage, generatedCover);
             return marker;
         } catch (SQLException exception) {
             throw failure(exception);

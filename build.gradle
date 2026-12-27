@@ -139,6 +139,7 @@ tasks.register('pdfBoxTest', Test) {
         includeTestsMatching 'org.dustyroom.be.sources.PdfSourceTest'
         includeTestsMatching 'org.dustyroom.be.sources.PageSourceFactoryTest'
         includeTestsMatching 'org.dustyroom.ui.loading.PageReadsTest'
+        includeTestsMatching 'org.dustyroom.ui.loading.PdfOpeningTest'
     }
 }
 tasks.named('check') { dependsOn tasks.named('pdfBoxTest') }

@@ -317,7 +317,8 @@ public final class AsyncViewerSession implements AutoCloseable {
             }
             boolean opening = !remembered;
             boolean saved = persist(() -> {
-                String marker = store.saveBook(state, activeBook.getMarkerId(), opening, recentBooks::rememberCover);
+                String marker = store.saveBook(state, activeBook.getMarkerId(), opening,
+                        this::openingCover, recentBooks::rememberCover);
                 if (opening) {
                     activeBook = new BookSelection(state.getTarget(), marker);
                     remembered = true;
@@ -327,6 +328,17 @@ public final class AsyncViewerSession implements AutoCloseable {
                 refreshRecentBooks();
             }
         });
+    }
+
+    /** Called synchronously on the command worker only when a stored cover is missing. */
+    private BufferedImage openingCover(File file) {
+        if (source == null || !source.getVolumeRoot().equals(file) || committedFrame == null
+                || !source.getPages().getFirst().getKey().equals(committedFrame.getPageKey())) {
+            return null;
+        }
+
+        BufferedImage first = committedFrame.pageImage(1);
+        return first == null ? null : source.coverFromFirstPage(first);
     }
 
     public void setGroupRecentByFolder(boolean grouped) {
@@ -555,10 +567,11 @@ public final class AsyncViewerSession implements AutoCloseable {
         if (visible != null) {
             return () -> visible;
         }
-        // On a serial renderer the second thumbnail can otherwise occupy the only worker
-        // immediately before a turn renders the same page again at reading resolution.
+        // The old panel can still ask for thumbnails during a turn. Only warm the page
+        // following the new target so a jump cannot restart cancelled full-page reads.
         int distance = index + 1 - committedFrame.getLastPage();
-        if (owner.isRenderingSerialized() && distance > 0 && distance <= 2) {
+        boolean nearTarget = frameRequest == committedRequest || index == navigator.getPageIndex() + 1;
+        if (nearTarget && distance > 0 && distance <= 2 && owner.isRenderingSerialized()) {
             reads.prefetch(owner, page);
         }
         // A synchronous prefetch may have already moved the result from pending into the cache.

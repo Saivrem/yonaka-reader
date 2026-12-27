@@ -12,16 +12,8 @@ public final class PackagedPdfiumSmoke {
 
     public void verify(Path samples) {
         String platform = PdfiumLibrary.platform();
-        String expected = System.getenv("YONAKA_EXPECTED_PDFIUM");
-        if (expected != null && !expected.equals(platform)) {
-            throw new AssertionError("Expected PDFium platform %s, detected %s".formatted(expected, platform));
-        }
-
-        String override = System.getProperty("yonaka.pdfium.path");
-        if (override != null && !override.isBlank()) {
-            throw new AssertionError("An external PDFium library would bypass the packaged library check");
-        }
-        boolean nativeRequired = platform != null && override == null;
+        boolean nativeRequired = requiresPdfium(platform, System.getenv("YONAKA_EXPECTED_PDFIUM"),
+                System.getProperty("yonaka.pdfium.path"));
         String engine = nativeRequired ? "PDFium " + platform : "PDFBox";
         // The fixtures have the same expected stripes. Only PDFium handles the rotated stamp in layered.pdf.
         Path document = samples.resolve(nativeRequired ? "layered.pdf" : "invalid-rotation.pdf");
@@ -40,6 +32,16 @@ public final class PackagedPdfiumSmoke {
             checkPixels(image);
         }
         System.out.println("Packaged PDF rendering passed with " + engine);
+    }
+
+    static boolean requiresPdfium(String platform, String expected, String override) {
+        if (expected != null && !expected.equals(platform)) {
+            throw new AssertionError("Expected PDFium platform %s, detected %s".formatted(expected, platform));
+        }
+        if (override != null && (expected != null || !override.isBlank())) {
+            throw new AssertionError("Setting yonaka.pdfium.path would bypass the packaged PDFium check");
+        }
+        return platform != null && override == null;
     }
 
     private void checkPixels(BufferedImage image) {

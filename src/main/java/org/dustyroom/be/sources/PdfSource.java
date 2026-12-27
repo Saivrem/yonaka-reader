@@ -8,9 +8,11 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceCMYK;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.io.ThumbnailRenderer;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
@@ -37,6 +39,7 @@ final class PdfSource implements PageSource {
     private static final int MAX_SIDE = 8192;
 
     static {
+        PdfiumRenderer.start();
         // PDFBox shares this converter across documents. Install it once before any Reader render.
         if (PDDeviceCMYK.INSTANCE.getClass() == PDDeviceCMYK.class
                 && System.getProperty("org.apache.pdfbox.rendering.UsePureJavaCMYKConversion") == null) {
@@ -102,10 +105,14 @@ final class PdfSource implements PageSource {
 
     @Override
     public PageShape shape(PageRef ref) {
+        return shape(ref, MAX_SIDE, MAX_SIDE);
+    }
+
+    private PageShape shape(PageRef ref, int maxWidth, int maxHeight) {
         int number = pageIndex(ref);
         try {
-            PDRectangle bounds = bounds(document.getPage(number));
-            return dimensions(bounds, MAX_SIDE, MAX_SIDE);
+            PDPage page = document.getPage(number);
+            return dimensions(bounds(page.getCropBox(), page.getRotation()), maxWidth, maxHeight);
         } catch (IOException | RuntimeException e) {
             throw pageFailure(number, e);
         }
@@ -119,6 +126,15 @@ final class PdfSource implements PageSource {
     @Override
     public Picture load(PageRef page, int maxWidth, int maxHeight) {
         return prepare(page, maxWidth, maxHeight, () -> false, document).get();
+    }
+
+    @Override
+    public BufferedImage coverFromFirstPage(BufferedImage firstPage) {
+        version.verify();
+        PageShape size = shape(pages.getFirst(), ThumbnailRenderer.COVER_WIDTH, ThumbnailRenderer.COVER_HEIGHT);
+        BufferedImage cover = ThumbnailRenderer.resize(firstPage, size.getWidth(), size.getHeight());
+        version.verify();
+        return cover;
     }
 
     @Override
@@ -183,13 +199,20 @@ final class PdfSource implements PageSource {
         int count = pages.size();
         boolean preview = maxWidth < MAX_SIDE || maxHeight < MAX_SIDE;
         try {
-            PDRectangle crop = bounds(document.getPage(number));
+            PDPage page = document.getPage(number);
+            // FPDF_ANNOT omits form widgets. Let PDFBox paint their appearances on this page only.
+            if (!page.getAnnotations(PDAnnotationWidget.class::isInstance).isEmpty()) {
+                return null;
+            }
+
+            int rotation = page.getRotation();
+            PDRectangle crop = bounds(page.getCropBox(), rotation);
             float width = crop.getWidth();
             float height = crop.getHeight();
             PageShape size = dimensions(crop, maxWidth, maxHeight);
             return () -> {
                 try {
-                    return renderer.render(volumeRoot.toPath(), number, count, width, height,
+                    return renderer.render(volumeRoot.toPath(), number, count, rotation, width, height,
                             size.getWidth(), size.getHeight(), cancelled, preview, useFallback);
                 } catch (IOException | LinkageError failure) {
                     log.warn("PDFium failed on page {}, using PDFBox for this document", number + 1, failure);
@@ -231,9 +254,8 @@ final class PdfSource implements PageSource {
         }
     }
 
-    private static PDRectangle bounds(PDPage page) {
-        PDRectangle crop = page.getCropBox();
-        return page.getRotation() % 180 == 0 ? crop : new PDRectangle(crop.getHeight(), crop.getWidth());
+    private static PDRectangle bounds(PDRectangle crop, int rotation) {
+        return rotation % 180 == 0 ? crop : new PDRectangle(crop.getHeight(), crop.getWidth());
     }
 
     private static float scale(PDRectangle bounds, int maxWidth, int maxHeight) throws IOException {
@@ -253,7 +275,8 @@ final class PdfSource implements PageSource {
     }
 
     private static BufferedImage render(PDDocument document, int number, int maxWidth, int maxHeight) throws IOException {
-        float scale = scale(bounds(document.getPage(number)), maxWidth, maxHeight);
+        PDPage page = document.getPage(number);
+        float scale = scale(bounds(page.getCropBox(), page.getRotation()), maxWidth, maxHeight);
         PDFRenderer renderer = new PDFRenderer(document);
         renderer.setSubsamplingAllowed(true);
         return renderer.renderImage(number, scale, ImageType.RGB);

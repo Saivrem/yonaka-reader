@@ -12,11 +12,13 @@ import org.dustyroom.be.models.state.RecentHistory;
 import org.dustyroom.be.i18n.I18n;
 
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 /**
  * Synchronous API. Call on the startup or session worker thread, never on the EDT.
@@ -60,6 +62,16 @@ public interface ReaderStore extends AutoCloseable, LibraryStore {
      */
     default String saveBook(BookState state, String expectedMarker, boolean opened,
                             BiConsumer<String, BufferedImage> generatedCover) {
+        return saveBook(state, expectedMarker, opened, null, generatedCover);
+    }
+
+    /**
+     * The optional first-page function supplies a verified cover for the selected file on this worker.
+     * Use it only after checking stored and external artwork. Do not retain it after saving.
+     * @return the direct marker to retain for later frames
+     */
+    default String saveBook(BookState state, String expectedMarker, boolean opened,
+                            Function<File, BufferedImage> firstPage, BiConsumer<String, BufferedImage> generatedCover) {
         return saveBook(state, expectedMarker, opened);
     }
 

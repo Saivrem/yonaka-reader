@@ -25,8 +25,9 @@ Each release includes `SHA256SUMS` and a standalone [JAR for Java 25](docs/build
 
 Reader uses [PDFium](THIRD_PARTY_NOTICES.md#pdfium) to render PDF pages, covers
 and thumbnails on the platforms above. PDFBox reads the document structure
-and handles rendering if PDFium cannot load or fails on a document. Reading
-PDFs works offline. No browser or separate PDF installation is required.
+and renders pages with form fields to keep their contents visible. It also
+takes over if PDFium cannot load or fails on a document. Reading PDFs works
+offline. No browser or separate PDF installation is required.
 
 **Upgrading from 0.27.1 or earlier?** Reader starts with an empty [V2 profile](docs/storage.md#v2-profiles).
 Your old profile stays available to the previous version. Use **Add folder…** to rebuild your shelf.

@@ -5,6 +5,7 @@ import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.book.PageShape;
 import org.dustyroom.be.models.book.Picture;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -33,6 +34,11 @@ public interface PageSource extends AutoCloseable {
 
     default Picture load(PageRef page, int maxWidth, int maxHeight) {
         return load(page);
+    }
+
+    /** Reuse an already displayed first page for a cover, or return null to use normal artwork discovery. */
+    default BufferedImage coverFromFirstPage(BufferedImage firstPage) {
+        return null;
     }
 
     /** True when previews and full pages compete for the same single rendering thread. */

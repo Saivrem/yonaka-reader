@@ -1,0 +1,85 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [10 0 R] >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 8 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 32 56] /CropBox [5 7 29 47] /Rotate 90 /Contents 4 0 R
+   /Group << /S /Transparency /CS /DeviceRGB /I true >>
+   /Resources << /XObject << /Through 5 0 R >> >>
+   /Annots [6 0 R] >>
+endobj
+4 0 obj
+<< /Length 80 >>
+stream
+0 1 0 rg 5 7 24 10 re f
+q 1 0 0 1 5 7 cm /Through Do Q
+0 0 1 rg 5 37 24 10 re f
+endstream
+endobj
+5 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 24 10]
+   /Group << /S /Transparency /I false /K false >>
+   /Resources << /ExtGState << /Blend << /BM /Multiply >> >> >>
+   /Length 34 >>
+stream
+/Blend gs 1 0 0 rg 0 0 24 10 re f
+endstream
+endobj
+6 0 obj
+<< /Type /Annot /Subtype /Stamp /Rect [5 27 29 37] /F 4 /AP << /N 7 0 R >> >>
+endobj
+7 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 24 10] /Resources <<>> /Length 24 >>
+stream
+1 0 0 rg 0 0 24 10 re f
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 40 24] /Resources <<>> /Contents 9 0 R /Annots [10 0 R] >>
+endobj
+9 0 obj
+<< /Length 49 >>
+stream
+0 0 0 rg 0 0 10 24 re f
+0 0 1 rg 30 0 10 24 re f
+endstream
+endobj
+10 0 obj
+<< /Type /Annot /Subtype /Widget /Rect [20 0 30 24] /P 8 0 R /F 4 /T (Check) /FT /Btn /V /Yes /AS /Yes
+   /AP << /N << /Yes 11 0 R /Off 12 0 R >> >> >>
+endobj
+11 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 10 24] /Resources <<>> /Length 24 >>
+stream
+1 0 0 rg 0 0 10 24 re f
+endstream
+endobj
+12 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 10 24] /Resources <<>> /Length 0 >>
+stream
+endstream
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000015 00000 n 
+0000000097 00000 n 
+0000000160 00000 n 
+0000000402 00000 n 
+0000000531 00000 n 
+0000000780 00000 n 
+0000000873 00000 n 
+0000001010 00000 n 
+0000001128 00000 n 
+0000001226 00000 n 
+0000001394 00000 n 
+0000001532 00000 n 
+trailer
+<< /Size 13 /Root 1 0 R >>
+startxref
+1645
+%%EOF

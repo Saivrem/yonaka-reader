@@ -21,7 +21,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** One process-wide PDFium runtime. The owning worker performs all calls, including shutdown. */
 public final class Pdfium implements AutoCloseable {
-    // public/fpdfview.h and public/fpdf_progressive.h
+    // public/fpdfview.h, public/fpdf_edit.h and public/fpdf_progressive.h
     private static final int FPDF_BITMAP_BGRA = 4;
     private static final int FPDF_ANNOT = 1;
     private static final int FPDF_RENDER_TOBECONTINUED = 1;
@@ -36,6 +36,7 @@ public final class Pdfium implements AutoCloseable {
     private final MethodHandle pageCount;
     private final MethodHandle closeDocument;
     private final MethodHandle loadPage;
+    private final MethodHandle pageRotation;
     private final MethodHandle pageWidth;
     private final MethodHandle pageHeight;
     private final MethodHandle closePage;
@@ -64,6 +65,7 @@ public final class Pdfium implements AutoCloseable {
             pageCount = bind("FPDF_GetPageCount", FunctionDescriptor.of(JAVA_INT, ADDRESS));
             closeDocument = bind("FPDF_CloseDocument", FunctionDescriptor.ofVoid(ADDRESS));
             loadPage = bind("FPDF_LoadPage", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT));
+            pageRotation = bind("FPDFPage_GetRotation", FunctionDescriptor.of(JAVA_INT, ADDRESS));
             pageWidth = bind("FPDF_GetPageWidthF", FunctionDescriptor.of(JAVA_FLOAT, ADDRESS));
             pageHeight = bind("FPDF_GetPageHeightF", FunctionDescriptor.of(JAVA_FLOAT, ADDRESS));
             closePage = bind("FPDF_ClosePage", FunctionDescriptor.ofVoid(ADDRESS));
@@ -102,12 +104,12 @@ public final class Pdfium implements AutoCloseable {
     }
 
     /**
-     * Render one independently opened page, including annotations, onto white.
-     * The index is zero-based. Expected dimensions are the rotated crop size in points.
+     * Render one independently opened page, including non-interactive annotations, onto white.
+     * The index is zero-based. Rotation is clockwise in degrees, dimensions are the rotated crop size in points.
      * @throws IOException if the document or page disagrees with the index, or if rendering fails
      * @throws CancellationException if the caller cancels before the result is copied to Java
      */
-    public BufferedImage render(Path file, int index, int count, float widthPoints, float heightPoints,
+    public BufferedImage render(Path file, int index, int count, int rotation, float widthPoints, float heightPoints,
                                 int width, int height, BooleanSupplier cancelled) throws IOException {
         checkOwner();
         checkCancelled(cancelled);
@@ -127,6 +129,9 @@ public final class Pdfium implements AutoCloseable {
                     throw new IOException("FPDF_LoadPage failed");
                 }
                 try {
+                    if ((int) pageRotation.invokeExact(page) * 90 != rotation) {
+                        throw new IOException("PDFium page rotation mismatch");
+                    }
                     if (!matches((float) pageWidth.invokeExact(page), widthPoints)
                             || !matches((float) pageHeight.invokeExact(page), heightPoints)) {
                         throw new IOException("PDFium page size mismatch");

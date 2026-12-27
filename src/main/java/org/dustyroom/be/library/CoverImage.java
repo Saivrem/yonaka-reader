@@ -8,6 +8,7 @@ import org.dustyroom.be.models.book.PageRef;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
 import org.dustyroom.be.sources.PageSource;
+import org.dustyroom.be.sources.PageSourceException;
 import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.be.utils.FileUtils;
 
@@ -20,6 +21,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Function;
 
 /** Selects and scales one cover on the worker without changing the order of pages. */
 @UtilityClass
@@ -32,11 +34,16 @@ public class CoverImage {
         }
         LibrarySource first = work.getChapters().getFirst().getSource();
         Path path = LibraryInspector.availablePath(first);
-        return path == null ? null : discover(work.getRoot(), path, first.isDirectory(), keywords);
+        return path == null ? null : discover(work.getRoot(), path, first.isDirectory(), keywords, null);
     }
 
     /** A new preview may only represent the contents verified for this volume. */
     public static BufferedImage forVolume(LibrarySource volume, CoverKeywords keywords) {
+        return forVolume(volume, keywords, null);
+    }
+
+    public static BufferedImage forVolume(LibrarySource volume, CoverKeywords keywords,
+                                          Function<File, BufferedImage> firstPage) {
         Path path = LibraryPaths.localPath(volume.getPath()).orElse(null);
         BasicFileAttributes before = LibraryInspector.availableAttributes(path, volume);
         String expected = volume.getStamp();
@@ -49,7 +56,7 @@ public class CoverImage {
         if (!LibraryStamp.sameContent(expected, verified)) {
             return null;
         }
-        BufferedImage image = fromVolume(path.toFile(), keywords);
+        BufferedImage image = fromVolume(path.toFile(), keywords, firstPage);
         if (image == null) {
             return null;
         }
@@ -67,15 +74,21 @@ public class CoverImage {
 
     /** Prefer artwork at the selected root, then beside the document, then inside this volume. */
     public static BufferedImage discover(String root, String sourcePath, CoverKeywords keywords) {
+        return discover(root, sourcePath, keywords, null);
+    }
+
+    public static BufferedImage discover(String root, String sourcePath, CoverKeywords keywords,
+                                         Function<File, BufferedImage> firstPage) {
         Path source = LibraryPaths.localPath(sourcePath).orElse(null);
         if (source == null) {
             return null;
         }
         BasicFileAttributes attributes = LibraryPaths.bookAttributes(source);
-        return attributes == null ? null : discover(root, source, attributes.isDirectory(), keywords);
+        return attributes == null ? null : discover(root, source, attributes.isDirectory(), keywords, firstPage);
     }
 
-    private static BufferedImage discover(String root, Path source, boolean directory, CoverKeywords keywords) {
+    private static BufferedImage discover(String root, Path source, boolean directory, CoverKeywords keywords,
+                                          Function<File, BufferedImage> firstPage) {
         Path folder = directory ? source : source.getParent();
         Path parent = folder.getParent();
         if (parent != null && parent.toString().equals(root)) {
@@ -90,7 +103,7 @@ public class CoverImage {
                 return artwork;
             }
         }
-        return fromVolume(source.toFile(), keywords);
+        return fromVolume(source.toFile(), keywords, firstPage);
     }
 
     /** The editor's explicit first-page command ignores all named artwork. */
@@ -99,7 +112,7 @@ public class CoverImage {
             return null;
         }
         File file = LibraryInspector.availableFile(work.getChapters().getFirst().getSource());
-        return file == null ? null : fromVolume(file, FIRST_PAGE);
+        return file == null ? null : fromVolume(file, FIRST_PAGE, null);
     }
 
     /** @throws IllegalArgumentException if the chosen image is unsupported or cannot be decoded */
@@ -136,9 +149,22 @@ public class CoverImage {
         return null;
     }
 
-    private static BufferedImage fromVolume(File file, CoverKeywords keywords) {
+    private static BufferedImage fromVolume(File file, CoverKeywords keywords, Function<File, BufferedImage> firstPage) {
+        boolean pdf = FileUtils.isPdf.test(file);
+        if (pdf && firstPage != null) {
+            try {
+                BufferedImage cover = firstPage.apply(file);
+                if (cover != null) {
+                    return cover;
+                }
+            } catch (PageSourceException unavailable) {
+                // Never substitute a different revision when the displayed PDF changed during the read.
+                return null;
+            }
+        }
         try (PageSource source = PageSourceFactory.create(file)) {
-            if (keywords.getValues().isEmpty()) {
+            // PDF pages have numeric names and cannot match an artwork filename.
+            if (pdf || keywords.getValues().isEmpty()) {
                 return render(source, source.getPages().getFirst());
             }
 

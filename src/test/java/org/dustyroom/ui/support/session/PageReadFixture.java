@@ -112,18 +112,60 @@ public abstract class PageReadFixture extends PreviewFixture {
     }
 
     protected void blockSerialPrefetch() throws InterruptedException {
-        useBackgroundWorkers();
-        prepare("four");
-        source.setRenderingSerialized(true);
-        source.blockOn(2);
-        openBook();
-        awaitFullPage(1);
+        openSerialWithGate("four", 2);
         source.gate.awaitEntry();
     }
 
     protected void requestFollowingThumbnail() throws InterruptedException {
         requestThumbnail(3);
         awaitCommand(TaskPriority.THUMBNAIL);
+    }
+
+    protected void requestTurnAndThumbnail(boolean thumbnailFirst) throws InterruptedException {
+        if (thumbnailFirst) {
+            requestFollowingThumbnail();
+            requestNextWhileDecoding();
+        } else {
+            requestNextWhileDecoding();
+            requestFollowingThumbnail();
+        }
+    }
+
+    protected void blockSerialJump(int page) throws InterruptedException {
+        openSerialWithGate("five", page);
+        reader.goToPage(page);
+        source.gate.awaitEntry();
+    }
+
+    private void openSerialWithGate(String book, int page) throws InterruptedException {
+        useBackgroundWorkers();
+        prepare(book);
+        source.setRenderingSerialized(true);
+        source.blockOn(page);
+        openBook();
+        awaitFullPage(1);
+    }
+
+    protected void jumpWhileDecoding(int page) throws InterruptedException {
+        reader.goToPage(page);
+        awaitCommand(TaskPriority.INTERACTIVE);
+    }
+
+    protected void expectFinalPageReadOnceAfterReversal() throws InterruptedException {
+        releaseDecode();
+        awaitFullPage(4);
+        reader.next();
+        awaitFullPage(5);
+        assertEquals(1, source.loadCounts().getLast(), "Only the turn after page 4 needs page 5");
+        expectNoErrors();
+    }
+
+    protected void expectOnlyPreviewDuringJump() throws InterruptedException {
+        expectThumbnail(true);
+        releaseDecode();
+        awaitFullPage(5);
+        expectCached(3, false);
+        expectNoErrors();
     }
 
     protected void expectSharedThumbnail() throws InterruptedException {

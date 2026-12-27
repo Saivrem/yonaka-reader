@@ -4,6 +4,7 @@ import org.dustyroom.ui.support.session.PageReadFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 
@@ -16,14 +17,33 @@ class PageReadsTest extends PageReadFixture {
         returnToCover();
     }
 
-    @Test
-    void aForwardTurnKeepsTheFollowingSerialPageQueuedByThePanel() throws InterruptedException {
+    @ParameterizedTest(name = "Thumbnail requested before turn = {0}")
+    @ValueSource(booleans = {true, false})
+    void aForwardTurnSharesTheFollowingSerialPageWithThePanel(boolean thumbnailFirst) throws InterruptedException {
         blockSerialPrefetch();
-        requestFollowingThumbnail();
 
-        requestNextWhileDecoding();
+        requestTurnAndThumbnail(thumbnailFirst);
 
         expectSharedThumbnail();
+    }
+
+    @Test
+    void reversingAQueuedJumpDoesNotRenderTheAbandonedPageBeforeTheDestination() throws InterruptedException {
+        blockSerialJump(3);
+        jumpWhileDecoding(5);
+
+        jumpWhileDecoding(4);
+
+        expectFinalPageReadOnceAfterReversal();
+    }
+
+    @Test
+    void thumbnailsFromTheOldFrameCannotRestartFullPagePrefetchDuringAJump() throws InterruptedException {
+        blockSerialJump(5);
+
+        requestFollowingThumbnail();
+
+        expectOnlyPreviewDuringJump();
     }
 
     @Test

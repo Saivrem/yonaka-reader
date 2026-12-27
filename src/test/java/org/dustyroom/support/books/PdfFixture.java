@@ -56,6 +56,14 @@ public abstract class PdfFixture extends BookFixture {
         return reader.detachedLoad(reader.getPages().getFirst()).get();
     }
 
+    protected void openCheckedForm() throws IOException {
+        openSample("checked-field.pdf");
+    }
+
+    protected Picture readCheckedField() {
+        return reader.detachedLoad(reader.getPages().getLast()).get();
+    }
+
     protected void expectCmykPage(Class<? extends PDDeviceCMYK> converter, Picture page) throws IOException {
         try (PDDocument document = Loader.loadPDF(reader.getVolumeRoot())) {
             PDResources resources = document.getPage(0).getResources();
@@ -96,7 +104,12 @@ public abstract class PdfFixture extends BookFixture {
         checkStripes(data.getLayeredSize(), picture.getImage());
     }
 
-    protected void expectLayeredPreview() {
+    protected void expectIndexedStripes(int width, int height) {
+        expectInitialShape(width, height);
+        checkStripes(List.of(width, height), readDetachedPage().getImage());
+    }
+
+    protected void expectStripedPreview() {
         checkStripes(data.getLayeredPreviewSize(), preview.get().getImage());
     }
 

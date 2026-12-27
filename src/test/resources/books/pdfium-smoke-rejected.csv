@@ -1,0 +1,6 @@
+# case, detected platform, required platform, path override
+Disabled in CI,mac-arm64,mac-arm64,""
+Whitespace override in CI,linux-x64,linux-x64,"   "
+Unexpected CI platform,linux-x64,win-x64,
+Missing CI platform,,win-x64,
+External library locally,linux-x64,,/external/libpdfium.so

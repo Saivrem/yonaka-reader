@@ -44,12 +44,22 @@ class PdfiumRendererTest extends PdfFixture {
     }
 
     @Test
+    void usesPdfBoxOnlyOnThePageWithTheCheckedField() throws IOException {
+        openCheckedForm();
+
+        // The red stripe comes from the checked widget. The other page needs PDFium for the blend and stamp.
+        expectStripedPage(readCheckedField());
+        expectStripedPage(loadInitialPage());
+        assertTrue(reader.isRenderingSerialized());
+    }
+
+    @Test
     void rendersTheBoundedPreviewAfterTheIndexIsClosed() throws IOException {
         openLayeredPage();
         detachLastPreview();
         reader.close();
 
-        expectLayeredPreview();
+        expectStripedPreview();
     }
 
     @Test
@@ -78,19 +88,19 @@ class PdfiumRendererTest extends PdfFixture {
 
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/books/pdfium-mismatches.csv")
-    void rejectsDisagreementWithTheIndex(String name, String file, int count, float width, float height)
+    void rejectsDisagreementWithTheIndex(String name, String file, int count, int rotation, float width, float height)
             throws IOException {
         openSample(file);
 
-        assertThrowsExactly(IOException.class, () -> renderWithIndex(count, width, height));
+        assertThrowsExactly(IOException.class, () -> renderWithIndex(count, rotation, width, height));
 
         // The next queued request must go back to the source even with the same invalid geometry.
-        assertNull(renderWithIndex(count, width, height));
+        assertNull(renderWithIndex(count, rotation, width, height));
     }
 
-    private BufferedImage renderWithIndex(int count, float width, float height) throws IOException {
+    private BufferedImage renderWithIndex(int count, int rotation, float width, float height) throws IOException {
         PageShape shape = reader.shape(reader.getPages().getFirst());
-        return PdfiumRenderer.instance().render(reader.getVolumeRoot().toPath(), 0, count, width, height,
+        return PdfiumRenderer.instance().render(reader.getVolumeRoot().toPath(), 0, count, rotation, width, height,
                 shape.getWidth(), shape.getHeight(), () -> false, false, useFallback);
     }
 }

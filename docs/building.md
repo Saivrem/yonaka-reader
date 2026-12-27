@@ -49,17 +49,25 @@ In IntelliJ, delegate build and run to Gradle so `processResources` prepares
 the library.
 
 Reader verifies the selected library again before loading it through Java 25
-FFM on the first PDF render. A JAR launch extracts the library into a private
+FFM while PDFBox indexes the first PDF. A JAR launch extracts the library into a private
 temporary directory and removes it on normal shutdown. Reader never downloads
 native code. PDFBox handles the index, passwords and page geometry. It renders
-pages if the library is unavailable or invalid, or if the native renderer
-reports an error or disagrees with the page count or dimensions. A native crash
-can still terminate the JVM.
+pages with form widgets because the native annotation pass omits these fields.
+The remaining pages still use PDFium. Reader falls back to PDFBox for the
+document if the library is unavailable or invalid, or if the native renderer
+reports an error or disagrees with the page count, rotation or dimensions.
+A native crash can still terminate the JVM.
+
+Reader prioritizes the visible page on the single PDFium worker. When a PDF
+needs a cover in Recent books and no artwork takes precedence, Reader can
+scale the displayed first page without rendering it again.
 
 To force PDFBox, run `./gradlew -Dyonaka.pdfium.path= run` or put
 `-Dyonaka.pdfium.path=` before `-jar`. To diagnose restrictions on loading
 libraries from temporary storage, set the property to an absolute path to a
 regular file with the same pinned digest. A different build will be rejected.
+When CI sets `YONAKA_EXPECTED_PDFIUM`, the packaged smoke test rejects any
+`yonaka.pdfium.path` override, including an empty value.
 
 ### Verifying a PDFium update
 

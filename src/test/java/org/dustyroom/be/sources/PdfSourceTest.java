@@ -4,6 +4,8 @@ import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.support.books.PdfFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -40,12 +42,22 @@ class PdfSourceTest extends PdfFixture {
         expectChangedDocument(assertThrowsExactly(PageSourceException.class, this::loadInitialPage));
     }
 
-    @Test
-    void preservesTheIndexedOrientationWhenTheRotationIsInvalid() throws IOException {
-        // PDFBox ignores /Rotate 135. PDFium rounds it down to 90°, which requires a per-page fallback.
-        openSample("invalid-rotation.pdf");
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/books/invalid-rotations.csv")
+    void preservesTheIndexedOrientationWhenTheRotationIsInvalid(String name, String file, int width, int height)
+            throws IOException {
+        openSample(file);
 
-        expectStripedPage(readDetachedPage());
+        expectIndexedStripes(width, height);
+    }
+
+    @Test
+    void keepsTheCheckedFieldInTheThumbnailAfterClosingTheIndex() throws IOException {
+        openCheckedForm();
+        detachLastPreview();
+        reader.close();
+
+        expectStripedPreview();
     }
 
     @Test

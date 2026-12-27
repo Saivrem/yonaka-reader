@@ -7,6 +7,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -16,8 +17,7 @@ import java.util.function.BooleanSupplier;
 /** PDFium is process-global and not thread-safe, even across different documents. */
 @Slf4j
 final class PdfiumRenderer {
-    private static boolean initialized;
-    private static PdfiumRenderer shared;
+    private static CompletableFuture<PdfiumRenderer> shared;
 
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
             new PriorityBlockingQueue<>(), Thread.ofPlatform().daemon().name("reader-pdfium").factory());
@@ -25,12 +25,19 @@ final class PdfiumRenderer {
     private final Pdfium engine;
     private long sequence;
 
-    /** Load once on the first PDF request. A blank override explicitly selects PDFBox. */
-    static synchronized PdfiumRenderer instance() {
-        if (initialized) {
-            return shared;
+    /** Start once, in parallel with PDFBox opening the first PDF. Native calls stay on the PDFium worker. */
+    static synchronized CompletableFuture<PdfiumRenderer> start() {
+        if (shared == null) {
+            shared = CompletableFuture.supplyAsync(PdfiumRenderer::create);
         }
-        initialized = true;
+        return shared;
+    }
+
+    static PdfiumRenderer instance() {
+        return start().join();
+    }
+
+    private static PdfiumRenderer create() {
         String platform = PdfiumLibrary.platform();
         String override = System.getProperty("yonaka.pdfium.path");
         if (platform == null || override != null && override.isBlank()) {
@@ -38,12 +45,13 @@ final class PdfiumRenderer {
         }
 
         try {
-            shared = new PdfiumRenderer(platform, override);
+            PdfiumRenderer renderer = new PdfiumRenderer(platform, override);
             log.info("PDFium renderer enabled for {}", platform);
+            return renderer;
         } catch (IOException | RuntimeException | LinkageError failure) {
             log.warn("PDFium unavailable, using PDFBox", failure);
+            return null;
         }
-        return shared;
     }
 
     private PdfiumRenderer(String platform, String override) throws IOException {
@@ -62,7 +70,7 @@ final class PdfiumRenderer {
         }
     }
 
-    BufferedImage render(Path file, int index, int count, float widthPoints, float heightPoints,
+    BufferedImage render(Path file, int index, int count, int rotation, float widthPoints, float heightPoints,
                          int width, int height, BooleanSupplier cancelled, boolean preview,
                          AtomicBoolean useFallback) throws IOException {
         return submit(preview, () -> {
@@ -71,7 +79,7 @@ final class PdfiumRenderer {
                 return null;
             }
             try {
-                return engine.render(file, index, count, widthPoints, heightPoints, width, height, cancelled);
+                return engine.render(file, index, count, rotation, widthPoints, heightPoints, width, height, cancelled);
             } catch (IOException | LinkageError failure) {
                 useFallback.set(true);
                 throw failure;
