@@ -35,6 +35,11 @@ public interface PageSource extends AutoCloseable {
         return load(page);
     }
 
+    /** True when previews and full pages compete for the same single rendering thread. */
+    default boolean isRenderingSerialized() {
+        return false;
+    }
+
     /** Captures an independent read that owns its resources and can run after this source closes. */
     Supplier<Picture> detachedLoad(PageRef page);
 
@@ -45,6 +50,11 @@ public interface PageSource extends AutoCloseable {
 
     default Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight) {
         return detachedLoad(page);
+    }
+
+    /** Let a bounded preview stop when it has left the visible thumbnail range. */
+    default Supplier<Picture> detachedLoad(PageRef page, int maxWidth, int maxHeight, BooleanSupplier cancelled) {
+        return detachedLoad(page, maxWidth, maxHeight);
     }
 
     /**

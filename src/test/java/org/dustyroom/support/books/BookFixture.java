@@ -191,7 +191,10 @@ public abstract class BookFixture extends LanguageFixture {
     }
 
     protected void expectChangedDocument() {
-        PageSourceException failure = assertThrowsExactly(PageSourceException.class, detached::get);
+        expectChangedDocument(assertThrowsExactly(PageSourceException.class, detached::get));
+    }
+
+    protected void expectChangedDocument(PageSourceException failure) {
         expectFileError(failure);
         assertEquals(TestResources.text("/books/unavailable.txt").stripTrailing(), failure.getMessage());
     }

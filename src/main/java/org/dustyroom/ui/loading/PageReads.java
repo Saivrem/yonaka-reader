@@ -6,6 +6,7 @@ import org.dustyroom.be.sources.PageSource;
 
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -28,15 +29,22 @@ final class PageReads {
         pending.clear();
     }
 
-    /** Keep running reads reusable across a reversal. Drop obsolete work still waiting in either queue. */
-    void select(PageRef first, PageRef second) {
+    /** Free a serial renderer on jumps. Keep the next page requested by the thumbnail panel on forward turns. */
+    void select(PageSource source, int index, boolean paired) {
+        boolean serial = source.isRenderingSerialized();
+        List<PageRef> pages = source.getPages();
+        PageKey first = pages.get(index).getKey();
+        boolean keepAdjacent = (paired || serial) && index + 1 < pages.size();
+        PageKey second = keepAdjacent ? pages.get(index + 1).getKey() : null;
+
         pending.entrySet().removeIf(entry -> {
             PageKey key = entry.getKey();
-            if (key.equals(first.getKey()) || second != null && key.equals(second.getKey())) {
+            if (key.equals(first) || key.equals(second)) {
                 return false;
             }
+            // Independent decoders can finish an already started read without delaying a reversal.
             PageRead read = entry.getValue();
-            return !read.isStarted() && read.cancel(false);
+            return (serial || !read.isStarted()) && read.cancel(false);
         });
     }
 
@@ -57,6 +65,11 @@ final class PageReads {
             read.promote(tasks);
         }
         return read.getResult();
+    }
+
+    CompletableFuture<BufferedImage> inFlight(PageRef page) {
+        PageRead read = pending.get(page.getKey());
+        return read == null ? null : read.getResult();
     }
 
     void prefetch(PageSource source, PageRef page) {

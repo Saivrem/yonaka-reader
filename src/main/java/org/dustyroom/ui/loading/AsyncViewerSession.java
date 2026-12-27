@@ -35,6 +35,7 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.*;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
@@ -532,7 +533,7 @@ public final class AsyncViewerSession implements AutoCloseable {
             BooleanSupplier current = () -> isActive(targetGeneration) && owner == source && wanted.getAsBoolean();
             Supplier<BufferedImage> read;
             try {
-                read = thumbnailRead(owner, index, expected);
+                read = thumbnailRead(owner, index, expected, current);
             } catch (RuntimeException ignored) {
                 uiExecutor.execute(() -> result.accept(null));
                 return;
@@ -547,18 +548,38 @@ public final class AsyncViewerSession implements AutoCloseable {
         }
     }
 
-    private Supplier<BufferedImage> thumbnailRead(PageSource owner, int index, PageRef page) {
+    private Supplier<BufferedImage> thumbnailRead(PageSource owner, int index, PageRef page,
+                                                    BooleanSupplier current) {
         // A large page can still be visible after it was evicted or refused by the cache.
         BufferedImage visible = committedFrame.pageImage(index + 1);
         if (visible != null) {
             return () -> visible;
         }
+        // On a serial renderer the second thumbnail can otherwise occupy the only worker
+        // immediately before a turn renders the same page again at reading resolution.
+        int distance = index + 1 - committedFrame.getLastPage();
+        if (owner.isRenderingSerialized() && distance > 0 && distance <= 2) {
+            reads.prefetch(owner, page);
+        }
+        // A synchronous prefetch may have already moved the result from pending into the cache.
         BufferedImage cached = cache.get(page.getKey());
         if (cached != null) {
             return () -> cached;
         }
-        Supplier<Picture> read = owner.detachedLoad(page, ThumbnailRenderer.PREVIEW_WIDTH, ThumbnailRenderer.PREVIEW_HEIGHT);
-        return () -> read.get().getImage();
+        CompletableFuture<BufferedImage> pending = reads.inFlight(page);
+        Supplier<Picture> read = owner.detachedLoad(page, ThumbnailRenderer.PREVIEW_WIDTH,
+                ThumbnailRenderer.PREVIEW_HEIGHT, () -> !current.getAsBoolean());
+        return () -> {
+            if (pending != null) {
+                try {
+                    // Only a thumbnail worker waits. The source owner stays free to turn or cancel.
+                    return pending.join();
+                } catch (CancellationException | CompletionException ignored) {
+                    // A dropped prefetch can still have a visible thumbnail.
+                }
+            }
+            return current.getAsBoolean() ? read.get().getImage() : null;
+        };
     }
 
     private BufferedImage renderThumbnail(Supplier<BufferedImage> read, BooleanSupplier current) {

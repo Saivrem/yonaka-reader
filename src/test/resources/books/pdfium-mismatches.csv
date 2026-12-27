@@ -1,0 +1,5 @@
+# case, sample, expected page count, width in points, height in points
+Page count,layered.pdf,2,40,24
+Crop width,layered.pdf,1,41,24
+Crop height,layered.pdf,1,40,25
+Invalid rotation,invalid-rotation.pdf,1,40,24

@@ -56,6 +56,29 @@ class SessionPreviewsTest extends PreviewFixture {
         expectDecodes("pairPrefetched");
     }
 
+    @Test
+    void nearbyThumbnailOnASerialRendererWarmsTheFullPageForTheNextTurn() throws InterruptedException {
+        openSerialBook();
+
+        loadThumbnail(3);
+        expectCached(3, true);
+        turnForward();
+        turnForward();
+
+        expectDecodes("thirdPending");
+        expectTitle("thirdOfFour");
+    }
+
+    @Test
+    void distantThumbnailOnASerialRendererDoesNotFillThePageCache() throws InterruptedException {
+        openSerialBook();
+
+        loadThumbnail(4);
+
+        expectCached(4, false);
+        expectDecodes("distantPreview");
+    }
+
     @ParameterizedTest
     @EnumSource(ReadingMode.class)
     void visiblePagesLargerThanTheCacheSupplyBothThumbnailsInReadingOrder(ReadingMode mode) throws InterruptedException {

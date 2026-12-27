@@ -11,8 +11,14 @@ tasks.withType(JavaExec).configureEach {
     jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+def pdfiumPath = providers.systemProperty('yonaka.pdfium.path')
+if (pdfiumPath.isPresent()) {
+    tasks.named('run') { systemProperty 'yonaka.pdfium.path', pdfiumPath.get() }
+    tasks.named('test') { systemProperty 'yonaka.pdfium.path', pdfiumPath.get() }
+}
+
 group = 'org.dustyroom'
-version = '0.32.1'
+version = '0.33.0'
 
 tasks.register('printVersion') {
     description = 'Print the release version for automation.'
@@ -83,7 +89,7 @@ def mergeImageReaders = tasks.register('mergeImageReaders') {
     }
 }
 
-tasks.register('fatJar', Jar) {
+def executableJar = {
     from(mergeImageReaders) { into 'META-INF/services' }
     manifest.from jar.manifest
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -101,12 +107,20 @@ tasks.register('fatJar', Jar) {
     with jar
 }
 
+tasks.register('fatJar', Jar, executableJar)
+tasks.register('desktopJar', Jar) {
+    destinationDirectory = layout.buildDirectory.dir('desktop-jar')
+    configure(executableJar)
+}
+
+apply from: 'gradle/pdfium.gradle'
+
 tasks.named('assemble') {
     dependsOn tasks.named('fatJar')
 }
 
-test {
-    def testTemp = layout.buildDirectory.dir('test-tmp')
+tasks.withType(Test).configureEach {
+    def testTemp = layout.buildDirectory.dir("test-tmp/${name}")
     doFirst { testTemp.get().asFile.mkdirs() }
     systemProperty 'java.io.tmpdir', testTemp.get().asFile.absolutePath
     systemProperty 'org.sqlite.tmpdir', testTemp.get().asFile.absolutePath
@@ -115,10 +129,32 @@ test {
     useJUnitPlatform()
 }
 
-// Run against the distributable, not the test classpath: verifies JDBC service
-// discovery and the platform-specific SQLite native library inside the fat JAR.
+tasks.register('pdfBoxTest', Test) {
+    group = 'verification'
+    description = 'Exercise the backup renderer in a fresh JVM with PDFium disabled.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    systemProperty 'yonaka.pdfium.path', ''
+    filter {
+        includeTestsMatching 'org.dustyroom.be.sources.PdfSourceTest'
+        includeTestsMatching 'org.dustyroom.be.sources.PageSourceFactoryTest'
+        includeTestsMatching 'org.dustyroom.ui.loading.PageReadsTest'
+    }
+}
+tasks.named('check') { dependsOn tasks.named('pdfBoxTest') }
+
+// Use only the packaged application and standalone smoke classes, including on jpackage runtimes.
+tasks.register('compileDesktopSmoke', JavaCompile) {
+    source = files('src/test/java/org/dustyroom/persistence/PackagedStoreSmoke.java',
+                   'src/test/java/org/dustyroom/be/sources/PackagedPdfiumSmoke.java')
+    classpath = sourceSets.main.compileClasspath + sourceSets.main.output.classesDirs
+    destinationDirectory = layout.buildDirectory.dir('desktop-packages/smoke-classes')
+    options.release = 25
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
 tasks.register('packagedStoreSmoke', Exec) {
-    dependsOn tasks.named('fatJar')
+    dependsOn tasks.named('fatJar'), tasks.named('compileDesktopSmoke')
     def smokeTemp = layout.buildDirectory.dir('packaged-smoke-tmp')
     def launcher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(25)
@@ -128,8 +164,9 @@ tasks.register('packagedStoreSmoke', Exec) {
         commandLine launcher.get().executablePath.asFile.absolutePath,
                 '-Djava.awt.headless=true', '--enable-native-access=ALL-UNNAMED',
                 "-Dorg.sqlite.tmpdir=${smokeTemp.get().asFile.absolutePath}",
-                '-cp', tasks.named('fatJar').get().archiveFile.get().asFile.absolutePath,
-                'src/test/java/org/dustyroom/persistence/PackagedStoreSmoke.java'
+                "-Djava.io.tmpdir=${smokeTemp.get().asFile.absolutePath}",
+                '-cp', files(tasks.named('fatJar'), tasks.named('compileDesktopSmoke')).asPath,
+                'org.dustyroom.persistence.PackagedStoreSmoke'
     }
 }
 

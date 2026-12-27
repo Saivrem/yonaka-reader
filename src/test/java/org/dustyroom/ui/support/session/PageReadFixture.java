@@ -5,6 +5,7 @@ import org.dustyroom.be.sources.PageSourceException;
 import org.dustyroom.be.sources.PageSourceFactory;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.dustyroom.ui.loading.BoundedImageCache;
+import org.dustyroom.ui.loading.TaskPriority;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.awt.image.BufferedImage;
@@ -108,6 +109,31 @@ public abstract class PageReadFixture extends PreviewFixture {
         expectTitle("lastGood");
         expectDecodes("failedTurn");
         expectErrors("navigation");
+    }
+
+    protected void blockSerialPrefetch() throws InterruptedException {
+        useBackgroundWorkers();
+        prepare("four");
+        source.setRenderingSerialized(true);
+        source.blockOn(2);
+        openBook();
+        awaitFullPage(1);
+        source.gate.awaitEntry();
+    }
+
+    protected void requestFollowingThumbnail() throws InterruptedException {
+        requestThumbnail(3);
+        awaitCommand(TaskPriority.THUMBNAIL);
+    }
+
+    protected void expectSharedThumbnail() throws InterruptedException {
+        releaseDecode();
+        awaitFullPage(2);
+        expectThumbnail(true);
+        reader.next();
+        awaitFullPage(3);
+        assertEquals(1, source.loadCounts().get(2), "The turn reused the thumbnail's full-page read");
+        expectNoErrors();
     }
 
     protected void blockThirdPage() throws InterruptedException {

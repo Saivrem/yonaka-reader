@@ -1,6 +1,7 @@
 package org.dustyroom.ui.support.session;
 
 import lombok.Getter;
+import lombok.Setter;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageKey;
 import org.dustyroom.be.models.book.PageRef;
@@ -34,6 +35,9 @@ final class SessionBook implements PageSource {
     });
     final AtomicInteger closes = new AtomicInteger();
     final TaskGate gate = new TaskGate();
+    @Getter
+    @Setter
+    private boolean renderingSerialized;
     private String broken;
     private volatile String blocked;
 

@@ -141,9 +141,13 @@ public abstract class SessionFixture extends LanguageFixture {
     protected void requestNextWhileDecoding() throws InterruptedException {
         reader.next();
         // Wait for the turn to attach to the in-flight read before reversing or releasing it.
+        awaitCommand(TaskPriority.INTERACTIVE);
+    }
+
+    final void awaitCommand(TaskPriority priority) throws InterruptedException {
         CountDownLatch processed = new CountDownLatch(1);
-        assertTrue(worker.execute(TaskPriority.INTERACTIVE, processed::countDown));
-        assertTrue(processed.await(5, TimeUnit.SECONDS), "Pending read blocked the navigation queue");
+        assertTrue(worker.execute(priority, processed::countDown));
+        assertTrue(processed.await(5, TimeUnit.SECONDS), "Pending read blocked the command queue");
         source.gate.assertBlocked();
     }
 

@@ -15,7 +15,8 @@
   "create": {
     "args": ["gh", "release", "create", "v0.17.0", "--repo", "owner/repo",
              "--target", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "--verify-tag",
-             "--draft", "--generate-notes", "--title", "Yonaka Reader 0.17.0"]
+             "--draft", "--generate-notes", "--title", "Yonaka Reader 0.17.0",
+             "--notes", "[PDFium sources and licenses](https://github.com/owner/repo/blob/v0.17.0/THIRD_PARTY_NOTICES.md#pdfium)"]
   },
   "upload": {
     "args": ["gh", "release", "upload", "v0.17.0", "--repo", "owner/repo", "--clobber"]

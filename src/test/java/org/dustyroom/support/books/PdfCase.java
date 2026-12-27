@@ -8,6 +8,9 @@ import java.util.List;
 final class PdfCase {
     private int scanSize;
     private int[][] scanPixels;
+    private List<Integer> layeredSize;
+    private List<Integer> layeredPreviewSize;
+    private int[] stripeColors;
     private int firstPageColor;
     private int secondPageColor;
     private int previewWidth;

@@ -21,6 +21,19 @@ public abstract class PreviewFixture extends SessionFixture {
         cache = new BoundedImageCache(1, 1024 * 1024);
     }
 
+    protected void openSerialBook() {
+        prepare("four");
+        source.setRenderingSerialized(true);
+        openBook();
+        finishRequests();
+    }
+
+    protected void loadThumbnail(int page) throws InterruptedException {
+        requestThumbnail(page);
+        runWorker();
+        expectThumbnail(true);
+    }
+
     protected void requestThumbnail(int page) {
         int index = page - 1;
         PageRef target = source.getPages().get(index);

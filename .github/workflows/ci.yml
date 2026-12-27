@@ -18,6 +18,8 @@ jobs:
     name: Test and package / ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      YONAKA_EXPECTED_PDFIUM: ${{ matrix.pdfium }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     strategy:
@@ -26,12 +28,14 @@ jobs:
         include:
           - os: macos-15
             platform: macos
+            pdfium: mac-arm64
             arch: aarch64
             tasks: packageDmg
             artifact: YonakaReader-macOS-arm64-dmg
             packages: build/macos/dmg/*.dmg
           - os: windows-2022
             platform: windows
+            pdfium: win-x64
             arch: x64
             tasks: packageMsi packageWindowsZip
             artifact: YonakaReader-windows-x64
@@ -40,6 +44,7 @@ jobs:
               build/desktop-packages/windows/portable/*
           - os: ubuntu-22.04
             platform: linux
+            pdfium: linux-x64
             arch: x64
             tasks: packageDeb packageLinuxTar
             artifact: YonakaReader-linux-x64
@@ -58,6 +63,11 @@ jobs:
         id: version
         shell: bash
         run: echo "version=$(bash ./gradlew --quiet printVersion)" >> "$GITHUB_OUTPUT"
+      - name: Verify all PDFium release assets and signed build provenance
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ./gradlew --no-daemon verifyPdfiumProvenance
       - name: Test release automation
         if: runner.os == 'Linux'
         run: python3 -m unittest discover -s packaging/tests -v
@@ -77,9 +87,9 @@ jobs:
             throw 'WiX 3 candle.exe and light.exe are required by JDK 25 jpackage.'
           }
           $wixBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - name: Test, verify SQLite and build packages
+      - name: Test PDFium and PDFBox, check the standalone JAR and build packages
         shell: bash
-        run: bash ./gradlew --no-daemon clean test fatJar packagedStoreSmoke ${{ matrix.tasks }}
+        run: bash ./gradlew --no-daemon clean test pdfBoxTest fatJar packagedStoreSmoke ${{ matrix.tasks }}
       - name: Verify extracted installer runtime
         if: runner.os != 'macOS'
         shell: bash
@@ -111,6 +121,8 @@ jobs:
           path: |
             build/reports/tests/test/
             build/test-results/test/
+            build/reports/tests/pdfBoxTest/
+            build/test-results/pdfBoxTest/
             build/desktop-packages/${{ matrix.platform }}/msi-*.log
           if-no-files-found: warn
           retention-days: 14

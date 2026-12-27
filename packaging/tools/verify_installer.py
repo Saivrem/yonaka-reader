@@ -1,4 +1,4 @@
-"""Extract a native installer in the workspace and test its bundled Java/JDBC.
+"""Extract a native installer and test its bundled Java, PDF rendering and SQLite.
 
 This never installs into Program Files or /opt and does not modify user settings.
 """
@@ -39,7 +39,8 @@ jar, = extracted.rglob('yonaka-reader-*.jar')
 assert java.is_file() and jar.is_file()
 temp = output / 'extracted-smoke-temp'
 temp.mkdir(exist_ok=True)
-subprocess.run([str(java), '-Djava.awt.headless=true', f'-Dorg.sqlite.tmpdir={temp}',
+subprocess.run([str(java), '-Djava.awt.headless=true', '--enable-native-access=ALL-UNNAMED',
+                f'-Djava.io.tmpdir={temp}', f'-Dorg.sqlite.tmpdir={temp}',
                 '-cp', os.pathsep.join([str(jar), str(root / 'smoke-classes')]),
                 'org.dustyroom.persistence.PackagedStoreSmoke'], check=True)
-print(f'PASS: {installer.name}, extracted runtime, packaged SQLite')
+print(f'PASS: {installer.name}, extracted runtime, packaged PDF renderer and SQLite')

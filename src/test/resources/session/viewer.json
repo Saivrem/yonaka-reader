@@ -76,6 +76,7 @@
   "decodes": {
     "animatedOnce": [1,1,1],
     "thirdPending": [1,1,1,0],
+    "distantPreview": [1,1,0,1],
     "allFour": [1,1,1,1],
     "failedTurn": [1,1,0],
     "retriedTurn": [1,2,0],

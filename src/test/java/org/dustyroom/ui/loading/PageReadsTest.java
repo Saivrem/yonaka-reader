@@ -17,6 +17,16 @@ class PageReadsTest extends PageReadFixture {
     }
 
     @Test
+    void aForwardTurnKeepsTheFollowingSerialPageQueuedByThePanel() throws InterruptedException {
+        blockSerialPrefetch();
+        requestFollowingThumbnail();
+
+        requestNextWhileDecoding();
+
+        expectSharedThumbnail();
+    }
+
+    @Test
     void cachedBackDoesNotWaitForUnrelatedPrefetch() throws InterruptedException {
         blockThirdPage();
 

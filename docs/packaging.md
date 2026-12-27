@@ -66,7 +66,10 @@ sudo apt install fakeroot xdg-utils
 
 ## Package checks
 
-Each build checks the bundled Java runtime. CI also checks the [extracted MSI and DEB](../packaging/tools/verify_installer.py)
+Each desktop package contains a JAR with the host's [verified PDFium library](building.md#pdf-rendering).
+The bundled Java runtime renders a synthetic page and checks its size, colors,
+rotation, transparency and annotation. On supported systems the check fails
+if rendering silently falls back to PDFBox. CI also checks the [extracted MSI and DEB](../packaging/tools/verify_installer.py)
 and [installs and removes them](../packaging/tools/verify_uninstall.py) on disposable runners.
 Windows CI exercises the wizard, file registrations and ZIP opening in both launchers.
 Manually check Finder, Explorer and the handoff to Windows Settings.
@@ -78,7 +81,8 @@ tags the tested commit as `vMAJOR.MINOR.PATCH` using the [Gradle version](../bui
 Pull requests only run verification. Published versions are skipped.
 
 The [publisher](../packaging/tools/publish_release.py) reuses the five native packages
-and runnable JAR from that run. It adds `SHA256SUMS`, requests generated release notes
+and runnable JAR from that run. It adds `SHA256SUMS`, links the versioned
+[PDFium sources and licenses](../THIRD_PARTY_NOTICES.md#pdfium) in the generated release notes
 and verifies every draft asset by size and SHA-256 before publication.
 
 If an upload fails, rerun the failed job to resume the draft for the same commit.

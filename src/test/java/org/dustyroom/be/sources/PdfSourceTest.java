@@ -3,6 +3,7 @@ package org.dustyroom.be.sources;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.support.books.PdfFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -18,12 +19,33 @@ class PdfSourceTest extends PdfFixture {
     }
 
     @Test
+    @EnabledIf("usesPdfBox")
     void detachedDeviceCmykPageUsesTheReaderConverterAndPreservesPdfBoxColors() throws IOException {
         openSample("device-cmyk.pdf");
 
         Picture page = readDetachedPage();
 
         expectCmykPage(PdfCmyk.class, page);
+    }
+
+    private static boolean usesPdfBox() {
+        return PdfiumRenderer.instance() == null;
+    }
+
+    @Test
+    void rejectsAnOpenDocumentModifiedBeforeThePageIsRead() throws IOException {
+        openBook("pdf");
+        changeDocumentTime();
+
+        expectChangedDocument(assertThrowsExactly(PageSourceException.class, this::loadInitialPage));
+    }
+
+    @Test
+    void preservesTheIndexedOrientationWhenTheRotationIsInvalid() throws IOException {
+        // PDFBox ignores /Rotate 135. PDFium rounds it down to 90°, which requires a per-page fallback.
+        openSample("invalid-rotation.pdf");
+
+        expectStripedPage(readDetachedPage());
     }
 
     @Test
@@ -34,6 +56,7 @@ class PdfSourceTest extends PdfFixture {
         PageSourceException failure = assertThrowsExactly(PageSourceException.class, scan::get);
 
         expectCooperativeCancellation(failure);
+        expectScanPixels();
     }
 
     @Test
