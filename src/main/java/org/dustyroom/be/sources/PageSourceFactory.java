@@ -3,12 +3,30 @@ package org.dustyroom.be.sources;
 import lombok.experimental.UtilityClass;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.models.book.BookFormat;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.utils.FileUtils;
 
 import java.io.File;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
 
 @UtilityClass
 public class PageSourceFactory {
+    /** Open one already selected chapter or ordinary source. The caller owns the returned source. */
+    public static PageSource open(String sourceId, BooleanSupplier cancelled) {
+        return openDirect(sourceId, null, cancelled);
+    }
+
+    /** Open an explicitly chosen file or folder, allowing links only up to that selection. */
+    public static PageSource openDirect(String sourceId, String openingRoot, BooleanSupplier cancelled) {
+        File file = new File(SourceAddress.path(sourceId));
+        String entry = SourceAddress.entry(sourceId);
+        if (entry == null) {
+            return create(file);
+        }
+        Path selected = openingRoot == null ? null : Path.of(openingRoot);
+        return new NestedZipSource(file, entry, selected, cancelled, Path.of(System.getProperty("java.io.tmpdir")));
+    }
 
     /**
      * Opens one volume and indexes its pages. The caller must close the returned source.

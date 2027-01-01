@@ -6,6 +6,7 @@ import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.models.animation.AnimatedPage;
 import org.dustyroom.be.models.animation.AnimationClip;
 import org.dustyroom.be.models.book.PageRef;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.book.Picture;
 import org.dustyroom.be.models.direction.Direction;
 import org.dustyroom.be.models.state.BookSelection;
@@ -94,6 +95,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     private ReaderSettings defaults = ReaderSettings.defaults();
     private String lastSourceError;
     private BookSelection activeBook;
+    private BookProbe probe;
     private boolean remembered;
     private volatile boolean groupRecentByFolder = true;
     private boolean removed;
@@ -144,14 +146,16 @@ public final class AsyncViewerSession implements AutoCloseable {
 
     public void open(File file) {
         beginOpen((generation, request) -> {
-            ReadingTarget target = BookProbe.select(file, defaults.getCoverKeywords(),
-                    root -> savedPosition(() -> store.lastVolume(root)));
-            openOnWorker(target, generation, request, false, null);
+            BookProbe selection = new BookProbe();
+            ReadingTarget target = selection.select(file,
+                    root -> savedPosition(() -> store.lastVolume(root)), () -> !isActive(generation));
+            openOnWorker(selection, target, generation, request, false, null);
         });
     }
 
     public void open(ReadingTarget target) {
-        beginOpen((generation, request) -> openOnWorker(target, generation, request, false, null));
+        beginOpen((generation, request) -> openOnWorker(new BookProbe(),
+                target, generation, request, false, null));
     }
 
     public void openRecent(BookSelection selection) {
@@ -167,7 +171,7 @@ public final class AsyncViewerSession implements AutoCloseable {
     private void openSaved(Supplier<BookState> lookup) {
         beginOpen((generation, request) -> {
             BookState saved = lookup.get();
-            openOnWorker(saved.getTarget(), generation, request, false, saved);
+            openOnWorker(new BookProbe(), saved.getTarget(), generation, request, false, saved);
         });
     }
 
@@ -319,7 +323,7 @@ public final class AsyncViewerSession implements AutoCloseable {
             boolean opening = !remembered;
             boolean saved = persist(() -> {
                 String marker = store.saveBook(state, activeBook.getMarkerId(), opening,
-                        this::openingCover, recentBooks::rememberCover);
+                        file -> openingCover(file, state.getTarget().getSourceId()), recentBooks::rememberCover);
                 if (opening) {
                     activeBook = new BookSelection(state.getTarget(), marker);
                     remembered = true;
@@ -332,13 +336,23 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     /** Called synchronously on the command worker only when a stored cover is missing. */
-    private BufferedImage openingCover(File file) {
-        if (source == null || !source.getVolumeRoot().equals(file) || committedFrame == null
-                || !source.getPages().getFirst().getKey().equals(committedFrame.getPageKey())) {
+    private BufferedImage openingCover(File file, String sourceId) {
+        if (source == null || !source.getVolumeRoot().equals(file) || committedFrame == null) {
             return null;
         }
 
+        PageRef page = source.getPages().getFirst();
+        if (!sourceId.equals(page.getKey().sourceId()) || !sourceId.equals(committedFrame.getPageKey().sourceId())) {
+            return null;
+        }
         BufferedImage first = committedFrame.pageImage(1);
+        if (first == null && SourceAddress.entry(sourceId) != null) {
+            // A resumed chapter already owns a seekable copy, even when page one is no longer cached.
+            first = cache.get(page.getKey());
+            if (first == null) {
+                first = source.load(page).getImage();
+            }
+        }
         return first == null ? null : source.coverFromFirstPage(first);
     }
 
@@ -737,6 +751,7 @@ public final class AsyncViewerSession implements AutoCloseable {
             frameRequest = -1;
             lastSourceError = null;
             activeBook = null;
+            probe = null;
             remembered = false;
             removed = false;
         }
@@ -794,15 +809,23 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     /** Decode before committing the change. A failed or cancelled open leaves the old source usable. */
-    private void openOnWorker(ReadingTarget target, long targetGeneration, long requestId,
+    private void openOnWorker(BookProbe openingProbe, ReadingTarget target, long targetGeneration, long requestId,
                               boolean startAtEnd, BookState position) {
         if (!isActive(targetGeneration)) {
             return;
         }
 
         BookProbe.validate(target, store);
-        File file = new File(target.getSourceId());
-        PageSource candidate = sourceFactory.apply(file);
+        String sourceId = target.getSourceId();
+        File file = new File(SourceAddress.path(sourceId));
+        PageSource candidate;
+        if (SourceAddress.entry(sourceId) == null) {
+            candidate = sourceFactory.apply(file);
+        } else if (target.getChapterId() == null) {
+            candidate = PageSourceFactory.openDirect(sourceId, target.getOpeningRoot(), () -> !isActive(targetGeneration));
+        } else {
+            candidate = PageSourceFactory.open(sourceId, () -> !isActive(targetGeneration));
+        }
         opening = candidate;
         try {
             BookNavigator next = new BookNavigator(target, candidate.getPages(), candidate.getInitialPageIndex(),
@@ -823,6 +846,7 @@ public final class AsyncViewerSession implements AutoCloseable {
                 opening = null;
                 navigator = next;
                 activeBook = selection;
+                probe = openingProbe;
                 lastSourceError = null;
                 removed = false;
                 remembered = false;
@@ -889,19 +913,19 @@ public final class AsyncViewerSession implements AutoCloseable {
     }
 
     private void changeVolume(Direction direction, boolean continuing, long generation, long request) {
-        BookMap book = BookProbe.inspect(activeBook, source, store, defaults.getCoverKeywords());
-        ReadingTarget adjacent = navigator.adjacentVolume(book, direction, defaults.isWrapVolumes());
-        if (!isActive(generation)) {
-            return;
-        }
-        if (adjacent == null) {
-            stopAtBoundary(generation, request, direction, true);
-            return;
-        }
-
-        postOpening(generation);
         try {
-            openOnWorker(adjacent, generation, request, continuing && direction == Direction.PREV, null);
+            BookMap book = probe.inspect(activeBook, source, store, () -> !isActive(generation));
+            ReadingTarget adjacent = navigator.adjacentVolume(book, direction, defaults.isWrapVolumes());
+            if (!isActive(generation)) {
+                return;
+            }
+            if (adjacent == null) {
+                stopAtBoundary(generation, request, direction, true);
+                return;
+            }
+
+            postOpening(generation);
+            openOnWorker(probe, adjacent, generation, request, continuing && direction == Direction.PREV, null);
         } catch (RuntimeException error) {
             openingFailed(generation, error);
         }

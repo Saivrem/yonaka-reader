@@ -63,6 +63,8 @@
   "unixParents": ["/Users/me/Manga", "/", "relative/Title"],
   "malformed": "invalid\u0000chapter.zip",
   "readable": "readable.zip",
+  "nestedEntry": "5.cbz",
+  "legacyPage": {"pageId": "logo.png", "pageNumber": 1, "pageCount": 1, "readingMode": "COMICS"},
   "originalPage": "02.png",
   "replacementPage": "03.png"
 }

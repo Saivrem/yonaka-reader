@@ -1,11 +1,10 @@
 package org.dustyroom.be.library;
 
-import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.dustyroom.be.models.book.BookFormat;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.ScanProgress;
@@ -39,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
+import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -48,16 +48,9 @@ import java.util.zip.ZipException;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 /** Scans the selected directory, its titles and one level of volumes below each title. */
-@RequiredArgsConstructor
 public final class LibraryScanner {
     private static final Comparator<Path> BY_NAME =
             Comparator.comparing(path -> path.getFileName().toString(), NaturalOrderComparator.INSTANCE);
-    @NonNull
-    private final CoverKeywords coverKeywords;
-
-    public LibraryScanner() {
-        this(CoverKeywords.DEFAULTS);
-    }
 
     /**
      * Lists files without opening books, then reports each source as soon as it passes verification.
@@ -78,14 +71,23 @@ public final class LibraryScanner {
      */
     public void scan(Path directory, BooleanSupplier cancelled, Consumer<ScanProgress> progress,
                      Consumer<Path> listedDirectory) throws IOException {
+        scanWithOwnership(directory, cancelled, progress, root -> {
+            listedDirectory.accept(root);
+            return new LibraryOwnership(List.of());
+        });
+    }
+
+    /** Load existing owners after discovery so a repeat import keeps volumes already owned by a folder. */
+    public void scanWithOwnership(Path directory, BooleanSupplier cancelled, Consumer<ScanProgress> progress,
+                                  Function<Path, LibraryOwnership> listedDirectory) throws IOException {
         checkCancelled(cancelled);
         Path root = LibraryPaths.realDirectory(directory);
         Set<Path> roots = Set.of(root);
         Map<Path, List<Path>> folders = new LinkedHashMap<>();
         discover(root, roots, folders, 0, true, cancelled, progress);
         checkCancelled(cancelled);
-        listedDirectory.accept(root);
-        verify(root, roots, folders, List.of(), _ -> null, cancelled, progress);
+        LibraryOwnership ownership = listedDirectory.apply(root);
+        verify(root, roots, folders, List.of(), _ -> null, ownership::keepDocument, cancelled, progress);
     }
 
     /**
@@ -95,6 +97,11 @@ public final class LibraryScanner {
      * @throws IOException if a chapter fails verification, a folder is unavailable or no chapters remain
      */
     public LibraryImport rescanWork(Path work) throws IOException {
+        return rescanWork(work, Set.of());
+    }
+
+    /** Preserve pre-existing image volumes under a folder, excluding independent chapter containers. */
+    public LibraryImport rescanWork(Path work, Set<String> retainedDocuments) throws IOException {
         Path root = LibraryPaths.realPath(work);
         Path parent = root.getParent();
         if (parent == null) {
@@ -103,7 +110,7 @@ public final class LibraryScanner {
         if (LibraryPaths.isRegularFile(root)) {
             BookFormat format = FileUtils.bookFormat(name(root));
             LibraryImport verified = source(parent, parent, root, null);
-            if (!format.isDocument() || verifyFile(root, format, verified, () -> false) != null) {
+            if (!format.isDocument() || verifyFile(root, format, verified, (_, _) -> false, () -> false) != null) {
                 throw new IOException(root.toString());
             }
             return verified;
@@ -114,14 +121,15 @@ public final class LibraryScanner {
         List<LibrarySource> chapters = new ArrayList<>();
         List<String> failed = new ArrayList<>();
         Consumer<ScanProgress> collect = event -> {
-            if (event.getAccepted() != null) {
+            if (event.getAccepted() != null && !isContainer(event.getAccepted())) {
                 chapters.addAll(event.getAccepted().getSources());
             } else if (event.getRejection() != null) {
                 failed.add(event.getPath());
             }
         };
         discover(root, roots, folders, 0, false, () -> false, collect);
-        verify(null, roots, folders, List.of(), _ -> null, () -> false, collect);
+        verify(null, roots, folders, List.of(), _ -> null, (file, _) -> retainedDocuments.contains(file.toString()),
+                () -> false, collect);
         if (!failed.isEmpty() || chapters.isEmpty()) {
             throw new IOException(failed.isEmpty() ? root.toString() : failed.getFirst());
         }
@@ -173,7 +181,7 @@ public final class LibraryScanner {
                 progress.accept(new ScanProgress(root.toString(), folders.size(), -1, found, -1, null, 0, "scan.failedFolder"));
             }
         }
-        verify(null, roots, folders, unreadable, ownership::stamp, cancelled, progress);
+        verify(null, roots, folders, unreadable, ownership::stamp, ownership::keepDocument, cancelled, progress);
     }
 
     private static Path refreshRoot(Path directory, BooleanSupplier cancelled) {
@@ -187,7 +195,7 @@ public final class LibraryScanner {
     }
 
     private void verify(Path selected, Set<Path> roots, Map<Path, List<Path>> folders,
-                        List<String> unreadable, Function<Path, String> stamps,
+                        List<String> unreadable, Function<Path, String> stamps, BiPredicate<Path, String> keepDocument,
                         BooleanSupplier cancelled, Consumer<ScanProgress> progress) {
         excludeArtwork(folders, cancelled);
         int total = folders.values()
@@ -217,6 +225,28 @@ public final class LibraryScanner {
                 formats.put(file, format);
                 supported.add(format);
             }
+            // A chapter container is a separate book even beside a PDF. Inspect archives
+            // early only when their classification can change the folder's mixed-format decision.
+            Map<Path, LibraryImport> containers = new HashMap<>();
+            if (supported.size() > 1 && supported.contains(BookFormat.ARCHIVE)) {
+                boolean ordinary = false;
+                for (Path file : contents) {
+                    if (formats.get(file) != BookFormat.ARCHIVE) {
+                        continue;
+                    }
+                    checkCancelled(cancelled);
+                    LibraryImport candidate = source(root, folder, file, stamps.apply(file));
+                    String reason = verifyFile(file, BookFormat.ARCHIVE, candidate, keepDocument, cancelled);
+                    if (reason == null && isContainer(candidate)) {
+                        containers.put(file, candidate);
+                    } else {
+                        ordinary = true;
+                    }
+                }
+                if (!ordinary) {
+                    supported.remove(BookFormat.ARCHIVE);
+                }
+            }
             boolean mixed = supported.size() > 1;
             contents.sort(FileUtils.chapterOrder(LibraryScanner::name, file -> formats.get(file).isDocument()));
 
@@ -228,11 +258,20 @@ public final class LibraryScanner {
                 checkCancelled(cancelled);
 
                 BookFormat format = formats.get(file);
-                LibraryImport accepted = null;
-                if (!mixed && format.isDocument()) {
-                    accepted = source(root, folder, file, stamps.apply(file));
+                LibraryImport accepted = containers.get(file);
+                String reason;
+                if (accepted != null) {
+                    String stamp = accepted.getSources().getFirst().getStamp();
+                    reason = LibraryPaths.isRegularFile(file) && LibraryStamp.isCurrent(file, stamp)
+                            ? null : "scan.unreadable";
+                } else if (mixed) {
+                    reason = "scan.mixedFormats";
+                } else {
+                    if (format.isDocument()) {
+                        accepted = source(root, folder, file, stamps.apply(file));
+                    }
+                    reason = verifyFile(file, format, accepted, keepDocument, cancelled);
                 }
-                String reason = mixed ? "scan.mixedFormats" : verifyFile(file, format, accepted, cancelled);
                 checkCancelled(cancelled);
                 if (reason != null) {
                     accepted = null;
@@ -255,30 +294,27 @@ public final class LibraryScanner {
         checkCancelled(cancelled);
     }
 
-    // A cover beside documents or above volume folders is artwork, not an image chapter.
-    // When ordinary pages are present the cover remains a page and mixed-format checks still apply.
-    private void excludeArtwork(Map<Path, List<Path>> folders, BooleanSupplier cancelled) {
-        Set<Path> volumes = new HashSet<>();
-        Set<Path> pages = new HashSet<>();
-        for (Map.Entry<Path, List<Path>> entry : folders.entrySet()) {
-            Path folder = entry.getKey();
-            for (Path file : entry.getValue()) {
-                checkCancelled(cancelled);
-                String name = name(file);
-                volumes.add(folder.getParent());
-                if (FileUtils.bookFormat(name).isDocument()) {
-                    volumes.add(folder);
-                } else if (!coverKeywords.matches(name)) {
-                    pages.add(folder);
-                    break;
-                }
-            }
-        }
-        volumes.removeAll(pages);
-        for (Path folder : volumes) {
+    /** Only populated branches count. An empty subfolder must not hide the pages above it. */
+    private static void excludeArtwork(Map<Path, List<Path>> folders, BooleanSupplier cancelled) {
+        Set<Path> parents = new HashSet<>();
+        for (Path folder : new ArrayList<>(folders.keySet()).reversed()) {
+            checkCancelled(cancelled);
             List<Path> files = folders.get(folder);
-            if (files != null) {
-                files.removeIf(file -> coverKeywords.matches(name(file)));
+            boolean documents = parents.contains(folder);
+            boolean images = false;
+            for (Path file : files) {
+                checkCancelled(cancelled);
+                BookFormat format = FileUtils.bookFormat(name(file));
+                documents |= format.isDocument();
+                images |= format == BookFormat.IMAGE;
+            }
+
+            BookLayout layout = BookLayout.of(images, documents);
+            if (layout != BookLayout.EMPTY) {
+                parents.add(folder.getParent());
+            }
+            if (layout == BookLayout.VOLUMES && images) {
+                files.removeIf(file -> FileUtils.isSupportedImage(name(file)));
             }
         }
     }
@@ -394,7 +430,8 @@ public final class LibraryScanner {
     }
 
     /** Verify a page or document and attach the fresh stamp before publishing an accepted chapter. */
-    private static String verifyFile(Path file, BookFormat format, LibraryImport document, BooleanSupplier cancelled) {
+    private String verifyFile(Path file, BookFormat format, LibraryImport document,
+                              BiPredicate<Path, String> keepDocument, BooleanSupplier cancelled) {
         BasicFileAttributes attributes = LibraryPaths.bookAttributes(file);
         if (attributes == null || !attributes.isRegularFile() || !Files.isReadable(file)) {
             return "scan.unreadable";
@@ -408,7 +445,7 @@ public final class LibraryScanner {
                 return null;
             }
             if (format == BookFormat.ARCHIVE) {
-                return checkArchive(file, attributes, chapter, cancelled);
+                return checkArchive(file, attributes, document, keepDocument, cancelled);
             }
 
             String reason = checkPdf(file);
@@ -425,12 +462,38 @@ public final class LibraryScanner {
         }
     }
 
-    private static String checkArchive(Path file, BasicFileAttributes attributes, LibrarySource chapter,
-                                       BooleanSupplier cancelled) throws IOException {
+    private static boolean isContainer(LibraryImport document) {
+        return SourceAddress.entry(document.getSources().getFirst().getPath()) != null;
+    }
+
+    private String checkArchive(Path file, BasicFileAttributes attributes, LibraryImport document,
+                                BiPredicate<Path, String> keepDocument, BooleanSupplier cancelled) throws IOException {
         try {
-            String stamp = LibraryStamp.verifyArchive(file, attributes, () -> checkCancelled(cancelled));
-            chapter.setStamp(stamp);
-            return stamp == null ? "scan.noPages" : null;
+            ArchiveIndex index = ArchiveIndex.read(file.toFile(), cancelled);
+            boolean chapters = !index.getChapters().isEmpty() && (!index.hasImages() || !keepDocument.test(file, document.getRoot()));
+            String stamp = LibraryStamp.archive(index, attributes, chapters);
+            BasicFileAttributes current = LibraryPaths.bookAttributes(file);
+            if (current == null || !current.isRegularFile() || !FileUtils.sameVersion(attributes, current)) {
+                return "scan.unreadable";
+            }
+            if (stamp == null) {
+                return "scan.noPages";
+            }
+            if (!chapters) {
+                document.getSources().getFirst().setStamp(stamp);
+                return null;
+            }
+
+            List<LibrarySource> sources = new ArrayList<>(index.getChapters().size());
+            for (String entry : index.getChapters()) {
+                checkCancelled(cancelled);
+                String key = SourceAddress.key(file.toString(), entry);
+                sources.add(new LibrarySource(key, SourceAddress.name(key), false).setStamp(stamp));
+            }
+            document.setRoot(file.toString()).setTitle(name(file)).setSources(sources);
+            return null;
+        } catch (ArchiveLayoutException unsupported) {
+            return "scan.archiveLayout";
         } catch (ZipException | IllegalArgumentException exception) {
             return "scan.invalidArchive";
         }

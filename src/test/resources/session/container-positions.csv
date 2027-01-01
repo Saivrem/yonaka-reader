@@ -1,0 +1,7 @@
+New selection,02.cbz,,,02.cbz,Book/5.zip,02.cbz
+Direct archive,02.cbz,02.cbz,Book/5.5.cbz,02.cbz,Book/5.5.cbz,02.cbz
+Parent folder,.,02.cbz,Book/10.zip,02.cbz,Book/10.zip,.
+Missing chapter,02.cbz,02.cbz,Book/gone.zip,02.cbz,Book/5.zip,02.cbz
+Same entry in another archive,02.cbz,other.cbz,Book/10.zip,02.cbz,Book/5.zip,02.cbz
+Missing outer archive,.,other.cbz,Book/10.zip,01.zip,,.
+Ordinary direct archive,01.zip,,,01.zip,,

@@ -42,7 +42,7 @@ final class SessionBook implements PageSource {
     private String broken;
 
     SessionBook(SessionData data, String name) {
-        volumeRoot = new File(name);
+        volumeRoot = new File(name).getAbsoluteFile();
         pages = data.getBooks().get(name)
                 .stream()
                 .map(page -> new PageRef(new PageKey(name, page), new PictureMetadata(page, name, volumeRoot)))

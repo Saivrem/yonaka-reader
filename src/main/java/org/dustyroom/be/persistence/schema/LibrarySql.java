@@ -48,12 +48,24 @@ public class LibrarySql {
             WHERE c.source_path=? AND (w.root<>? OR w.marker_id IS ?)
             ORDER BY w.root=?2 DESC
             """;
-    /** A move can displace part of a larger book. A different UUID at the same root may simply be offline. */
+    /**
+     * A nested chapter has a composite address, but its enclosing file is the work root.
+     * Check file against root in both directions, including when reviewing the displaced series.
+     * A directory can legitimately be shared. Another UUID at the same root may be offline.
+     */
     public static final String DISPLACED_WORKS = """
             SELECT w.id FROM library_chapters moved
             JOIN library_chapters previous ON previous.source_path=moved.source_path
             JOIN library_works w ON w.id=previous.work_id
-            WHERE moved.work_id=? AND w.root<>? AND w.repair_root IS NULL
+            WHERE moved.work_id=?1 AND w.root<>?2 AND w.repair_root IS NULL
+            UNION ALL
+            SELECT w.id FROM library_chapters previous
+            JOIN library_works w ON w.id=previous.work_id
+            WHERE previous.source_path=?2 AND previous.directory=0 AND w.root<>?2 AND w.repair_root IS NULL
+            UNION ALL
+            SELECT w.id FROM library_chapters moved
+            JOIN library_works w ON w.root=moved.source_path
+            WHERE moved.work_id=?1 AND moved.directory=0 AND w.root<>?2 AND w.repair_root IS NULL
             """;
     public static final String REMOVE_WORK = "DELETE FROM library_works WHERE id=?";
     public static final String SET_CHAPTER_FINISHED = "UPDATE library_chapters SET finished=? WHERE id=?";

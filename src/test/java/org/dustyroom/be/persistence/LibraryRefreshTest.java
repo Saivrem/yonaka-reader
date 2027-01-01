@@ -15,6 +15,59 @@ import java.sql.SQLException;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LibraryRefreshTest extends LibraryRefreshFixture {
+    @ParameterizedTest(name = "Replace a volume with a marked container, Refresh = {0}")
+    @ValueSource(booleans = {false, true})
+    void aMovedContainerCannotExposeItsArtworkThroughAnOldBookmark(boolean refresh) throws IOException {
+        replaceBookmarkedVolumeWithContainer(false);
+
+        importContainer(refresh);
+        reopen();
+        expectDisplacedVolume(false);
+
+        importContainer(true);
+        reopen();
+        expectDisplacedVolume(false);
+    }
+
+    @Test
+    void aCopiedContainerCannotExposeItsArtworkThroughAnOldBookmark() throws IOException {
+        replaceBookmarkedVolumeWithContainer(true);
+
+        importContainerCopy();
+        reopen();
+
+        expectDisplacedVolume(true);
+    }
+
+    @Test
+    void reimportingAFolderKeepsItsExistingImageVolumeAndPosition() throws IOException {
+        importLegacyVolume(false);
+
+        confirmVolumeChange();
+
+        expectLegacyVolume();
+    }
+
+    @Test
+    void aStandaloneVolumeChangesToChaptersOnlyAfterConfirmation() throws IOException {
+        importLegacyVolume(true);
+
+        confirmVolumeChange();
+
+        expectStandaloneContainer();
+    }
+
+    @Test
+    void refreshPreservesTheContainerWhenCoverKeywordsAreCleared() throws IOException {
+        importContainerWithArtwork();
+        clearCoverKeywords();
+
+        importContainer(true);
+        reopen();
+
+        expectUnchangedContainer();
+    }
+
     @ParameterizedTest(name = "Archive moved = {0}")
     @ValueSource(booleans = {false, true})
     void aFreshScanDetectsChangedPagesDespiteIdenticalFileAttributes(boolean moved) throws IOException {

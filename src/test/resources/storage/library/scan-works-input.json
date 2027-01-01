@@ -18,6 +18,6 @@
     "broken.pdf": "damaged",
     "Empty/notes.txt": "extra notes"
   },
-  "images": ["Novel/Part10/page.png"],
+  "images": ["Novel/Part10/page.png", "Issues/map.png"],
   "pdfs": ["standalone.pdf", "Issues/14.5.pdf", "Issues/14.PDF"]
 }

@@ -2,6 +2,7 @@ package org.dustyroom.support.storage;
 
 import lombok.Getter;
 import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.be.models.state.BookState;
 
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,8 @@ final class LibraryRefreshData {
     private List<String> unixParents;
     private String malformed;
     private String readable;
+    private String nestedEntry;
+    private BookState legacyPage;
     private String originalPage;
     private String replacementPage;
 }

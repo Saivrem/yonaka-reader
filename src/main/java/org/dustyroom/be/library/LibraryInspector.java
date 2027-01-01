@@ -2,6 +2,7 @@ package org.dustyroom.be.library;
 
 import lombok.experimental.UtilityClass;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibrarySource;
@@ -12,8 +13,10 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 
@@ -24,6 +27,7 @@ import java.util.concurrent.CancellationException;
 public class LibraryInspector {
     public static LibrarySnapshot inspect(List<LibraryWork> works) {
         Set<String> available = new HashSet<>();
+        Map<String, Boolean> containers = new HashMap<>();
         for (LibraryWork work : works) {
             if (Thread.currentThread().isInterrupted()) {
                 throw new CancellationException();
@@ -35,7 +39,12 @@ public class LibraryInspector {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new CancellationException();
                 }
-                if (isAvailable(chapter.getSource())) {
+                LibrarySource source = chapter.getSource();
+                // All chapters in an archive share a single filesystem lookup for this snapshot.
+                boolean readable = SourceAddress.entry(source.getPath()) == null
+                        ? isAvailable(source)
+                        : containers.computeIfAbsent(SourceAddress.path(source.getPath()), _ -> isAvailable(source));
+                if (readable) {
                     available.add(chapter.getId());
                 }
             }
@@ -72,7 +81,7 @@ public class LibraryInspector {
         }
 
         LibrarySource source = work.getChapters().getFirst().getSource();
-        if (!source.isDirectory() && work.getRoot().equals(source.getPath())) {
+        if (!source.isDirectory() && work.getRoot().equals(SourceAddress.path(source.getPath()))) {
             directory = directory.getParent();
         }
 
@@ -89,7 +98,7 @@ public class LibraryInspector {
     }
 
     static Path availablePath(LibrarySource source) {
-        Path path = LibraryPaths.localPath(source.getPath()).orElse(null);
+        Path path = LibraryPaths.localPath(SourceAddress.path(source.getPath())).orElse(null);
         return availableAttributes(path, source) == null ? null : path;
     }
 

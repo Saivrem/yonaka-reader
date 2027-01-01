@@ -1,0 +1,5 @@
+Ordinary file,/Books/1.zip,,/Books/1.zip
+Shorter parent,/a.zip,b.zipc.zip,zip:6:/a.zipb.zipc.zip
+Longer parent,/a.zipb.zip,c.zip,zip:11:/a.zipb.zipc.zip
+Delimiters and Unicode,/📚:!.zip,A!/巻:1.cbz,zip:9:/📚:!.zipA!/巻:1.cbz
+Windows drive,C:\Books\1.zip,Book/01.zip,zip:14:C:\Books\1.zipBook/01.zip

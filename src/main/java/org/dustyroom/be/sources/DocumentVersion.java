@@ -16,6 +16,9 @@ final class DocumentVersion {
     DocumentVersion(File file) {
         this.file = file;
         original = attributes();
+        if (original.isRegularFile() && original.size() == 0) {
+            throw new PageSourceException(I18n.text("errors.emptyFile", file.getName()), file);
+        }
     }
 
     void verify() {

@@ -6,6 +6,7 @@ import org.dustyroom.be.library.BookIdentity;
 import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.library.LibraryStamp;
 import org.dustyroom.be.library.LibraryStore;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
@@ -266,7 +267,7 @@ final class SqliteLibraryStore implements LibraryStore {
 
     private static String volumeFolder(LibraryChapter chapter) {
         LibrarySource source = chapter.getSource();
-        return source.isDirectory() ? source.getPath() : folderForWork(source.getPath());
+        return source.isDirectory() ? source.getPath() : folderForWork(SourceAddress.path(source.getPath()));
     }
 
     private static LibraryChapter readChapter(ResultSet row) throws SQLException {
@@ -369,6 +370,9 @@ final class SqliteLibraryStore implements LibraryStore {
         }
         owners.add(work);
         insertChapters(connection, work, newSources);
+        if (SourceAddress.entry(newSources.getFirst().getPath()) != null) {
+            SqliteUtils.update(connection, LibrarySql.FLAG_DISPLACED, work, root);
+        }
     }
 
     static void insertChapters(Connection connection, String work, Collection<LibrarySource> newSources) throws SQLException {

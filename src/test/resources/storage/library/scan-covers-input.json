@@ -4,5 +4,5 @@
   "archives": {"Novel/01.cbz": "01.png"},
   "files": {"Novel/manga.yaml": "title: Novel", "Series/cover.json": "{}"},
   "pdfs": [],
-  "images": ["Novel/Front COVER.png", "Only/cover.png", "Series/cover.png", "Series/01/page.png"]
+  "images": ["Novel/Front COVER.png", "Only/cover.png", "Series/cover.png", "Series/map.png", "Series/01/page.png"]
 }

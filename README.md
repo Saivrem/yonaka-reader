@@ -2,6 +2,8 @@
 
 Read manga, comics and image folders on macOS, Windows and Ubuntu. Open a PDF, ZIP or CBZ
 directly, or add a series to your library and pick up from the last chapter you read.
+Reader also opens [ZIP and CBZ books containing chapter archives](docs/reading.md#chapter-archives)
+without requiring you to unpack them.
 
 <p align="center">
   <img src="docs/images/two-page-spread.png" width="900" alt="Two-page manga spread with the thumbnail sidebar open">
@@ -10,7 +12,7 @@ directly, or add a series to your library and pick up from the last chapter you 
 ## Install
 
 [Download the latest release](https://github.com/Saivrem/yonaka-reader/releases/latest).
-This guide covers Yonaka Reader 0.33.0.
+This guide covers Yonaka Reader 0.34.0.
 Native packages include Java. Extract portable archives completely before launching.
 
 | Platform | Package | Installation |

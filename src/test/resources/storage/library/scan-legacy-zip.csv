@@ -1,0 +1,3 @@
+Reclassify an old standalone ZIP with an unchanged logo stamp,true,false
+Keep the old image volume owned by the parent folder,false,false
+Keep the old image volume after the marked folder was moved,false,true

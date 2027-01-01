@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** Ordered artwork keywords shared by opening, scanning and cover selection. */
+/** Ordered artwork keywords used only for cover selection. */
 @Value
 public class CoverKeywords {
     public static final CoverKeywords DEFAULTS = new CoverKeywords(List.of("cover", "logo", "folder", "обложка"));

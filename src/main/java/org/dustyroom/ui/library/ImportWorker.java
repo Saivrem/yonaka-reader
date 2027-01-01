@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryOwnership;
 import org.dustyroom.be.library.LibraryScanner;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryImportResult;
 import org.dustyroom.be.models.library.LibraryMatch;
@@ -71,14 +72,14 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
     @Override
     protected Void doInBackground() throws IOException {
         try {
-            LibraryScanner scanner = new LibraryScanner(onStore(store -> store.settings().getCoverKeywords()));
+            LibraryScanner scanner = new LibraryScanner();
             if (report.isRefresh()) {
                 LibraryRefresh refresh = onStore(ReaderStore::libraryRefresh);
                 ownership = new LibraryOwnership(refresh.getChapters());
                 scanner.refresh(refresh.getFolders(), refresh.getUnreadable(), ownership,
                         () -> stopping, this::accept);
             } else {
-                scanner.scan(report.getDirectory(), () -> stopping, this::accept, this::rememberFolder);
+                scanner.scanWithOwnership(report.getDirectory(), () -> stopping, this::accept, this::rememberFolder);
             }
             finishBooksOutside(null);
             flush();
@@ -96,8 +97,9 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         return null;
     }
 
-    private void rememberFolder(Path directory) {
+    private LibraryOwnership rememberFolder(Path directory) {
         ownership = new LibraryOwnership(onStore(store -> store.rememberLibraryFolder(directory)));
+        return ownership;
     }
 
     private <T> T onStore(Function<ReaderStore, T> operation) {
@@ -119,7 +121,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         LibraryImport work = event.getAccepted();
         if (work != null) {
             boolean known = ownership.match(work);
-            finishBooksOutside(Path.of(work.getSources().getFirst().getPath()));
+            finishBooksOutside(Path.of(SourceAddress.path(work.getSources().getFirst().getPath())));
             if (known) {
                 existing.computeIfAbsent(Path.of(work.getRoot()), _ -> new ArrayList<>()).add(event);
             } else {
@@ -254,7 +256,7 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
         }
         List<LibrarySource> sources = group
                 .stream()
-                .map(event -> event.getAccepted().getSources().getFirst())
+                .flatMap(event -> event.getAccepted().getSources().stream())
                 .toList();
         return new LibraryImport(first.getRoot(), first.getTitle(), sources);
     }
@@ -267,9 +269,12 @@ final class ImportWorker extends SwingWorker<Void, ScanProgress> {
             if (excluded.containsKey(event)) {
                 continue;
             }
-            String path = event.getAccepted().getSources().getFirst().getPath();
-            accepted.add(path);
-            if (result.getAddedPaths().contains(path)) {
+            boolean addedAny = false;
+            for (LibrarySource source : event.getAccepted().getSources()) {
+                accepted.add(source.getPath());
+                addedAny |= result.getAddedPaths().contains(source.getPath());
+            }
+            if (addedAny) {
                 added += event.getAcceptedFiles();
             } else {
                 known += event.getAcceptedFiles();

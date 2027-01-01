@@ -8,6 +8,7 @@ import org.dustyroom.be.utils.TransactionFailure;
 import org.apache.commons.lang3.EnumUtils;
 import org.apache.commons.lang3.function.FailableConsumer;
 import org.dustyroom.be.models.direction.ReadingMode;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.library.LibraryImport;
@@ -303,14 +304,14 @@ public final class SqliteReaderStore implements ReaderStore {
     public BookmarkWork bookmarkWork(ReadingTarget target) {
         String sourceId = target.getSourceId();
         if (target.getChapterId() == null) {
-            return BookmarkWork.fromSource(sourceId, Files.isDirectory(Path.of(sourceId)));
+            return BookmarkWork.fromSource(sourceId, Files.isDirectory(Path.of(SourceAddress.path(sourceId))));
         }
         try (PreparedStatement sql = SqliteUtils.prepare(connection, BookmarkSql.SELECT_WORK, target.getChapterId());
              ResultSet row = sql.executeQuery()) {
             if (row.next()) {
                 return new BookmarkWork(row.getString("root"), row.getString("title"), row.getString("chapter"));
             }
-            return BookmarkWork.fromSource(sourceId, Files.isDirectory(Path.of(sourceId)));
+            return BookmarkWork.fromSource(sourceId, Files.isDirectory(Path.of(SourceAddress.path(sourceId))));
         } catch (SQLException exception) {
             throw failure(exception);
         }
@@ -395,7 +396,7 @@ public final class SqliteReaderStore implements ReaderStore {
                 String title = rows.getString("title");
                 String chapter = rows.getString("chapter");
                 if (chapter == null) {
-                    chapter = new File(path).getName();
+                    chapter = SourceAddress.name(path);
                 }
                 owners.put(book.getTarget(), new ChapterOwner(rows.getString("work_id"), rows.getString("marker_id"),
                         title == null ? chapter : title, chapter, rows.getString("work_root")));
