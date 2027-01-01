@@ -1,5 +1,6 @@
 package org.dustyroom.be.library;
 
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.StoredChapter;
@@ -26,13 +27,14 @@ public final class LibraryOwnership {
 
     public LibraryOwnership(List<StoredChapter> stored) {
         for (StoredChapter chapter : stored) {
-            chapters.put(chapter.getPath(), chapter);
+            String physical = SourceAddress.path(chapter.getPath());
+            chapters.put(physical, chapter);
             roots.add(chapter.getRoot());
             if (chapter.getMarkerId() != null) {
                 markerRoots.put(chapter.getMarkerId(), chapter.getRoot());
-                hasStandaloneBooks |= chapter.getRoot().equals(chapter.getPath());
+                hasStandaloneBooks |= chapter.getRoot().equals(physical);
             }
-            spellings.put(chapter.getPath(), chapter.getPath());
+            spellings.put(physical, physical);
             spellings.put(chapter.getRoot(), chapter.getRoot());
         }
     }
@@ -45,12 +47,34 @@ public final class LibraryOwnership {
     /** Never trust a previous occupant's cached validation, even if size and date match. */
     String stamp(Path file) {
         StoredChapter chapter = chapters.get(file.toString());
-        if (chapter == null || !Objects.equals(chapter.getMarkerId(), marker(chapter.getRoot()))
+        if (chapter == null || !LibraryStamp.reusable(file, chapter.getStamp())
+                || !Objects.equals(chapter.getMarkerId(), marker(chapter.getRoot()))
                 || !LibraryStamp.isCurrent(file, chapter.getStamp())) {
             return null;
         }
         Path root = Path.of(chapter.getRoot());
         return root.equals(markedRoot(file, root, false)) ? chapter.getStamp() : null;
+    }
+
+    /** Keep an existing folder's image volume even if a newer reader can also see chapter archives in it. */
+    boolean keepDocument(Path file, String proposedRoot) {
+        String physical = storedPath(file.toString());
+        // A known standalone book displaced the folder's volume. Inspect its own chapter addresses.
+        if (hasStandaloneBooks && markerRoots.containsKey(marker(physical))) {
+            return false;
+        }
+        StoredChapter previous = chapters.get(physical);
+        if (previous == null && !markerRoots.isEmpty() && !proposedRoot.equals(physical)) {
+            // A folder moved together with its marker. Preserve the same relative volume.
+            Path folder = markedRoot(file, Path.of(proposedRoot), false);
+            String original = markerRoots.get(marker(folder.toString()));
+            if (original != null && !folder.equals(file)) {
+                physical = Path.of(original).resolve(folder.relativize(file)).toString();
+                previous = chapters.get(physical);
+            }
+        }
+        return previous != null && previous.getPath().equals(physical) && !previous.getRoot().equals(physical)
+                && LibraryStamp.mayOwnImages(previous.getStamp());
     }
 
     /**
@@ -60,7 +84,15 @@ public final class LibraryOwnership {
      */
     public boolean match(LibraryImport work) {
         LibrarySource source = work.getSources().getFirst();
-        Path path = Path.of(storedPath(source.getPath()));
+        Path path = Path.of(storedPath(SourceAddress.path(source.getPath())));
+        if (SourceAddress.entry(source.getPath()) != null) {
+            String container = path.toString();
+            work.setRoot(container);
+            for (LibrarySource chapter : work.getSources()) {
+                chapter.setPath(SourceAddress.key(container, SourceAddress.entry(chapter.getPath())));
+            }
+            return known(container);
+        }
         source.setPath(path.toString());
         Path scanned = Path.of(work.getRoot());
         Path book = ownerOf(path, scanned, source.isDirectory());
@@ -74,12 +106,20 @@ public final class LibraryOwnership {
             source.setPath(Path.of(root).resolve(relative).toString());
         }
         work.setRoot(root);
+        return known(root);
+    }
+
+    private boolean known(String root) {
         return roots.contains(root) || !markerRoots.isEmpty() && markerRoots.containsKey(marker(root));
     }
 
     /** A known marker nested inside the previous grouping wins over the old path, also during reimport. */
     public Path ownerOf(LibrarySource source, Path proposed) {
-        return ownerOf(Path.of(storedPath(source.getPath())), proposed, source.isDirectory());
+        Path path = Path.of(storedPath(SourceAddress.path(source.getPath())));
+        if (SourceAddress.entry(source.getPath()) != null) {
+            return path;
+        }
+        return ownerOf(path, proposed, source.isDirectory());
     }
 
     private Path ownerOf(Path source, Path proposed, boolean directory) {

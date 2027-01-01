@@ -2,6 +2,7 @@ package org.dustyroom.ui.components;
 
 import org.dustyroom.ui.i18n.UiText;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.BookSelection;
 import org.dustyroom.be.models.view.RecentBook;
@@ -18,7 +19,8 @@ final class RecentBookCard extends BookCard {
 
     RecentBookCard(BookSelection selection, Consumer<BookSelection> open,
                    Consumer<List<BookSelection>> remove) {
-        super(selection.getTarget().getSourceId(), () -> open.accept(selection), ReaderIcon.forOpening(selection.getTarget()));
+        super(SourceAddress.display(selection.getTarget().getSourceId()), () -> open.accept(selection),
+                ReaderIcon.forOpening(selection.getTarget()));
         trash = iconButton(ReaderIconKind.TRASH, I18n.text("ui.remove_from_recent"), () -> remove.accept(current.getChapters()
                 .stream()
                 .map(current::selection)

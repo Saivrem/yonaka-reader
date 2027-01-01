@@ -10,6 +10,10 @@ If you used 0.27.1 or earlier, expect default settings and an empty library, his
 and bookmark list. Use **Add folder…** in Library to add books.
 Reader leaves the old `reader.sqlite3` and `profile.path` in place without transferring data.
 
+Reader 0.34.0 keeps the V2 schema. For [chapter archives](reading.md#chapter-archives),
+the saved source identifies the outer file and the full entry name. Earlier versions
+cannot open those entries. Use 0.34.0 or later with a profile containing nested chapters.
+
 ## Profile locations
 
 Choose **Settings → Data → Open folder** to find the active profile.
@@ -44,7 +48,7 @@ To keep data beside the standalone JAR, run this from the JAR’s folder.
 The launch option overrides the saved selection and disables **Change…** for that run.
 
 ```sh
-java -Dyonaka.dataDir=./reader-data -jar yonaka-reader-0.33.0.jar
+java -Dyonaka.dataDir=./reader-data -jar yonaka-reader-0.34.0.jar
 ```
 
 ## What gets deleted
@@ -102,14 +106,30 @@ entry using it in the active profile. An offline or read-only drive can retain i
 
 A direct opening can fall back to a page number if the saved page disappears.
 Library requires an exact page match. Let **Refresh** finish before deciding to reimport.
+During reimport, Reader checks each saved chapter and page address. A replacement
+image at the same address retains that position. An unreadable replacement chapter
+can stop reimport before Reader resets any positions.
 
-Refresh can reuse a previous check when an archive or PDF keeps the same owner, path,
+Refresh can reuse a previous check when an image-only archive or PDF keeps the same owner, path,
 size and modification time. Edits preserving those attributes can go unnoticed. A fresh
 check compares PDF contents or the names, sizes and CRCs of images in a ZIP or CBZ.
+The first refresh after upgrading rechecks older ZIP and CBZ indexes. For chapter
+containers, Reader checks the names, sizes and CRCs of the chapter entries too.
 For image folders Reader compares page names and sizes, so replacing an image with one
 of the same name and size can also go unnoticed.
 
+Reader uses temporary files for individual nested chapters. It permits a chapter of up
+to 512 MiB, with up to 1 GiB of temporary chapter copies open at once. Each image file
+inside a chapter can be up to 128 MiB before image decoding. Temporary paths are never
+saved in bookmarks or progress.
+
 ## Cover thumbnails
+
+For chapter archives the shelf uses matching artwork beside the chapters, with the
+first page of the first chapter as a fallback. **Use first page** goes straight to
+that page. Chapter previews use the first page of the chapter you opened. Reader
+reuses a saved preview. If the preview is missing, Reader can use the open chapter
+even when you have already turned past its first page.
 
 Reader checks the selected book folder, then the folder beside the document, then
 the volume itself. A series uses its first volume for the shelf cover. In each

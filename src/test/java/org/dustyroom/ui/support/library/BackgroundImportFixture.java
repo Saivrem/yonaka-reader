@@ -611,10 +611,10 @@ public abstract class BackgroundImportFixture extends SwingFixture {
 
     protected final void importOverlappingBooks() throws IOException {
         ImageTestFixtures.writeImage(volume, data.getPage());
+        importFolder(shelfRoot);
         Path chapter = volume.resolve(data.getBonus());
         Files.createDirectories(chapter.getParent());
         ImageTestFixtures.writeZip(chapter, data.getPage());
-        importFolder(shelfRoot);
         importFolder(novel);
     }
 
@@ -665,10 +665,7 @@ public abstract class BackgroundImportFixture extends SwingFixture {
     private void checkExpandedBook(String path, List<String> expected) {
         try (SqliteReaderStore check = new SqliteReaderStore(database)) {
             List<LibraryWork> works = check.libraryWorks();
-            assertEquals(originalShelf.size(), works.size());
-            if (removed != null) {
-                checkFreshBook(bookAt(works, removed.getRoot()));
-            }
+            assertEquals(1, works.size());
             LibraryWork retained = bookAt(originalShelf, path);
             LibraryWork current = bookAt(works, path);
             assertEquals(retained.getId(), current.getId());
@@ -874,6 +871,10 @@ public abstract class BackgroundImportFixture extends SwingFixture {
 
     protected final void addLooseImage() throws IOException {
         ImageTestFixtures.writeImage(series, data.getPage());
+    }
+
+    protected final void addPdfBesideArchives() throws IOException {
+        ImageTestFixtures.writePdf(series.resolve(data.getPdf()), 1);
     }
 
     protected final void addSeriesArtwork(String image, String variant, String keyword) throws IOException {

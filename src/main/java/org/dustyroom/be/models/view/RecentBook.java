@@ -3,6 +3,7 @@ package org.dustyroom.be.models.view;
 import lombok.Value;
 import org.dustyroom.be.i18n.I18n;
 import org.dustyroom.be.library.LibraryPaths;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.ChapterOwner;
 import org.dustyroom.be.models.state.BookState;
 import org.dustyroom.be.models.state.BookSelection;
@@ -131,7 +132,7 @@ public class RecentBook {
     }
 
     private String detailName(ReadingTarget target) {
-        File source = new File(target.getSourceId());
+        File source = new File(SourceAddress.path(target.getSourceId()));
         if (chapters.size() > 1 || target.getChapterId() != null || target.getOpeningRoot() != null
                 || FileUtils.isSupportedArchive(source.getName())) {
             return chapterTitle(getState());
@@ -154,7 +155,7 @@ public class RecentBook {
     }
 
     private String baseTitle(ReadingTarget target) {
-        File file = new File(target.getSourceId());
+        File file = new File(SourceAddress.path(target.getSourceId()));
         if (target.getChapterId() == null && target.getOpeningRoot() == null && FileUtils.isSupportedArchive(file.getName())) {
             File parent = file.getParentFile();
             if (parent != null && !parent.getName().isBlank()) {
@@ -179,9 +180,12 @@ public class RecentBook {
     public String chapterTitle(BookState chapter) {
         ReadingTarget target = chapter.getTarget();
         ChapterOwner owner = owners.get(target);
-        File source = new File(target.getSourceId());
-        String name = owner == null ? displayName(source) : owner.getChapter();
+        File source = new File(SourceAddress.path(target.getSourceId()));
+        String name = owner == null ? SourceAddress.name(target.getSourceId()) : owner.getChapter();
         if (target.getOpeningRoot() != null) {
+            if (SourceAddress.entry(target.getSourceId()) != null && !target.getOpeningRoot().equals(source.getPath())) {
+                name = source.getName() + "/" + name;
+            }
             File parent = source.getParentFile();
             if (parent != null && target.getOpeningRoot().equals(parent.getParent())) {
                 name = parent.getName() + "/" + name;
@@ -194,7 +198,10 @@ public class RecentBook {
         if (target.getChapterId() != null) {
             return "ui.library";
         }
-        return target.getOpeningRoot() == null ? "ui.file" : "recent.folder";
+        String root = target.getOpeningRoot();
+        String source = target.getSourceId();
+        boolean container = SourceAddress.entry(source) != null && SourceAddress.path(source).equals(root);
+        return root == null || container ? "ui.file" : "recent.folder";
     }
 
     public String chapterProgress(BookState chapter) {
@@ -203,7 +210,7 @@ public class RecentBook {
     }
 
     public static String chapterHint(String progress, BookState chapter) {
-        return progress + "\n" + chapter.getTarget().getSourceId();
+        return progress + "\n" + SourceAddress.display(chapter.getTarget().getSourceId());
     }
 
     public List<BookState> menuChapters() {

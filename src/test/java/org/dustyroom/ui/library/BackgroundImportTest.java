@@ -69,13 +69,25 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void refreshReportsEveryFileInAMixedFolderAndKeepsItsEarlierChapters() throws IOException {
+    void refreshReportsMixedDocumentsAndKeepsItsEarlierChapters() throws IOException {
+        importFolder();
+        addLooseImage();
+        addPdfBesideArchives();
+
+        refresh();
+
+        checkReport("mixed");
+        checkInitialSeries();
+    }
+
+    @Test
+    void refreshIgnoresAnUnrecognizedImageBesideKnownChapters() throws IOException {
         importFolder();
         addLooseImage();
 
         refresh();
 
-        checkReport("mixed");
+        checkReport("ignoredImage");
         checkInitialSeries();
     }
 
@@ -311,7 +323,7 @@ class BackgroundImportTest extends BackgroundImportFixture {
     }
 
     @Test
-    void reimportingAnImageChapterPreservesTheSeparateVolumeAtTheSamePath() throws IOException {
+    void anImageAboveNestedBooksDoesNotRecreateARemovedSeries() throws IOException {
         importOverlappingBooks();
         removeNovel();
         addBonusChapter();

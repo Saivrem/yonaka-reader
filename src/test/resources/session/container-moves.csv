@@ -1,0 +1,12 @@
+First to fractional,02.cbz,,,NEXT,false,02.cbz,Book/5.5.cbz,02.cbz
+Last to fractional,02.cbz,02.cbz,Book/10.zip,PREV,false,02.cbz,Book/5.5.cbz,02.cbz
+Stop before first,02.cbz,,,PREV,false,,,
+Stop after last,02.cbz,02.cbz,Book/10.zip,NEXT,false,,,
+Wrap to first,02.cbz,02.cbz,Book/10.zip,NEXT,true,02.cbz,Book/5.zip,02.cbz
+Wrap to last,02.cbz,,,PREV,true,02.cbz,Book/10.zip,02.cbz
+Folder enters first,.,01.zip,,NEXT,false,02.cbz,Book/5.zip,.
+Folder enters last,.,03.CBZ,,PREV,false,02.cbz,Book/10.zip,.
+Folder exits backwards,.,02.cbz,Book/5.zip,PREV,false,01.zip,,.
+Folder exits forwards,.,02.cbz,Book/10.zip,NEXT,false,03.CBZ,,.
+Ordinary archive enters first,01.zip,,,NEXT,false,02.cbz,Book/5.zip,02.cbz
+Ordinary archive enters last,03.CBZ,,,PREV,false,02.cbz,Book/10.zip,02.cbz

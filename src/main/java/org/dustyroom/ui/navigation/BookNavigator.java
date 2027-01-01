@@ -186,7 +186,7 @@ public final class BookNavigator {
             if (!wrap && (index < 0 || index >= book.getSize())) {
                 break;
             }
-            ReadingTarget volume = book.availableVolume(Math.floorMod(index, book.getSize()));
+            ReadingTarget volume = book.availableVolume(Math.floorMod(index, book.getSize()), direction);
             if (volume != null) {
                 return volume;
             }

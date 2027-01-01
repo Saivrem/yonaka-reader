@@ -1,0 +1,9 @@
+before extraction,1
+during extraction,2
+before indexing,3
+first directory entry,4
+non-image directory entry,5
+last directory entry,6
+first indexed page,7
+last indexed page,8
+after indexing,9

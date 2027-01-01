@@ -1,0 +1,51 @@
+{
+  "book": "Night.cbz",
+  "moved": "Renamed book.cbz",
+  "contents": {
+    "original": {
+      "Night/10.zip": ["pages/000.png", "pages/001.png"],
+      "Night/5.cbz": ["pages/001.png", "pages/002.png"]
+    },
+    "expanded": {
+      "Night/5.5.cbz": ["001.png"],
+      "Night/10.zip": ["pages/000.png", "pages/001.png"],
+      "Night/5.cbz": ["pages/000.png", "pages/001.png", "pages/002.png"]
+    },
+    "case-change": {
+      "Night/5.CBZ": ["pages/001.png", "pages/002.png"],
+      "Night/10.zip": ["pages/000.png", "pages/001.png"]
+    },
+    "missing-page": {
+      "Night/5.cbz": ["pages/002.png"],
+      "Night/10.zip": ["pages/000.png", "pages/001.png"]
+    },
+    "broken": {
+      "Night/5.cbz": ["pages/001.png", "pages/002.png"],
+      "Night/10.zip": null
+    },
+    "missing-and-broken": {
+      "Night/10.zip": null
+    },
+    "replacement-broken": {
+      "Night/20.zip": null
+    },
+    "replacement-readable": {
+      "Night/20.zip": ["pages/001.png"]
+    },
+    "flat-readable": {
+      "pages/001.png": null
+    },
+    "mixed": {
+      "Night/5.cbz": ["pages/001.png", "pages/002.png"],
+      "Night/10.zip": ["pages/000.png", "pages/001.png"],
+      "Night/page.png": null
+    }
+  },
+  "originalOrder": ["Night/5.cbz", "Night/10.zip"],
+  "expandedOrder": ["Night/5.cbz", "Night/5.5.cbz", "Night/10.zip"],
+  "positions": [
+    {"pageId": "pages/001.png", "pageNumber": 1, "pageCount": 2, "readingMode": "MANGA"},
+    {"pageId": "pages/001.png", "pageNumber": 2, "pageCount": 2, "readingMode": "COMICS"}
+  ],
+  "shifted": {"pageId": "pages/001.png", "pageNumber": 2, "pageCount": 3, "readingMode": "MANGA"}
+}

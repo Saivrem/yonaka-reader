@@ -5,6 +5,7 @@ import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryPaths;
 import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.library.LibraryStamp;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibrarySource;
@@ -109,26 +110,37 @@ final class LibraryReconciliation {
     }
 
     private boolean changed(String id, Path original, Path root, List<LibrarySource> accepted) throws SQLException {
-        Map<Path, String> additions = new HashMap<>();
+        Map<String, LibrarySource> additions = new HashMap<>();
         for (LibrarySource chapter : accepted) {
-            additions.put(Path.of(chapter.getPath()), chapter.getStamp());
+            additions.put(chapter.getPath(), chapter);
         }
+        String containerStamp = null;
         try (PreparedStatement sql = SqliteUtils.prepare(connection, LibrarySql.CHAPTER_SOURCES, id);
              ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
-                Path source = LibraryPaths.localPath(rows.getString("source_path")).orElse(null);
+                String sourceId = rows.getString("source_path");
+                Path source = LibraryPaths.localPath(SourceAddress.path(sourceId)).orElse(null);
                 if (source == null || !source.startsWith(original)) {
                     return true;
                 }
-                Path chapter = root.resolve(original.relativize(source));
-                String scanned = additions.remove(chapter);
-                if (Files.notExists(chapter, NOFOLLOW_LINKS)) {
-                    return true;
-                }
+                String entry = SourceAddress.entry(sourceId);
+                String stamp = rows.getString("stamp");
+                String current;
                 try {
-                    Path actual = LibraryPaths.realPath(chapter);
-                    if (scanned == null) {
-                        scanned = additions.remove(actual);
+                    if (entry != null) {
+                        // One scan result and one physical stamp cover the entire container.
+                        LibrarySource scanned = additions.remove(SourceAddress.key(root.toString(), entry));
+                        if (!source.equals(original) || !accepted.isEmpty() && scanned == null) {
+                            return true;
+                        }
+                        if (containerStamp == null) {
+                            containerStamp = currentStamp(root, false, stamp, scanned, additions);
+                        }
+                        current = containerStamp;
+                    } else {
+                        Path chapter = root.resolve(original.relativize(source));
+                        LibrarySource scanned = additions.remove(chapter.toString());
+                        current = currentStamp(chapter, rows.getBoolean("directory"), stamp, scanned, additions);
                     }
                 } catch (IOException failure) {
                     // Never treat an unreadable source as evidence for moving it.
@@ -137,23 +149,35 @@ final class LibraryReconciliation {
                     }
                     continue;
                 }
-                boolean directory = rows.getBoolean("directory");
-                if (directory != Files.isDirectory(chapter, NOFOLLOW_LINKS)) {
-                    return true;
-                }
-                String stamp = rows.getString("stamp");
-                // A fresh scan takes precedence even if the old size and timestamp still match.
-                String candidate = scanned == null ? stamp : scanned;
-                String current = directory && scanned != null ? scanned : LibraryStamp.resolve(chapter, candidate);
                 if (!LibraryStamp.sameContent(stamp, current)) {
                     return true;
                 }
                 if (!stamp.equals(current)) {
-                    SqliteUtils.update(connection, LibrarySql.UPDATE_STAMP, current, id, rows.getString("source_path"), stamp);
+                    SqliteUtils.update(connection, LibrarySql.UPDATE_STAMP, current, id, sourceId, stamp);
                 }
             }
         }
         return !additions.isEmpty();
+    }
+
+    private static String currentStamp(Path chapter, boolean directory, String saved, LibrarySource scanned,
+                                       Map<String, LibrarySource> additions) throws IOException {
+        if (Files.notExists(chapter, NOFOLLOW_LINKS)) {
+            return null;
+        }
+        Path actual = LibraryPaths.realPath(chapter);
+        if (directory != Files.isDirectory(chapter, NOFOLLOW_LINKS)) {
+            return null;
+        }
+        if (scanned == null) {
+            scanned = additions.remove(actual.toString());
+        }
+        // A fresh scan takes precedence even if the old size and timestamp still match.
+        String fresh = scanned == null ? null : scanned.getStamp();
+        if (directory && fresh != null) {
+            return fresh;
+        }
+        return LibraryStamp.resolve(chapter, fresh == null ? saved : fresh);
     }
 
     /** A previously unmarked work may have acquired a UUID since import. Pin it to this repair. */
@@ -208,8 +232,7 @@ final class LibraryReconciliation {
         if (!Objects.equals(marker, BookMarker.read(root)) || (!root.equals(original) && !confirmedAbsent(original))) {
             throw new IOException("Location changed");
         }
-        LibraryScanner scanner = new LibraryScanner(SqliteReaderStore.coverKeywords(connection));
-        LibraryImport verified = scanner.rescanWork(root);
-        new LibraryRebuild(connection, id, original, Path.of(verified.getRoot()), root.toString()).rebuild(verified, marker);
+        LibraryScanner scanner = new LibraryScanner();
+        new LibraryRebuild(connection, id, original, LibraryPaths.realPath(root), root.toString()).rebuild(scanner, marker);
     }
 }

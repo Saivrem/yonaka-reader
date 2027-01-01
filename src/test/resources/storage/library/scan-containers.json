@@ -1,0 +1,71 @@
+[
+  {
+    "name": "Standalone under a title folder with metadata",
+    "path": "Series/Book.cbz",
+    "entries": ["10.zip", "5.5.cbz", "5.zip", "._extra.zip", "__MACOSX/extra.zip", "info.json", "logo.png"],
+    "chapters": ["5.zip", "5.5.cbz", "10.zip"]
+  },
+  {
+    "name": "The wrapper is part of each source key",
+    "path": "Series/Volume 1/Book.zip",
+    "entries": ["Book/10.zip", "Book/5.5.cbz", "Book/5.zip", "Book/logo.png", "Book/COVER.png"],
+    "chapters": ["Book/5.zip", "Book/5.5.cbz", "Book/10.zip"]
+  },
+  {
+    "name": "Only one nested uppercase archive",
+    "path": "Book.cbz",
+    "entries": ["01.ZIP"],
+    "chapters": ["01.ZIP"]
+  },
+  {
+    "name": "An image chapter takes precedence over all loose images",
+    "path": "Book.zip",
+    "entries": ["002.png", "bonus.zip", "logo.png", "001.png"],
+    "chapters": ["bonus.zip"]
+  },
+  {
+    "name": "An unrecognized image inside a wrapper",
+    "path": "Book.zip",
+    "entries": ["Book/10.cbz", "Book/front.png", "Book/2.zip"],
+    "chapters": ["Book/2.zip", "Book/10.cbz"]
+  },
+  {
+    "name": "An image beside a single chapter does not change its role",
+    "path": "Book.zip",
+    "entries": ["logo.png", "1.zip"],
+    "chapters": ["1.zip"]
+  },
+  {
+    "name": "A cover without chapter archives stays a book",
+    "path": "Book.cbz",
+    "entries": ["cover.png"],
+    "chapters": []
+  },
+  {
+    "name": "Artwork above the wrapper does not change the level",
+    "path": "Book.cbz",
+    "entries": ["logo.png", "Book/1.zip"],
+    "chapters": ["Book/1.zip"]
+  },
+  {
+    "name": "Thirty-four chapters and three logos",
+    "path": "Book.zip",
+    "entries": [
+      "Title/34.zip", "Title/33.zip", "Title/32.zip", "Title/31.zip", "Title/30.zip", "Title/29.zip",
+      "Title/28.zip", "Title/27.zip", "Title/26.zip", "Title/25.zip", "Title/24.zip", "Title/23.zip",
+      "Title/22.zip", "Title/21.zip", "Title/20.zip", "Title/19.zip", "Title/18.zip", "Title/17.zip",
+      "Title/16.zip", "Title/15.zip", "Title/14.zip", "Title/13.zip", "Title/12.zip", "Title/11.zip",
+      "Title/10.zip", "Title/9.zip", "Title/8.zip", "Title/7.zip", "Title/6.zip", "Title/5.zip",
+      "Title/4.zip", "Title/3.zip", "Title/2.zip", "Title/1.zip", "Title/logo10.png", "Title/logo2.png",
+      "Title/logo.png"
+    ],
+    "chapters": [
+      "Title/1.zip", "Title/2.zip", "Title/3.zip", "Title/4.zip", "Title/5.zip", "Title/6.zip",
+      "Title/7.zip", "Title/8.zip", "Title/9.zip", "Title/10.zip", "Title/11.zip", "Title/12.zip",
+      "Title/13.zip", "Title/14.zip", "Title/15.zip", "Title/16.zip", "Title/17.zip", "Title/18.zip",
+      "Title/19.zip", "Title/20.zip", "Title/21.zip", "Title/22.zip", "Title/23.zip", "Title/24.zip",
+      "Title/25.zip", "Title/26.zip", "Title/27.zip", "Title/28.zip", "Title/29.zip", "Title/30.zip",
+      "Title/31.zip", "Title/32.zip", "Title/33.zip", "Title/34.zip"
+    ]
+  }
+]

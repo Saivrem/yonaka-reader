@@ -1,6 +1,7 @@
 package org.dustyroom.be.models.state;
 
 import lombok.Value;
+import org.dustyroom.be.models.book.SourceAddress;
 
 import java.nio.file.Path;
 import java.util.regex.Pattern;
@@ -15,11 +16,17 @@ public class BookmarkWork {
             "(?iu)(?:^|[\\s._-])(?:ch(?:apter)?|vol(?:ume)?|глава|том)[\\s._-]*\\d|^\\d+(?:[._-]\\d+)*$|第\\d+[話巻]");
 
     public static BookmarkWork fromSource(String sourceId, boolean directory) {
-        Path source = Path.of(sourceId);
+        String physical = SourceAddress.path(sourceId);
+        Path source = Path.of(physical);
         String name = source.getFileName() == null ? sourceId : source.getFileName().toString();
         int extension = name.lastIndexOf('.');
         if (!directory && extension > 0) {
             name = name.substring(0, extension);
+        }
+        if (SourceAddress.entry(sourceId) != null) {
+            String chapter = SourceAddress.name(sourceId);
+            int suffix = chapter.lastIndexOf('.');
+            return new BookmarkWork(physical, name, suffix > 0 ? chapter.substring(0, suffix) : chapter);
         }
         Path parent = source.getParent();
         if (parent != null && parent.getFileName() != null && CHAPTER.matcher(name).find()) {

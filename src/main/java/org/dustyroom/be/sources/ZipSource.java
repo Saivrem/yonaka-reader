@@ -66,6 +66,10 @@ final class ZipSource implements PageSource {
     @Override
     public Predicate<File> getVolumeFilter() {
         ensureOpen();
+        return volumeFilter(volumeRoot);
+    }
+
+    static Predicate<File> volumeFilter(File volumeRoot) {
         if (!FileUtils.isZipFile.test(volumeRoot)) {
             throw new PageSourceException(I18n.text("errors.current_zip_source_is_no_longer_available"), volumeRoot);
         }
@@ -142,24 +146,27 @@ final class ZipSource implements PageSource {
             throw new PageSourceException(I18n.text("zip.missing", page.getKey().pageId()), zipFilePath);
         }
         log.debug("File: {}", entry.getName());
-        try (InputStream input = zipFile.getInputStream(entry);
-             ImageInputStream imageInput = ImageDecoder.openStream(input, entry.getSize())) {
+        try (InputStream input = zipFile.getInputStream(entry)) {
+            return decodeImage(input, entry.getSize(), entry.getName(), zipFilePath, decode);
+        } catch (IOException e) {
+            throw readFailure(entry.getName(), zipFilePath, e);
+        }
+    }
+
+    static <T> T decodeImage(InputStream input, long size, String name, File zipFilePath,
+                             FailableFunction<ImageInputStream, T, IOException> decode) throws IOException {
+        try (ImageInputStream imageInput = ImageDecoder.openStream(input, size)) {
             T read = decode.apply(imageInput);
             if (read == null) {
-                throw new PageSourceException(
-                        I18n.text("zip.corrupt", entry.getName()),
-                        zipFilePath
-                );
+                throw new PageSourceException(I18n.text("zip.corrupt", name), zipFilePath);
             }
             return read;
-        } catch (IOException e) {
-            log.warn("Can't read image {} from {}", entry.getName(), zipFilePath, e);
-            throw new PageSourceException(
-                    I18n.text("zip.read", entry.getName(), zipFilePath.getName()),
-                    zipFilePath,
-                    e
-            );
         }
+    }
+
+    static PageSourceException readFailure(String name, File zipFilePath, IOException error) {
+        log.warn("Can't read image {} from {}", name, zipFilePath, error);
+        return new PageSourceException(I18n.text("zip.read", name, zipFilePath.getName()), zipFilePath, error);
     }
 
     private void ensureOpen() {

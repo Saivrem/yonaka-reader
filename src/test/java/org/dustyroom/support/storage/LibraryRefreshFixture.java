@@ -2,14 +2,18 @@ package org.dustyroom.support.storage;
 
 import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryInspector;
+import org.dustyroom.be.library.LibraryOwnership;
 import org.dustyroom.be.library.LibraryScanner;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.ChapterOwner;
+import org.dustyroom.be.models.library.LibraryChapter;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibraryMatch;
 import org.dustyroom.be.models.library.LibraryRefresh;
 import org.dustyroom.be.models.library.LibrarySnapshot;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.LibraryWork;
+import org.dustyroom.be.models.library.ScanProgress;
 import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.models.state.ReadingTarget;
 import org.dustyroom.be.utils.SqliteUtils;
@@ -19,6 +23,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileTime;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -29,13 +34,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import static org.dustyroom.support.storage.ShelfFixture.shelfChapter;
 import static org.dustyroom.support.TestResources.json;
 import static org.dustyroom.support.TestResources.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     private final LibraryRefreshData data = json("/storage/library/refresh.json", LibraryRefreshData.class);
@@ -43,6 +53,8 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
     private List<LibraryWork> visible = List.of();
     private Path workRoot;
     private LibraryImport scanned;
+    private String originalChapter;
+    private LibraryImport originalSeries;
 
     private LibraryImport scanWork() throws IOException {
         return new LibraryScanner().rescanWork(workRoot);
@@ -57,6 +69,165 @@ public abstract class LibraryRefreshFixture extends BasePersistenceTest {
         createArchive();
         ShelfFixture.importScanned(store(), scanWork());
         visible = store().libraryWorks();
+    }
+
+    private Path createContainerWithArtwork() throws IOException {
+        Path folder = directory.toRealPath().resolve(data.getSeries().getTitle());
+        return ScanFixture.writeContainer(folder.resolve(data.getReadable()),
+                data.getLegacyPage().getPageId(), data.getNestedEntry());
+    }
+
+    protected final void replaceBookmarkedVolumeWithContainer(boolean copy) throws IOException {
+        Path books = Files.createDirectory(directory.toRealPath().resolve(data.getRenamedTitle()));
+        store().rememberLibraryFolder(books);
+        workRoot = books.resolve(data.getSeries().getTitle());
+        String artwork = data.getLegacyPage().getPageId();
+        Path volume = ScanFixture.writeContainer(workRoot.resolve(data.getReadable()), artwork);
+        originalSeries = scanWork();
+        ShelfFixture.importScanned(store(), originalSeries);
+        LibraryChapter original = shelfChapter(store(), volume.toString());
+        saveOpening(data.getLegacyPage().setTarget(original.getTarget()));
+        saveBookmark(artwork, store().bookmarkWork(original.getTarget()), data.getLegacyPage());
+        visible = store().libraryWorks();
+
+        // Keep the outer image byte-for-byte identical to the original volume's only page.
+        Path book = ScanFixture.writeContainer(books.resolveSibling(data.getNestedEntry()), artwork, data.getNestedEntry());
+        ShelfFixture.importScanned(store(), new LibraryScanner().rescanWork(book));
+        originalChapter = shelfChapter(store(), SourceAddress.key(book.toString(), data.getNestedEntry())).getId();
+        if (copy) {
+            workRoot = Files.copy(book, volume, StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(documentMarker(book), documentMarker(volume));
+        } else {
+            workRoot = Files.move(book, volume, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(documentMarker(book), documentMarker(volume));
+        }
+        scanned = scanWork();
+    }
+
+    protected final void importContainerCopy() throws IOException {
+        LibraryImport copy = scanContainer(false);
+        assertEquals(LibraryMatch.COPY, store().matchLibrary(copy));
+        assertTrue(store().assignCopy(workRoot, BookMarker.read(workRoot)));
+        store().importWorks(List.of(copy));
+    }
+
+    protected final void expectDisplacedVolume(boolean copy) {
+        List<LibraryWork> works = store().libraryWorks();
+        LibraryChapter previous = visible.getFirst().getChapters().getFirst();
+        assertEquals(copy ? 3 : 2, works.size());
+        assertTrue(works.contains(visible.getFirst().setBroken(true)), works::toString);
+        assertEquals(LibraryMatch.BROKEN, store().matchLibrary(originalSeries));
+        assertTrue(store().librarySource(previous.getId()).isEmpty());
+        assertEquals(1, store().bookmarks().size());
+        assertEquals(data.getLegacyPage(), store().bookmark(store().bookmarks().getFirst().getId()).orElseThrow());
+        LibrarySource replacement = scanned.getSources().getFirst();
+        String chapter = shelfChapter(store(), replacement.getPath()).getId();
+        if (copy) {
+            assertNotEquals(originalChapter, chapter);
+        } else {
+            assertEquals(originalChapter, chapter);
+        }
+        assertEquals(replacement, store().librarySource(chapter).orElseThrow());
+    }
+
+    protected final void importLegacyVolume(boolean standalone) throws IOException {
+        Path volume = createContainerWithArtwork();
+        Path folder = volume.getParent();
+        workRoot = standalone ? volume : folder;
+        // V2 stored one ordinary image volume and no layout tag in its ZIP fingerprint.
+        LibraryImport legacy = new LibraryScanner().rescanWork(folder, Set.of(volume.toString()));
+        LibrarySource source = legacy.getSources().getFirst();
+        source.setStamp(source.getStamp().replace(":mixed2:", ":"));
+        if (standalone) {
+            legacy.setRoot(volume.toString()).setTitle(data.getReadable());
+        }
+        ShelfFixture.importScanned(store(), legacy);
+        LibraryChapter chapter = shelfChapter(store(), volume.toString());
+        saveOpening(data.getLegacyPage().setTarget(chapter.getTarget()));
+        visible = store().libraryWorks();
+
+        if (!standalone) {
+            ImageTestFixtures.writeZip(folder.resolve(data.getNestedEntry()), data.getOriginalPage());
+        }
+        assertEquals(LibraryMatch.BROKEN, store().matchLibrary(scanWork()));
+        reopen();
+        assertSaved(data.getLegacyPage());
+    }
+
+    protected final void confirmVolumeChange() {
+        store().reimportLibrary(visible.getFirst().getId());
+        reopen();
+    }
+
+    protected final void expectLegacyVolume() {
+        LibraryWork work = store().libraryWorks().getFirst();
+        assertFalse(work.isBroken());
+        assertEquals(visible.getFirst().getId(), work.getId());
+        assertEquals(2, work.getChapters().size());
+        LibraryChapter original = visible.getFirst().getChapters().getFirst();
+        assertEquals(original, shelfChapter(store(), original.getSource().getPath()));
+        assertSaved(data.getLegacyPage());
+    }
+
+    protected final void expectStandaloneContainer() {
+        LibraryWork work = store().libraryWorks().getFirst();
+        assertFalse(work.isBroken());
+        assertEquals(visible.getFirst().getId(), work.getId());
+        assertEquals(1, work.getChapters().size());
+        LibraryChapter chapter = work.getChapters().getFirst();
+        assertEquals(SourceAddress.key(workRoot.toString(), data.getNestedEntry()), chapter.getSource().getPath());
+        assertTrue(store().book(chapter.getTarget()).isEmpty());
+        assertTrue(store().book(data.getLegacyPage().getTarget()).isEmpty());
+    }
+
+    protected final void importContainerWithArtwork() throws IOException {
+        workRoot = createContainerWithArtwork();
+        store().rememberLibraryFolder(workRoot.getParent());
+        scanned = scanWork();
+        ShelfFixture.importScanned(store(), scanned);
+        visible = store().libraryWorks();
+        assertTrue(store().settings().getCoverKeywords().matches(data.getLegacyPage().getPageId()));
+    }
+
+    protected final void clearCoverKeywords() {
+        store().saveSettings(settings("no-artwork"));
+        reopen();
+        assertEquals(List.of(), store().settings().getCoverKeywords().getValues());
+    }
+
+    protected final void importContainer(boolean refreshFolders) throws IOException {
+        ShelfFixture.importScanned(store(), scanContainer(refreshFolders));
+        if (refreshFolders) {
+            store().reviewLibrary(Set.of(scanned.getRoot()));
+        }
+    }
+
+    private LibraryImport scanContainer(boolean refreshFolders) throws IOException {
+        LibraryRefresh refresh = store().libraryRefresh();
+        LibraryOwnership ownership = new LibraryOwnership(refresh.getChapters());
+        List<LibraryImport> accepted = new ArrayList<>();
+        Consumer<ScanProgress> collect = event -> {
+            assertNull(event.getRejection(), event.getPath());
+            LibraryImport work = event.getAccepted();
+            if (work != null) {
+                assertTrue(ownership.match(work), work.getRoot());
+                accepted.add(work);
+            }
+        };
+        LibraryScanner scanner = new LibraryScanner();
+        if (refreshFolders) {
+            scanner.refresh(refresh.getFolders(), refresh.getUnreadable(), ownership, () -> false, collect);
+        } else {
+            scanner.scanWithOwnership(refresh.getFolders().getFirst(), () -> false, collect, _ -> ownership);
+        }
+        assertEquals(List.of(scanned), accepted);
+        return accepted.getFirst();
+    }
+
+    protected final void expectUnchangedContainer() {
+        assertEquals(visible, store().libraryWorks());
+        String chapter = SourceAddress.key(workRoot.toString(), data.getNestedEntry());
+        assertEquals(visible.getFirst().getChapters().getFirst(), shelfChapter(store(), chapter));
     }
 
     protected final void replacePageKeepingAttributes(boolean moved) throws IOException {

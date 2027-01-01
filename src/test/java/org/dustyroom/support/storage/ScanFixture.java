@@ -1,12 +1,16 @@
 package org.dustyroom.support.storage;
 
+import org.dustyroom.be.library.ArchiveIndex;
+import org.dustyroom.be.library.BookMarker;
 import org.dustyroom.be.library.LibraryOwnership;
 import org.dustyroom.be.library.LibraryScanner;
 import org.dustyroom.be.library.LibraryStamp;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.LibraryImport;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.models.library.StoredChapter;
 import org.dustyroom.be.models.library.ScanProgress;
+import org.dustyroom.be.utils.FileUtils;
 import org.dustyroom.support.LanguageFixture;
 import org.dustyroom.support.books.ImageTestFixtures;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,18 +25,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
+import static org.dustyroom.support.TestResources.bytes;
 import static org.dustyroom.support.TestResources.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public abstract class ScanFixture extends LanguageFixture {
     private Path directory;
     private Path linkedFolder;
     private Path work;
     private int checks;
+    private LibraryOwnership previousOwners;
+    private Path movedBook;
 
     @BeforeEach
     final void chooseDirectory(@TempDir Path temporary) throws IOException {
@@ -76,9 +86,162 @@ public abstract class ScanFixture extends LanguageFixture {
         return json("/storage/library/scan-archive-entries.json", String[].class);
     }
 
+    /** Write real, readable CBZ chapters and image entries in the requested central-directory order. */
+    public static Path writeContainer(Path path, String... entries) throws IOException {
+        Path parent = Files.createDirectories(path.getParent());
+        Path temporary = Files.createTempFile(parent, "chapter", ".cbz");
+        try {
+            byte[] chapter = Files.readAllBytes(ImageTestFixtures.writeZip(temporary, "002.png", "001.png"));
+            byte[] page = bytes("/books/samples/blue.png");
+            Map<String, byte[]> contents = new LinkedHashMap<>();
+            for (String entry : entries) {
+                contents.put(entry, FileUtils.isSupportedArchive(entry) ? chapter : page);
+            }
+            return ImageTestFixtures.writeZip(path, contents);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    protected static Stream<Named<ScanContainer>> containers() {
+        ScanContainer[] cases = json("/storage/library/scan-containers.json", ScanContainer[].class);
+        return Arrays
+                .stream(cases)
+                .map(test -> Named.of(test.getName(), test));
+    }
+
+    protected final void expectContainer(ScanContainer test) throws IOException {
+        Path path = writeContainer(directory.resolve(test.getPath()), test.getEntries());
+        ArchiveIndex index = ArchiveIndex.read(path.toFile(), () -> false);
+        assertEquals(test.getChapters(), index.getChapters());
+
+        LibraryScanner scanner = new LibraryScanner();
+        List<ScanProgress> accepted = new ArrayList<>();
+        scanner.scan(directory, () -> false, event -> {
+            if (event.getAccepted() != null || event.getRejection() != null) {
+                accepted.add(event);
+            }
+        });
+        LibraryImport expected = expectedArchive(path, test.getChapters());
+        assertEquals(1, accepted.size());
+        ScanProgress event = accepted.getFirst();
+        assertEquals(1, event.getAcceptedFiles());
+        assertEquals(expected, event.getAccepted());
+        assertEquals(expected, scanner.rescanWork(path));
+
+        List<LibrarySource> chapters = event.getAccepted().getSources();
+        String stamp = chapters.getFirst().getStamp();
+        assertNotNull(stamp);
+        assertEquals(stamp, LibraryStamp.of(path, stamp));
+        assertEquals(stamp, LibraryStamp.of(path));
+        for (LibrarySource chapter : chapters) {
+            assertEquals(stamp, chapter.getStamp(), chapter.getPath());
+        }
+    }
+
+    private static LibraryImport expectedArchive(Path file, List<String> entries) {
+        String path = file.toString();
+        String title = file.getFileName().toString();
+        if (entries.isEmpty()) {
+            return new LibraryImport(path, title, List.of(new LibrarySource(path, title, false)));
+        }
+        List<LibrarySource> chapters = entries
+                .stream()
+                .map(entry -> new LibrarySource(SourceAddress.key(path, entry), Path.of(entry).getFileName().toString(), false))
+                .toList();
+        return new LibraryImport(path, title, chapters);
+    }
+
+    protected final void expectSeparateBooks() throws IOException {
+        Path folder = Files.createDirectory(directory.resolve("Title"));
+        Path pdf = ImageTestFixtures.writePdf(folder.resolve("2.pdf"), 1);
+        Path archive = writeContainer(folder.resolve("10.cbz"), "1.zip", "logo.png");
+        LibraryImport volume = new LibraryImport(folder.toString(), "Title",
+                List.of(new LibrarySource(pdf.toString(), "2.pdf", false)));
+        LibraryImport container = expectedArchive(archive, List.of("1.zip"));
+        LibraryScanner scanner = new LibraryScanner();
+        List<LibraryImport> accepted = new ArrayList<>();
+        scanner.scan(directory, () -> false, event -> {
+            if (event.getAccepted() != null) {
+                accepted.add(event.getAccepted());
+            }
+        });
+        assertEquals(List.of(volume, container), accepted);
+        assertEquals(volume, scanner.rescanWork(folder));
+    }
+
+    protected final void expectLegacyRefresh(boolean standalone, boolean moved) throws IOException {
+        Path archive = writeContainer(directory.resolve("Title/Book.zip"), "logo.png", "1.zip");
+        Path folder = archive.getParent();
+        String file = archive.toString();
+        String owner = standalone ? file : folder.toString();
+        LibraryScanner scanner = new LibraryScanner();
+        LibraryImport retained = scanner.rescanWork(folder, Set.of(file));
+        String oldStamp = retained.getSources().getFirst().getStamp().replace(":mixed2:", ":");
+        String marker = moved ? BookMarker.create(folder) : null;
+        StoredChapter previous = new StoredChapter(file, owner, marker, oldStamp);
+        if (moved) {
+            assertNotNull(marker);
+            folder = Files.move(folder, directory.resolve("Relocated"));
+            archive = folder.resolve(archive.getFileName());
+        }
+        List<LibraryImport> works = refreshVolumes(new LibraryOwnership(List.of(previous)));
+        LibraryImport oldVolume = new LibraryImport(folder.toString(), folder.getFileName().toString(),
+                List.of(new LibrarySource(archive.toString(), "Book.zip", false)));
+        assertEquals(List.of(standalone ? expectedArchive(archive, List.of("1.zip")) : oldVolume), works);
+        String stamp = works.getFirst().getSources().getFirst().getStamp();
+        assertEquals(!standalone, LibraryStamp.sameContent(oldStamp, stamp));
+    }
+
+    protected final void moveMarkedBook(String destination) throws IOException {
+        Path previous = writeContainer(directory.resolve("Series/01.cbz"), "logo.png", "old.zip");
+        Path folder = previous.getParent();
+        LibraryScanner scanner = new LibraryScanner();
+        LibraryImport legacy = scanner.rescanWork(folder, Set.of(previous.toString()));
+        StoredChapter volume = new StoredChapter(previous.toString(), folder.toString(), BookMarker.create(folder),
+                legacy.getSources().getFirst().getStamp());
+        Path book = writeContainer(directory.resolve("Book.cbz"), "logo.png", "1.zip", "2.zip");
+        String marker = BookMarker.create(book);
+        assertNotNull(marker);
+        StoredChapter chapter = new StoredChapter(SourceAddress.key(book.toString(), "1.zip"),
+                book.toString(), marker, LibraryStamp.of(book));
+        previousOwners = new LibraryOwnership(List.of(volume, chapter));
+        Files.delete(previous);
+        movedBook = Files.move(book, folder.resolve(destination));
+        Files.move(book.resolveSibling(".Book.cbz.yonaka"), folder.resolve("." + destination + ".yonaka"));
+    }
+
+    protected final void expectOnlyMovedChapters() {
+        LibraryImport expected = expectedArchive(movedBook, List.of("1.zip", "2.zip"));
+        assertEquals(List.of(expected), refreshVolumes(previousOwners));
+    }
+
+    private List<LibraryImport> refreshVolumes(LibraryOwnership ownership) {
+        List<LibraryImport> works = new ArrayList<>();
+        new LibraryScanner().refresh(List.of(directory), List.of(), ownership, () -> false, event -> {
+            LibraryImport work = event.getAccepted();
+            if (work != null) {
+                ownership.match(work);
+                works.add(work);
+            }
+        });
+        return works;
+    }
+
+    protected final void expectAmbiguousArchiveRejected(String entry) throws IOException {
+        Path file = writeContainer(directory.resolve("Ambiguous.zip"), "Book/1.zip", entry);
+        List<String> reasons = new ArrayList<>();
+        new LibraryScanner().scan(directory, () -> false, event -> {
+            if (event.getRejection() != null) {
+                reasons.add(event.getRejection());
+            }
+        });
+        assertEquals(List.of("scan.archiveLayout"), reasons, file.toString());
+    }
+
     protected final void expectArchiveStamp(String name, String digest) throws IOException {
         Path archive = ImageTestFixtures.writeZip(directory.resolve(name), archiveEntries());
-        String expected = Files.size(archive) + ":" + Files.getLastModifiedTime(archive).toMillis() + ":" + digest;
+        String expected = Files.size(archive) + ":" + Files.getLastModifiedTime(archive).toMillis() + ":zip2:" + digest;
         List<String> stamps = new ArrayList<>();
         LibraryScanner scanner = new LibraryScanner();
 

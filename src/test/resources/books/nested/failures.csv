@@ -1,0 +1,8 @@
+Book/missing.zip,ZIP entry no longer exists: Book/missing.zip
+Book/empty.zip,No supported images in ZIP: Book/empty.zip
+Book/damaged.cbz,Can't open ZIP archive: Book/damaged.cbz
+Book/checksum.zip,Invalid or damaged archive
+Book/size.zip,Invalid or damaged archive
+Book/oversize.zip,Chapter “Book/oversize.zip” exceeds the 512 MiB limit.
+Book/04.zip,Unsupported or corrupt image in ZIP: too.png
+Book/duplicates.zip,Invalid or damaged archive

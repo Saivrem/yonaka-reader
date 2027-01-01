@@ -55,8 +55,13 @@
         ["manga/title/10.zip", "Cannot identify the book because this folder contains mixed file formats."],
         ["manga/title/2.cbz", "Cannot identify the book because this folder contains mixed file formats."],
         ["manga/title/empty.zip", "Cannot identify the book because this folder contains mixed file formats."],
-        ["manga/title/page.png", "Cannot identify the book because this folder contains mixed file formats."]
+        ["manga/title/issue.pdf", "Cannot identify the book because this folder contains mixed file formats."]
       ]
+    },
+    "ignoredImage": {
+      "outcome": "import.complete", "percent": 100,
+      "added": 0, "known": 2, "skipped": 1, "processed": 3, "folders": 2, "totalFolders": 2, "totalFiles": 3,
+      "rejections": [["manga/title/empty.zip", "No supported pages"]]
     },
     "earlierSpelling": {
       "outcome": "import.complete", "percent": 100,
@@ -174,7 +179,7 @@
     },
     "activeVolume": {
       "outcome": "import.complete", "percent": 100,
-      "added": 1, "known": 0, "skipped": 2, "processed": 3, "folders": 4, "totalFolders": 4, "totalFiles": 3,
+      "added": 0, "known": 0, "skipped": 2, "processed": 2, "folders": 4, "totalFolders": 4, "totalFiles": 2,
       "rejections": [
         ["Shelf/Novel/vol2/bonus/first.zip", "The book’s structure has changed. Reimport it from its library card."],
         ["Shelf/Novel/vol2/bonus/next.zip", "The book’s structure has changed. Reimport it from its library card."]

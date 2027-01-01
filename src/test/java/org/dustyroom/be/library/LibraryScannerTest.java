@@ -1,6 +1,7 @@
 package org.dustyroom.be.library;
 
 import org.dustyroom.be.models.library.LibraryImport;
+import org.dustyroom.support.storage.ScanContainer;
 import org.dustyroom.support.storage.ScanFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -25,6 +26,39 @@ class LibraryScannerTest extends ScanFixture {
     @CsvFileSource(resources = "/storage/library/scan-archive-stamps.csv")
     void retainsTheStoredFingerprintForNaturallyOrderedPages(String archive, String digest) throws IOException {
         expectArchiveStamp(archive, digest);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("containers")
+    void agreesOnChapterEntriesAndStampAcrossOpeningImportAndRescan(ScanContainer scenario) throws IOException {
+        expectContainer(scenario);
+    }
+
+    @Test
+    void aContainerBesideAPdfRemainsIndependentWhenReimportingTheFolder() throws IOException {
+        expectSeparateBooks();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/storage/library/scan-legacy-zip.csv")
+    void refreshRechecksLegacyImageArchivesRespectingTheirPreviousOwner(String name, boolean standalone, boolean moved)
+            throws IOException {
+        expectLegacyRefresh(standalone, moved);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/storage/library/scan-displaced.csv")
+    void aMarkedBookKeepsItsOwnChaptersWhenItDisplacesAnImageVolume(String name, String destination)
+            throws IOException {
+        moveMarkedBook(destination);
+
+        expectOnlyMovedChapters();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/storage/library/scan-ambiguous.csv")
+    void rejectsChapterArchivesOutsideTheSingleWrapper(String name, String entry) throws IOException {
+        expectAmbiguousArchiveRejected(entry);
     }
 
     @Test

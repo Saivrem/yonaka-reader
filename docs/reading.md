@@ -14,16 +14,44 @@ The way you open a book determines which volumes you can reach and where it appe
 | Open | Pages and volumes you can reach | Folder used in Recent |
 | --- | --- | --- |
 | JPEG, PNG or GIF | The selected image and other images in its folder | Image folder |
-| ZIP or CBZ | Both archive types in the same folder | Archive’s parent |
+| ZIP or CBZ of images | Both archive types in the same folder | Archive’s parent |
+| ZIP or CBZ of chapters | Chapters in that archive | Outer archive |
 | PDF | PDFs in the same folder | PDF’s parent |
 | Folder | Compatible volumes in the folder and its immediate subfolders | Selected folder |
-| Library book | Available chapters of the same kind in shelf order | Series folder or standalone document’s parent |
+| Library book | Available chapters of the same kind in shelf order | Series folder, chapter container or standalone document’s parent |
 
 Reader resumes the last volume you read through that folder if it’s still available.
-Otherwise it opens the first volume it finds, checking loose pages, root documents
-and subfolders in that order. The starting volume determines which formats you can
-visit. [Cover artwork](#cover-search-keywords) beside chapters is skipped. Opening
-an image explicitly goes to that page.
+Otherwise it checks documents in the selected folder, then its immediate subfolders
+in natural order. Loose images supply pages only when the folder has no volumes.
+For example, opening a folder with `001.png`, `2.pdf` and `10.pdf` starts at `2.pdf`.
+Opening an image explicitly goes to that page. The starting volume determines
+which formats you can visit.
+
+## Chapter archives
+
+Open the outer ZIP or CBZ as usual. Reader recognizes one or more chapter archives
+at the root or in a single shared folder. Both layouts below give you one book,
+two chapters in the order shown and a cover.
+
+| Outer file | Contents |
+| --- | --- |
+| `Book.zip` | `logo.png`, `2.zip`, `10.cbz` |
+| `Book.cbz` | `Book/logo.png`, `Book/2.zip`, `Book/10.cbz` |
+
+Chapter archives take priority over images beside them, regardless of their names.
+For example, in `Book.zip` containing `001.jpg` and `extras.zip`, Reader looks for
+pages in `extras.zip`. Each chapter can have image subfolders. If it contains only
+another ZIP, Reader reports that the chapter has no supported images. Opening
+`extras.zip` separately makes it the outer archive.
+
+Use `Shift+↑` and `Shift+↓` to change chapters. Opening the container directly keeps
+navigation inside it. Entering from a neighboring image archive or the parent folder
+lets you continue to other compatible volumes. Direct opening, folder opening and
+Library keep separate positions, even when chapters reuse the same page names.
+
+Library lists chapters from the outer ZIP directory. Reader extracts a chapter on demand
+to read its pages or generate a preview. A damaged chapter can therefore appear in the list.
+If a chapter fails to open, the previous one stays available.
 
 ## Switching volumes
 
@@ -131,12 +159,16 @@ Adding an overlapping folder later keeps existing chapters with their books.
 | --- | --- |
 | `A.pdf`, `B.pdf` | Two books, even if they share a Recent card |
 | `01.jpg`, `02.png` | One book of loose pages |
+| `Manga/Book.zip` containing `01.zip` and `02.cbz` | One book named **Book.zip** with two chapters |
 | `Title/Vol 1/04.zip`, `Title/Vol 2/05.cbz` | One book named **Title** with two chapters. Select **Title** itself to make each volume a book. |
 
 Reader scans the selected folder and two levels below it, skipping symbolic links.
-Keep PDFs, archives and loose pages in separate folders. ZIP and CBZ can mix.
-Reader reports mixed formats, skips the affected files and continues into eligible
-subfolders. Unsupported file types such as JSON and YAML are left out of counts and reports.
+Each recognized chapter container gets a separate card. A volume already owned by
+a folder keeps that association when it still has its original image pages.
+Keep PDFs and ordinary image archives in separate folders. ZIP and CBZ can mix.
+Reader reports folders mixing PDF and ordinary archives, skips the affected files
+and continues into eligible subfolders. Unsupported file types such as JSON and YAML
+are left out of counts and reports.
 
 ### Cover search keywords
 
@@ -150,9 +182,10 @@ For example, if `Series` contains `logo.png`, `logo_low.png`, `01.zip` and `02.z
 opening the folder starts at `01.zip` or resumes the last chapter. Import its parent
 to get one book with two chapters and `logo.png` as the cover.
 
-Reader treats loose images beside documents or above volume folders as artwork
-only when **all** their names match. A folder of images alone keeps every page,
-including the cover. [How Reader picks a cover](storage.md#cover-thumbnails).
+Keywords only affect [cover selection](storage.md#cover-thumbnails). Changing them
+leaves the chapter list and navigation intact. Images beside documents or above
+volume folders can supply a cover. A folder of images alone keeps every page,
+including the cover.
 
 ### Track an import
 

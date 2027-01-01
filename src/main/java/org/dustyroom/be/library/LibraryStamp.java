@@ -2,6 +2,7 @@ package org.dustyroom.be.library;
 
 import lombok.experimental.UtilityClass;
 import org.dustyroom.be.i18n.I18n;
+import org.dustyroom.be.models.book.SourceAddress;
 import org.dustyroom.be.models.library.LibrarySource;
 import org.dustyroom.be.utils.FileUtils;
 
@@ -16,17 +17,29 @@ import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 /** Evidence of a layout or content change. Never used to establish identity on its own. */
 @UtilityClass
 public class LibraryStamp {
+    private static final String ZIP_PAGES = "zip2";
+    private static final String ZIP_MIXED = "mixed2";
+    private static final String ZIP_CHAPTERS = "chapters2";
+
+    /** Only pre-detector or previously mixed volumes can have legacy image ownership. */
+    public static boolean mayOwnImages(String stamp) {
+        return stamp != null && !stamp.contains(":" + ZIP_PAGES + ":") && !stamp.contains(":" + ZIP_CHAPTERS + ":");
+    }
+
+    /** Old ZIP stamps lack a layout decision. A chapter container needs its full list of entries. */
+    static boolean reusable(Path path, String saved) {
+        return saved != null && (!FileUtils.isSupportedArchive(path.getFileName().toString())
+                || saved.contains(":" + ZIP_PAGES + ":"));
+    }
+
     /** The fast path must never open a previously validated document. */
     public static boolean isCurrent(Path file, String saved) {
         if (saved == null) {
@@ -61,12 +74,12 @@ public class LibraryStamp {
 
     /** Reuse a verified document only while its attributes still match the candidate. */
     public static String resolve(Path path, String candidate) {
-        return isCurrent(path, candidate) ? candidate : of(path);
+        return isCurrent(path, candidate) ? candidate : of(path, candidate);
     }
 
     /** Abort the batch if the chapter disappeared or changed after the scanner verified it. */
     public static String forChapter(LibrarySource source) {
-        Path path = LibraryPaths.localPath(source.getPath()).orElse(null);
+        Path path = LibraryPaths.localPath(SourceAddress.path(source.getPath())).orElse(null);
         String scanned = source.getStamp();
         String current = path == null ? null : resolve(path, scanned);
         if (scanned != null && !sameContent(scanned, current)) {
@@ -76,9 +89,20 @@ public class LibraryStamp {
     }
 
     public static String of(Path source) {
+        return of(source, null);
+    }
+
+    /** Recheck an accepted layout including pre-existing image volumes. */
+    public static String of(Path source, String expected) {
         try {
             BasicFileAttributes attributes = Files.readAttributes(source, BasicFileAttributes.class, NOFOLLOW_LINKS);
             if (attributes.isRegularFile()) {
+                if (FileUtils.isSupportedArchive(source.getFileName().toString())) {
+                    ArchiveIndex index = ArchiveIndex.read(source.toFile(), () -> false);
+                    boolean chapters = expected == null ? !index.getChapters().isEmpty()
+                            : expected.contains(":" + ZIP_CHAPTERS + ":");
+                    return archive(index, attributes, chapters && index.hasArchives());
+                }
                 return prefix(attributes) + documentDigest(source);
             }
             if (attributes.isDirectory()) {
@@ -98,49 +122,32 @@ public class LibraryStamp {
         }
     }
 
-    /**
-     * Verify and fingerprint an archive from a single reading of its index.
-     * Use the regular file attributes just checked by the scanner. Return null if there are no pages.
-     *
-     * @throws IOException if the archive cannot be opened or read
-     */
-    static String verifyArchive(Path file, BasicFileAttributes attributes, Runnable checkCancelled) throws IOException {
-        MessageDigest digest = newDigest();
-        if (!updateArchive(digest, file, checkCancelled)) {
+    /** Keep the final digest identical to V2 for image books, even on the first scan with the new detector. */
+    static String archive(ArchiveIndex index, BasicFileAttributes attributes, boolean chapters) {
+        if (!chapters && !index.hasImages()) {
             return null;
         }
-        return prefix(attributes) + HexFormat.of().formatHex(digest.digest());
+        String layout = ZIP_PAGES;
+        if (chapters) {
+            layout = ZIP_CHAPTERS;
+        } else if (index.hasArchives()) {
+            layout = ZIP_MIXED;
+        }
+        MessageDigest digest = newDigest();
+        index.entries(chapters)
+                .forEach(entry -> {
+                    update(digest, entry.getName(), entry.getSize());
+                    update(digest, "crc", entry.getCrc());
+                });
+        return prefix(attributes) + layout + ":" + HexFormat.of().formatHex(digest.digest());
     }
 
-    /** ZIP already indexes its entries and their checksums. A PDF needs a streaming digest. */
     private static String documentDigest(Path file) throws IOException {
         MessageDigest digest = newDigest();
-        if (FileUtils.isZipFile.test(file.toFile())) {
-            updateArchive(digest, file, () -> {});
-        } else {
-            try (DigestOutputStream output = new DigestOutputStream(OutputStream.nullOutputStream(), digest)) {
-                Files.copy(file, output);
-            }
+        try (DigestOutputStream output = new DigestOutputStream(OutputStream.nullOutputStream(), digest)) {
+            Files.copy(file, output);
         }
         return HexFormat.of().formatHex(digest.digest());
-    }
-
-    private static boolean updateArchive(MessageDigest digest, Path file, Runnable checkCancelled) throws IOException {
-        try (ZipFile zip = new ZipFile(file.toFile());
-             Stream<? extends ZipEntry> entries = zip
-                     .stream()
-                     .peek(_ -> checkCancelled.run())) {
-            Iterator<? extends ZipEntry> pages = FileUtils.sortedImages(entries)
-                    .iterator();
-            if (!pages.hasNext()) {
-                return false;
-            }
-            pages.forEachRemaining(entry -> {
-                update(digest, entry.getName(), entry.getSize());
-                update(digest, "crc", entry.getCrc());
-            });
-            return true;
-        }
     }
 
     private static void update(MessageDigest digest, String name, long value) {

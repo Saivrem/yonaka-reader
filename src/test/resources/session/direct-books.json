@@ -7,11 +7,11 @@
     "expectedVolumes": ["Series/V1"]
   },
   {
-    "name": "The selected image folder comes before its child volumes",
+    "name": "Only the child volumes supply pages when images are also present at the root",
     "selection": "Series",
     "openingRoot": "Series",
     "imageFolders": ["Another", "Series/V10", "Series", "Series/V2", "Sibling"],
-    "expectedVolumes": ["Series", "Series/V2", "Series/V10"]
+    "expectedVolumes": ["Series/V2", "Series/V10"]
   },
   {
     "name": "A folder without pages starts in its first image volume",
@@ -33,6 +33,14 @@
     "archives": ["Series/00.zip", "Series/V1/01.zip", "Series/V1/03.cbz", "Series/V1/Bonus/04.zip", "Series/V2/05.zip"],
     "pdfs": ["Series/V1/02.pdf"],
     "expectedVolumes": ["Series/V1/01.zip", "Series/V1/03.cbz"]
+  },
+  {
+    "name": "A folder with images and PDFs starts at the first PDF",
+    "selection": "Series",
+    "openingRoot": "Series",
+    "imageFolders": ["Series"],
+    "pdfs": ["Series/10.pdf", "Series/2.pdf"],
+    "expectedVolumes": ["Series/2.pdf", "Series/10.pdf"]
   },
   {
     "name": "An explicit PDF visits only sibling PDF files",
